@@ -77,9 +77,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.preference.PreferenceManager
 import com.winlator.cmod.MainActivity
 import com.winlator.cmod.R
 import com.winlator.cmod.ui.LandscapeMainNavigation
+import com.winlator.cmod.ui.library.SHOW_GAME_VERSION_BADGES
+import com.winlator.cmod.ui.library.rememberShowGameVersionBadges
 import com.winlator.cmod.ui.theme.WinZTheme
 import com.winlator.cmod.ui.theme.WinlatorThemePreferenceCard
 import kotlin.math.roundToInt
@@ -201,6 +204,13 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 activity?.supportFragmentManager?.beginTransaction()
                     ?.replace(R.id.FLFragmentContainer, LibraryBackgroundFragment())
                     ?.addToBackStack("library_background")?.commit()
+            }
+            val showVersionBadges = rememberShowGameVersionBadges()
+            GroupCard {
+                ToggleRow(stringResource(R.string.show_game_version_badges), showVersionBadges) {
+                    PreferenceManager.getDefaultSharedPreferences(context).edit()
+                        .putBoolean(SHOW_GAME_VERSION_BADGES, it).apply()
+                }
             }
         },
         EditorCategory("environments", "Environments", "Containers, Steam and components", !model.steamReady) {

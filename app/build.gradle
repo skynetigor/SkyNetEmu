@@ -138,8 +138,8 @@ android {
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode providers.gradleProperty('buildVersionCode').getOrElse('27').toInteger()
-        versionName providers.gradleProperty('buildVersionName').getOrElse('2.0.1')
+        versionCode providers.gradleProperty('buildVersionCode').getOrElse('28').toInteger()
+        versionName providers.gradleProperty('buildVersionName').getOrElse('0.3.0')
 
         // External native build from Winlator
         externalNativeBuild {
@@ -184,7 +184,7 @@ android {
     // Keep Winlator’s buildTypes
     buildTypes {
         debug {
-            versionNameSuffix "-pre.3"
+            versionNameSuffix "-pre.1"
             buildConfigField 'String', 'COMPONENTS_BRANCH', "\"${debugComponentsBranch.get()}\""
             buildConfigField 'String', 'REGISTRY_REF', "\"${debugComponentsBranch.get()}\""
             buildConfigField 'boolean', 'LINUX_TEST_PROGRAMS', 'true'
@@ -196,7 +196,7 @@ android {
             initWith debug
             matchingFallbacks = ['release']
             signingConfig signingConfigs.debug
-            versionNameSuffix providers.gradleProperty('prereleaseSuffix').getOrElse('-pre.3')
+            versionNameSuffix providers.gradleProperty('prereleaseSuffix').getOrElse('-pre.1')
             buildConfigField 'boolean', 'LINUX_TEST_PROGRAMS', 'false'
             manifestPlaceholders = [appLabel: "SkyNetEmu"]
         }

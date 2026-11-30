@@ -99,10 +99,12 @@ public final class SteamContainer {
     public static Defaults defaults(Context context, boolean allowNetwork) {
         Defaults base = registryDefaults(context, allowNetwork);
         if (!noTurnip(context)) return base;
-        // No Turnip build exists for this GPU: no Linux driver, and the Steam client draws on the CPU (its web view needs the GPU driver).
-        // On a MediaTek processor (Dimensity) the Vulkan output is a CPU copy too: dma-buf import is not proven on its GPU.
-        String present = com.winlator.cmod.core.DeviceInfo.isMediaTek(context) ? "sw" : base.vulkanPresent;
-        return new Defaults(base.runtime, base.emulator, base.emulatorPreset, "", "software", present, base.fex, base.rootfs, false);
+        // No Turnip build exists for this GPU. Venus, when this build carries it, is the guest Vulkan ICD
+        // and OpenGL goes through Zink. Otherwise the Steam client draws on the CPU.
+        // Presentation stays a CPU copy: Venus has no DRI3 node, and dma-buf import is not proven on MediaTek.
+        boolean venus = com.winlator.cmod.linux.LinuxVenus.packaged(context);
+        String present = venus || com.winlator.cmod.core.DeviceInfo.isMediaTek(context) ? "sw" : base.vulkanPresent;
+        return new Defaults(base.runtime, base.emulator, base.emulatorPreset, "", venus ? "zink" : "software", present, base.fex, base.rootfs, false);
     }
 
     private static Defaults registryDefaults(Context context, boolean allowNetwork) {

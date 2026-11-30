@@ -1,0 +1,8 @@
+source: https://github.com/The412Banner/droiddeck-nonadreno-drivers
+tag: venus-proto13-e24ed8ab
+asset: venus.tzst
+sha256: 25f236bbc32c8490fc61c20a6016b0bea4a8c3267a69de6b91496da2afe6bc04
+server: jniLibs/arm64-v8a/libvirgl_test_server.so libvirgl_render_server.so libvirglrenderer.so libepoxy.so
+guest-icd: assets/venus/libvulkan_virtio.so (Mesa 26.2.5 Venus)
+layer: assets/venus/libVkLayer_droiddeck_mali_compat.so
+status: packaged for a debug build; not tested on a phone

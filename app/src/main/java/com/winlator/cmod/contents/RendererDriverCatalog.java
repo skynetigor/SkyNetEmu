@@ -2,8 +2,10 @@ package com.winlator.cmod.contents;
 
 import android.content.Context;
 import android.os.Build;
+import android.util.Log;
 import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.core.GpuDriverType;
+import com.winlator.cmod.core.GpuIdentity;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
@@ -93,12 +95,26 @@ public final class RendererDriverCatalog {
         return parse(text);
     }
 
-    /** Blocking: called only by the launch worker, never the UI thread. Does not overwrite manual selections. */
+    /** Blocking: called only by the launch worker, never the UI thread. A known non-Adreno GPU uses the system driver even when a shortcut names a Turnip build. */
     public static synchronized String resolve(Context context, String requested, boolean requireDmaBuf, Consumer<String> progress) {
-        // A GPU without a Turnip build (System type) has one Android driver: its own.
-        if (GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM) return "system";
+        // Read the renderer before trusting a Turnip decision. The first probe can fail and look like Turnip; the
+        // read that produced this name is what the catalog has to match.
+        String probed = "";
+        try {
+            probed = GPUInformation.getRenderer(null, context);
+        }
+        catch (Throwable ignored) {
+        }
+        final String renderer = GpuIdentity.note(probed);
+        GpuIdentity.Kind kind = GpuIdentity.classify(renderer);
+        // Named non-Adreno wins over kgsl, a cached Turnip decision and a turnip override. An unreadable renderer
+        // uses the system driver unless a kernel interface or override actually identifies Turnip.
+        boolean turnipEvidence = kind != GpuIdentity.Kind.SYSTEM && GpuDriverType.forDevice(context) == GpuDriverType.TURNIP;
+        if (GpuIdentity.useSystemDriver(kind, turnipEvidence)) {
+            if (kind == GpuIdentity.Kind.SYSTEM) Log.i("RendererDriver", "Using the system Vulkan driver for " + renderer);
+            return "system";
+        }
         if (!AUTO.equalsIgnoreCase(requested)) return requested;
-        String renderer = GPUInformation.getRenderer(null, context);
         AdrenotoolsManager manager = new AdrenotoolsManager(context);
         List<Entry> entries = load(context);
         if (entries.stream().noneMatch(entry -> entry.matches(renderer, Build.VERSION.SDK_INT, requireDmaBuf))) {

@@ -540,7 +540,8 @@ public class ShortcutsFragment extends Fragment {
                     "",
                     shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxSession.isSteam(shortcut.path),
                     Shortcut.ORIGIN_MANUAL.equals(shortcut.getExtra(Shortcut.EXTRA_LIBRARY_ORIGIN)),
-                    shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxTestPrograms.isDiagnosticProgram(requireContext(), shortcut.path)
+                    shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxTestPrograms.isDiagnosticProgram(requireContext(), shortcut.path),
+                    shortcut.container.isLinux()
             ));
         }
         libraryController.setItems(items);

@@ -34,6 +34,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     private com.winlator.cmod.core.ContainerProcess process;
     private com.winlator.cmod.linux.LinuxDirectFexBridge directFex;
     private volatile com.winlator.cmod.core.ContainerProcess bionicServer;
+    private volatile boolean venusServer;
     private long startedAt;
     private volatile String executionMode = "not_built";
 
@@ -111,7 +112,11 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
             phase = "building";
             startupStage(phase);
             launch = LinuxSession.build(context, imageFs, container, runtime, guestCommand);
-            if (com.winlator.cmod.linux.LinuxDirectFexBridge.enabled(container, guestCommand)) {
+            if (com.winlator.cmod.linux.LinuxVenus.selected(context)) {
+                com.winlator.cmod.linux.LinuxVenus.start(context);
+                venusServer = true;
+            }
+            if (!venusServer && com.winlator.cmod.linux.LinuxDirectFexBridge.enabled(container, guestCommand)) {
                 try {
                     directFex = new com.winlator.cmod.linux.LinuxDirectFexBridge(
                             environment, container, runtime, outputCallback);
@@ -121,7 +126,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
                     throw new IllegalStateException("Cannot start direct FEX Steam bridge", error);
                 }
             }
-            executionMode = launch.executionMode + (directFex != null ? "+direct_fex" : "");
+            executionMode = launch.executionMode + (venusServer ? "+venus" : "") + (directFex != null ? "+direct_fex" : "");
             if ("fex_bionic".equals(launch.executionMode)) {
                 try {
                     bionicServer = com.winlator.cmod.linux.LinuxFexBionicSession.startServer(
@@ -136,6 +141,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
             startupStage("build_complete");
         }
         catch (RuntimeException e) {
+            releaseVenus();
             if (bionicServer != null) bionicServer.requestStop();
             if (directFex != null) directFex.close();
             phase = "build_failed";
@@ -147,6 +153,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
         startupStage(phase);
         synchronized (lock) {
             process = environment.startProcess(launch.argv, launch.hostEnv, launch.workingDir, status -> {
+                releaseVenus();
                 if (bionicServer != null) bionicServer.requestStop();
                 synchronized (lock) {
                     pid = -1;
@@ -160,6 +167,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
             if (pid > 0) phase = "running";
             startupStage(phase);
             if (pid == -1) {
+                releaseVenus();
                 if (bionicServer != null) bionicServer.requestStop();
                 phase = "spawn_failed";
                 Log.e(TAG, "The Linux session did not start");
@@ -282,9 +290,18 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
         return pids;
     }
 
+    private void releaseVenus() {
+        synchronized (lock) {
+            if (!venusServer) return;
+            venusServer = false;
+        }
+        com.winlator.cmod.linux.LinuxVenus.release();
+    }
+
     @Override
     public void stop() {
         phase = "stopping";
+        releaseVenus();
         if (directFex != null) directFex.close();
         if (bionicServer != null) bionicServer.requestStop();
         synchronized (lock) {
@@ -299,6 +316,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     }
 
     public void suspendProcess() {
+        if (venusServer) com.winlator.cmod.linux.LinuxVenus.setSuspended(true);
         if (directFex != null) directFex.setSuspended(true);
         if (bionicServer != null) bionicServer.setSuspended(true);
         synchronized (lock) {
@@ -307,6 +325,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     }
 
     public void resumeProcess() {
+        if (venusServer) com.winlator.cmod.linux.LinuxVenus.setSuspended(false);
         if (directFex != null) directFex.setSuspended(false);
         if (bionicServer != null) bionicServer.setSuspended(false);
         synchronized (lock) {

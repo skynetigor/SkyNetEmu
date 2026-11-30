@@ -2,6 +2,7 @@ package com.winlator.cmod.core;
 
 import android.content.Context;
 import android.os.Environment;
+import android.util.Log;
 
 import java.io.File;
 import java.util.Locale;
@@ -25,37 +26,79 @@ public enum GpuDriverType {
     private static final String OVERRIDE_FILE = "Winlator/gpu-driver-type";
 
     private static volatile GpuDriverType cached;
+    private static volatile boolean rendererProbed;
+    private static volatile boolean loggedSystemDriver;
+    private static volatile boolean loggedPresentFallback;
 
     public static GpuDriverType forDevice(Context context) {
+        // A named Mali, PowerVR or other non-Adreno GPU has no Turnip build. That beats a failed earlier probe, a
+        // kgsl false positive, and a turnip override file.
+        if (GpuIdentity.known() == GpuIdentity.Kind.SYSTEM || probeKind(context) == GpuIdentity.Kind.SYSTEM) {
+            cached = SYSTEM;
+            logSystemDriver(GpuIdentity.identified());
+            return SYSTEM;
+        }
         GpuDriverType forced = override();
         if (forced != null) return forced;
         GpuDriverType type = cached;
         if (type == null) {
             type = fromDeviceFiles();
             if (type == null) {
-                // An unreadable renderer keeps the Turnip behavior this app always had.
-                String renderer = "";
-                try {
-                    renderer = GPUInformation.getRenderer(null, context);
-                }
-                catch (Throwable ignored) {
-                }
-                renderer = renderer == null ? "" : renderer.trim().toLowerCase(Locale.ROOT);
-                if (renderer.isEmpty() || renderer.contains("unknown")) return TURNIP;
-                type = fromRenderer(renderer);
+                GpuIdentity.Kind kind = probeKind(context);
+                // No kernel interface and no named Adreno renderer is not evidence for Turnip.
+                if (kind != GpuIdentity.Kind.TURNIP) return SYSTEM;
+                type = TURNIP;
             }
             cached = type;
         }
         return type;
     }
 
-    /** For a renderer name already in hand (the preset lists filter by it); a forced type applies here too. */
+    /**
+     * The present mode a Linux session should use. A saved native selection becomes a CPU copy when the GPU has no
+     * Turnip build. The saved extra is left unchanged.
+     */
+    public static String linuxVulkanPresent(Context context, String requested) {
+        String present = GpuIdentity.linuxVulkanPresent(requested, probe(context));
+        if ("native".equals(requested == null ? "" : requested.trim()) && "sw".equals(present) && !loggedPresentFallback) {
+            loggedPresentFallback = true;
+            Log.i("GpuDriverType", "Software Vulkan present; no Turnip driver for " + GpuIdentity.identified());
+        }
+        return present;
+    }
+
+    /** For a renderer name already in hand (the preset lists filter by it). A known non-Adreno GPU is never Turnip. */
     public static GpuDriverType forRenderer(String renderer) {
+        if (GpuIdentity.classify(renderer) == GpuIdentity.Kind.SYSTEM) return SYSTEM;
         GpuDriverType forced = override();
         if (forced != null) return forced;
         String name = renderer == null ? "" : renderer.trim().toLowerCase(Locale.ROOT);
         if (name.isEmpty() || name.contains("unknown")) return TURNIP;
         return fromRenderer(name);
+    }
+
+    private static GpuIdentity.Kind probeKind(Context context) {
+        return GpuIdentity.classify(GpuIdentity.note(probe(context)));
+    }
+
+    /** One Vulkan probe per process until a renderer names a GPU. A failed probe can be replaced by a later read. */
+    private static String probe(Context context) {
+        if (GpuIdentity.known() != GpuIdentity.Kind.UNKNOWN) return GpuIdentity.identified();
+        if (rendererProbed) return "";
+        rendererProbed = true;
+        String renderer = "";
+        try {
+            renderer = GPUInformation.getRenderer(null, context);
+        }
+        catch (Throwable ignored) {
+        }
+        return GpuIdentity.note(renderer);
+    }
+
+    private static void logSystemDriver(String renderer) {
+        if (loggedSystemDriver) return;
+        loggedSystemDriver = true;
+        Log.i("GpuDriverType", "System Vulkan driver for " + renderer);
     }
 
     static GpuDriverType fromRenderer(String renderer) {

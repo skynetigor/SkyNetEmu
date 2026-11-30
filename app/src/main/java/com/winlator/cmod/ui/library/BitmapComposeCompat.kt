@@ -113,6 +113,7 @@ internal fun LibraryRoot(
     val activity = context as? MainActivity
     val prefs = remember { context.getSharedPreferences("library_compose_state", 0) }
     val background = rememberLibraryBackgroundSettings()
+    val showVersionBadges = rememberShowGameVersionBadges()
     var size by remember {
         mutableStateOf(LibraryIconSize.entries.firstOrNull { it.name == prefs.getString("icon_size", null) }
             ?: LibraryIconSize.Medium)
@@ -271,6 +272,7 @@ internal fun LibraryRoot(
                                 LibraryTile(item, grid, size, cb, pendingFocus == item.shortcutPath,
                                     gridEdges(gridIndex),
                                     customBackground = background.kind != LibraryBackgroundKind.Theme,
+                                    version = if (showVersionBadges) item.version else "",
                                     onFocused = { onFocused(item.shortcutPath) },
                                     showMenu = { bounds -> showMenu(item, bounds) },
                                     moveFocus = { moveFocus(gridIndex, it) })
@@ -406,7 +408,7 @@ private fun AddGameTile(
 private fun LibraryTile(
     item: LibraryItem, cards: Boolean, size: LibraryIconSize, cb: LibraryCallbacks,
     requestFocus: Boolean, modifier: Modifier, onFocused: () -> Unit,
-    showMenu: (Rect) -> Unit, moveFocus: (Int) -> Boolean, customBackground: Boolean
+    showMenu: (Rect) -> Unit, moveFocus: (Int) -> Boolean, customBackground: Boolean, version: String
 ) {
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var focused by remember { mutableStateOf(false) }
@@ -460,22 +462,45 @@ private fun LibraryTile(
             Column(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 10.dp, end = 54.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (item.steam) SteamBadge()
-                GameVersionBadge(item.version)
+                GameVersionBadge(version)
             }
             Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color.Black.copy(.65f)) {
                 IconButton(onClick = { showMenu(bounds) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.MoreVert, actionsLabel, tint = Color.White)
                 }
             }
-        } else LibraryIconContent(item, size, customBackground)
+        } else LibraryIconContent(item, size, customBackground, version)
     }
 }
 
 @Composable
-internal fun LibraryIconContent(item: LibraryItem, size: LibraryIconSize, customBackground: Boolean) {
+internal fun LibraryIconContent(
+    item: LibraryItem, size: LibraryIconSize, customBackground: Boolean, version: String = item.version
+) {
     Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        LibraryArtwork(item, false, Modifier.size(size.icon.dp).clip(RoundedCornerShape(22))
-            .background(MaterialTheme.colorScheme.surfaceVariant))
+        Box(Modifier.size(size.icon.dp)) {
+            LibraryArtwork(item, false, Modifier.matchParentSize().clip(RoundedCornerShape(22))
+                .background(MaterialTheme.colorScheme.surfaceVariant))
+            GameVersionBadge(
+                version,
+                Modifier.align(Alignment.TopStart).padding(horizontal = 4.dp, vertical = 3.dp),
+                compact = true
+            )
+            item.isLinux?.let { linux ->
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp).padding(top = 3.dp),
+                    shape = RoundedCornerShape(5.dp),
+                    color = Color(0xDD111827)
+                ) {
+                    Icon(
+                        painterResource(if (linux) R.drawable.library_os_linux else R.drawable.library_os_windows),
+                        stringResource(if (linux) R.string.library_os_linux else R.string.library_os_windows),
+                        Modifier.padding(2.dp).size(12.dp),
+                        tint = Color.Unspecified
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(
             shadow = if (customBackground) Shadow(MaterialTheme.colorScheme.background, blurRadius = 4f) else null),

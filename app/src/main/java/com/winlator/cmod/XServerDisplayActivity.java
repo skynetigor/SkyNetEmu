@@ -777,7 +777,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
             xServer.extensions.remove(MITSHMExtension.MAJOR_OPCODE);
             // Only "native" output talks DRI3 (a client hands over dma-bufs); the default draws on the CPU, which Mesa
             // picks by itself when the extension is missing.
-            if (!"native".equals(linuxSetting(com.winlator.cmod.linux.LinuxSession.EXTRA_VULKAN_PRESENT))) {
+            if (!isLinuxNativeOutput()) {
                 xServer.extensions.remove(DRI3Extension.MAJOR_OPCODE);
             }
         }
@@ -1976,8 +1976,13 @@ public class XServerDisplayActivity extends AppCompatActivity {
     }
 
     private boolean isLinuxNativeOutput() {
-        return linuxSession && container != null
-                && "native".equals(linuxSetting(com.winlator.cmod.linux.LinuxSession.EXTRA_VULKAN_PRESENT));
+        return linuxSession && container != null && "native".equals(linuxVulkanPresent());
+    }
+
+    /** Saved native present, or software when this GPU has no Turnip build. */
+    private String linuxVulkanPresent() {
+        return com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(this,
+                linuxSetting(com.winlator.cmod.linux.LinuxSession.EXTRA_VULKAN_PRESENT));
     }
 
     private boolean useEglRenderer() {
@@ -2014,6 +2019,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
         // "Native" Vulkan output hands frames over as dma-bufs, which only the Vulkan renderer can import.
         boolean linuxNativeOutput = isLinuxNativeOutput();
         boolean useEGL = useEglRenderer();
+        // The DRI3 decision can run before a failed probe is replaced by the real renderer name.
+        if (linuxSession && !linuxNativeOutput) xServer.extensions.remove(DRI3Extension.MAJOR_OPCODE);
 
         if (useDisplayX || useEGL) {
             xServerView = new XServerView(this, xServer);

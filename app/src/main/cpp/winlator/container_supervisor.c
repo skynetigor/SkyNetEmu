@@ -309,6 +309,14 @@ int main(int argc, char **argv) {
         perror("ContainerSupervisor control signal mask");
         return 125;
     }
+    /* A pending SIGCHLD covers the race between draining waitpid and going to sleep. */
+    sigset_t child_events;
+    sigemptyset(&child_events);
+    sigaddset(&child_events, SIGCHLD);
+    if (sigprocmask(SIG_BLOCK, &child_events, NULL)) {
+        perror("ContainerSupervisor child signal mask");
+        return 125;
+    }
     /* The Android owner may disappear with its output pipe before cleanup finishes. */
     signal(SIGPIPE, SIG_IGN);
     int uses_proot = command_uses_proot(argc, argv);
@@ -406,7 +414,9 @@ int main(int argc, char **argv) {
                 warned = 1;
             }
         }
-        struct timespec pause = {0, 20000000};
-        nanosleep(&pause, NULL);
+        /* Service ptrace stops as soon as they arrive. Keep a timeout for owner
+         * loss and for cleanup deadlines when no child changes state. */
+        const struct timespec timeout = {0, 20000000};
+        sigtimedwait(&child_events, NULL, &timeout);
     }
 }

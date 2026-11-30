@@ -452,7 +452,9 @@ public final class LinuxSession {
             LinuxFail.w(TAG, "Cannot link the X display", e);
         }
         writeAccounts(rt, uid);
-        writePreload(context, rt, fastpath ? new File(hostDir, "libskyfastpath.so") : null);
+        // Steam's web helper clears kopper. The preload puts it back only when this session is Venus.
+        writePreload(context, rt, fastpath ? new File(hostDir, "libskyfastpath.so") : null,
+                LinuxVenus.selected(context) ? stageAsset(context, "libskyvenus.so") : null);
 
         List<String> argv = new ArrayList<>();
         argv.add(proot.getPath());
@@ -561,11 +563,13 @@ public final class LinuxSession {
                 "1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
         for (String part : guestCommand) argv.add(part);
 
-        if (!java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
+        // Venus is a glibc ICD. The bionic FEX thunk loads the phone driver directly and cannot use it.
+        boolean venus = LinuxVenus.selected(context);
+        if (!venus && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
             Launch lifted = LinuxLiftedBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
             if (lifted != null) return lifted;
         }
-        if (LinuxBionicSession.enabled(container) && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
+        if (!venus && LinuxBionicSession.enabled(container) && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
             if (LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))) {
                 try {
                     return LinuxFexBionicSession.buildDirect(context, imageFs, container, guestCommand, guestEnv, home);
@@ -799,6 +803,9 @@ public final class LinuxSession {
                 || name.equals("VK_DRIVER_FILES") || name.equals("VK_ICD_FILENAMES")
                 || name.equals("GALLIUM_DRIVER") || name.equals("MESA_LOADER_DRIVER_OVERRIDE")
                 || name.equals("LIBGL_ALWAYS_SOFTWARE") || name.equals("LD_LIBRARY_PATH")
+                || name.equals("VN_DEBUG") || name.equals("VTEST_SOCKET_NAME") || name.equals("MESA_VK_WSI_DEBUG")
+                || name.equals("DROIDDECK_MALI_COMPAT") || name.equals("BL_VENUS") || name.equals("GAMESCOPE_NO_YCBCR_SAMPLERS")
+                || name.equals("VK_LAYER_PATH") || name.equals("VK_ADD_IMPLICIT_LAYER_PATH") || name.equals("VK_INSTANCE_LAYERS")
                 || name.equals("SDL_TOUCH_MOUSE_EVENTS") || name.equals("SDL_MOUSE_TOUCH_EVENTS")
                 || name.equals("SKY_LAUNCHER") || name.equals("SKY_MIMALLOC_STUB") || name.equals("TU_DEBUG");
     }
@@ -815,7 +822,9 @@ public final class LinuxSession {
             if (STEAM_MARKER.equals(guestCommand[i])) appId = guestCommand[i + 1];
         }
         if (appId == null || !appId.matches("\\d+")) return;
-        StringBuilder text = new StringBuilder("unset LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES\n");
+        StringBuilder text = new StringBuilder("unset LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES "
+                + "VN_DEBUG VTEST_SOCKET_NAME MESA_VK_WSI_DEBUG DROIDDECK_MALI_COMPAT BL_VENUS GAMESCOPE_NO_YCBCR_SAMPLERS "
+                + "VK_LAYER_PATH VK_ADD_IMPLICIT_LAYER_PATH VK_INSTANCE_LAYERS\n");
         // Steam may still carry another session's Turnip policy. Reapply this game's
         // complete policy below rather than stripping tokens from explicit overrides.
         if (isolateGameGpu) text.append("unset TU_DEBUG\n");
@@ -983,7 +992,9 @@ public final class LinuxSession {
         env.put("SDL_MOUSE_TOUCH_EVENTS", "0");
 
         // The X server cannot take dma-bufs yet: with this on, Vulkan copies finished frames on the CPU.
-        if (!"native".equals(container.getExtra(EXTRA_VULKAN_PRESENT))) env.put("MESA_VK_WSI_DEBUG", "sw");
+        // A saved native selection is also a CPU copy when the phone GPU has no Turnip build.
+        String vulkanPresent = com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, container.getExtra(EXTRA_VULKAN_PRESENT));
+        if (!"native".equals(vulkanPresent)) env.put("MESA_VK_WSI_DEBUG", "sw");
 
         // Frame generation (Lossless Scaling through lsfg-vk): a Vulkan layer the guest's loader picks up.
         com.winlator.cmod.lsfg.LsfgManager.useHostRenderer(true);
@@ -1124,6 +1135,8 @@ public final class LinuxSession {
         if (!extraLibs.isEmpty()) env.put("LD_LIBRARY_PATH", String.join(":", extraLibs));
 
         env.putAll(userEnv(container));
+        // After the saved driver and GL choice: a known non-Adreno GPU uses Venus without rewriting those extras.
+        LinuxVenus.apply(context, env);
         env.putAll(debugEnv(context));
         // Bionic reconstructs the environment with its own loader ABI in LinuxBionicSession.build.
         LinuxGpuMemory.prepare(context,container,env,false,directProgram && !LinuxBionicSession.enabled(container),program==null ? 0 : elfMachine(program));
@@ -1203,13 +1216,14 @@ public final class LinuxSession {
     }
 
     /** The runtime's shim library (SysV IPC and other things Android withholds) is loaded into every process. */
-    private static void writePreload(Context context, File rt, File fastpath) {
+    private static void writePreload(Context context, File rt, File fastpath, File venus) {
         File preload = new File(rt, "etc/ld.so.preload");
         StringBuilder libraries = new StringBuilder();
         if (fastpath != null) libraries.append(fastpath.getPath()).append('\n');
         if (new File(rt, PRELOAD.substring(1)).exists()) libraries.append(PRELOAD).append('\n');
         File shim = stageShim(context);
         if (shim != null) libraries.append(shim.getPath()).append('\n');
+        if (venus != null) libraries.append(venus.getPath()).append('\n');
         if (libraries.length() > 0) FileUtils.writeString(preload, libraries.toString());
         else preload.delete();
     }

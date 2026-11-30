@@ -34,7 +34,8 @@ data class LibraryItem @JvmOverloads constructor(
     val version: String = "",
     val steamClient: Boolean = false,
     val manual: Boolean = false,
-    val testApp: Boolean = false
+    val testApp: Boolean = false,
+    val isLinux: Boolean? = null
 )
 
 @Stable
