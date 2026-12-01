@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "id": "beamng-drive-arm64",
   "name": "BeamNG.drive (translated ARM64)",
   "linux": {
@@ -41,6 +41,9 @@
           }
         },
         "resolution": "native",
+        "env": {
+          "SKY_PIN_EXCLUSIVE": "1"
+        },
         "args": [
           "-nogfxbindless"
         ]
