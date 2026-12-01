@@ -563,7 +563,7 @@ public final class LinuxSession {
                 "1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
         for (String part : guestCommand) argv.add(part);
 
-        // Venus is a glibc ICD. The bionic FEX thunk loads the phone driver directly and cannot use it.
+        // Keep Venus on the glibc PRoot route for both FEX and Box64.
         boolean venus = LinuxVenus.selected(context);
         if (!venus && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
             Launch lifted = LinuxLiftedBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
@@ -580,7 +580,7 @@ public final class LinuxSession {
             Launch bionic = LinuxBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
             if (bionic != null) return bionic;
         }
-        if (noProot(container) && !runsOnFex(context, container, programGuestPath) && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
+        if (!venus && noProot(container) && !runsOnFex(context, container, programGuestPath) && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
             Launch direct = noProotLaunch(context, rt, home, argv, guestEnv, guestCommand);
             if (direct != null) return direct;
         }
