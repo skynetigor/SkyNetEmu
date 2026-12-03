@@ -39,9 +39,12 @@ public final class LinuxLiftedUiOverlay {
             // 0,0, so a script's click() passes, but the page's own re-dispatch of a single click after the double-click wait (a CustomEvent without coordinates: how a tap on a level tile, and the
             // pad's A, finally select it) did not: both did nothing. This window-level capture listener runs before it and marks every click as passing; ngMaterial's own synthetic copy of a tap (already
             // marked, untrusted) is dropped, else a tap would click twice and the page would take it for a double click (a level would start at once)
-            + "window.addEventListener('click',function(e){if(!e.isTrusted&&e.$material){e.stopImmediatePropagation();e.preventDefault();return}e.$material=true},true);"
+            + "window.addEventListener('click',function(e){if(!e.isTrusted&&e.$material){e.stopImmediatePropagation();e.preventDefault();return}e.$material=true;"
+            + "if(e.target.closest&&e.target.closest('.play-button')){var now=Date.now();"
+            + "if(window.__skyLoadingActive||(window.__skyPlayAt&&now-window.__skyPlayAt<2000)){e.stopImmediatePropagation();e.preventDefault();return}"
+            + "window.__skyPlayAt=now}},true);"
             // X starts the level ("Start Freeroam" answers it only while focused, which the pad cannot reach in the grid); A selects like a tap (level, vehicle, start)
-            + "setInterval(function(){var bus=window.vueEventBus;if(bus&&window.__bngPadBus!==bus){window.__bngPadBus=bus;bus.on('UINavigation',function(a,v){if(a==='action_2'&&v===1){var h=location.hash||'';if(h.indexOf('/play')>=0||h.indexOf('/loading')>=0)return;var now=Date.now();if(window.__skyPlayAt&&now-window.__skyPlayAt<2000)return;var b=document.querySelector('.play-button');if(b){window.__skyPlayAt=now;b.click();}}});}},500);"
+            + "setInterval(function(){var bus=window.vueEventBus;if(bus&&window.__bngPadBus!==bus){window.__bngPadBus=bus;bus.on('UINavigation',function(a,v){if(a==='action_2'&&v===1){var h=location.hash||'';if(h.indexOf('/play')>=0||h.indexOf('/loading')>=0)return;var b=document.querySelector('.play-button');if(b)b.click();}});}},500);"
             // the page paints the main menu's backdrop on the body; in CEF that layer is transparent, here it would hide the game
             + "var st=document.createElement('style');st.textContent='html,body{background:transparent!important;background-image:none!important}';document.head.appendChild(st);"
             + "var pending=0;function hide(){pending=0;document.querySelectorAll('div').forEach(function(e){"
@@ -59,12 +62,18 @@ public final class LinuxLiftedUiOverlay {
             + "function expected(){try{var v=+localStorage.getItem(KEY);return v>5000&&v<600000?v:DEFAULT}catch(e){return DEFAULT}}"
             + "function tick(){var e=Date.now()-started,p=Math.min(95,Math.round(95*e/expected()));"
             + "window.__skyHooks([['UpdateLoadingProgressV2',[{currentEntries:[{name:'engine.loading.stage.Loading',progress:p,message:'Loading... '+Math.round(e/1000)+' s'}],historyEntries:[]}]]])}"
-            + "function onHooks(d){try{for(var i=0;i<d.length;i++){if(d[i][0]!=='LoadingScreen')continue;var a=d[i][1]&&d[i][1][0];"
-            + "if(a&&a.active){if(!started){started=Date.now();clearInterval(timer);timer=setInterval(tick,500)}}"
-            + "else if(started){try{localStorage.setItem(KEY,String(Date.now()-started))}catch(e){}started=0;clearInterval(timer)}}}catch(e){}}"
+            // The Lua bridge forwards the start immediately. The engine can replay it in the command reply
+            // after the synchronous load, which restarts the page's loading transition.
+            + "function filter(d){if(!Array.isArray(d))return d;return d.filter(function(h){"
+            + "if(!h||h[0]!=='LoadingScreen')return true;var a=h[1]&&h[1][0];"
+            + "if(a&&a.active===true){if(started)return false;window.__skyLoadingActive=true;started=Date.now();clearInterval(timer);timer=setInterval(tick,500)}"
+            + "else if(a&&a.active===false){window.__skyLoadingActive=false;window.__skyPlayAt=0;"
+            + "if(started){try{localStorage.setItem(KEY,String(Date.now()-started))}catch(e){}started=0;clearInterval(timer)}}"
+            + "return true})}"
             // the page defines multihookUpdate when it starts: wrap it once, and again if the page replaces it
             + "setInterval(function(){var f=window.multihookUpdate;if(typeof f!=='function'||f.__sky)return;"
-            + "var w=function(d){onHooks(d);return f.apply(this,arguments)};w.__sky=true;window.__skyHooks=f;window.multihookUpdate=w},200)})()";
+            + "var w=function(d){arguments[0]=filter(d);if(!Array.isArray(arguments[0])||arguments[0].length)return f.apply(this,arguments)};"
+            + "w.__sky=true;window.__skyHooks=f;window.multihookUpdate=w},200)})()";
 
     /** Takes a touch only while the page shows something to touch (a menu); the HUD ("#/play") and the loading screens let it through to the game. */
     private static final class UiWebView extends WebView {
