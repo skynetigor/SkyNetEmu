@@ -1810,7 +1810,9 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 ? "was stopped by signal " + (status - 128) + (status == 139 ? " (a crash)" : "")
                 : "exited with code " + status;
         String output = launcher.lastOutput(12);
+        String probe = launcher.venusProbe();
         String message = "The program " + reason + " after " + launcher.secondsRunning() + " s."
+                + (probe.isEmpty() ? "" : "\n\n" + probe)
                 + (output.isEmpty() ? "" : "\n\n" + output);
         showProgramExitDialog(message);
     }
@@ -1907,12 +1909,20 @@ public class XServerDisplayActivity extends AppCompatActivity {
                         // A version download: the same client, the desktop one, with the download's own screen over it.
                         steamClientSession && getIntent().getStringExtra(com.winlator.cmod.ui.library.GameVersionDownloadDialog.EXTRA_JOB) != null);
         LinuxProgramLauncherComponent launcher = new LinuxProgramLauncherComponent(linuxContainer, linuxRuntime, command);
-        steamGameLaunchMonitor = new com.winlator.cmod.linux.SteamGameLaunchMonitor(container.getLinuxHomeDir(), (appId, code) -> {
-            if (!exiting.get() && !isFinishing() && !isDestroyed())
+        steamGameLaunchMonitor = new com.winlator.cmod.linux.SteamGameLaunchMonitor(container.getLinuxHomeDir(), (appId, code, probe) -> {
+            if (!exiting.get() && !isFinishing() && !isDestroyed()) {
+                if (!probe.isEmpty())
+                    com.winlator.cmod.telemetry.Telemetry.event("skynet.error", "linux_steam_game_exit", "failure",
+                            "skynet.error.stage", "linux_steam_game_exit",
+                            "error.type", "exit_" + code,
+                            "error.message", probe,
+                            "skynet.linux.setup", launcher.setupDescription());
                 new androidx.appcompat.app.AlertDialog.Builder(this)
                         .setTitle(R.string.steam_game_launch_failed_title)
-                        .setMessage(getString(R.string.steam_game_launch_failed, appId, code))
+                        .setMessage(getString(R.string.steam_game_launch_failed, appId, code)
+                                + (probe.isEmpty() ? "" : "\n\n" + probe))
                         .setPositiveButton(android.R.string.ok, null).show();
+            }
         });
         steamGameLaunchMonitor.start();
         if (steamClientSession) {

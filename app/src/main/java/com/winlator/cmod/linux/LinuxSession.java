@@ -30,12 +30,18 @@ public final class LinuxSession {
         public final String[] hostEnv;
         public final File workingDir;
         public final String executionMode;
+        public final String box64Build;
 
         Launch(String[] argv, String[] hostEnv, File workingDir, String executionMode) {
+            this(argv, hostEnv, workingDir, executionMode, "");
+        }
+
+        Launch(String[] argv, String[] hostEnv, File workingDir, String executionMode, String box64Build) {
             this.argv = argv;
             this.hostEnv = hostEnv;
             this.workingDir = workingDir;
             this.executionMode = executionMode;
+            this.box64Build = box64Build;
         }
     }
 
@@ -261,6 +267,9 @@ public final class LinuxSession {
                         + "if [ -n \"$emu\" ] && [ -n \"$SKY_FEX_THUNKCONFIG32\" ] && [ -f \"$SKY_FEX_GL32_SCRIPT\" ] && "
                         + "[ \"$(od -An -tx1 -j4 -N1 \"$prog\" 2>/dev/null | tr -d ' \\n')\" = 01 ]; then "
                         + "export FEX_THUNKCONFIG=\"$SKY_FEX_THUNKCONFIG32\"; . \"$SKY_FEX_GL32_SCRIPT\"; sky_gl32_mesa_env; fi; "
+                        + "if [ -n \"$SKY_VENUS_PROBE_RUNNER\" ] && [ -n \"$emu\" ] && [ \"$emu\" = \"$SKY_X86_EMULATOR\" ]; then "
+                        + "case \"$prog\" in */BinLinux/BeamNG.drive.x64) "
+                        + "env \"${envs[@]}\" /bin/bash \"$SKY_VENUS_PROBE_RUNNER\" \"$emu\";; esac; fi; "
                         + "case \"$prog\" in *.sh) exec env \"${envs[@]}\" \"${wrap[@]}\" bash \"$prog\" \"$@\";; "
                         + "*) if [ -n \"$emu\" ]; then exec env \"${envs[@]}\" \"${wrap[@]}\" \"$emu\" \"$prog\" \"$@\"; "
                         + "else exec env \"${envs[@]}\" \"${wrap[@]}\" \"$prog\" \"$@\"; fi;; esac",
@@ -592,7 +601,14 @@ public final class LinuxSession {
         // Android's linker does not search an executable's own directory, and proot needs libtalloc from there.
         host.put("LD_LIBRARY_PATH", hostDir.getPath());
 
-        return new Launch(argv.toArray(new String[0]), host.toStringArray(), rt, "proot");
+        String box64Build = "";
+        for (String entry : guestEnv) {
+            if (entry.startsWith("SKY_X86_BOX64_BUILD=")) {
+                box64Build = entry.substring("SKY_X86_BOX64_BUILD=".length());
+                break;
+            }
+        }
+        return new Launch(argv.toArray(new String[0]), host.toStringArray(), rt, "proot", box64Build);
     }
 
     static File sessionDirectory(Context context, String name) {
@@ -799,6 +815,7 @@ public final class LinuxSession {
     private static boolean isEmulatorVariable(String name) {
         return name.startsWith("BOX64_") || name.startsWith("FEX_") || name.startsWith("SKY_X86_") || name.startsWith("SKY_FEX_")
                 || name.startsWith("SKY_GPU_MEMORY_")
+                || name.equals("SKY_VENUS_PROBE_RUNNER") || name.equals("SKY_VENUS_PROBE_BINARY")
                 || name.equals("SKY_GAME_SETUP_ERROR")
                 || name.equals("VK_DRIVER_FILES") || name.equals("VK_ICD_FILENAMES")
                 || name.equals("GALLIUM_DRIVER") || name.equals("MESA_LOADER_DRIVER_OVERRIDE")
@@ -824,7 +841,8 @@ public final class LinuxSession {
         if (appId == null || !appId.matches("\\d+")) return;
         StringBuilder text = new StringBuilder("unset LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES "
                 + "VN_DEBUG VTEST_SOCKET_NAME MESA_VK_WSI_DEBUG DROIDDECK_MALI_COMPAT BL_VENUS GAMESCOPE_NO_YCBCR_SAMPLERS "
-                + "VK_LAYER_PATH VK_ADD_IMPLICIT_LAYER_PATH VK_INSTANCE_LAYERS\n");
+                + "VK_LAYER_PATH VK_ADD_IMPLICIT_LAYER_PATH VK_INSTANCE_LAYERS "
+                + "SKY_X86_BOX64_BUILD SKY_VENUS_PROBE_RUNNER SKY_VENUS_PROBE_BINARY\n");
         // Steam may still carry another session's Turnip policy. Reapply this game's
         // complete policy below rather than stripping tokens from explicit overrides.
         if (isolateGameGpu) text.append("unset TU_DEBUG\n");
@@ -1023,6 +1041,8 @@ public final class LinuxSession {
             // x86-64 program to Box64 (proot's own -q does not work in this build). libskyshim's exec and spawn functions
             // do it: any program that starts an x86-64 one gets it run through this emulator.
             env.put("SKY_X86_EMULATOR", LinuxEmulator.binary(emulator).getPath());
+            env.put("SKY_X86_BOX64_BUILD", emulator.id
+                    + (new File(LinuxEmulator.binary(emulator).getParentFile(), ".override-stamp").isFile() ? "+override" : ""));
             // Box64 runs 64-bit programs only. A 32-bit one (Tomb Raider, 2013) goes to FEX when one is installed with a root
             // filesystem that has the 32-bit libraries; libskyshim picks the emulator by the program's ELF class.
             java.util.List<LinuxEmulator.Installed> fexBuilds = LinuxEmulator.list(context, LinuxEmulator.FEX);
@@ -1137,6 +1157,14 @@ public final class LinuxSession {
         env.putAll(userEnv(container));
         // After the saved driver and GL choice: a known non-Adreno GPU uses Venus without rewriting those extras.
         LinuxVenus.apply(context, env);
+        if ("1".equals(env.get("BL_VENUS")) && env.containsKey("SKY_X86_BOX64_BUILD")) {
+            File runner = stageAsset(context, "venus-probe", "venus-probe.sh");
+            File probe = stageAsset(context, "venus-probe", "venus-probe-x86_64");
+            if (runner != null && probe != null) {
+                env.put("SKY_VENUS_PROBE_RUNNER", runner.getPath());
+                env.put("SKY_VENUS_PROBE_BINARY", probe.getPath());
+            }
+        }
         env.putAll(debugEnv(context));
         // Bionic reconstructs the environment with its own loader ABI in LinuxBionicSession.build.
         LinuxGpuMemory.prepare(context,container,env,false,directProgram && !LinuxBionicSession.enabled(container),program==null ? 0 : elfMachine(program));

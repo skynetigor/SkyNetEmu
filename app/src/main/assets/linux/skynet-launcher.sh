@@ -10,13 +10,14 @@ result_dir="$HOME/.skynet/steam-results"
 mkdir -p "$result_dir" || exit 1
 app_id="${SteamAppId:-${STEAM_COMPAT_APP_ID:-}}"
 cancelled=0
+venus_probe=""
 [[ "$app_id" =~ ^[0-9]+$ ]] || app_id=unknown
 report_exit() {
     status=$?
     trap - EXIT
     printf 'exit: %s (%s) appid=%s\n' "$status" "$(date +%T)" "$app_id"
     if [ "$status" != 0 ] && [ "$cancelled" != 1 ]; then
-        printf '%s\n' "$status" > "$result_dir/$app_id.tmp" &&
+        { printf '%s\n' "$status"; [ -z "$venus_probe" ] || printf '%s\n' "$venus_probe"; } > "$result_dir/$app_id.tmp" &&
             mv -f "$result_dir/$app_id.tmp" "$result_dir/$app_id.error"
     fi
 }
@@ -236,6 +237,11 @@ fi
 if [ -f "${SKY_GPU_MEMORY_SCRIPT:-}" ]; then
     . "$SKY_GPU_MEMORY_SCRIPT"
     sky_gpu_memory_apply || exit 1
+fi
+if [ "$app_id" = 284160 ] && [ -n "${SKY_VENUS_PROBE_RUNNER:-}" ] &&
+        [ "$(od -An -tx1 -j18 -N2 "${cmd[0]}" 2>/dev/null | tr -d ' \n')" = 3e00 ]; then
+    venus_probe=$(/bin/bash "$SKY_VENUS_PROBE_RUNNER" "${SKY_X86_EMULATOR:-}")
+    [ -z "$venus_probe" ] || printf '%s\n' "$venus_probe"
 fi
 # A Feral game starts at the full-screen size saved in its preferences, not at the X screen's (the shortcut's resolution), and
 # the renderer then has to scale a frame of the wrong size. Its saved size follows the X screen instead.

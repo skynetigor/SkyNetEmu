@@ -37,6 +37,8 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     private volatile boolean venusServer;
     private long startedAt;
     private volatile String executionMode = "not_built";
+    private volatile String box64Build = "";
+    private volatile String venusProbe = "";
 
     private volatile String phase = "created";
     private volatile int lastPid = -1, exitStatus = Integer.MIN_VALUE;
@@ -45,6 +47,8 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     private final com.winlator.cmod.telemetry.LinuxProcessTracker processes;
     private final Callback<String> outputCallback = line -> {
         rawOutput.append(line);
+        if (line != null && line.startsWith("Vulkan probe box64=") && line.length() <= 300)
+            venusProbe = line;
         if (com.winlator.cmod.telemetry.Telemetry.isEnabled()) diagnosticOutput.append(line);
     };
 
@@ -127,6 +131,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
                 }
             }
             executionMode = launch.executionMode + (venusServer ? "+venus" : "") + (directFex != null ? "+direct_fex" : "");
+            box64Build = launch.box64Build;
             if ("fex_bionic".equals(launch.executionMode)) {
                 try {
                     bionicServer = com.winlator.cmod.linux.LinuxFexBionicSession.startServer(
@@ -247,6 +252,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
                 + " rootExit=" + (exitStatus == Integer.MIN_VALUE ? "pending" : exitStatus)
                 + " bionic=" + container.getExtra("linuxBionic")
                 + " emulatorBuild=" + container.getExtra("linuxEmulatorId")
+                + (box64Build.isEmpty() ? "" : " box64Resolved=" + box64Build)
                 + " box64Preset=" + container.getExtra("linuxEmulatorPreset")
                 + " fexPreset=" + container.getExtra("linuxFexPreset")
                 + " fexThunks=" + container.getExtra("linuxFexThunks")
@@ -267,7 +273,11 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
         return rawOutput.lastOutput(maxLines).replace("proot info: ", "");
     }
 
-    public String diagnosticOutput() { return diagnosticOutput.snapshot(); }
+    public String venusProbe() { return venusProbe; }
+
+    public String diagnosticOutput() {
+        return (venusProbe.isEmpty() ? "" : venusProbe + "\n") + diagnosticOutput.snapshot();
+    }
 
     /** Called off the UI thread only, with telemetry enabled. Does not inspect unrelated process command lines. */
     public String processSnapshot() {
