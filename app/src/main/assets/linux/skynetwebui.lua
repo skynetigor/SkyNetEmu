@@ -6,6 +6,62 @@ local origTrigger
 local stats = os.getenv('SKY_WEBUI_STATS') and {n = {}, bytes = {}, t = 0} or nil   -- SKY_WEBUI_STATS=1: log what the forwarder sends
 local noForward = os.getenv('SKY_WEBUI_NOFWD') ~= nil
 local noRaw = os.getenv('SKY_WEBUI_NORAW') ~= nil   -- SKY_WEBUI_NORAW=1: do not forward the hooks sent as JSON text (triggerRawJS)
+local streamHz = tonumber(os.getenv('SKY_WEBUI_STREAM_HZ'))
+if streamHz and not (streamHz >= 5 and streamHz <= 60) then streamHz = nil end
+local streamVehicle
+local streamPoll = 0
+
+local clearStreamCap = [[
+  local cap = guihooks.__skyStreamCap
+  if cap and guihooks.sendStreams == cap.wrapper then
+    guihooks.sendStreams = cap.original
+    guihooks.__skyStreamCap = nil
+  end
+]]
+
+local function installStreamCap(vehicle)
+  vehicle:queueLuaCommand(string.format([[
+    if not guihooks.__skyStreamCap then
+      local period = 1 / %f
+      local nextSend = 0
+      local send = guihooks.sendStreams
+      local function sendAtInterval(...)
+        local now = os.clockhp()
+        if now + 0.001 < nextSend then return end
+        nextSend = math.max(now - period, nextSend) + period
+        return send(...)
+      end
+      guihooks.__skyStreamCap = {original = send, wrapper = sendAtInterval}
+      guihooks.sendStreams = sendAtInterval
+      log('I', 'skynetwebui', 'Vehicle dashboard stream cap enabled')
+    end
+  ]], streamHz))
+end
+
+local function clearVehicleStreamCap()
+  local vehicle = streamVehicle and be:getObjectByID(streamVehicle)
+  if vehicle then vehicle:queueLuaCommand(clearStreamCap) end
+  streamVehicle = nil
+end
+
+local function updateStreamVehicle(dtReal)
+  if not streamHz then return end
+  streamPoll = streamPoll + dtReal
+  if streamPoll < 1 then return end
+  streamPoll = 0
+  if not scenetree.MissionGroup then
+    clearVehicleStreamCap()
+    return
+  end
+  local vehicle = be:getPlayerVehicle(0)
+  local id = vehicle and vehicle:getId()
+  if id == streamVehicle then return end
+  clearVehicleStreamCap()
+  if vehicle then
+    installStreamCap(vehicle)
+    streamVehicle = id
+  end
+end
 
 -- The engine's web server answers hooks fired while it runs a page's command (GL...) only when that command returns (a level load is one command, so
 -- the loading screen's progress would arrive after the load) and drops the ones fired anywhere else (route data, snapshots): the stock UI gets all
@@ -112,12 +168,14 @@ local function onExtensionLoaded()
   print('skynetwebui: ui server on http://127.0.0.1:' .. tostring(port) .. '/')
 end
 local function onExtensionUnloaded()
+  clearVehicleStreamCap()
   if server then BNGWebWSServer.destroy(server); server = nil end
 end
 local function onUpdate(dtReal)
   installLoadFixes()
   if not server then return end
   server:getPeerEvents()
+  updateStreamVehicle(dtReal or 0)
   if stats then
     stats.t = stats.t + (dtReal or 0)
     if stats.t > 5 then
@@ -135,4 +193,7 @@ M.onInit = onInit
 M.onExtensionLoaded = onExtensionLoaded
 M.onExtensionUnloaded = onExtensionUnloaded
 M.onUpdate = onUpdate
+M.onVehicleSpawned = function(id)
+  if id == streamVehicle then streamVehicle = nil end
+end
 return M
