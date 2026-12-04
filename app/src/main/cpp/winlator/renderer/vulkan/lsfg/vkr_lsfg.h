@@ -33,7 +33,7 @@ bool vkr_lsfg_prepare(VkrLsfg* lsfg, uint32_t width, uint32_t height, VkFormat f
 uint32_t vkr_lsfg_plan(VkrLsfg* lsfg, uint32_t capacity, uint64_t source_frames);
 
 void vkr_lsfg_process(VkrLsfg* lsfg, VkCommandBuffer cmd, VkImage source,
-                      uint32_t width, uint32_t height, uint32_t generations);
+                      VkExtent2D source_extent, VkExtent2D extent, uint32_t generations);
 
 void vkr_lsfg_generate_into(VkrLsfg* lsfg, VkCommandBuffer cmd, uint32_t generation,
                             uint32_t target_index, VkImage target_image, VkImageView target_view,

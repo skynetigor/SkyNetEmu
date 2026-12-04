@@ -41,7 +41,7 @@ VkImageMemoryBarrier MakeTransitionBarrier(VkImage image, VkAccessFlags src_acce
 }
 
 void CopyPresentedFrame(VkCommandBuffer cmd, VkImage source, lsfg::LsfgImage& destination,
-                        VkExtent2D extent) {
+                        VkExtent2D source_extent, VkExtent2D extent) {
     const VkImageMemoryBarrier before[] = {
         MakeTransitionBarrier(source, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
                               VK_ACCESS_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_GENERAL,
@@ -55,18 +55,28 @@ void CopyPresentedFrame(VkCommandBuffer cmd, VkImage source, lsfg::LsfgImage& de
                                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                            VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 2, before);
 
-    VkImageCopy region{};
-    region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    region.srcSubresource.layerCount = 1;
-    region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    region.dstSubresource.layerCount = 1;
-    region.extent = {extent.width, extent.height, 1};
-    vkd.CmdCopyImage(cmd, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination.Handle(),
-                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    if (source_extent.width == extent.width && source_extent.height == extent.height) {
+        VkImageCopy region{};
+        region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.dstSubresource = region.srcSubresource;
+        region.extent = {extent.width, extent.height, 1};
+        vkd.CmdCopyImage(cmd, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination.Handle(),
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    } else {
+        VkImageBlit region{};
+        region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.dstSubresource = region.srcSubresource;
+        region.srcOffsets[1] = {static_cast<int32_t>(source_extent.width),
+            static_cast<int32_t>(source_extent.height), 1};
+        region.dstOffsets[1] = {static_cast<int32_t>(extent.width),
+            static_cast<int32_t>(extent.height), 1};
+        vkd.CmdBlitImage(cmd, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination.Handle(),
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
+    }
 
     const VkImageMemoryBarrier after[] = {
         MakeTransitionBarrier(source, VK_ACCESS_TRANSFER_READ_BIT,
-                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                              VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
                               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL),
         MakeTransitionBarrier(destination.Handle(), VK_ACCESS_TRANSFER_WRITE_BIT,
                               VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -74,7 +84,7 @@ void CopyPresentedFrame(VkCommandBuffer cmd, VkImage source, lsfg::LsfgImage& de
     };
     vkd.CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
                            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
-                               VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                               VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
                            0, 0, nullptr, 0, nullptr, 2, after);
 
     destination.SetLayout(VK_IMAGE_LAYOUT_GENERAL);
@@ -218,15 +228,15 @@ uint32_t vkr_lsfg_plan(VkrLsfg* lsfg, uint32_t capacity, uint64_t source_frames)
     return lsfg->generated ? static_cast<uint32_t>(lsfg->plan.generations) : 0;
 }
 
-void vkr_lsfg_process(VkrLsfg* lsfg, VkCommandBuffer cmd, VkImage source, uint32_t width,
-                      uint32_t height, uint32_t generations) {
+void vkr_lsfg_process(VkrLsfg* lsfg, VkCommandBuffer cmd, VkImage source,
+                      VkExtent2D source_extent, VkExtent2D extent, uint32_t generations) {
     if (!lsfg || !lsfg->chain || !lsfg->chain->Valid()) return;
 
     const uint64_t count = lsfg->frame_count++;
     lsfg->last_count = count;
     lsfg->last_generations = generations;
 
-    CopyPresentedFrame(cmd, source, lsfg->chain->Input(count), VkExtent2D{width, height});
+    CopyPresentedFrame(cmd, source, lsfg->chain->Input(count), source_extent, extent);
     if (lsfg->warm) {
         lsfg->chain->DispatchShared(cmd, count);
     }

@@ -16,6 +16,7 @@ bool vkd_load_instance(VkInstance instance) {
     LOAD(CmdBindDescriptorSets);
     LOAD(CmdBindPipeline);
     LOAD(CmdCopyImage);
+    LOAD(CmdBlitImage);
     LOAD(CmdDispatch);
     LOAD(CmdPipelineBarrier);
     LOAD(CreateBuffer);
@@ -44,6 +45,6 @@ bool vkd_load_instance(VkInstance instance) {
     LOAD(UnmapMemory);
     LOAD(UpdateDescriptorSets);
     #undef LOAD
-    return vkd.AllocateDescriptorSets && vkd.AllocateMemory && vkd.BindBufferMemory && vkd.BindImageMemory && vkd.CmdBindDescriptorSets && vkd.CmdBindPipeline && vkd.CmdCopyImage && vkd.CmdDispatch && vkd.CmdPipelineBarrier && vkd.CreateBuffer && vkd.CreateComputePipelines && vkd.CreateDescriptorPool && vkd.CreateDescriptorSetLayout && vkd.CreateImage && vkd.CreateImageView && vkd.CreatePipelineLayout && vkd.CreateSampler && vkd.CreateShaderModule && vkd.DestroyBuffer && vkd.DestroyDescriptorPool && vkd.DestroyDescriptorSetLayout && vkd.DestroyImage && vkd.DestroyImageView && vkd.DestroyPipeline && vkd.DestroyPipelineLayout && vkd.DestroySampler && vkd.DestroyShaderModule && vkd.FreeMemory && vkd.GetBufferMemoryRequirements && vkd.GetImageMemoryRequirements && vkd.GetPhysicalDeviceMemoryProperties && vkd.MapMemory && vkd.UnmapMemory && vkd.UpdateDescriptorSets;
+    return vkd.AllocateDescriptorSets && vkd.AllocateMemory && vkd.BindBufferMemory && vkd.BindImageMemory && vkd.CmdBindDescriptorSets && vkd.CmdBindPipeline && vkd.CmdCopyImage && vkd.CmdBlitImage && vkd.CmdDispatch && vkd.CmdPipelineBarrier && vkd.CreateBuffer && vkd.CreateComputePipelines && vkd.CreateDescriptorPool && vkd.CreateDescriptorSetLayout && vkd.CreateImage && vkd.CreateImageView && vkd.CreatePipelineLayout && vkd.CreateSampler && vkd.CreateShaderModule && vkd.DestroyBuffer && vkd.DestroyDescriptorPool && vkd.DestroyDescriptorSetLayout && vkd.DestroyImage && vkd.DestroyImageView && vkd.DestroyPipeline && vkd.DestroyPipelineLayout && vkd.DestroySampler && vkd.DestroyShaderModule && vkd.FreeMemory && vkd.GetBufferMemoryRequirements && vkd.GetImageMemoryRequirements && vkd.GetPhysicalDeviceMemoryProperties && vkd.MapMemory && vkd.UnmapMemory && vkd.UpdateDescriptorSets;
 }
 void vkd_unload(void) { memset(&vkd, 0, sizeof(vkd)); }

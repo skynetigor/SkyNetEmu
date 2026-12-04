@@ -4,7 +4,9 @@
 
 #include <android/log.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <time.h>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -25,13 +27,20 @@ void destroyImage(VkTable& vk, VkDevice device, VkImage& image, VkDeviceMemory& 
 void VulkanRendererContext::configureHostFrameGeneration(bool enabled, uint32_t multiplier, float flow,
     float refreshHz, const std::string& dllPath, const std::string& cachePath) {
     std::lock_guard<std::mutex> lk(renderMutex);
-    hostLsfgRequested = enabled && multiplier >= 2 && !dllPath.empty() && !cachePath.empty();
-    hostLsfgMultiplier = multiplier < 2 ? 2 : std::min(multiplier, 4u);
+    bool requested = enabled && multiplier >= 2 && !dllPath.empty() && !cachePath.empty();
+    uint32_t selectedMultiplier = multiplier < 2 ? 2 : std::min(multiplier, 4u);
+    bool rebuild = hostLsfgRequested != requested ||
+        (requested && hostLsfgMultiplier != selectedMultiplier);
+    hostLsfgRequested = requested;
+    hostLsfgMultiplier = selectedMultiplier;
     hostLsfgFlow = std::max(0.25f, std::min(flow, 1.0f));
     hostLsfgRefresh = refreshHz >= 30.f && refreshHz <= 240.f ? refreshHz : 120.f;
     hostLsfgDll = dllPath;
     hostLsfgCache = cachePath;
-    if (!hostLsfgRequested) hostLsfgFrameReady = false;
+    if (rebuild) {
+        fbResized.store(true);
+        dirtyCV.notify_one();
+    }
 }
 
 void VulkanRendererContext::noteHostSourceFrame() {
@@ -42,36 +51,41 @@ void VulkanRendererContext::destroyHostFrameGenerationResources() {
     hostLsfgFrameReady = false;
     hostLsfgGenerations = 0;
     hostLsfgExtraCount = 0;
+    for (auto fb : hostLsfgFramebuffer) if (fb != VK_NULL_HANDLE) vk_.DestroyFramebuffer(device, fb, nullptr);
+    hostLsfgFramebuffer.clear();
+    if (hostLsfg) {
+        vkr_lsfg_reset(hostLsfg);
+        vkr_lsfg_forget_targets(hostLsfg);
+    }
     for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
         destroyImage(vk_, device, hostLsfgSourceImage[i], hostLsfgSourceMemory[i], hostLsfgSourceView[i]);
     for (uint32_t i = 0; i < HOST_LSFG_MAX_GENERATIONS; i++) {
         destroyImage(vk_, device, hostLsfgGenImage[i], hostLsfgGenMemory[i], hostLsfgGenView[i]);
-        if (hostLsfgGenCmd[i] != VK_NULL_HANDLE) {
-            vk_.FreeCommandBuffers(device, cmdPool, 1, &hostLsfgGenCmd[i]);
-            hostLsfgGenCmd[i] = VK_NULL_HANDLE;
-        }
-        if (hostLsfgGenAvail[i] != VK_NULL_HANDLE) vk_.DestroySemaphore(device, hostLsfgGenAvail[i], nullptr);
-        if (hostLsfgGenDone[i] != VK_NULL_HANDLE) vk_.DestroySemaphore(device, hostLsfgGenDone[i], nullptr);
-        if (hostLsfgChain[i] != VK_NULL_HANDLE) vk_.DestroySemaphore(device, hostLsfgChain[i], nullptr);
-        if (hostLsfgGenFence[i] != VK_NULL_HANDLE) vk_.DestroyFence(device, hostLsfgGenFence[i], nullptr);
-        hostLsfgGenAvail[i] = hostLsfgGenDone[i] = hostLsfgChain[i] = VK_NULL_HANDLE;
-        hostLsfgGenFence[i] = VK_NULL_HANDLE;
     }
-    for (auto fb : hostLsfgFramebuffer) if (fb != VK_NULL_HANDLE) vk_.DestroyFramebuffer(device, fb, nullptr);
-    hostLsfgFramebuffer.clear();
+    for (auto& frame : hostLsfgGenAvail) {
+        for (auto& semaphore : frame) {
+            if (semaphore != VK_NULL_HANDLE) vk_.DestroySemaphore(device, semaphore, nullptr);
+            semaphore = VK_NULL_HANDLE;
+        }
+    }
+    hostLsfgBatchFence = VK_NULL_HANDLE;
+    hostLsfgLastPresentNs = 0;
+    hostLsfgPresentStepNs = 0;
     if (hostLsfgRenderPass != VK_NULL_HANDLE) {
         vk_.DestroyRenderPass(device, hostLsfgRenderPass, nullptr);
         hostLsfgRenderPass = VK_NULL_HANDLE;
     }
-    hostLsfgExtentW = hostLsfgExtentH = 0;
+    hostLsfgExtent = {};
+    hostLsfgSceneExtent = {};
 }
 
-bool VulkanRendererContext::createHostLsfgImage(VkImage& image, VkDeviceMemory& memory, VkImageView& view) {
+bool VulkanRendererContext::createHostLsfgImage(VkExtent2D extent, VkImage& image,
+                                                    VkDeviceMemory& memory, VkImageView& view) {
     VkImageCreateInfo ii{};
     ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     ii.imageType = VK_IMAGE_TYPE_2D;
     ii.format = swapchainFmt;
-    ii.extent = {swapchainExt.width, swapchainExt.height, 1};
+    ii.extent = {extent.width, extent.height, 1};
     ii.mipLevels = 1;
     ii.arrayLayers = 1;
     ii.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -115,6 +129,8 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
     float flow = 1.f;
     float refresh = 120.f;
     bool requested = false;
+    VkExtent2D extent = swapchainExt;
+    VkExtent2D sceneExtent = swapchainExt;
     {
         std::lock_guard<std::mutex> lk(renderMutex);
         requested = hostLsfgRequested;
@@ -123,8 +139,22 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
         multiplier = hostLsfgMultiplier;
         flow = hostLsfgFlow;
         refresh = hostLsfgRefresh;
+        if (hostLsfgCanScale && vk_.CmdBlitImage &&
+            containerWidth > 0 && containerHeight > 0 && extent.width > 0 && extent.height > 0) {
+            bool rotated = surfaceTransform == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR ||
+                surfaceTransform == VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR;
+            auto guestW = static_cast<uint32_t>(rotated ? containerHeight : containerWidth);
+            auto guestH = static_cast<uint32_t>(rotated ? containerWidth : containerHeight);
+            // Keep the output aspect ratio and avoid processing pixels created by panel upscaling.
+            double scale = std::min(1.0, std::max(static_cast<double>(guestW) / extent.width,
+                static_cast<double>(guestH) / extent.height));
+            extent.width = std::max(1u, static_cast<uint32_t>(std::ceil(extent.width * scale)));
+            extent.height = std::max(1u, static_cast<uint32_t>(std::ceil(extent.height * scale)));
+            if (filterMode <= 1) sceneExtent = extent;
+        }
     }
-    if (!requested || !hostLsfgDeviceReady || !hostLsfgQueueCompute || swapchain == VK_NULL_HANDLE)
+    if (!requested || !hostLsfgDeviceReady || !hostLsfgQueueCompute || !swapchainTransferDst ||
+        swapchain == VK_NULL_HANDLE)
         return false;
     if (swapchainFmt != VK_FORMAT_R8G8B8A8_UNORM || swapchainExt.width == 0 || swapchainExt.height == 0)
         return false;
@@ -152,15 +182,15 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
     vkr_lsfg_configure(hostLsfg, multiplier, 0, flow, refresh);
     vkr_lsfg_set_refresh_rate(hostLsfg, refresh);
 
-    if (hostLsfgExtentW != swapchainExt.width || hostLsfgExtentH != swapchainExt.height ||
-        hostLsfgRenderPass == VK_NULL_HANDLE) {
-        for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
-            destroyImage(vk_, device, hostLsfgSourceImage[i], hostLsfgSourceMemory[i], hostLsfgSourceView[i]);
-        for (uint32_t i = 0; i < HOST_LSFG_MAX_GENERATIONS; i++)
-            destroyImage(vk_, device, hostLsfgGenImage[i], hostLsfgGenMemory[i], hostLsfgGenView[i]);
-        for (auto fb : hostLsfgFramebuffer) if (fb != VK_NULL_HANDLE) vk_.DestroyFramebuffer(device, fb, nullptr);
-        hostLsfgFramebuffer.clear();
-        if (hostLsfgRenderPass != VK_NULL_HANDLE) vk_.DestroyRenderPass(device, hostLsfgRenderPass, nullptr);
+    if (hostLsfgExtent.width != extent.width || hostLsfgExtent.height != extent.height ||
+        hostLsfgSceneExtent.width != sceneExtent.width || hostLsfgSceneExtent.height != sceneExtent.height ||
+        hostLsfgRenderPass == VK_NULL_HANDLE || hostLsfgFramebuffer.size() != MAX_FRAMES_IN_FLIGHT) {
+        destroyHostFrameGenerationResources();
+        hostLsfgExtent = extent;
+        hostLsfgSceneExtent = sceneExtent;
+        __android_log_print(ANDROID_LOG_INFO, kLogTag, "Host LSFG interpolation %ux%u, display %ux%u, timing %s",
+            extent.width, extent.height, swapchainExt.width, swapchainExt.height,
+            displayTimingEnabled ? "available" : "unavailable");
 
         VkAttachmentDescription att{};
         att.format = swapchainFmt;
@@ -192,67 +222,48 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
         rp.pDependencies = &dep;
         if (vk_.CreateRenderPass(device, &rp, nullptr, &hostLsfgRenderPass) != VK_SUCCESS) return false;
 
+        for (uint32_t i = 0; i < HOST_LSFG_MAX_GENERATIONS; i++) {
+            if (!createHostLsfgImage(extent, hostLsfgGenImage[i], hostLsfgGenMemory[i], hostLsfgGenView[i]))
+                return false;
+        }
         for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            if (!createHostLsfgImage(hostLsfgSourceImage[i], hostLsfgSourceMemory[i], hostLsfgSourceView[i]))
+            if (!createHostLsfgImage(sceneExtent, hostLsfgSourceImage[i], hostLsfgSourceMemory[i], hostLsfgSourceView[i]))
                 return false;
             VkFramebufferCreateInfo fb{};
             fb.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
             fb.renderPass = hostLsfgRenderPass;
             fb.attachmentCount = 1;
             fb.pAttachments = &hostLsfgSourceView[i];
-            fb.width = swapchainExt.width;
-            fb.height = swapchainExt.height;
+            fb.width = sceneExtent.width;
+            fb.height = sceneExtent.height;
             fb.layers = 1;
             VkFramebuffer framebuffer = VK_NULL_HANDLE;
             if (vk_.CreateFramebuffer(device, &fb, nullptr, &framebuffer) != VK_SUCCESS) return false;
             hostLsfgFramebuffer.push_back(framebuffer);
         }
-        for (uint32_t i = 0; i < HOST_LSFG_MAX_GENERATIONS; i++) {
-            if (!createHostLsfgImage(hostLsfgGenImage[i], hostLsfgGenMemory[i], hostLsfgGenView[i]))
-                return false;
-        }
-        hostLsfgExtentW = swapchainExt.width;
-        hostLsfgExtentH = swapchainExt.height;
-        vkr_lsfg_forget_targets(hostLsfg);
     }
 
-    if (!vkr_lsfg_prepare(hostLsfg, swapchainExt.width, swapchainExt.height, swapchainFmt)) return false;
+    if (!vkr_lsfg_prepare(hostLsfg, extent.width, extent.height, swapchainFmt)) return false;
 
     VkSemaphoreCreateInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    VkFenceCreateInfo fi{};
-    fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    fi.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-    if (hostLsfgGenCmd[0] == VK_NULL_HANDLE) {
-        VkCommandBufferAllocateInfo ai{};
-        ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        ai.commandPool = cmdPool;
-        ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        ai.commandBufferCount = HOST_LSFG_MAX_GENERATIONS;
-        VkCommandBuffer buffers[HOST_LSFG_MAX_GENERATIONS] = {};
-        if (vk_.AllocateCommandBuffers(device, &ai, buffers) != VK_SUCCESS) return false;
-        for (uint32_t i = 0; i < HOST_LSFG_MAX_GENERATIONS; i++) hostLsfgGenCmd[i] = buffers[i];
+    for (auto& frame : hostLsfgGenAvail) {
+        for (auto& semaphore : frame) {
+            if (semaphore == VK_NULL_HANDLE &&
+                vk_.CreateSemaphore(device, &si, nullptr, &semaphore) != VK_SUCCESS) return false;
+        }
     }
-    for (uint32_t i = 0; i < HOST_LSFG_MAX_GENERATIONS; i++) {
-        if (hostLsfgGenAvail[i] == VK_NULL_HANDLE &&
-            vk_.CreateSemaphore(device, &si, nullptr, &hostLsfgGenAvail[i]) != VK_SUCCESS) return false;
-        if (hostLsfgGenDone[i] == VK_NULL_HANDLE &&
-            vk_.CreateSemaphore(device, &si, nullptr, &hostLsfgGenDone[i]) != VK_SUCCESS) return false;
-        if (hostLsfgChain[i] == VK_NULL_HANDLE &&
-            vk_.CreateSemaphore(device, &si, nullptr, &hostLsfgChain[i]) != VK_SUCCESS) return false;
-        if (hostLsfgGenFence[i] == VK_NULL_HANDLE &&
-            vk_.CreateFence(device, &fi, nullptr, &hostLsfgGenFence[i]) != VK_SUCCESS) return false;
-    }
-
-    uint32_t capacity = swapchainImages.size() > 1 ? (uint32_t)swapchainImages.size() - 1 : 0;
-    if (capacity > HOST_LSFG_MAX_GENERATIONS) capacity = HOST_LSFG_MAX_GENERATIONS;
+    uint32_t capacity = swapchainImages.size() > 1
+        ? std::min(static_cast<uint32_t>(swapchainImages.size() - 1), HOST_LSFG_MAX_GENERATIONS)
+        : 0;
     hostLsfgGenerations = vkr_lsfg_plan(hostLsfg, capacity, hostLsfgSourceFrames.load(std::memory_order_relaxed));
     if (hostLsfgGenerations > HOST_LSFG_MAX_GENERATIONS) hostLsfgGenerations = HOST_LSFG_MAX_GENERATIONS;
     hostLsfgFrameReady = true;
     return true;
 }
 
-void VulkanRendererContext::copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage source, uint32_t imgIdx) {
+void VulkanRendererContext::copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage source,
+                                                      VkExtent2D extent, uint32_t imgIdx) {
     VkImageMemoryBarrier toDst{};
     toDst.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     toDst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -265,12 +276,24 @@ void VulkanRendererContext::copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage
     vk_.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
         0, 0, nullptr, 0, nullptr, 1, &toDst);
 
-    VkImageCopy region{};
-    region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    region.extent = {swapchainExt.width, swapchainExt.height, 1};
-    vk_.CmdCopyImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, swapchainImages[imgIdx],
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    if (extent.width == swapchainExt.width && extent.height == swapchainExt.height) {
+        VkImageCopy region{};
+        region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.dstSubresource = region.srcSubresource;
+        region.extent = {swapchainExt.width, swapchainExt.height, 1};
+        vk_.CmdCopyImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, swapchainImages[imgIdx],
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    } else {
+        VkImageBlit region{};
+        region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.dstSubresource = region.srcSubresource;
+        region.srcOffsets[1] = {static_cast<int32_t>(extent.width),
+            static_cast<int32_t>(extent.height), 1};
+        region.dstOffsets[1] = {static_cast<int32_t>(swapchainExt.width),
+            static_cast<int32_t>(swapchainExt.height), 1};
+        vk_.CmdBlitImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, swapchainImages[imgIdx],
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
+    }
 
     VkImageMemoryBarrier toPresent = toDst;
     toPresent.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -283,98 +306,96 @@ void VulkanRendererContext::copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage
 
 void VulkanRendererContext::recordHostFrameGeneration(VkCommandBuffer cb, uint32_t imgIdx) {
     if (!hostLsfgFrameReady || currentFrame >= hostLsfgFramebuffer.size()) return;
-    vkr_lsfg_process(hostLsfg, cb, hostLsfgSourceImage[currentFrame], swapchainExt.width, swapchainExt.height,
+    vkr_lsfg_process(hostLsfg, cb, hostLsfgSourceImage[currentFrame], hostLsfgSceneExtent, hostLsfgExtent,
         hostLsfgGenerations);
     for (uint32_t generation = 0; generation < hostLsfgGenerations; generation++) {
         vkr_lsfg_generate_into(hostLsfg, cb, generation, generation, hostLsfgGenImage[generation],
-            hostLsfgGenView[generation], swapchainExt.width, swapchainExt.height);
+            hostLsfgGenView[generation], hostLsfgExtent.width, hostLsfgExtent.height);
     }
-    VkImage first = hostLsfgGenerations == 0 ? hostLsfgSourceImage[currentFrame] : hostLsfgGenImage[0];
-    copyHostFrameToSwapchain(cb, first, imgIdx);
-    hostLsfgExtraCount = hostLsfgGenerations;
-    for (uint32_t i = 0; i < hostLsfgExtraCount; i++) {
-        hostLsfgExtraImage[i] = (i + 1 < hostLsfgGenerations) ? hostLsfgGenImage[i + 1]
-            : hostLsfgSourceImage[currentFrame];
+    for (uint32_t slot = 0; slot <= hostLsfgExtraCount; ++slot) {
+        bool generated = slot < hostLsfgGenerations;
+        VkImage source = generated ? hostLsfgGenImage[slot] : hostLsfgSourceImage[currentFrame];
+        uint32_t target = slot == 0 ? imgIdx : hostLsfgExtraIndex[slot - 1];
+        copyHostFrameToSwapchain(cb, source, generated ? hostLsfgExtent : hostLsfgSceneExtent, target);
     }
 }
 
-void VulkanRendererContext::presentHostGeneratedFrames() {
-    if (!hostLsfgFrameReady || hostLsfgExtraCount == 0) return;
-    auto abandon = [&]() {
-        // A signaled chain or acquire semaphore cannot be signaled again. Recreate after idle.
-        fbResized.store(true);
-    };
-    for (uint32_t i = 0; i < hostLsfgExtraCount; i++) {
-        uint32_t imageIndex = 0;
-        VkResult acquired = vk_.AcquireNextImageKHR(device, swapchain, 100000000ULL, hostLsfgGenAvail[i],
-            VK_NULL_HANDLE, &imageIndex);
-        if (acquired != VK_SUCCESS && acquired != VK_SUBOPTIMAL_KHR) {
-            __android_log_print(ANDROID_LOG_WARN, kLogTag, "host LSFG acquire failed: %d", (int)acquired);
-            abandon();
+void VulkanRendererContext::acquireHostGeneratedFrames() {
+    if (displayTimingEnabled && hostLsfgLastPresentNs > 0) {
+        timespec mono{};
+        clock_gettime(CLOCK_MONOTONIC, &mono);
+        int64_t now = mono.tv_sec * 1000000000LL + mono.tv_nsec;
+        int64_t sourceInterval = producerIntervalNs.load(std::memory_order_relaxed);
+        if (sourceInterval > 0 && hostLsfgLastPresentNs > now + sourceInterval) {
+            hostLsfgGenerations = 0;
             return;
         }
-        if (vk_.WaitForFences(device, 1, &hostLsfgGenFence[i], VK_TRUE, 1000000000LL) != VK_SUCCESS) {
-            abandon();
-            return;
+    }
+    for (uint32_t i = 0; i < hostLsfgGenerations; ++i) {
+        VkResult result = vk_.AcquireNextImageKHR(device, swapchain, 0,
+            hostLsfgGenAvail[currentFrame][i], VK_NULL_HANDLE, &hostLsfgExtraIndex[i]);
+        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+            if (result != VK_NOT_READY && result != VK_TIMEOUT) fbResized.store(true);
+            break;
         }
-        vk_.ResetFences(device, 1, &hostLsfgGenFence[i]);
-        VkCommandBuffer cmd = hostLsfgGenCmd[i];
-        vk_.ResetCommandBuffer(cmd, 0);
-        VkCommandBufferBeginInfo begin{};
-        begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        if (vk_.BeginCommandBuffer(cmd, &begin) != VK_SUCCESS) {
-            abandon();
-            return;
-        }
-        copyHostFrameToSwapchain(cmd, hostLsfgExtraImage[i], imageIndex);
-        if (vk_.EndCommandBuffer(cmd) != VK_SUCCESS) {
-            abandon();
-            return;
-        }
+        ++hostLsfgExtraCount;
+        if (result == VK_SUBOPTIMAL_KHR) fbResized.store(true);
+    }
+    hostLsfgGenerations = hostLsfgExtraCount;
+}
 
-        VkSemaphore waits[] = {i == 0 ? hostLsfgChain[0] : hostLsfgChain[i], hostLsfgGenAvail[i]};
-        VkPipelineStageFlags stages[] = {VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT};
-        VkSemaphore presentDone = hostLsfgGenDone[i];
-        VkSemaphore signals[2] = {presentDone, VK_NULL_HANDLE};
-        VkSubmitInfo submit{};
-        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submit.waitSemaphoreCount = 2;
-        submit.pWaitSemaphores = waits;
-        submit.pWaitDstStageMask = stages;
-        submit.commandBufferCount = 1;
-        submit.pCommandBuffers = &cmd;
-        submit.signalSemaphoreCount = 1;
-        submit.pSignalSemaphores = &presentDone;
-        if (i + 1 < hostLsfgExtraCount) {
-            signals[1] = hostLsfgChain[i + 1];
-            submit.signalSemaphoreCount = 2;
-            submit.pSignalSemaphores = signals;
-        }
-        if (vk_.QueueSubmit(graphicsQueue, 1, &submit, hostLsfgGenFence[i]) != VK_SUCCESS) {
-            abandon();
-            return;
-        }
-        VkSwapchainKHR swapchains[] = {swapchain};
+int64_t VulkanRendererContext::hostFrameDesiredPresentTime() {
+    if (!hostLsfgFrameReady || !displayTimingEnabled) return 0;
+    timespec mono{};
+    clock_gettime(CLOCK_MONOTONIC, &mono);
+    int64_t now = mono.tv_sec * 1000000000LL + mono.tv_nsec;
+    int64_t vsync = vsyncPeriodNs();
+    if (hostLsfgExtraCount == 0) {
+        hostLsfgPresentStepNs = 0;
+        return hostLsfgLastPresentNs > now ? hostLsfgLastPresentNs + vsync : 0;
+    }
+
+    int64_t sourceInterval = producerIntervalNs.load(std::memory_order_relaxed);
+    if (sourceInterval == 0) sourceInterval = 2 * vsync * (hostLsfgExtraCount + 1);
+    hostLsfgPresentStepNs = std::clamp(sourceInterval / (hostLsfgExtraCount + 1), vsync, 8 * vsync);
+    // Keep an unrounded timeline so non-integer refresh ratios do not build a queue.
+    int64_t earliest = now + std::min(hostLsfgPresentStepNs, 3 * vsync);
+    return std::max(earliest, hostLsfgLastPresentNs + hostLsfgPresentStepNs);
+}
+
+int64_t VulkanRendererContext::hostFrameScanoutTime(int64_t due) const {
+    if (due <= 0) return 0;
+    int64_t vsync = vsyncPeriodNs();
+    int64_t phase = cadencePhaseNs % vsync;
+    return ((due - phase + vsync / 2) / vsync) * vsync + phase;
+}
+
+void VulkanRendererContext::presentHostGeneratedFrames(int64_t firstTime) {
+    for (uint32_t i = 0; i < hostLsfgExtraCount; ++i) {
+        auto image = hostLsfgExtraIndex[i];
         VkPresentInfoKHR present{};
         present.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
         present.waitSemaphoreCount = 1;
-        present.pWaitSemaphores = &hostLsfgGenDone[i];
+        present.pWaitSemaphores = &renderDoneSems[image];
         present.swapchainCount = 1;
-        present.pSwapchains = swapchains;
-        present.pImageIndices = &imageIndex;
-        VkResult presented = vk_.QueuePresentKHR(graphicsQueue, &present);
-        if (presented != VK_SUCCESS && presented != VK_SUBOPTIMAL_KHR) {
-            abandon();
+        present.pSwapchains = &swapchain;
+        present.pImageIndices = &image;
+        int64_t due = firstTime > 0 ? firstTime + (i + 1) * hostLsfgPresentStepNs : 0;
+        VkPresentTimeGOOGLE time{nextDisplayId++, static_cast<uint64_t>(hostFrameScanoutTime(due))};
+        VkPresentTimesInfoGOOGLE timing{};
+        timing.sType = VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE;
+        if (due > 0) {
+            timing.swapchainCount = 1;
+            timing.pTimes = &time;
+            present.pNext = &timing;
+        }
+        VkResult result = vk_.QueuePresentKHR(graphicsQueue, &present);
+        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+            fbResized.store(true);
             return;
         }
-        if (presented == VK_SUBOPTIMAL_KHR) fbResized.store(true);
+        if (result == VK_SUBOPTIMAL_KHR) fbResized.store(true);
+        hostLsfgLastPresentNs = due;
         ++rendererPresents;
-    }
-    for (uint32_t i = 0; i < hostLsfgExtraCount; i++) {
-        if (vk_.WaitForFences(device, 1, &hostLsfgGenFence[i], VK_TRUE, 1000000000LL) != VK_SUCCESS) {
-            abandon();
-            return;
-        }
     }
 }

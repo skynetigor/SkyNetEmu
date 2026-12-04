@@ -175,6 +175,7 @@ void VulkanRendererContext::loadDeviceDispatch() {
     LOAD_D2(CmdSetScissor);
     LOAD_D2(CmdPipelineBarrier);
     LOAD_D2(CmdCopyImage);
+    LOAD_D2(CmdBlitImage);
     LOAD_D2(CmdCopyBufferToImage);
     LOAD_D2(CreateSampler);
     LOAD_D2(DestroySampler);
@@ -409,6 +410,11 @@ void VulkanRendererContext::createLogicalDevice() {
         const VkFormatFeatureFlags required =
             VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
         if ((formatProps.optimalTilingFeatures & required) != required) formatsSupported = false;
+        if (format == VK_FORMAT_R8G8B8A8_UNORM) {
+            constexpr VkFormatFeatureFlags blitFeatures = VK_FORMAT_FEATURE_BLIT_SRC_BIT |
+                VK_FORMAT_FEATURE_BLIT_DST_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+            hostLsfgCanScale = (formatProps.optimalTilingFeatures & blitFeatures) == blitFeatures;
+        }
     }
     hostLsfgFloat16 = float16Probe.shaderFloat16 == VK_TRUE;
     hostLsfgDeviceReady = deviceProps.apiVersion >= VK_API_VERSION_1_3 && hostLsfgQueueCompute &&
@@ -502,7 +508,13 @@ void VulkanRendererContext::createSwapchain() {
     uint32_t fmtN=0; vk_.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice,surface,&fmtN,nullptr);
     std::vector<VkSurfaceFormatKHR> fmts(fmtN); vk_.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice,surface,&fmtN,fmts.data());
     swapchainFmt = VK_FORMAT_R8G8B8A8_UNORM;
-    uint32_t imgCount=caps.minImageCount+1;
+    uint32_t hostMultiplier = 1;
+    {
+        std::lock_guard<std::mutex> lk(renderMutex);
+        if (hostLsfgRequested && hostLsfgDeviceReady) hostMultiplier = hostLsfgMultiplier;
+    }
+    swapchainTransferDst = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
+    uint32_t imgCount=caps.minImageCount+(swapchainTransferDst ? hostMultiplier : 1);
     if (caps.maxImageCount>0&&imgCount>caps.maxImageCount) imgCount=caps.maxImageCount;
 
     uint32_t pmCount=0;
@@ -510,7 +522,8 @@ void VulkanRendererContext::createSwapchain() {
     availablePresentModes.resize(pmCount);
     vk_.GetPhysicalDeviceSurfacePresentModesKHR(physicalDevice,surface,&pmCount,availablePresentModes.data());
     VkPresentModeKHR presentMode=VK_PRESENT_MODE_FIFO_KHR;
-    for (auto pm:availablePresentModes) if(pm==requestedPresentMode){presentMode=pm;break;}
+    if (hostMultiplier == 1 || !swapchainTransferDst)
+        for (auto pm:availablePresentModes) if(pm==requestedPresentMode){presentMode=pm;break;}
     actualPresentMode.store((int)presentMode);
     outputWidth.store(swapchainExt.width);
     outputHeight.store(swapchainExt.height);
@@ -532,6 +545,8 @@ void VulkanRendererContext::createSwapchain() {
     ci.surface=surface; ci.minImageCount=imgCount; ci.imageFormat=swapchainFmt;
     ci.imageColorSpace=VK_COLOR_SPACE_SRGB_NONLINEAR_KHR; ci.imageExtent=swapchainExt;
     ci.imageArrayLayers=1; ci.imageUsage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (hostMultiplier > 1 && swapchainTransferDst) ci.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    else swapchainTransferDst = false;
     ci.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE; ci.preTransform=pre;
     ci.compositeAlpha=compositeAlpha; ci.presentMode=presentMode; ci.clipped=VK_TRUE;
     ci.oldSwapchain=oldSwapchain;
@@ -1870,6 +1885,17 @@ void VulkanRendererContext::renderFrame() {
         retirePending.store(!deleteQueue.empty(),std::memory_order_release);
     }
 
+    // LSFG shares history, generated images, and descriptor sets between batches.
+    // Wait only before their next use. The previous frame can leave the renderer
+    // immediately after submitting its presents.
+    if (hostLsfgBatchFence != VK_NULL_HANDLE) {
+        ScopedRendererTiming timing(fenceTiming, performanceDiagnostics.load(std::memory_order_relaxed));
+        if (waitFrameFence(hostLsfgBatchFence, "host_frame_generation") != VK_SUCCESS) {
+            swapchainRetryPending.store(true);
+            return;
+        }
+        hostLsfgBatchFence = VK_NULL_HANDLE;
+    }
     uint32_t imgIdx;
     VkResult res;
     {
@@ -1987,22 +2013,36 @@ void VulkanRendererContext::renderFrame() {
         curW=cursorTexW; curH=cursorTexH;
     }
 
-    ensureHostFrameGeneration();
+    if (ensureHostFrameGeneration()) {
+        acquireHostGeneratedFrames();
+        for (uint32_t i = 0; i < hostLsfgExtraCount; ++i)
+            imgInFlight[hostLsfgExtraIndex[i]] = inFlightFences[currentFrame];
+    }
     recordCmdBuf(cmdBufs[currentFrame],imgIdx,frameDraws,
         frameAhbTransitions,framePreUpload,framePostUpload,
         curUpload,hasCurUpload,
         ox,oy,sx,sy,cw,ch,ptrX,ptrY,curHotX,curHotY,curW,curH,curVis,
         effectiveScissor);
 
-    VkSemaphore wSem[]={imgAvailSems[currentFrame]};
-    VkSemaphore sSemStorage[2]={renderDoneSems[imgIdx], hostLsfgChain[0]};
-    VkSemaphore* sSem=sSemStorage;
-    VkPipelineStageFlags wStage[]={VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-    VkSubmitInfo si{}; si.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    si.waitSemaphoreCount=1; si.pWaitSemaphores=wSem; si.pWaitDstStageMask=wStage;
-    si.commandBufferCount=1; si.pCommandBuffers=&cmdBufs[currentFrame];
-    si.signalSemaphoreCount=hostLsfgFrameReady && hostLsfgExtraCount>0 ? 2u : 1u;
-    si.pSignalSemaphores=sSem;
+    VkSemaphore waitSems[1 + HOST_LSFG_MAX_GENERATIONS] = {imgAvailSems[currentFrame]};
+    VkSemaphore signalSems[1 + HOST_LSFG_MAX_GENERATIONS] = {renderDoneSems[imgIdx]};
+    VkPipelineStageFlags waitStages[1 + HOST_LSFG_MAX_GENERATIONS] = {
+        hostLsfgFrameReady ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+    };
+    for (uint32_t i = 0; i < hostLsfgExtraCount; ++i) {
+        waitSems[i + 1] = hostLsfgGenAvail[currentFrame][i];
+        signalSems[i + 1] = renderDoneSems[hostLsfgExtraIndex[i]];
+        waitStages[i + 1] = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    }
+    VkSubmitInfo si{};
+    si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    si.waitSemaphoreCount = 1 + hostLsfgExtraCount;
+    si.pWaitSemaphores = waitSems;
+    si.pWaitDstStageMask = waitStages;
+    si.commandBufferCount = 1;
+    si.pCommandBuffers = &cmdBufs[currentFrame];
+    si.signalSemaphoreCount = 1 + hostLsfgExtraCount;
+    si.pSignalSemaphores = signalSems;
 
     VkResult resetResult=vk_.ResetFences(device,1,&inFlightFences[currentFrame]);
     if (resetResult!=VK_SUCCESS) { rendererError(resetResult,"reset_fence"); return; }
@@ -2044,16 +2084,18 @@ void VulkanRendererContext::renderFrame() {
                 it->second.needsTransition=false;
         }
     }
+    if (hostLsfgFrameReady) hostLsfgBatchFence = inFlightFences[currentFrame];
     VkSwapchainKHR scs[]={swapchain};
     VkPresentInfoKHR pi{}; pi.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-    pi.waitSemaphoreCount=1; pi.pWaitSemaphores=sSem; pi.swapchainCount=1; pi.pSwapchains=scs; pi.pImageIndices=&imgIdx;
+    pi.waitSemaphoreCount=1; pi.pWaitSemaphores=signalSems; pi.swapchainCount=1; pi.pSwapchains=scs; pi.pImageIndices=&imgIdx;
 
     // The Android WSI writes VkPresentTimesInfoGOOGLE into the buffer timestamp and otherwise
     // replaces ANativeWindow_setBuffersTimestamp with zero. Zero means "as soon as ready", which
     // is the 8.3/24.9 latch when the cheap generated frame finishes beside the real one.
     bool generatedGrid = !hostLsfgFrameReady &&
         generatedPresentPeriodNs.load(std::memory_order_relaxed) >= 8000000LL;
-    int64_t desiredPresent = generatedGrid ? generatedPresentTimeNs() : 0;
+    int64_t desiredPresent = hostLsfgFrameReady ? hostFrameDesiredPresentTime()
+        : (generatedGrid ? generatedPresentTimeNs() : 0);
     int64_t stampLead = 0;
     fgDisplayDelayNs.store(0, std::memory_order_relaxed);
     if (!hostLsfgFrameReady && !generatedGrid && displayTimingEnabled && presentCadenceEnabled.load(std::memory_order_relaxed) && cadencePhaseNs != 0) {
@@ -2072,11 +2114,12 @@ void VulkanRendererContext::renderFrame() {
         clock_gettime(CLOCK_MONOTONIC, &mono);
         stampLead = desiredPresent - (mono.tv_sec * 1000000000LL + mono.tv_nsec);
     }
-    VkPresentTimeGOOGLE displayTime{nextDisplayId++, (uint64_t)desiredPresent};
+    VkPresentTimeGOOGLE displayTime{nextDisplayId++, static_cast<uint64_t>(
+        hostLsfgFrameReady ? hostFrameScanoutTime(desiredPresent) : desiredPresent)};
     VkPresentTimesInfoGOOGLE displayTimes{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE};
     displayTimes.swapchainCount=1; displayTimes.pTimes=&displayTime;
-    if (!hostLsfgFrameReady && displayTimingEnabled && (generatedGrid ? desiredPresent > 0
-            : presentCadenceEnabled.load(std::memory_order_relaxed)))
+    if (displayTimingEnabled && (desiredPresent > 0 ||
+            (!hostLsfgFrameReady && !generatedGrid && presentCadenceEnabled.load(std::memory_order_relaxed))))
         pi.pNext=&displayTimes;
     auto presentStart = std::chrono::steady_clock::now();
     {
@@ -2103,7 +2146,10 @@ void VulkanRendererContext::renderFrame() {
         }
     }
 
-    if (res==VK_SUCCESS || res==VK_SUBOPTIMAL_KHR) presentHostGeneratedFrames();
+    if (res==VK_SUCCESS || res==VK_SUBOPTIMAL_KHR) {
+        if (hostLsfgFrameReady) hostLsfgLastPresentNs = desiredPresent;
+        presentHostGeneratedFrames(desiredPresent);
+    }
     if (res==VK_ERROR_OUT_OF_DATE_KHR||res==VK_ERROR_SURFACE_LOST_KHR||res==VK_SUBOPTIMAL_KHR) fbResized.store(true);
     else if (res!=VK_SUCCESS) rendererError(res,"present");
     currentFrame=(currentFrame+1)%MAX_FRAMES_IN_FLIGHT;

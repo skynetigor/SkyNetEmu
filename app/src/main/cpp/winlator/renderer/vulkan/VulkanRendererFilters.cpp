@@ -290,21 +290,28 @@ void VulkanRendererContext::recordCmdBuf(VkCommandBuffer cb, uint32_t imgIdx,
         ? hostLsfgRenderPass : renderPass;
     rpi.framebuffer = hostLsfgFrameReady && currentFrame < hostLsfgFramebuffer.size()
         ? hostLsfgFramebuffer[currentFrame] : swapchainFBs[imgIdx];
-    rpi.renderArea = {{0, 0}, swapchainExt};
+    const VkExtent2D renderExtent = hostLsfgFrameReady ? hostLsfgSceneExtent : swapchainExt;
+    rpi.renderArea = {{0, 0}, renderExtent};
     VkClearValue clear = {{{0.0f, 0.0f, 0.0f, 1.0f}}};
     rpi.clearValueCount = 1;
     rpi.pClearValues = &clear;
     vk_.CmdBeginRenderPass(cb, &rpi, VK_SUBPASS_CONTENTS_INLINE);
 
-    VkViewport viewport{0, 0, (float)swapchainExt.width, (float)swapchainExt.height, 0, 1};
+    VkViewport viewport{0, 0, (float)renderExtent.width, (float)renderExtent.height, 0, 1};
     vk_.CmdSetViewport(cb, 0, 1, &viewport);
 
-    int32_t scX = std::max(0, scissorRect.offset.x);
-    int32_t scY = std::max(0, scissorRect.offset.y);
-    uint32_t maxW = swapchainExt.width > (uint32_t)scX ? swapchainExt.width - (uint32_t)scX : 0u;
-    uint32_t maxH = swapchainExt.height > (uint32_t)scY ? swapchainExt.height - (uint32_t)scY : 0u;
-    VkRect2D scissor{{scX, scY},
-        {std::min(scissorRect.extent.width, maxW), std::min(scissorRect.extent.height, maxH)}};
+    // Input geometry still uses the panel-sized swapchain coordinates.
+    auto scaleEdge = [](int64_t edge, uint32_t size, uint32_t original) {
+        return static_cast<int32_t>(std::clamp<int64_t>(edge, 0, original) * size / original);
+    };
+    int32_t left = scaleEdge(scissorRect.offset.x, renderExtent.width, swapchainExt.width);
+    int32_t top = scaleEdge(scissorRect.offset.y, renderExtent.height, swapchainExt.height);
+    int32_t right = scaleEdge(static_cast<int64_t>(scissorRect.offset.x) + scissorRect.extent.width,
+        renderExtent.width, swapchainExt.width);
+    int32_t bottom = scaleEdge(static_cast<int64_t>(scissorRect.offset.y) + scissorRect.extent.height,
+        renderExtent.height, swapchainExt.height);
+    VkRect2D scissor{{left, top},
+        {static_cast<uint32_t>(right - left), static_cast<uint32_t>(bottom - top)}};
     vk_.CmdSetScissor(cb, 0, 1, &scissor);
 
     float rotCosR, rotSinR;

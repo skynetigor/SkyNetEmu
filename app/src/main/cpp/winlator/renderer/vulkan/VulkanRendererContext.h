@@ -86,6 +86,7 @@ struct VkTable {
     PFN_vkCmdSetScissor CmdSetScissor;
     PFN_vkCmdPipelineBarrier CmdPipelineBarrier;
     PFN_vkCmdCopyImage CmdCopyImage;
+    PFN_vkCmdBlitImage CmdBlitImage;
     PFN_vkCmdCopyBufferToImage CmdCopyBufferToImage;
     PFN_vkCreateSampler CreateSampler;
     PFN_vkDestroySampler DestroySampler;
@@ -595,10 +596,13 @@ public:
     void noteHostSourceFrame();
     void destroyHostFrameGenerationResources();
     bool ensureHostFrameGeneration();
-    bool createHostLsfgImage(VkImage& image, VkDeviceMemory& memory, VkImageView& view);
+    bool createHostLsfgImage(VkExtent2D extent, VkImage& image, VkDeviceMemory& memory, VkImageView& view);
     void recordHostFrameGeneration(VkCommandBuffer cb, uint32_t imgIdx);
-    void copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage source, uint32_t imgIdx);
-    void presentHostGeneratedFrames();
+    void copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage source, VkExtent2D extent, uint32_t imgIdx);
+    void acquireHostGeneratedFrames();
+    int64_t hostFrameDesiredPresentTime();
+    int64_t hostFrameScanoutTime(int64_t due) const;
+    void presentHostGeneratedFrames(int64_t firstTime);
 
     bool hostLsfgRequested = false;
     bool hostLsfgDeviceReady = false;
@@ -623,12 +627,13 @@ public:
     VkImage hostLsfgGenImage[HOST_LSFG_MAX_GENERATIONS] = {};
     VkDeviceMemory hostLsfgGenMemory[HOST_LSFG_MAX_GENERATIONS] = {};
     VkImageView hostLsfgGenView[HOST_LSFG_MAX_GENERATIONS] = {};
-    VkImage hostLsfgExtraImage[HOST_LSFG_MAX_GENERATIONS] = {};
-    VkCommandBuffer hostLsfgGenCmd[HOST_LSFG_MAX_GENERATIONS] = {};
-    VkSemaphore hostLsfgGenAvail[HOST_LSFG_MAX_GENERATIONS] = {};
-    VkSemaphore hostLsfgGenDone[HOST_LSFG_MAX_GENERATIONS] = {};
-    VkSemaphore hostLsfgChain[HOST_LSFG_MAX_GENERATIONS] = {};
-    VkFence hostLsfgGenFence[HOST_LSFG_MAX_GENERATIONS] = {};
-    uint32_t hostLsfgExtentW = 0;
-    uint32_t hostLsfgExtentH = 0;
+    uint32_t hostLsfgExtraIndex[HOST_LSFG_MAX_GENERATIONS] = {};
+    VkSemaphore hostLsfgGenAvail[MAX_FRAMES_IN_FLIGHT][HOST_LSFG_MAX_GENERATIONS] = {};
+    VkFence hostLsfgBatchFence = VK_NULL_HANDLE;
+    bool swapchainTransferDst = false;
+    int64_t hostLsfgLastPresentNs = 0;
+    int64_t hostLsfgPresentStepNs = 0;
+    VkExtent2D hostLsfgExtent{};
+    bool hostLsfgCanScale = false;
+    VkExtent2D hostLsfgSceneExtent{};
 };

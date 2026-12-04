@@ -970,7 +970,7 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
     private void applyPresentCadence() {
         boolean generating = com.winlator.cmod.lsfg.LsfgManager.isGeneratingFrames();
         boolean hostGeneration = generating && com.winlator.cmod.lsfg.LsfgManager.isHostRenderer();
-        // Host generation is paced by FIFO acquire, not by holding damage or stamping a future present.
+        // The native host compositor schedules LSFG presents without holding guest damage.
         presentCadenceEnabled = !generating;
         int refresh = displayRefreshCap();
         if (refresh <= 0) refresh = pendingRefreshHz;
