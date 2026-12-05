@@ -197,6 +197,11 @@ public final class LinuxSession {
             writeSteamLaunchOptions(container, appId, options);
             return steamCommand(appId, !"0".equals(shortcut.getExtra(EXTRA_STEAM_MINIMAL)), false);
         }
+        if (BeamNgShaderResolver.SGSR2.equals(shortcut.getExtra(BeamNgShaderResolver.EXTRA))) {
+            File executable = hostFile(context, container, path);
+            if (LinuxUserData.applySgsr2(context, container, profile, options, executable, shortcut.getRendererDriverId()))
+                return directCommand(context, container, path, options);
+        }
         LinuxUserData.apply(container, profile, options);
         return directCommand(context, container, path, options);
     }
@@ -213,6 +218,7 @@ public final class LinuxSession {
 
     /** A program of the guest, run with these launch options through the container's emulator when it is an x86-64 one. */
     private static String[] directCommand(Context context, Container container, String path, LinuxLaunchOptions options) {
+        path = BeamNgInternalUi.select(context, container, path, options);
         String emulatorPath = "";
         boolean runsOnFex = false;
         int machine = elfMachine(hostFile(context, container, path));

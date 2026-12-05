@@ -367,7 +367,45 @@
       ],
       "platform": "windows",
       "windowsArchitecture": "x86_64"
+    },
+    {
+      "id": "beamng-040-linux-lifted-arm64",
+      "name": "BeamNG 0.40 · Lifted ARM64",
+      "platform": "linux",
+      "file": "containers/beamng-040-linux-lifted-arm64.wcfg",
+      "description": "Runs the restored lifted build on Android with DD-Turnip v0.5.0 and native Vulkan output. Uses the BeamNG profile’s 15 Hz dashboard cap.",
+      "channel": "stable",
+      "socs": [
+        "snapdragon-8-elite-gen-5"
+      ],
+      "tags": [
+        "Linux",
+        "ARM64",
+        "Lifted"
+      ],
+      "testedOn": [
+        "RedMagic Astra 2 (NP06J)"
+      ]
+    },
+    {
+      "id": "beamng-039-linux-lifted-arm64",
+      "name": "BeamNG 0.39.4 · Lifted ARM64",
+      "platform": "linux",
+      "file": "containers/beamng-039-linux-lifted-arm64.wcfg",
+      "description": "Runs the BeamNG 0.39.4 lifted build on Android with DD-Turnip v0.5.0, native Vulkan output, and a 15 Hz dashboard telemetry cap.",
+      "channel": "stable",
+      "socs": [
+        "snapdragon-8-elite-gen-5"
+      ],
+      "tags": [
+        "Linux",
+        "ARM64",
+        "Lifted"
+      ],
+      "testedOn": [
+        "RedMagic Astra 2 (NP06J)"
+      ]
     }
   ],
-  "revision": 28
+  "revision": 30
 }

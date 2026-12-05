@@ -1,6 +1,9 @@
 package com.winlator.cmod.linux;
 
+import android.content.Context;
+
 import com.winlator.cmod.container.Container;
+import com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog;
 import com.winlator.cmod.gameprofile.GameProfile;
 import com.winlator.cmod.gameprofile.GameProfiles;
 
@@ -43,6 +46,33 @@ final class LinuxUserData {
         }
         options.args.add(data.arg);
         options.args.add(proot ? LinuxProgramInstaller.guestPath(container, userPath) : userPath.getPath());
+    }
+
+    static boolean applySgsr2(Context context, Container container, GameProfiles.Effective profile,
+                             LinuxLaunchOptions options, File executable, String rendererDriver) {
+        if (profile == null || profile.rootHost == null || profile.userData == null
+                || options.args.contains(profile.userData.arg)
+                || LinuxSession.prootEnabled(container.getExtra(LinuxSession.EXTRA_NO_PROOT))
+                || options.env.keySet().stream().anyMatch(key -> key.startsWith("ADRENOTOOLS_")
+                        || key.equals("VK_DRIVER_FILES") || key.equals("VK_ICD_FILENAMES"))) return false;
+        String driver = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(container.getGraphicsDriverConfig()).get("version");
+        if ("native".equals(container.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT))) {
+            // With native output the Android renderer loads the driver used by the guest Vulkan bridge.
+            if (driver != null && !driver.isEmpty() && !driver.equals(rendererDriver)) return false;
+            driver = rendererDriver;
+        }
+        File path = BeamNgShaderResolver.resolve(context, profile, executable, driver, userPath(container, profile));
+        if (path == null) return false;
+        try {
+            List<String> notes = UserDataLinks.make(path, profile.rootHost, profile.rootHost.getPath(), profile.userData.links);
+            for (String note : notes) LinuxFail.w(TAG, note);
+        } catch (IOException failure) {
+            LinuxFail.w(TAG, "Cannot link SGSR 2 profile data; using the stock profile", failure);
+            return false;
+        }
+        options.args.add(profile.userData.arg);
+        options.args.add(path.getPath());
+        return true;
     }
 
     /** The user-data directory of this game folder: in the container's home, one per game and folder. */

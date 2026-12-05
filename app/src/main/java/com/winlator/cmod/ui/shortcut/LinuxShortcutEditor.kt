@@ -64,6 +64,7 @@ import com.winlator.cmod.ui.container.FexDownloadPrompt
 import com.winlator.cmod.ui.container.ResolutionSetting
 import com.winlator.cmod.ui.container.isValidScreenSize
 import com.winlator.cmod.ui.container.UPSCALER_MODES
+import com.winlator.cmod.linux.BeamNgShaderResolver
 import com.winlator.cmod.ui.settings.SettingMappedChoice
 import com.winlator.cmod.ui.settings.SettingsCard
 import com.winlator.cmod.ui.settings.SettingsDivider
@@ -109,6 +110,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var size by remember { mutableStateOf(shortcut.getExtra(SIZE)) }
     var fit by remember { mutableStateOf(shortcut.getExtra(FIT)) }
     var upscaler by remember { mutableStateOf(shortcut.getExtra(UPSCALER)) }
+    var beamNgUpscaler by remember { mutableStateOf(shortcut.getExtra(BeamNgShaderResolver.EXTRA, "stock")) }
+    val supportsBeamNgSgsr2 = remember { BeamNgShaderResolver.supportedDevice(context) }
     var touch by remember { mutableStateOf(com.winlator.cmod.linux.LinuxTouchMode.resolve(container, shortcut, null)) }
     var steamClient by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL)) }
     var multiplier by remember { mutableStateOf(shortcut.getExtra(LsfgManager.EXTRA_MULTIPLIER)) }
@@ -311,6 +314,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra("simTouchScreen", if (touch == "native") "1" else "0")
         shortcut.putExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL, steamClient.ifEmpty { null })
         shortcut.putExtra(UPSCALER, upscaler.ifEmpty { null })
+        shortcut.putExtra(BeamNgShaderResolver.EXTRA, beamNgUpscaler.takeIf { it == BeamNgShaderResolver.SGSR2 })
         shortcut.putExtra(LsfgManager.EXTRA_MULTIPLIER, multiplier.ifEmpty { null })
         shortcut.putExtra(LsfgManager.EXTRA_LAYER, lsfgLayer)
         shortcut.putExtra(LsfgManager.EXTRA_PERFORMANCE_MODE, lsfgPerformance)
@@ -573,6 +577,18 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     upscaler,
                     LinkedHashMap<String, String>().apply { UPSCALER_MODES.forEach { put(it.first, it.second) } }
                 ) { upscaler = it }
+                if (supportsBeamNgSgsr2 && effective?.profile?.id == "beamng-drive-arm64"
+                    && effective?.version?.id == "0.40" && !prootEnabled && "-userpath" !in parsed.args) {
+                    SettingsDivider()
+                    SettingMappedChoice(
+                        "BeamNG in-game upscaler",
+                        beamNgUpscaler,
+                        linkedMapOf("stock" to "Stock FSR 3", BeamNgShaderResolver.SGSR2 to "SGSR 2 (Experimental)")
+                    ) { beamNgUpscaler = it }
+                    Text("Applies to FSR 3 (custom) in BeamNG 0.40.5.0 with the verified DD Turnip 0.5.0 driver. Restart the game to apply.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
                 SettingsDivider()
                 SettingMappedChoice(
                     "Turnip without tiled rendering (TU_DEBUG=sysmem)",

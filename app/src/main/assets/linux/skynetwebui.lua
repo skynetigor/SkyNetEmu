@@ -6,7 +6,7 @@ local origTrigger
 local stats = os.getenv('SKY_WEBUI_STATS') and {n = {}, bytes = {}, t = 0} or nil   -- SKY_WEBUI_STATS=1: log what the forwarder sends
 local noForward = os.getenv('SKY_WEBUI_NOFWD') ~= nil
 local noRaw = os.getenv('SKY_WEBUI_NORAW') ~= nil   -- SKY_WEBUI_NORAW=1: do not forward the hooks sent as JSON text (triggerRawJS)
-local streamHz = tonumber(os.getenv('SKY_WEBUI_STREAM_HZ'))
+local streamHz = tonumber(os.getenv('SKY_WEBUI_STREAM_HZ') or '15')
 if streamHz and not (streamHz >= 5 and streamHz <= 60) then streamHz = nil end
 local streamVehicle
 local streamPoll = 0
