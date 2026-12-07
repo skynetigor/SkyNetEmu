@@ -160,58 +160,8 @@ public final class LinuxFexBionicSession {
                 executable.getParentFile(), "fex_bionic");
     }
 
-    static LinuxSession.Launch buildDirect(Context context, ImageFs imageFs, Container container,
-            String[] command, List<String> environment, File home) throws IOException, JSONException {
-        int at = validateDirectCommand(command);
-        int variables = Integer.parseInt(command[at + 3]);
-        int first = at + 5;
-        File executable = LinuxSession.hostFile(context, container, command[at + 1]);
-        if (executable == null || LinuxSession.elfMachine(executable) != 62)
-            throw new IOException("Android FEX requires an installed x86-64 executable");
-        LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
-        LinuxRootfs.Installed rootfs = LinuxRootfs.resolve(context, container);
-        if (rootfs == null) throw new IOException(LinuxFex.NEEDS_ROOTFS);
-        Map<String, String> guest = new LinkedHashMap<>();
-        for (String entry : environment) {
-            int separator = entry.indexOf('=');
-            if (separator > 0) guest.put(entry.substring(0, separator), entry.substring(separator + 1));
-        }
-        for (int index = first; index < first + variables; ++index) {
-            String entry = command[index];
-            int separator = entry.indexOf('=');
-            if (separator <= 0) throw new IOException("Invalid Android FEX guest environment entry");
-            guest.put(entry.substring(0, separator), entry.substring(separator + 1));
-        }
-        List<String> preloads = new ArrayList<>();
-        for (String name : new String[]{"libskyplatform_x64.so", "libskysysv_x64.so",
-                "libskysockets_x64.so", "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so"}) {
-            File asset = LinuxSession.stageAsset(context, "linux-shim", name);
-            if (asset == null) throw new IOException("Android FEX guest shim unavailable: " + name);
-            preloads.add(asset.getPath());
-        }
-        // The in-game temporal upscaler (SGSR 2, see LinuxUpscale): an x86-64 shim in front of the others; it does nothing without SKY_UP.
-        String upscale = guest.get("SKY_UP");
-        if (upscale != null && !upscale.isEmpty()) {
-            File up = LinuxSession.stageAsset(context, "linux-shim", "libskyup_x64.so");
-            if (up != null) preloads.add(0, up.getPath());
-        }
-        JSONObject config = new JSONObject(new String(Files.readAllBytes(
-                new File(home, ".config/fex-emu/Config.json").toPath()), StandardCharsets.UTF_8));
-        String libraries = executable.getParent() + ":" + guest.getOrDefault("LD_LIBRARY_PATH", "")
-                .replace("/root", home.getPath());
-        LinuxSession.Launch launch = build(context, imageFs, container, emulator, rootfs, home, home, executable,
-                Arrays.asList(command).subList(first + variables, command.length),
-                guest, libraries, preloads, config, null);
-        File workingDirectory = executable.getParentFile();
-        if ("BeamNG.drive.x64".equals(executable.getName()) && "BinLinux".equals(workingDirectory.getName())) {
-            String gameRoot = container.getExtra("gameRoot");
-            workingDirectory = gameRoot.isEmpty() ? workingDirectory.getParentFile()
-                    : LinuxSession.hostFile(context, container, gameRoot);
-            if (workingDirectory == null || !workingDirectory.isDirectory())
-                throw new IOException("BeamNG game data root is unavailable: " + gameRoot);
-        }
-        return new LinuxSession.Launch(launch.argv, launch.hostEnv, workingDirectory, launch.executionMode);
-    }
+    // The direct launch (buildDirect) is planned by com.skynetemu.app.launch.linux.LinuxFexBionicPlanner and applied by
+    // LinuxFexBionicDirect; build() above is still used by the Steam direct-FEX bridge until it follows.
 
     /**
      * The imagefs ships OpenSSL 3 as libcrypto.so/libssl.so ahead of /system/lib64, so Android's own libsqlite (loaded while the
@@ -318,7 +268,7 @@ public final class LinuxFexBionicSession {
         return null;
     }
 
-    private static File stageHost(Context context, LinuxEmulator.Installed emulator, String name) throws IOException {
+    static File stageHost(Context context, LinuxEmulator.Installed emulator, String name) throws IOException {
         if (emulator != null && "fex-2611".equals(emulator.id)) return stage2611(context, emulator, name);
         return stage(context, name);
     }

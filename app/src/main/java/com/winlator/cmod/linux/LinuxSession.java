@@ -588,7 +588,7 @@ public final class LinuxSession {
                     break;
                 case FEX_BIONIC_DIRECT:
                     try {
-                        return LinuxFexBionicSession.buildDirect(context, imageFs, container, guestCommand, guestEnv, home);
+                        return LinuxFexBionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     } catch (java.io.IOException | org.json.JSONException e) {
                         throw new IllegalStateException("Cannot prepare Android FEX direct launch", e);
                     }

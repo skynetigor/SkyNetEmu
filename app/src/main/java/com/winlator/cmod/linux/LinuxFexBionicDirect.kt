@@ -1,0 +1,150 @@
+package com.winlator.cmod.linux
+
+import android.content.Context
+import android.os.Environment
+import com.skynetemu.app.launch.PlanExecutor
+import com.skynetemu.app.launch.linux.FexBionicInputs
+import com.skynetemu.app.launch.linux.GpuMemoryFacts
+import com.skynetemu.app.launch.linux.LinuxFexBionicPlanner
+import com.winlator.cmod.BuildConfig
+import com.winlator.cmod.container.Container
+import com.winlator.cmod.xenvironment.ImageFs
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+
+/**
+ * The edge of the direct FEX-on-Android-libc launch (inventory variant L5): reads the device and the container once into
+ * [FexBionicInputs], asks [LinuxFexBionicPlanner] for the plan (pure), lets [PlanExecutor] perform its file effects, and returns
+ * the [LinuxSession.Launch] the plan describes. It replaces `LinuxFexBionicSession.buildDirect`.
+ *
+ * Reading the device is not pure and stays here: staging the app's binaries out of the APK, resolving the installed emulator,
+ * root filesystem and thunks, the Android-libc base environment (which installs the graphics runtime and the Vulkan driver), the
+ * frame generation and GPU memory budget preparation, and the few files the old builder read. The checks run in the order the
+ * old builder ran them, so a launch that cannot start fails with the same message.
+ */
+object LinuxFexBionicDirect {
+    @JvmStatic
+    @Throws(IOException::class, JSONException::class)
+    fun build(
+        context: Context, imageFs: ImageFs, container: Container,
+        command: Array<String>, environment: List<String>, home: File,
+    ): LinuxSession.Launch {
+        val plan = LinuxFexBionicPlanner.plan(read(context, imageFs, container, command, environment, home))
+        PlanExecutor.apply(plan)
+        val env = plan.environment.map { it.key + "=" + it.value }
+        return LinuxSession.Launch(
+            plan.arguments.toTypedArray(), env.toTypedArray(), plan.workingDirectory?.let { File(it) }, plan.mode!!,
+        )
+    }
+
+    @Throws(IOException::class, JSONException::class)
+    private fun read(
+        context: Context, imageFs: ImageFs, container: Container,
+        command: Array<String>, environment: List<String>, home: File,
+    ): FexBionicInputs {
+        val at = LinuxFexBionicSession.validateDirectCommand(command)
+        val variables = command[at + 3].toInt()
+        val first = at + 5
+        val executable = LinuxSession.hostFile(context, container, command[at + 1])
+        if (executable == null || LinuxSession.elfMachine(executable) != 62)
+            throw IOException("Android FEX requires an installed x86-64 executable")
+        val emulator = LinuxEmulator.resolve(context, container)
+        val rootfs = LinuxRootfs.resolve(context, container) ?: throw IOException(LinuxFex.NEEDS_ROOTFS)
+        val guest = LinkedHashMap<String, String>()
+        for (entry in environment) {
+            val separator = entry.indexOf('=')
+            if (separator > 0) guest[entry.substring(0, separator)] = entry.substring(separator + 1)
+        }
+        for (index in first until first + variables) {
+            val entry = command[index]
+            val separator = entry.indexOf('=')
+            if (separator <= 0) throw IOException("Invalid Android FEX guest environment entry")
+            guest[entry.substring(0, separator)] = entry.substring(separator + 1)
+        }
+        val shims = ArrayList<String>()
+        for (name in arrayOf("libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so",
+            "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so")) {
+            val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Android FEX guest shim unavailable: $name")
+            shims.add(asset.path)
+        }
+        var upscaleShim: String? = null
+        if (!guest["SKY_UP"].isNullOrEmpty()) upscaleShim = LinuxSession.stageAsset(context, "linux-shim", "libskyup_x64.so")?.path
+        val configJson = String(Files.readAllBytes(File(home, ".config/fex-emu/Config.json").toPath()), StandardCharsets.UTF_8)
+        JSONObject(configJson)
+        val libraries = FexBionicInputs.librariesFor(executable.path, guest, home.path)
+
+        // FEX 2611 uses the same guest Vulkan thunk as FEX 2610. The host binaries are selected separately.
+        val guestThunks = LinuxFexBionicSession.guestThunks(context, emulator)
+        if (emulator == null || !LinuxFexBionicSession.supportedBionicBuild(emulator.id) || guestThunks == null)
+            throw IOException("Android FEX requires installed FEX 2610 or FEX 2611 with the guest Vulkan thunk")
+        val fex = LinuxFexBionicSession.stageHost(context, emulator, "FEX")
+        LinuxFexBionicSession.stageHost(context, emulator, "FEXServer")
+        LinuxFexBionicSession.stageHost(context, emulator, "libvulkan-host.so")
+        val parent = LinuxSession.stageAsset(context, "linux-bionic", "bionic-launch-parent")
+            ?: throw IOException("Android FEX launch parent is unavailable")
+        val thunksDb = File(guestThunks.parentFile, "ThunksDB.json")
+        if (!thunksDb.isFile) throw IOException("Android FEX ThunksDB is unavailable")
+        JSONObject(configJson).getJSONObject("Config")
+        val nativeEnv = LinuxBionicSession.nativeEnvironment(context, imageFs, container, home)
+        // Frame generation (lsfg-vk): the game's Vulkan calls go through FEX's thunk to the host's loader, so the layer is
+        // an Android layer in the host process's environment, not the glibc one the guest session gets.
+        com.winlator.cmod.lsfg.LsfgManager.useHostRenderer(true)
+        com.winlator.cmod.lsfg.LsfgManager.prepareLaunch(context, imageFs, container, nativeEnv)
+        val audioPlugins = File(rootfs.dir, "usr/lib/x86_64-linux-gnu/alsa-lib")
+        for (name in arrayOf("libasound_module_pcm_pulse.so", "libasound_module_ctl_pulse.so"))
+            if (!File(audioPlugins, name).isFile) throw IOException("Android FEX guest PulseAudio plugin is unavailable: $name")
+        val sigsys = LinuxSession.stageAsset(context, "linux-shim", "libskysigsys.so")?.path
+        val externalStorage = Environment.getExternalStorageDirectory()
+        val devHostEnv = File(externalStorage, "Winlator/fex-host.env")
+            .takeIf { BuildConfig.LINUX_TEST_PROGRAMS && it.isFile }
+            ?.let { String(Files.readAllBytes(it.toPath()), StandardCharsets.UTF_8) }
+        val gpu = HashMap<String, String>()
+        LinuxGpuMemory.prepare(context, container, gpu, true, true)
+        val gameRoot = container.getExtra("gameRoot")
+        var resolvedGameRoot: File? = null
+        val folder = executable.parentFile
+        if ("BeamNG.drive.x64" == executable.name && folder != null && "BinLinux" == folder.name && gameRoot.isNotEmpty())
+            resolvedGameRoot = LinuxSession.hostFile(context, container, gameRoot)
+        val existing = HashSet<String>()
+        for (candidate in listOf(folder?.parentFile, resolvedGameRoot)) if (candidate != null && candidate.isDirectory) existing.add(candidate.path)
+
+        val nativeBase = LinkedHashMap<String, String>()
+        for (entry in nativeEnv.toStringArray()) {
+            val separator = entry.indexOf('=')
+            nativeBase[entry.substring(0, separator)] = entry.substring(separator + 1)
+        }
+        return FexBionicInputs(
+            executable = executable.path,
+            arguments = command.asList().subList(first + variables, command.size),
+            guestEnv = guest,
+            home = home.path,
+            directHome = home.path,
+            appId = null,
+            filesDir = context.filesDir.path,
+            imageFsRoot = imageFs.rootDir.path,
+            rootfsDir = rootfs.dir.path,
+            fexBinary = fex.path,
+            launchParent = parent.path,
+            guestThunksDir = guestThunks.path,
+            thunksDb = thunksDb.path,
+            configJson = configJson,
+            hostBaseEnv = nativeBase,
+            libraries = libraries,
+            guestShims = shims,
+            upscaleShim = upscaleShim,
+            sigsysLibrary = sigsys,
+            externalStorage = externalStorage.path,
+            steamThunksJson = null,
+            devHostEnv = devHostEnv,
+            gpuMemory = GpuMemoryFacts(gpu.getValue(LinuxGpuMemory.ENV), gpu.getValue("SKY_GPU_MEMORY_LAYER_ROOT"), gpu["SKY_GPU_MEMORY_SCRIPT"]),
+            cpuList = container.getCPUList(),
+            gameRoot = gameRoot,
+            resolvedGameRoot = resolvedGameRoot?.path,
+            existingDirectories = existing,
+        )
+    }
+}
