@@ -439,10 +439,9 @@ public final class LinuxSession {
         File rt = LinuxRuntime.rootDir(context, runtime.id);
         File hostDir = LinuxProot.hostDir(context, container, new File(rt, HOST_DIR));
         String programGuestPath = programGuestPath(guestCommand);
-        boolean fastpath = "fastpath".equals(LinuxProot.mode(container))
-                && !noProot(container) && !LinuxBionicSession.enabled(container)
-                && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)
-                && !runsOnFex(context, container, programGuestPath);
+        // The session choice is made by LinuxRuntimeSelector from the facts read here (once, before anything is built).
+        LinuxRuntimeSelector.RuntimeChoice choice = LinuxRuntimeSelector.select(selectorInput(context, container, guestCommand, programGuestPath));
+        boolean fastpath = choice.fastpath;
         File proot = new File(hostDir, "proot");
         File loader = new File(hostDir, "loader");
         FileUtils.chmod(proot, 0755);
@@ -580,26 +579,27 @@ public final class LinuxSession {
                 "1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
         for (String part : guestCommand) argv.add(part);
 
-        // Keep Venus on the glibc PRoot route for both FEX and Box64.
-        boolean venus = LinuxVenus.selected(context);
-        if (!venus && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
-            Launch lifted = LinuxLiftedBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
-            if (lifted != null) return lifted;
-        }
-        if (!venus && LinuxBionicSession.enabled(container) && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
-            if (LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))) {
-                try {
-                    return LinuxFexBionicSession.buildDirect(context, imageFs, container, guestCommand, guestEnv, home);
-                } catch (java.io.IOException | org.json.JSONException e) {
-                    throw new IllegalStateException("Cannot prepare Android FEX direct launch", e);
-                }
+        // Keep Venus on the glibc PRoot route for both FEX and Box64 (LinuxRuntimeSelector lists no other attempt then).
+        for (LinuxRuntimeSelector.Stage stage : choice.attempts) {
+            Launch launch = null;
+            switch (stage) {
+                case LIFTED_BIONIC:   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
+                    launch = LinuxLiftedBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    break;
+                case FEX_BIONIC_DIRECT:
+                    try {
+                        return LinuxFexBionicSession.buildDirect(context, imageFs, container, guestCommand, guestEnv, home);
+                    } catch (java.io.IOException | org.json.JSONException e) {
+                        throw new IllegalStateException("Cannot prepare Android FEX direct launch", e);
+                    }
+                case BOX64_BIONIC:
+                    launch = LinuxBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    break;
+                case NO_PROOT:
+                    launch = noProotLaunch(context, rt, home, argv, guestEnv, guestCommand);
+                    break;
             }
-            Launch bionic = LinuxBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
-            if (bionic != null) return bionic;
-        }
-        if (!venus && noProot(container) && !runsOnFex(context, container, programGuestPath) && !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
-            Launch direct = noProotLaunch(context, rt, home, argv, guestEnv, guestCommand);
-            if (direct != null) return direct;
+            if (launch != null) return launch;
         }
 
         EnvVars host = new EnvVars();
@@ -617,6 +617,27 @@ public final class LinuxSession {
             }
         }
         return new Launch(argv.toArray(new String[0]), host.toStringArray(), rt, "proot", box64Build);
+    }
+
+    /**
+     * The facts LinuxSession.build's session choice reads, for {@link LinuxRuntimeSelector}. This is the only place the choice touches the
+     * container, the device and the program file.
+     */
+    static LinuxRuntimeSelector.Input selectorInput(Context context, Container container, String[] guestCommand, String programGuestPath) {
+        LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
+                .venus(LinuxVenus.selected(context))
+                .steamClient(java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER))
+                .bionicExtra(container.getExtra(LinuxBionicSession.EXTRA))
+                .noProotExtra(container.getExtra(EXTRA_NO_PROOT))
+                .emulatorExtra(container.getExtra(LinuxEmulator.EXTRA_EMULATOR))
+                .prootMode(LinuxProot.mode(container))
+                .prootFilePresent(new File(Environment.getExternalStorageDirectory(), "Winlator/linux-proot").exists());
+        if (programGuestPath != null) {
+            File program = hostFile(context, container, programGuestPath);
+            int machine = elfMachine(program);
+            in.program(machine, machine == 183 ? elfInterpreter(program) : null);
+        }
+        return in.build();
     }
 
     static File sessionDirectory(Context context, String name) {

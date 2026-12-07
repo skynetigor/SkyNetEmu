@@ -1,0 +1,26 @@
+x64Wine=true arm64ec=false override=[] emulator=[FEXCore]: W1_BOX64
+x64Wine=true arm64ec=false override=[] emulator=[fexcore]: W1_BOX64
+x64Wine=true arm64ec=false override=[] emulator=[FEXCORE]: W1_BOX64
+x64Wine=true arm64ec=false override=[] emulator=[Box64]: W1_BOX64
+x64Wine=true arm64ec=false override=[] emulator=[]: W1_BOX64
+x64Wine=true arm64ec=false override=[] emulator=[garbage]: W1_BOX64
+x64Wine=true arm64ec=false override=[box64 wine x.exe;a] emulator=[FEXCore]: OVERRIDE_COMMAND
+x64Wine=true arm64ec=false override=[box64 wine x.exe;a] emulator=[fexcore]: OVERRIDE_COMMAND
+x64Wine=true arm64ec=false override=[box64 wine x.exe;a] emulator=[FEXCORE]: OVERRIDE_COMMAND
+x64Wine=true arm64ec=false override=[box64 wine x.exe;a] emulator=[Box64]: OVERRIDE_COMMAND
+x64Wine=true arm64ec=false override=[box64 wine x.exe;a] emulator=[]: OVERRIDE_COMMAND
+x64Wine=true arm64ec=false override=[box64 wine x.exe;a] emulator=[garbage]: OVERRIDE_COMMAND
+x64Wine=false arm64ec=true override=[] emulator=[FEXCore]: W2_FEXCORE
+x64Wine=false arm64ec=true override=[] emulator=[fexcore]: W2_FEXCORE
+x64Wine=false arm64ec=true override=[] emulator=[FEXCORE]: W2_FEXCORE
+x64Wine=false arm64ec=true override=[] emulator=[Box64]: W2_WOWBOX64
+x64Wine=false arm64ec=true override=[] emulator=[]: W2_WOWBOX64
+x64Wine=false arm64ec=true override=[] emulator=[garbage]: W2_WOWBOX64
+x64Wine=false arm64ec=true override=[box64 wine x.exe;a] emulator=[FEXCore]: OVERRIDE_COMMAND
+x64Wine=false arm64ec=true override=[box64 wine x.exe;a] emulator=[fexcore]: OVERRIDE_COMMAND
+x64Wine=false arm64ec=true override=[box64 wine x.exe;a] emulator=[FEXCORE]: OVERRIDE_COMMAND
+x64Wine=false arm64ec=true override=[box64 wine x.exe;a] emulator=[Box64]: OVERRIDE_COMMAND
+x64Wine=false arm64ec=true override=[box64 wine x.exe;a] emulator=[]: OVERRIDE_COMMAND
+x64Wine=false arm64ec=true override=[box64 wine x.exe;a] emulator=[garbage]: OVERRIDE_COMMAND
+native ARM64 (W3), emulator and override ignored: W3_NATIVE_ARM64
+native ARM64 with override set: W3_NATIVE_ARM64
