@@ -25,6 +25,10 @@ android {
     testOptions {
         unitTests {
             returnDefaultValues = true
+            all {
+                // the architecture test prints its violations (warn mode); show them in the build log
+                testLogging { showStandardStreams = true }
+            }
         }
     }
 }
@@ -33,7 +37,9 @@ dependencies {
     api project(':core-api')
     // Hilt modules in a library need only the KSP compiler; the Hilt Gradle plugin stays in :app (spike, section 5).
     implementation 'com.google.dagger:hilt-android:2.52'
-    ksp 'com.google.dagger:hilt-android-compiler:2.52'
+    // Per build type, not plain `ksp`: the test KSP tasks extend `ksp` and Hilt's processor would demand @InstallIn on test fakes.
+    kspDebug 'com.google.dagger:hilt-android-compiler:2.52'
+    kspRelease 'com.google.dagger:hilt-android-compiler:2.52'
 
     testImplementation 'junit:junit:4.13.2'
     // Graph tests use a plain Dagger component (Hilt @Module classes are ordinary Dagger modules): no Robolectric.
