@@ -197,6 +197,8 @@ public final class LinuxSession {
             writeSteamLaunchOptions(container, appId, options);
             return steamCommand(appId, !"0".equals(shortcut.getExtra(EXTRA_STEAM_MINIMAL)), false);
         }
+        // The in-game temporal upscaler (SGSR 2): the runtime's configuration and the game's own graphics settings.
+        LinuxUpscale.apply(context, container, shortcut, profile, options);
         if (BeamNgShaderResolver.SGSR2.equals(shortcut.getExtra(BeamNgShaderResolver.EXTRA))) {
             File executable = hostFile(context, container, path);
             if (LinuxUserData.applySgsr2(context, container, profile, options, executable, shortcut.getRendererDriverId()))

@@ -135,6 +135,7 @@ import com.winlator.cmod.xserver.Window;
 import com.winlator.cmod.xserver.WindowManager;
 import com.winlator.cmod.xserver.XServer;
 import com.winlator.cmod.xserver.extensions.RandrExtension;
+import com.winlator.cmod.linux.LinuxUpscale;
 import com.winlator.cmod.lsfg.LsfgManager;
 
 import org.json.JSONArray;
@@ -2544,6 +2545,46 @@ public class XServerDisplayActivity extends AppCompatActivity {
         }
     }
 
+    /** The renderer's own filter mode for a sidebar upscaler mode: the in-game temporal upscaler leaves the compositor's scaling off. */
+    private static int compositorFilterMode(int mode) {
+        return mode == LinuxUpscale.MODE_SGSR2 ? 0 : mode;
+    }
+
+    /** Saves a setting of the in-game upscaler on the shortcut (or the container when there is no shortcut). */
+    private void saveUpscaleExtra(com.winlator.cmod.container.Shortcut shortcut, Container container, String key, String value) {
+        if (shortcut != null) {
+            shortcut.putExtra(key, value);
+            shortcut.saveData();
+        }
+        else if (container != null) {
+            container.putExtra(key, value);
+            container.saveData();
+        }
+    }
+
+    /** A spinner of the in-game upscaler: shows [labels], stores the matching [values] entry under [key] when the user picks one. */
+    private void bindUpscaleSpinner(Spinner spinner, String[] labels, String[] values, String key, String fallback,
+                                    com.winlator.cmod.container.Shortcut shortcut, Container container, Runnable changed) {
+        if (spinner == null) return;
+        ArrayAdapter<String> adapter = createSidebarSpinnerAdapter(labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        String saved = LinuxUpscale.extra(shortcut, container, key, fallback);
+        int at = 0;
+        for (int i = 0; i < values.length; i++) if (values[i].equalsIgnoreCase(saved)) at = i;
+        spinner.setSelection(at, false);
+        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
+                if (pos < 0 || pos >= values.length) return;
+                String now = LinuxUpscale.extra(shortcut, container, key, fallback);
+                if (values[pos].equalsIgnoreCase(now)) return;
+                saveUpscaleExtra(shortcut, container, key, values[pos]);
+                if (changed != null) changed.run();
+            }
+            @Override public void onNothingSelected(AdapterView<?> p) {}
+        });
+    }
+
     private ArrayAdapter<String> createSidebarSpinnerAdapter(String[] items) {
         return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
             @NonNull
@@ -2815,26 +2856,42 @@ public class XServerDisplayActivity extends AppCompatActivity {
         if (vkRenderer == null) return;
 
         // Position + 2 is the renderer mode: 2 SGSR, 3 FSR-style (an SGSR variant), 4 Lanczos 2, 5 Color Boost, 6 AMD FSR 1.0 (EASU + RCAS).
-        final String[] upscalerLabels = {"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0"};
+        // Position 5 (mode 7) is the in-game temporal upscaler: only for a game that provides motion vectors (see LinuxUpscale).
+        final boolean temporalOk = linuxSession && LinuxUpscale.temporalSupported(shortcut, container, gameProfile);
+        final String[] upscalerLabels = temporalOk
+            ? new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0", "SGSR 2 (temporal)"}
+            : new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0"};
+        final Runnable[] sgsr2Ui = new Runnable[1];
         if (spUpscalerMode != null) {
             ArrayAdapter<String> a = createSidebarSpinnerAdapter(upscalerLabels);
             a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spUpscalerMode.setAdapter(a);
             spUpscalerMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                 @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                    if (swEnableFSR != null && swEnableFSR.isChecked())
-                        vkRenderer.setFilterMode(pos + 2);
+                    if (swEnableFSR != null && swEnableFSR.isChecked()) {
+                        vkRenderer.setFilterMode(compositorFilterMode(pos + 2));
+                        if (linuxSession) vkRenderer.setGameWindowZoom(pos + 2 != LinuxUpscale.MODE_SGSR2 || gameWindowZoomConfigured);
+                    }
+                    if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
                 }
                 @Override public void onNothingSelected(AdapterView<?> p) {}
             });
         }
 
         String savedSharp = container != null ? (linuxSession ? linuxSetting("graphicsSharpness") : container.getExtra("graphicsSharpness")) : "";
+        // The in-game temporal upscaler keeps its own sharpening strength.
+        if (linuxSession && LinuxUpscale.selected(shortcut, container)) savedSharp = LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30");
         float  initSharp  = savedSharp.isEmpty() ? 50f : Float.parseFloat(savedSharp);
         if (sbSharpness != null) {
             sbSharpness.setValue(initSharp);
             vkRenderer.setSharpness(initSharp / 100f);
-            sbSharpness.setOnValueChangeListener((sb, v, isFinal) -> vkRenderer.setSharpness(v / 100f));
+            sbSharpness.setOnValueChangeListener((sb, v, isFinal) -> {
+                if (spUpscalerMode != null && swEnableFSR != null && swEnableFSR.isChecked()
+                        && spUpscalerMode.getSelectedItemPosition() + 2 == LinuxUpscale.MODE_SGSR2) {
+                    if (isFinal) saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, String.valueOf(Math.round(v)));
+                }
+                else vkRenderer.setSharpness(v / 100f);
+            });
         }
 
         Runnable updateSharpnessVis = () -> {
@@ -2858,19 +2915,21 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 int savedMode = Integer.parseInt(savedFilter);
                 if (spUpscalerMode != null && savedMode >= 2 && savedMode - 2 < upscalerLabels.length)
                     spUpscalerMode.setSelection(savedMode - 2);
-                vkRenderer.setFilterMode(spUpscalerMode != null
-                    ? spUpscalerMode.getSelectedItemPosition() + 2 : 2);
+                final int appliedMode = spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2;
+                vkRenderer.setFilterMode(compositorFilterMode(appliedMode));
                 // An upscaler has nothing to scale up while a game's window sits 1:1 in a native-size container: scale the window.
-                if (linuxSession) vkRenderer.setGameWindowZoom(true);
+                // The in-game temporal upscaler already made the window the size of the container.
+                if (linuxSession) vkRenderer.setGameWindowZoom(appliedMode != LinuxUpscale.MODE_SGSR2 || gameWindowZoomConfigured);
             }
             swEnableFSR.setOnCheckedChangeListener((btn, checked) -> {
                 if (linuxSession) vkRenderer.setGameWindowZoom(checked || gameWindowZoomConfigured);
                 if (spUpscalerMode != null)
                     spUpscalerMode.setVisibility(checked ? View.VISIBLE : View.GONE);
                 vkRenderer.setFilterMode(checked
-                    ? (spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2)
+                    ? compositorFilterMode(spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2)
                     : (container != null ? container.getRendererFilterMode() : 0));
                 updateSharpnessVis.run();
+                if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
             });
         }
 
@@ -2901,6 +2960,46 @@ public class XServerDisplayActivity extends AppCompatActivity {
         int sharpVis = (fsrOn || dlsRestored) ? View.VISIBLE : View.GONE;
         if (lblSharpnessHeader != null) lblSharpnessHeader.setVisibility(sharpVis);
         if (sbSharpness        != null) sbSharpness.setVisibility(sharpVis);
+
+        // SGSR 2 (temporal), the in-game upscaler: the two resolutions and its settings. Applied to the next launch.
+        final TextView tvUpscaleInfo = findViewById(R.id.TVUpscaleInfo);
+        final TextView tvUpscaleHint = findViewById(R.id.TVUpscaleHint);
+        final View llSgsr2 = findViewById(R.id.LLSgsr2Options);
+        final Spinner spSgsr2Res = findViewById(R.id.SPSgsr2Res), spSgsr2Aspect = findViewById(R.id.SPSgsr2Aspect),
+            spSgsr2AA = findViewById(R.id.SPSgsr2AA), spSgsr2Shadows = findViewById(R.id.SPSgsr2Shadows);
+        final Switch swSgsr2Velocity = findViewById(R.id.SWSgsr2Velocity);
+        final boolean[] sgsr2Ready = {false};
+        sgsr2Ui[0] = () -> {
+            boolean on = temporalOk && swEnableFSR != null && swEnableFSR.isChecked() && spUpscalerMode != null
+                && spUpscalerMode.getSelectedItemPosition() + 2 == LinuxUpscale.MODE_SGSR2;
+            if (llSgsr2 != null) llSgsr2.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (tvUpscaleInfo != null) tvUpscaleInfo.setText(LinuxUpscale.describe(shortcut, container));
+            if (tvUpscaleHint != null) {
+                String reason = linuxSession && swEnableFSR != null && swEnableFSR.isChecked()
+                    ? LinuxUpscale.unavailableReason(shortcut, container, gameProfile) : "";
+                tvUpscaleHint.setText(reason);
+                tvUpscaleHint.setVisibility(reason.isEmpty() ? View.GONE : View.VISIBLE);
+            }
+            if (on && sbSharpness != null && sgsr2Ready[0])
+                sbSharpness.setValue(Float.parseFloat(LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30")));
+        };
+        if (temporalOk) {
+            bindUpscaleSpinner(spSgsr2Res, LinuxUpscale.GAME_RESOLUTIONS, LinuxUpscale.GAME_RESOLUTIONS, LinuxUpscale.GAME_RESOLUTION,
+                LinuxUpscale.DEFAULT_GAME_RESOLUTION, shortcut, container, sgsr2Ui[0]);
+            bindUpscaleSpinner(spSgsr2Aspect, new String[]{"Auto", "Stretch", "Fit (border)"}, LinuxUpscale.ASPECTS, LinuxUpscale.ASPECT,
+                "auto", shortcut, container, sgsr2Ui[0]);
+            bindUpscaleSpinner(spSgsr2AA, new String[]{"None", "FXAA", "SMAA"}, LinuxUpscale.ANTIALIASES, LinuxUpscale.ANTIALIAS,
+                "smaa", shortcut, container, sgsr2Ui[0]);
+            bindUpscaleSpinner(spSgsr2Shadows, LinuxUpscale.SHADOW_QUALITIES, LinuxUpscale.SHADOW_QUALITIES, LinuxUpscale.SHADOWS,
+                "Low", shortcut, container, sgsr2Ui[0]);
+            if (swSgsr2Velocity != null) {
+                swSgsr2Velocity.setChecked(!"0".equals(LinuxUpscale.extra(shortcut, container, LinuxUpscale.VELOCITY, "1")));
+                swSgsr2Velocity.setOnCheckedChangeListener((b, checked) ->
+                    saveUpscaleExtra(shortcut, container, LinuxUpscale.VELOCITY, checked ? "1" : "0"));
+            }
+        }
+        sgsr2Ready[0] = true;
+        sgsr2Ui[0].run();
 
         // Frame Generation (LSFG): a Vulkan layer inside the game, adjustable live because the
         // layer reloads conf.toml on change. Only reachable when armed at launch, since the layer

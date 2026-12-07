@@ -258,6 +258,117 @@
                         app:minValue="0"
                         app:step="1" />
 
+                    <TextView
+                        android:id="@+id/TVUpscaleHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text=""
+                        android:textColor="#B0B8C8"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+                    <LinearLayout
+                        android:id="@+id/LLSgsr2Options"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+                        <TextView
+                            android:id="@+id/TVUpscaleInfo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text=""
+                            android:textColor="#FFFFFF"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Game resolution"
+                                android:textColor="#0055ff"
+                                android:textSize="13sp" />
+                            <Spinner
+                                android:id="@+id/SPSgsr2Res"
+                                android:layout_width="110dp"
+                                android:layout_height="36dp"
+                                android:background="@android:color/transparent" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Aspect"
+                                android:textColor="#0055ff"
+                                android:textSize="13sp" />
+                            <Spinner
+                                android:id="@+id/SPSgsr2Aspect"
+                                android:layout_width="110dp"
+                                android:layout_height="36dp"
+                                android:background="@android:color/transparent" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Anti-aliasing"
+                                android:textColor="#0055ff"
+                                android:textSize="13sp" />
+                            <Spinner
+                                android:id="@+id/SPSgsr2AA"
+                                android:layout_width="110dp"
+                                android:layout_height="36dp"
+                                android:background="@android:color/transparent" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Shadows"
+                                android:textColor="#0055ff"
+                                android:textSize="13sp" />
+                            <Spinner
+                                android:id="@+id/SPSgsr2Shadows"
+                                android:layout_width="110dp"
+                                android:layout_height="36dp"
+                                android:background="@android:color/transparent" />
+                        </LinearLayout>
+                        <Switch
+                            android:id="@+id/SWSgsr2Velocity"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:text="Use motion vectors"
+                            android:textColor="#FFFFFF"
+                            android:textSize="13sp" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Resolution, aspect, anti-aliasing and shadows apply on the next launch."
+                            android:textColor="#B0B8C8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
                     <View
                         android:id="@+id/VPostFXDivider"
                         android:layout_width="match_parent"
