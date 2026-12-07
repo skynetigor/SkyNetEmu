@@ -1,0 +1,136 @@
+game alien-isolation "Alien: Isolation" steam=214490 installDir=Alien Isolation
+  windowsExecutables=[]
+  linuxExecutables=[AlienIsolation.sh, bin/AlienIsolation]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version steam-4940658 status=works containers=[alien-isolation-linux-fex-bionic, alien-isolation-linux-fex-performance]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=untested containers=[alien-isolation-linux-fex-bionic, alien-isolation-linux-fex-performance]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=AlienIsolation.sh args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
+  [LINUX] version steam-4940658 status=works containers=[alien-isolation-linux-fex-bionic, alien-isolation-linux-fex-performance]
+    effective: executable=AlienIsolation.sh args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
+  [LINUX] version default status=untested containers=[alien-isolation-linux-fex-bionic, alien-isolation-linux-fex-performance]
+    effective: executable=AlienIsolation.sh args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
+game beamng-drive-arm64 "BeamNG.drive (translated ARM64)" steam= installDir=
+  windowsExecutables=[]
+  linuxExecutables=[BinLinuxArm64/BeamNG.drive.x64]
+  default=0.40
+  [WINDOWS] without a version
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version 0.40 status=works containers=[beamng-040-linux-lifted-arm64]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version 0.39 status=works containers=[beamng-039-linux-lifted-arm64]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=null env={} resolution=null extras={} noSteam=true/-nosteam userData=none
+  [LINUX] version 0.40 status=works containers=[beamng-040-linux-lifted-arm64]
+    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=[-nogfxbindless] env={SKY_BNG_INTERNAL_UI=0, SKY_PIN_EXCLUSIVE=1, SKY_WEBUI_STREAM_HZ=10} resolution=native extras={} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+  [LINUX] version 0.39 status=works containers=[beamng-039-linux-lifted-arm64]
+    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=[-nogfxbindless] env={SKY_WEBUI_STREAM_HZ=15} resolution=native extras={} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+game beamng-drive "BeamNG.drive" steam=284160 installDir=BeamNG.drive
+  windowsExecutables=[BeamNG.drive.exe, Bin64/BeamNG.drive.x64.exe, BinArm64/BeamNG.drive.arm64.exe]
+  linuxExecutables=[BinLinux/BeamNG.drive.x64]
+  default=0.40
+  [WINDOWS] without a version
+    effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=none
+  [WINDOWS] version 0.40 status=works containers=[beamng-040-linux-fex-bionic-960x544]
+    effective: executable=null args=[-nogfxbindless] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+  [WINDOWS] version 0.39 status=untested containers=[beamng-039-linux-fex-bionic-960x544]
+    effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+  [WINDOWS] version 0.34 status=works containers=[proton11-x64-box64-turnip-stable, cachyos-x64-box64-dd-turnip, beamng-linux-box64-performance]
+    effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=-userpath {0.34/settings=userdata/settings, 0.34/mods=userdata/mods}
+  [WINDOWS] version 0.31 status=untested containers=[beamng-linux-box64-performance]
+    effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=none
+  [WINDOWS] version 0.28 status=works containers=[proton9-x64-box64-zink-turnip263, beamng-linux-box64-performance]
+    effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=none
+  [WINDOWS] version 0.20 status=works containers=[proton9-x64-box64-turnip-gen8, beamng-linux-box64-performance]
+    effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=none
+  [LINUX] without a version
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
+  [LINUX] version 0.40 status=works containers=[beamng-040-linux-fex-bionic-960x544]
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[-nogfxbindless] env={FEX_DYNAMICL1CACHE=1, FEX_DISABLEL2CACHE=1, FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC=50, FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC=250, MESA_SHADER_CACHE_DISABLE=false} resolution=native extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0, simTouchScreen=0, linuxTouchMode=touchpad, lsfgMultiplier=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+  [LINUX] version 0.39 status=untested containers=[beamng-039-linux-fex-bionic-960x544]
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={FEX_DYNAMICL1CACHE=1, FEX_DISABLEL2CACHE=1, FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC=50, FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC=250, MESA_SHADER_CACHE_DISABLE=false} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+  [LINUX] version 0.34 status=works containers=[proton11-x64-box64-turnip-stable, cachyos-x64-box64-dd-turnip, beamng-linux-box64-performance]
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=-userpath {0.34/settings=userdata/settings, 0.34/mods=userdata/mods}
+  [LINUX] version 0.31 status=untested containers=[beamng-linux-box64-performance]
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
+  [LINUX] version 0.28 status=works containers=[proton9-x64-box64-zink-turnip263, beamng-linux-box64-performance]
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={tu_emulate_second_queue=true} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
+  [LINUX] version 0.20 status=works containers=[proton9-x64-box64-turnip-gen8, beamng-linux-box64-performance]
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
+game counter-strike-2 "Counter-Strike 2" steam=730 installDir=Counter-Strike Global Offensive
+  windowsExecutables=[]
+  linuxExecutables=[game/bin/linuxsteamrt64/cs2]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version steam-26445667 status=works containers=[counter-strike-2-linux-fex-bionic]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=untested containers=[counter-strike-2-linux-fex-bionic]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=game/bin/linuxsteamrt64/cs2 args=[] env={} resolution=null extras={fullscreenStretched=2, perfPriority=1, perfPrimeCores=1} noSteam=none userData=none
+  [LINUX] version steam-26445667 status=works containers=[counter-strike-2-linux-fex-bionic]
+    effective: executable=game/bin/linuxsteamrt64/cs2 args=[] env={} resolution=null extras={fullscreenStretched=2, perfPriority=1, perfPrimeCores=1} noSteam=none userData=none
+  [LINUX] version default status=untested containers=[counter-strike-2-linux-fex-bionic]
+    effective: executable=game/bin/linuxsteamrt64/cs2 args=[] env={} resolution=null extras={fullscreenStretched=2, perfPriority=1, perfPrimeCores=1} noSteam=none userData=none
+game dead-island-definitive-edition "Dead Island Definitive Edition" steam=383150 installDir=DIDE
+  windowsExecutables=[]
+  linuxExecutables=[DeadIslandGame]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version steam-1837542 status=works containers=[dead-island-definitive-edition-linux-fex-bionic, dead-island-definitive-edition-linux-fex-performance]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=untested containers=[dead-island-definitive-edition-linux-fex-bionic, dead-island-definitive-edition-linux-fex-performance]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
+  [LINUX] version steam-1837542 status=works containers=[dead-island-definitive-edition-linux-fex-bionic, dead-island-definitive-edition-linux-fex-performance]
+    effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
+  [LINUX] version default status=untested containers=[dead-island-definitive-edition-linux-fex-bionic, dead-island-definitive-edition-linux-fex-performance]
+    effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
+game rise-of-the-tomb-raider "Rise of the Tomb Raider" steam=391220 installDir=Rise of the Tomb Raider
+  windowsExecutables=[]
+  linuxExecutables=[RiseOfTheTombRaider.sh, bin/RiseOfTheTombRaider]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version steam-9575745 status=broken containers=[rise-of-the-tomb-raider-linux-fex-bionic, rise-of-the-tomb-raider-linux-fex-performance]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=untested containers=[rise-of-the-tomb-raider-linux-fex-performance]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=RiseOfTheTombRaider.sh args=[] env={FEX_TSOENABLED=1, FEX_X87REDUCEDPRECISION=0} resolution=1280x720 extras={} noSteam=none userData=none
+  [LINUX] version steam-9575745 status=broken containers=[rise-of-the-tomb-raider-linux-fex-bionic, rise-of-the-tomb-raider-linux-fex-performance]
+    effective: executable=RiseOfTheTombRaider.sh args=[] env={FEX_TSOENABLED=1, FEX_X87REDUCEDPRECISION=0} resolution=1280x720 extras={} noSteam=none userData=none
+  [LINUX] version default status=untested containers=[rise-of-the-tomb-raider-linux-fex-performance]
+    effective: executable=RiseOfTheTombRaider.sh args=[] env={FEX_TSOENABLED=1, FEX_X87REDUCEDPRECISION=0} resolution=1280x720 extras={} noSteam=none userData=none
+game shadow-of-the-tomb-raider "Shadow of the Tomb Raider" steam=750920 installDir=Shadow of the Tomb Raider
+  windowsExecutables=[]
+  linuxExecutables=[ShadowOfTheTombRaider.sh, bin/ShadowOfTheTombRaider]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=works containers=[shadow-of-the-tomb-raider-linux-fex-bionic, shadow-of-the-tomb-raider-linux-fex-performance]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=ShadowOfTheTombRaider.sh args=[] env={} resolution=1280x800 extras={} noSteam=none userData=none
+  [LINUX] version default status=works containers=[shadow-of-the-tomb-raider-linux-fex-bionic, shadow-of-the-tomb-raider-linux-fex-performance]
+    effective: executable=ShadowOfTheTombRaider.sh args=[] env={} resolution=1280x800 extras={} noSteam=none userData=none
+game tomb-raider-2013 "Tomb Raider (2013)" steam=203160 installDir=Tomb Raider
+  windowsExecutables=[]
+  linuxExecutables=[TombRaider.sh, bin/TombRaider]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=works containers=[tomb-raider-2013-linux-fex-performance]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=TombRaider.sh args=[-nolauncher] env={FEX_TSOENABLED=1} resolution=native extras={} noSteam=none userData=none
+  [LINUX] version default status=works containers=[tomb-raider-2013-linux-fex-performance]
+    effective: executable=TombRaider.sh args=[-nolauncher] env={FEX_TSOENABLED=1} resolution=native extras={} noSteam=none userData=none

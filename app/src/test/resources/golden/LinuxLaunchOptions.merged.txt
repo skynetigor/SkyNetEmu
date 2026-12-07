@@ -1,0 +1,8 @@
+merged
+  env={FEX_TSOENABLED=1, PROFILE_ONLY=kept, EMPTY=}
+  wrapper=[taskset, -c, 4-7]
+  args=[-profile, -windowed, two words]
+own after merge (must be unchanged)
+  env={FEX_TSOENABLED=1, EMPTY=}
+  wrapper=[taskset, -c, 4-7]
+  args=[-windowed, two words]

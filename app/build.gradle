@@ -214,6 +214,14 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            // android.jar is a stub on the JVM; harmless calls (Log, Environment) return defaults instead of throwing.
+            returnDefaultValues = true
+            includeAndroidResources = true
+        }
+    }
+
     ndkVersion '29.0.14206865'
 
     externalNativeBuild {
@@ -271,6 +279,13 @@ dependencies {
     implementation 'com.kohlschutter.junixsocket:junixsocket-common:2.6.0'
     implementation 'com.kohlschutter.junixsocket:junixsocket-native-common:2.6.0'
     annotationProcessor 'com.github.bumptech.glide:compiler:4.11.0'
+
+    // JVM unit tests (golden/characterisation tests of launch planning); no device needed.
+    testImplementation 'junit:junit:4.13.2'
+    // android.jar only has stubs for org.json; the real implementation makes Container/Shortcut extras work on the JVM.
+    testImplementation 'org.json:json:20231013'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core:1.6.1'
 }
 
 androidComponents {
