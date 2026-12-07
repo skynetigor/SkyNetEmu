@@ -78,6 +78,15 @@ public final class LinuxUpscale {
                 && profile.version != null && "0.39".equals(profile.version.id);
     }
 
+    /**
+     * The original x86-64 BeamNG 0.39 under FEX ("beamng-drive", version 0.39): nothing in its game folder is changed; the upscaler is an
+     * x86-64 shim (libskyup_x64.so, shipped in the app) that LinuxFexBionicSession preloads into the guest.
+     */
+    private static boolean fexBeamNg039(GameProfiles.Effective profile) {
+        return profile != null && profile.profile != null && "beamng-drive".equals(profile.profile.id)
+                && profile.version != null && "0.39".equals(profile.version.id);
+    }
+
     /** The game folder's payload carries the upscaler: the marker file of the shipped build, with its first line. Cheap: one small file. */
     public static boolean payloadHasUpscaler(GameProfiles.Effective profile) {
         if (profile == null || profile.rootHost == null) return false;
@@ -95,6 +104,7 @@ public final class LinuxUpscale {
         String declared = extra(shortcut, container, CAPABILITIES, "");
         if (!declared.isEmpty()) return declared;
         if (liftedBeamNg039(profile) && payloadHasUpscaler(profile)) return "temporal";
+        if (fexBeamNg039(profile)) return "temporal";
         return "";
     }
 

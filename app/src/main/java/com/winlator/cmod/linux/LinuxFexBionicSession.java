@@ -189,6 +189,12 @@ public final class LinuxFexBionicSession {
             if (asset == null) throw new IOException("Android FEX guest shim unavailable: " + name);
             preloads.add(asset.getPath());
         }
+        // The in-game temporal upscaler (SGSR 2, see LinuxUpscale): an x86-64 shim in front of the others; it does nothing without SKY_UP.
+        String upscale = guest.get("SKY_UP");
+        if (upscale != null && !upscale.isEmpty()) {
+            File up = LinuxSession.stageAsset(context, "linux-shim", "libskyup_x64.so");
+            if (up != null) preloads.add(0, up.getPath());
+        }
         JSONObject config = new JSONObject(new String(Files.readAllBytes(
                 new File(home, ".config/fex-emu/Config.json").toPath()), StandardCharsets.UTF_8));
         String libraries = executable.getParent() + ":" + guest.getOrDefault("LD_LIBRARY_PATH", "")
