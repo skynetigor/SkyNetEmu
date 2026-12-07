@@ -36,6 +36,9 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
     private int bindAttempts;
     private int hudBindAttempts;
     private boolean graphicsBound;
+    /** The saved upscaler mode is one this game cannot offer now (SGSR 2 without the upscaler in its payload): it is kept as saved until the user picks another. */
+    private boolean keepSavedFilter;
+    private int restoredUpscalerPosition = -1;
     private boolean hudExtrasBound;
     private boolean shortcutFileResolved;
     private File shortcutFile;
@@ -272,11 +275,13 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
         resolveShortcutFile(activity);
         restoreShortcutGraphics(container, fsr, upscaler, postFx, sharpness);
 
-        wrapSpinnerAutosave(upscaler);
-        wrapSpinnerAutosave(postFx);
+        restoredUpscalerPosition = upscaler.getSelectedItemPosition();
+        wrapSpinnerAutosave(upscaler, true);
+        wrapSpinnerAutosave(postFx, false);
 
         fsr.setOnTouchListener((v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                keepSavedFilter = false;
                 postDelayed(this::saveGraphicsState, 40);
             }
             return false;
@@ -296,12 +301,13 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
         if (bindAttempts++ < 80) postDelayed(this::bindGraphicsAutosave, 100);
     }
 
-    private void wrapSpinnerAutosave(Spinner spinner) {
+    private void wrapSpinnerAutosave(Spinner spinner, boolean isUpscaler) {
         AdapterView.OnItemSelectedListener original = spinner.getOnItemSelectedListener();
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (original != null) original.onItemSelected(parent, view, position, id);
+                if (isUpscaler && position != restoredUpscalerPosition) keepSavedFilter = false;
                 postDelayed(SidebarCleanupView.this::saveGraphicsState, 25);
             }
 
@@ -320,7 +326,9 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
         String filterValue = store.getExtra("graphicsFilterMode", "");
         if (!filterValue.isEmpty()) {
             int filter = parseInt(filterValue, 0);
-            if (filter > 0 && upscaler.getCount() > 0) {
+            if (filter > 0 && upscaler.getCount() > 0 && filter - 2 >= upscaler.getCount()) {
+                keepSavedFilter = true;   // not in this game's list: leave the controls as the activity set them and keep the saved mode
+            } else if (filter > 0 && upscaler.getCount() > 0) {
                 int position = Math.max(0, Math.min(upscaler.getCount() - 1, filter - 2));
                 upscaler.setSelection(position, false);
                 fsr.setChecked(true);
@@ -366,6 +374,7 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
         String sharp = String.valueOf(Math.round(sharpness.getValue()));
 
         Shortcut store = openShortcutStore(container);
+        if (keepSavedFilter && store != null) filter = store.getExtra("graphicsFilterMode", filter);
         if (store != null) {
             store.putExtra("graphicsFilterMode", filter);
             store.putExtra("graphicsSharpness", sharp);

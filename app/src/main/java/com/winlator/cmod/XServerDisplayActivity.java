@@ -2990,8 +2990,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 "auto", shortcut, container, sgsr2Ui[0]);
             bindUpscaleSpinner(spSgsr2AA, new String[]{"None", "FXAA", "SMAA"}, LinuxUpscale.ANTIALIASES, LinuxUpscale.ANTIALIAS,
                 "smaa", shortcut, container, sgsr2Ui[0]);
-            bindUpscaleSpinner(spSgsr2Shadows, LinuxUpscale.SHADOW_QUALITIES, LinuxUpscale.SHADOW_QUALITIES, LinuxUpscale.SHADOWS,
-                "Low", shortcut, container, sgsr2Ui[0]);
+            bindUpscaleSpinner(spSgsr2Shadows, new String[]{"Auto (min. Low)", "Lowest", "Low", "Normal", "High"}, LinuxUpscale.SHADOW_QUALITIES,
+                LinuxUpscale.SHADOWS, "auto", shortcut, container, sgsr2Ui[0]);
             if (swSgsr2Velocity != null) {
                 swSgsr2Velocity.setChecked(!"0".equals(LinuxUpscale.extra(shortcut, container, LinuxUpscale.VELOCITY, "1")));
                 swSgsr2Velocity.setOnCheckedChangeListener((b, checked) ->

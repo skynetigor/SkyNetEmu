@@ -40,7 +40,7 @@ public final class LinuxUpscale {
     public static final String SHARPNESS = "sgsr2Sharp";               // 0 (off) to 100
     public static final String ANTIALIAS = "sgsr2AA";                  // none, fxaa, smaa
     public static final String VELOCITY = "sgsr2Velocity";             // 1 or 0
-    public static final String SHADOWS = "sgsr2Shadows";               // the game's shadow quality: Lowest, Low, Normal
+    public static final String SHADOWS = "sgsr2Shadows";               // the game's shadow quality: auto, Lowest, Low, Normal, High
     /** A container (or shortcut) may declare what its game provides; a space separated list. */
     public static final String CAPABILITIES = "upscaleCapabilities";
 
@@ -48,7 +48,10 @@ public final class LinuxUpscale {
     public static final String[] GAME_RESOLUTIONS = {"640x360", "854x480", "960x544", "1280x720", "1600x900"};
     public static final String[] ASPECTS = {"auto", "stretch", "fit"};
     public static final String[] ANTIALIASES = {"none", "fxaa", "smaa"};
-    public static final String[] SHADOW_QUALITIES = {"Lowest", "Low", "Normal"};
+    /** "auto" raises a Lowest game setting to Low and leaves a higher one alone; the others are written as they are. */
+    public static final String[] SHADOW_QUALITIES = {"auto", "Lowest", "Low", "Normal", "High"};
+    /** The marker the shipped game build writes next to its library (see games/BeamNG.drive/0.39.4/standalone). */
+    public static final String PAYLOAD_MARKER = "BinLinuxArm64/SKYNET-UPSCALER";
 
     /** The aspect ratios differ by at most this much: the picture is stretched, without a border. */
     private static final double STRETCH_TOLERANCE = 0.02;
@@ -63,15 +66,31 @@ public final class LinuxUpscale {
     }
 
     /**
-     * What the game provides to an upscaler. BeamNG.drive 0.39.x as the lifted ARM64 build (profile beamng-drive-arm64) provides the finished frame and its velocity
-     * buffer ("temporal"; it has no usable depth or jitter yet). Anything else says so with {@link #CAPABILITIES}.
+     * Whether the registry profile says this game is the lifted BeamNG 0.39 build ("beamng-drive-arm64", version 0.39): it provides the
+     * finished frame and its velocity buffer, but only a game folder whose payload contains the upscaler can use it ({@link #payloadHasUpscaler}).
+     */
+    private static boolean liftedBeamNg039(GameProfiles.Effective profile) {
+        return profile != null && profile.profile != null && "beamng-drive-arm64".equals(profile.profile.id)
+                && profile.version != null && "0.39".equals(profile.version.id);
+    }
+
+    /** The game folder's payload carries the upscaler: the marker file of the shipped build, with its first line. Cheap: one small file. */
+    public static boolean payloadHasUpscaler(GameProfiles.Effective profile) {
+        if (profile == null || profile.rootHost == null) return false;
+        File marker = new File(profile.rootHost, PAYLOAD_MARKER);
+        if (!marker.isFile() || marker.length() > 4096) return false;
+        String text = FileUtils.readString(marker);
+        return text != null && text.startsWith("skynet-upscaler sgsr2-temporal");
+    }
+
+    /**
+     * What the game provides to an upscaler: "temporal" means the finished frame and its motion vectors. The lifted BeamNG 0.39.x
+     * provides them when its payload has the upscaler; any other game says so with {@link #CAPABILITIES}.
      */
     public static String capabilities(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
         String declared = extra(shortcut, container, CAPABILITIES, "");
         if (!declared.isEmpty()) return declared;
-        // The "beamng-drive-arm64" registry profile is the lifted ARM64 build (0.40 has an upscaler of its own).
-        if (profile != null && profile.profile != null && "beamng-drive-arm64".equals(profile.profile.id)
-                && profile.version != null && "0.39".equals(profile.version.id)) return "temporal";
+        if (liftedBeamNg039(profile) && payloadHasUpscaler(profile)) return "temporal";
         return "";
     }
 
@@ -82,6 +101,8 @@ public final class LinuxUpscale {
     /** Why the temporal upscaler is not offered, for the sidebar. */
     public static String unavailableReason(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
         if (temporalSupported(shortcut, container, profile)) return "";
+        if (liftedBeamNg039(profile))
+            return "SGSR 2 (temporal) is not available: this game build does not include the upscaler (the game folder has no " + PAYLOAD_MARKER + ").";
         return "SGSR 2 (temporal) needs motion vectors from the game; this game does not provide them, so only spatial upscalers are offered.";
     }
 
@@ -160,7 +181,7 @@ public final class LinuxUpscale {
         String aa = extra(shortcut, container, ANTIALIAS, "smaa");
         int sharp = clamp(extra(shortcut, container, SHARPNESS, "30"), 0, 100, 30);
         boolean velocity = !"0".equals(extra(shortcut, container, VELOCITY, "1"));
-        String shadows = extra(shortcut, container, SHADOWS, "Low");
+        String shadows = extra(shortcut, container, SHADOWS, "auto");
         options.env.put("SKY_UP", out[0] + " " + out[1] + " " + game[0] + " " + game[1] + " 0");
         options.env.put("SKY_UP_FX", aa.equals("none") ? "0 75 100" : "1 75 100");
         options.env.put("SKY_UP_SHARP", sharp > 0 ? String.valueOf(sharp) : "-1");
@@ -193,11 +214,14 @@ public final class LinuxUpscale {
             json.put("GraphicAntialiasType", "smaa");
         }
         else json.put("GraphicAntialias", 0);
-        json.put("GraphicShadowsQuality", shadows);
+        // The player's own levels are never lowered: "auto" lifts only a Lowest shadow quality; the texture filtering stays if it is higher.
+        String shadowNow = json.optString("GraphicShadowsQuality", "Lowest");
+        if (!shadows.equals("auto")) json.put("GraphicShadowsQuality", shadows);
+        else if (shadowNow.isEmpty() || shadowNow.equals("Lowest")) json.put("GraphicShadowsQuality", "Low");
         // The engine renders its velocity buffer (the camera and object motion SGSR 2 needs) only in the deferred pipeline; "Lowest" is basic
         // forward lighting, which has none and makes the temporal upscaler smear foliage while the camera moves, so keep at least "Low".
         if ("Lowest".equals(json.optString("GraphicLightingQuality", ""))) json.put("GraphicLightingQuality", "Low");
-        json.put("GraphicAnisotropic", 8);
+        json.put("GraphicAnisotropic", Math.max(8, json.optInt("GraphicAnisotropic", 0)));
         json.put("GraphicOverallQuality", "Custom");
         File tmp = new File(file.getParentFile(), file.getName() + ".skytmp");
         if (!FileUtils.writeString(tmp, json.toString(2))) throw new IOException("cannot write " + tmp);
