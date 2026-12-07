@@ -97,4 +97,44 @@ public class WindowsLaunchPlanGoldenTest {
         }
         Golden.check("WindowsLaunchPlan.resolve", scrub(out.toString(), work));
     }
+
+    @Test
+    public void moreShortcutKinds() throws Exception {
+        File work = tmp.getRoot();
+        ImageFs fs = ImageFs.find(new File(work, "imagefs"));
+        Container c = container(new File(work, "imagefs/home/xuser-8"), 8, false);
+        WineInfo wine = nativeWine(new File(work, "proton-arm64"));
+        File games = new File(fs.getRootDir(), "home/games");
+        File x86 = pe(new File(games, "x86/Game32.exe"), 0x014c);
+        File upper = pe(new File(games, "upper/GAME.EXE"), 0xaa64);
+        File arm = pe(new File(games, "arm/Bin/Game.exe"), 0xaa64);
+        File notPe = new File(games, "bad/Game.exe");
+        notPe.getParentFile().mkdirs();
+        Files.write(notPe.toPath(), new byte[]{1, 2, 3});
+        String[][] cases = {
+                {"x86-32", "\"" + x86 + "\"", ""},
+                {"upper-case-extension", "\"" + upper + "\"", "-windowed"},
+                {"arm64-in-bin", "\"" + arm + "\"", "-a \"b c\" -d"},
+                {"not-a-pe", "\"" + notPe + "\"", ""},
+                {"missing-file", "\"" + new File(games, "none/Game.exe") + "\"", ""},
+                {"unquoted-path", arm.getPath(), ""},
+                {"z-drive-path", "\"Z:" + arm.getPath().replace('/', '\\') + "\"", ""},
+                {"empty-exec", "", ""},
+        };
+        StringBuilder out = new StringBuilder();
+        for (String[] k : cases) {
+            out.append("== ").append(k[0]).append('\n');
+            try {
+                Shortcut s = shortcut(c, new File(work, "desktop"), k[0], k[1], Collections.singletonMap("execArgs", k[2]));
+                WindowsLaunchPlan plan = WindowsLaunchPlan.resolve(fs, c, s, wine);
+                out.append("  architecture=").append(plan.architecture).append(" nativeArm64=").append(plan.nativeArm64)
+                        .append(" beamng=").append(plan.isBeamNG()).append('\n')
+                        .append("  nativeExecutablePath=").append(plan.nativeExecutablePath).append('\n');
+                if (plan.nativeArm64) for (String arg : plan.wineArguments("1280x720", s)) out.append("  argv ").append(arg).append('\n');
+            } catch (RuntimeException e) {
+                out.append("  rejected ").append(e.getClass().getSimpleName()).append(": ").append(e.getMessage()).append('\n');
+            }
+        }
+        Golden.check("WindowsLaunchPlan.kinds", scrub(out.toString(), work));
+    }
 }
