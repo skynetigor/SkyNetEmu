@@ -11,6 +11,11 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Synthetic header builders for tests; the same folder is a test source folder of :core and :app.
+sourceSets {
+    test.kotlin.srcDir 'src/testFixtures/kotlin'
+}
+
 // Pure Kotlin/JVM: no Android, no I/O, no dependency except the test framework.
 dependencies {
     testImplementation 'junit:junit:4.13.2'

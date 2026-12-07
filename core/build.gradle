@@ -22,6 +22,11 @@ android {
         jvmTarget = '17'
     }
 
+    // Tiny synthetic PE/ELF header builders shared with the :core-api and :app tests (no binary fixtures in the repo).
+    sourceSets {
+        test.java.srcDir '../core-api/src/testFixtures/kotlin'
+    }
+
     testOptions {
         unitTests {
             returnDefaultValues = true

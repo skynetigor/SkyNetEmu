@@ -1,0 +1,114 @@
+BeamNG.drive.exe (PE x86-64) | wine-x64
+  router: (windows, default, wine, auto, x11, beamng-drive) by 'game: pe'
+  today:  W1 (windows, wine, box64)
+  verdict: DEFERRED (the container decides emulator today; the router says auto)
+
+BeamNG.drive.exe (PE x86-64) | wine-arm64ec-fex
+  router: (windows, default, wine, auto, x11, beamng-drive) by 'game: pe'
+  today:  W2 (windows, wine, fex)
+  verdict: DEFERRED (the container decides emulator today; the router says auto)
+
+BeamNG.drive.exe (PE x86-64) | wine-arm64ec-wowbox64
+  router: (windows, default, wine, auto, x11, beamng-drive) by 'game: pe'
+  today:  W2 (windows, wine, box64)
+  verdict: DEFERRED (the container decides emulator today; the router says auto)
+
+BeamNG.drive.exe (PE x86-64) | linux-box64-proot
+  router: (windows, default, wine, auto, x11, beamng-drive) by 'game: pe'
+  today:  no clean route [none]: a Windows program in a Linux container is not handled (the add flow filters it)
+  verdict: DIFFERENT: platform: today the container type decides, so a PE in a Linux container is not handled; the router decides by the program (Windows)
+
+native ARM64 PE (BinArm64/BeamNG.drive.arm64.exe) | wine-x64
+  router: (windows, default, wine-arm64, none, x11, beamng-drive) by 'game: pe-arm64'
+  today:  no clean route [W1]: WindowsLaunchPlan.java:65-66: an ARM64 PE on a Wine without native ARM64 support is refused with a toast
+  verdict: DIFFERENT: today the ARM64 PE is refused late (toast) in a Wine without native ARM64 support; the router names the native route and the container service must then offer a compatible container
+
+native ARM64 PE (BinArm64/BeamNG.drive.arm64.exe) | wine-arm64ec-fex
+  router: (windows, default, wine-arm64, none, x11, beamng-drive) by 'game: pe-arm64'
+  today:  W3 (windows, wine-arm64, none)
+  verdict: SAME
+
+BinLinux/BeamNG.drive.x64 (ELF x86-64) | linux-fex-bionic
+  router: (linux, default, bionic, fex, x11, beamng-drive) by 'game beamng-drive: linux x86-64 program'
+  today:  L5 (linux, bionic, fex)
+  verdict: SAME
+
+BinLinux/BeamNG.drive.x64 (ELF x86-64) | linux-box64-bionic
+  router: (linux, default, bionic, fex, x11, beamng-drive) by 'game beamng-drive: linux x86-64 program'
+  today:  L4 (linux, bionic, box64)
+  verdict: DIFFERENT: emulator and runtime follow the container's extras today (Box64 on bionic); the router's game rule says FEX on bionic (the plan's example, the registry's presets for 0.39 and 0.40)
+
+BinLinux/BeamNG.drive.x64 (ELF x86-64) | linux-noproot-box64
+  router: (linux, default, bionic, fex, x11, beamng-drive) by 'game beamng-drive: linux x86-64 program'
+  today:  L3 (linux, direct, box64)
+  verdict: DIFFERENT: the router's game rule says FEX on bionic; today this container runs the program with Box64 through the no-proot glibc loader
+
+BinLinux/BeamNG.drive.x64 (ELF x86-64) | linux-box64-proot
+  router: (linux, default, bionic, fex, x11, beamng-drive) by 'game beamng-drive: linux x86-64 program'
+  today:  L1 (linux, proot, box64)
+  verdict: DIFFERENT: the router's game rule says FEX on bionic; today this container (the 0.34 Box64 presets) runs it under proot with Box64. The profile has no per-version route, so the router cannot tell 0.34 from 0.40 yet
+
+BinLinux/BeamNG.drive.x64 (ELF x86-64) | wine-x64
+  router: (linux, default, bionic, fex, x11, beamng-drive) by 'game beamng-drive: linux x86-64 program'
+  today:  no clean route [none]: not a Windows program; Wine would be asked to run it (the add flow keeps it out, AddGameFragment.kt:164-181)
+  verdict: DIFFERENT: platform: today the container type decides, so a Linux program in a Wine container is handed to Wine; the router decides by the program (Linux)
+
+BinLinuxArm64/BeamNG.drive.x64 (aarch64, bionic loader) | linux-lifted
+  router: (linux, default, lifted, none, x11, beamng-drive-arm64) by 'game: elf-arm64-bionic'
+  today:  L6 (linux, lifted, none)
+  verdict: SAME
+
+BinLinuxArm64/BeamNG.drive.x64 (aarch64, bionic loader) | linux-box64-proot
+  router: (linux, default, lifted, none, x11, beamng-drive-arm64) by 'game: elf-arm64-bionic'
+  today:  L6 (linux, lifted, none)
+  verdict: SAME
+
+BinLinuxArm64/BeamNG.drive.x64 (aarch64, glibc loader) | linux-lifted
+  router: (linux, default, auto, none, x11, beamng-drive-arm64) by 'game: elf-arm64-native'
+  today:  L3 (linux, direct, none)
+  verdict: DEFERRED (the container decides runtime today; the router says auto)
+
+BinLinuxArm64/BeamNG.drive.x64 (aarch64, glibc loader) | linux-box64-proot
+  router: (linux, default, auto, none, x11, beamng-drive-arm64) by 'game: elf-arm64-native'
+  today:  L1 (linux, proot, none)
+  verdict: DEFERRED (the container decides runtime today; the router says auto)
+
+BinLinuxArm64/BeamNG.drive.x64 (aarch64, glibc loader) | linux-noproot-box64
+  router: (linux, default, auto, none, x11, beamng-drive-arm64) by 'game: elf-arm64-native'
+  today:  L3 (linux, direct, none)
+  verdict: DEFERRED (the container decides runtime today; the router says auto)
+
+32-bit ELF | linux-box64-proot
+  router: (linux, default, auto, fex, x11, -) by 'generic: elf-x86'
+  today:  L2 (linux, proot, fex)
+  verdict: DEFERRED (the container decides runtime today; the router says auto)
+
+32-bit ELF | linux-fex-bionic
+  router: (linux, default, auto, fex, x11, -) by 'generic: elf-x86'
+  today:  no clean route [L5]: LinuxFexBionicSession.java:169-170: FEX on bionic throws for a program that is not an x86-64 ELF
+  verdict: DIFFERENT: today FEX on bionic throws for anything but an x86-64 ELF (a late failure); the router offers the route and expects the runtime backend to refuse it cleanly (backend.supports)
+
+script | linux-box64-proot
+  router: (linux, default, auto, auto, x11, -) by 'generic: script'
+  today:  L1 (linux, proot, box64)
+  verdict: DEFERRED (the container decides runtime, emulator today; the router says auto)
+
+script | linux-fex-bionic
+  router: (linux, default, auto, auto, x11, -) by 'generic: script'
+  today:  no clean route [L5]: LinuxFexBionicSession.java:169-170: FEX on bionic throws for a program that is not an x86-64 ELF
+  verdict: DIFFERENT: today FEX on bionic throws for a script (a late failure); the router leaves the runtime and emulator to the container and does not foresee it
+
+unknown file | linux-box64-proot
+  router: unsupported
+  today:  no clean route [none]: ExecutableKind.NONE: not a program
+  verdict: SAME (both have no route)
+
+missing file | wine-x64
+  router: unsupported
+  today:  no clean route [none]: ExecutableKind.NONE: the file is not there
+  verdict: SAME (both have no route)
+
+same file name, other folder (aarch64 bionic) | linux-lifted
+  router: (linux, default, lifted, none, x11, -) by 'generic: elf-arm64-bionic'
+  today:  L6 (linux, lifted, none)
+  verdict: SAME

@@ -223,6 +223,11 @@ android {
         }
     }
 
+    // Tiny synthetic PE/ELF header builders shared with the :core-api and :core tests (no binary fixtures in the repo).
+    sourceSets {
+        test.java.srcDir '../core-api/src/testFixtures/kotlin'
+    }
+
     testOptions {
         unitTests {
             // android.jar is a stub on the JVM; harmless calls (Log, Environment) return defaults instead of throwing.
