@@ -281,7 +281,6 @@ add_library(vulkan_renderer SHARED
         winlator/renderer/vulkan/lsfg/lsfg_dll.c
         winlator/renderer/vulkan/lsfg/lsfg_gamma.cpp
         winlator/renderer/vulkan/lsfg/lsfg_generate.cpp
-        winlator/renderer/vulkan/lsfg/lsfg_jni.c
         winlator/renderer/vulkan/lsfg/lsfg_mipmaps.cpp
         winlator/renderer/vulkan/lsfg/lsfg_pacer.cpp
         winlator/renderer/vulkan/lsfg/lsfg_shaders.cpp
