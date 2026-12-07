@@ -129,12 +129,6 @@
         <item>Builtin (Wine)</item>
         <item>Native (Windows)</item>
     </string-array>
-    <string-array name="box64_version_entries">
-        <item>0.4.2</item>
-    </string-array>
-    <string-array name="wowbox64_version_entries">
-        <item>0.4.2</item>
-    </string-array>
     <string-array name="fexcore_version_entries">
         <item>2601</item>
     </string-array>
@@ -312,10 +306,5 @@
     </string-array>
     <string-array name="wine_entries">
         <item>proton-9.0-arm64ec</item>
-    </string-array>
-    <string-array name="vkbasalt_sharpness_entries">
-        <item>None</item>
-        <item>CAS</item>
-        <item>DLS</item>
     </string-array>
 </resources>
