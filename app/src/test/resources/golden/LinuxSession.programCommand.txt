@@ -1,0 +1,69 @@
+== /root/games/run.sh options=null
+  [0] /bin/bash
+  [1] -c
+  [2] chmod +x "$1" 2>/dev/null; cd "$(dirname "$1")" || exit 1; prog="$1"; emu="$2"; nenv="$3";...(884 chars, sha256 0d261432f813)
+  [3] bannerlator-run
+  [4] /root/games/run.sh
+  [5] 
+  [6] 0
+  [7] 0
+== /root/games/run.sh options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
+  [0] /bin/bash
+  [1] -c
+  [2] chmod +x "$1" 2>/dev/null; cd "$(dirname "$1")" || exit 1; prog="$1"; emu="$2"; nenv="$3";...(884 chars, sha256 0d261432f813)
+  [3] bannerlator-run
+  [4] /root/games/run.sh
+  [5] 
+  [6] 2
+  [7] 3
+  [8] FOO=1
+  [9] BAR=a b
+  [10] taskset
+  [11] -c
+  [12] 4-7
+  [13] -windowed
+  [14] two words
+== steam://client options=null
+  [0] /bin/bash
+  [1] -c
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [3] bannerlator-steam
+  [4] 
+  [5] 0
+  [6] 1
+== steam://client options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
+  [0] /bin/bash
+  [1] -c
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [3] bannerlator-steam
+  [4] 
+  [5] 0
+  [6] 1
+== steam://rungameid/570 options=null
+  [0] /bin/bash
+  [1] -c
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [3] bannerlator-steam
+  [4] 570
+  [5] 1
+  [6] 0
+== steam://rungameid/570 options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
+  [0] /bin/bash
+  [1] -c
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [3] bannerlator-steam
+  [4] 570
+  [5] 1
+  [6] 0
+== steam://rungameid/x options=null
+  [0] /bin/sh
+  [1] -c
+  [2] echo "$1" >&2; exit 127
+  [3] bannerlator-run
+  [4] Not a Steam game: steam://rungameid/x
+== steam://rungameid/x options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
+  [0] /bin/sh
+  [1] -c
+  [2] echo "$1" >&2; exit 127
+  [3] bannerlator-run
+  [4] Not a Steam game: steam://rungameid/x

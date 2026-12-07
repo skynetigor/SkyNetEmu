@@ -35,7 +35,7 @@ public class DXVKConfigDialog extends ContentDialog {
         void showInstallChoicePopup(View anchor, List<ContentProfile.ContentType> types, Runnable refreshAction);
         void removeSelectedContent(List<ContentProfile.ContentType> types, java.util.function.Supplier<String> selectedValue, Runnable refreshAction);
     }
-    public static final String DEFAULT_CONFIG = Container.DEFAULT_DXWRAPPERCONFIG;
+    public static final String DEFAULT_CONFIG = Container.defaultDxWrapperConfig();
     public static final int DXVK_TYPE_NONE = 0;
     public static final int DXVK_TYPE_ASYNC = 1;
     public static final int DXVK_TYPE_GPLASYNC = 2;
@@ -180,7 +180,7 @@ public class DXVKConfigDialog extends ContentDialog {
                     Integer curMajor = tryGetMajor(currentDXVKVersion);
                     AppUtils.setSpinnerSelectionFromIdentifier(
                             sDXVKVersion,
-                            (curMajor != null && curMajor >= 2) ? currentDXVKVersion : DefaultVersion.DXVK
+                            (curMajor != null && curMajor >= 2) ? currentDXVKVersion : DefaultVersion.dxvk()
                     );
                     updateConfigVisibility(getDXVKType(sDXVKVersion.getSelectedItemPosition()));
                 }
@@ -297,7 +297,7 @@ public class DXVKConfigDialog extends ContentDialog {
             Integer curMajor = tryGetMajor(currentDXVKVersion);
             AppUtils.setSpinnerSelectionFromIdentifier(
                     sDXVKVersion,
-                    (curMajor != null && curMajor >= 2) ? currentDXVKVersion : DefaultVersion.DXVK
+                    (curMajor != null && curMajor >= 2) ? currentDXVKVersion : DefaultVersion.dxvk()
             );
         }
         else

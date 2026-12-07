@@ -203,8 +203,8 @@ public final class ContainerImporter {
             String dxwrapperConfig = data.optString("dxwrapperConfig", "");
             String dxvk = ContainerProfile.readConfigValue(dxwrapperConfig, "version", ',');
             if (!ensureContent(context, contents, ContentProfile.ContentType.CONTENT_TYPE_DXVK, dxvk, hints, progress, warnings)) {
-                dxwrapperConfig = setConfigValue(dxwrapperConfig, "version", DefaultVersion.DXVK, ',');
-                warnings.add("DXVK " + dxvk + " unavailable; using bundled " + DefaultVersion.DXVK + ".");
+                dxwrapperConfig = setConfigValue(dxwrapperConfig, "version", DefaultVersion.dxvk(), ',');
+                warnings.add("DXVK " + dxvk + " unavailable; using bundled " + DefaultVersion.dxvk() + ".");
             }
             String vkd3d = ContainerProfile.readConfigValue(dxwrapperConfig, "vkd3dVersion", ',');
             if (!ensureContent(context, contents, ContentProfile.ContentType.CONTENT_TYPE_VKD3D, vkd3d, hints, progress, warnings)) {

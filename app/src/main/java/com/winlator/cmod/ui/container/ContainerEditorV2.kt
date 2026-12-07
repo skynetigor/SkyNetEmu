@@ -170,7 +170,7 @@ private class ContainerEditorStateV2(
     )
     var mouseWarp by mutableStateOf(editing?.getExtra("mouseWarpOverride", "disable") ?: "disable")
     var fileCache by mutableStateOf((editing?.getExtra("fileCache", "") ?: "") == "1")
-    var drives by mutableStateOf(editing?.drives ?: Container.DEFAULT_DRIVES)
+    var drives by mutableStateOf(editing?.drives ?: Container.defaultDrives())
 
     var renderer by mutableStateOf(
         when {
@@ -213,8 +213,8 @@ private class ContainerEditorStateV2(
     var bcnCache by mutableStateOf(readConfig(graphicsConfig, "bcnEmulationCache", ';') == "1")
 
     var wrapper by mutableStateOf(editing?.dxWrapper ?: Container.DEFAULT_DXWRAPPER)
-    var wrapperConfig by mutableStateOf(editing?.dxWrapperConfig ?: Container.DEFAULT_DXWRAPPERCONFIG)
-    var dxvkVersion by mutableStateOf(readConfig(wrapperConfig, "version", ',').ifBlank { DefaultVersion.DXVK })
+    var wrapperConfig by mutableStateOf(editing?.dxWrapperConfig ?: Container.defaultDxWrapperConfig())
+    var dxvkVersion by mutableStateOf(readConfig(wrapperConfig, "version", ',').ifBlank { DefaultVersion.dxvk() })
     var vkd3dVersion by mutableStateOf(readConfig(wrapperConfig, "vkd3dVersion", ',').ifBlank { DefaultVersion.VKD3D })
     var vkd3dLevel by mutableStateOf(readConfig(wrapperConfig, "vkd3dLevel", ',').ifBlank { "12_1" })
     var frameRate by mutableStateOf(readConfig(wrapperConfig, "framerate", ',').ifBlank { "0" })

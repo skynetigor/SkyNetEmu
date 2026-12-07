@@ -1,0 +1,8 @@
+beamng-drive steamAppId=284160 file=true
+beamng-drive-arm64 steamAppId=0 file=true
+tomb-raider-2013 steamAppId=203160 file=true
+rise-of-the-tomb-raider steamAppId=391220 file=true
+shadow-of-the-tomb-raider steamAppId=750920 file=true
+alien-isolation steamAppId=214490 file=true
+dead-island-definitive-edition steamAppId=383150 file=true
+counter-strike-2 steamAppId=730 file=true

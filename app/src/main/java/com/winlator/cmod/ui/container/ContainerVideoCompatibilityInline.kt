@@ -54,7 +54,7 @@ internal fun ContainerWrapperInline(containerId: Int, callbacks: ContainerInline
     val wrapperEntries = remember { context.resources.getStringArray(R.array.dxwrapper_entries) }
     var wrapper by remember { mutableStateOf(findWrapperEntry(wrapperEntries, container.getDXWrapper())) }
     val initial = remember(container.getDXWrapperConfig()) { parseInlineConfig(container.getDXWrapperConfig()) }
-    var dxvkVersion by remember { mutableStateOf(initial["version"].orEmpty().ifBlank { DefaultVersion.DXVK }) }
+    var dxvkVersion by remember { mutableStateOf(initial["version"].orEmpty().ifBlank { DefaultVersion.dxvk() }) }
     var vkd3dVersion by remember { mutableStateOf(initial["vkd3dVersion"].orEmpty().ifBlank { DefaultVersion.VKD3D }) }
     var vkd3dLevel by remember { mutableStateOf(initial["vkd3dLevel"] ?: "12_1") }
     var frameRate by remember { mutableStateOf(initial["framerate"] ?: "0") }
@@ -69,10 +69,10 @@ internal fun ContainerWrapperInline(containerId: Int, callbacks: ContainerInline
     var videoMemory by remember { mutableStateOf(initial["videoMemorySize"] ?: "2048") }
 
     val dxvk = remember(contents, arm64) {
-        componentVersions(contents, ContentProfile.ContentType.CONTENT_TYPE_DXVK, dxvkVersion, arm64, DefaultVersion.DXVK)
+        componentVersions(contents, ContentProfile.ContentType.CONTENT_TYPE_DXVK, dxvkVersion, arm64, DefaultVersion.dxvk())
     }
     val installedDxvk = remember(contents, arm64) {
-        installedVersions(contents, ContentProfile.ContentType.CONTENT_TYPE_DXVK, dxvkVersion, arm64, DefaultVersion.DXVK)
+        installedVersions(contents, ContentProfile.ContentType.CONTENT_TYPE_DXVK, dxvkVersion, arm64, DefaultVersion.dxvk())
     }
     val vkd3d = remember(contents) {
         componentVersions(contents, ContentProfile.ContentType.CONTENT_TYPE_VKD3D, vkd3dVersion, true, DefaultVersion.VKD3D, true)
