@@ -33,7 +33,7 @@ object LinuxFexBionicDirect {
         context: Context, imageFs: ImageFs, container: Container,
         command: Array<String>, environment: List<String>, home: File,
     ): LinuxSession.Launch {
-        val plan = LinuxFexBionicPlanner.plan(read(context, imageFs, container, command, environment, home))
+        val plan = LinuxFexBionicPlanner.plan(readInputs(context, imageFs, container, command, environment, home))
         PlanExecutor.apply(plan)
         val env = plan.environment.map { it.key + "=" + it.value }
         return LinuxSession.Launch(
@@ -41,8 +41,10 @@ object LinuxFexBionicDirect {
         )
     }
 
+    /** Reads the device and the container into the planner's inputs (the edge; public so tests can build inputs the same way). */
+    @JvmStatic
     @Throws(IOException::class, JSONException::class)
-    private fun read(
+    fun readInputs(
         context: Context, imageFs: ImageFs, container: Container,
         command: Array<String>, environment: List<String>, home: File,
     ): FexBionicInputs {
