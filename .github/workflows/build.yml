@@ -66,10 +66,10 @@ jobs:
           cp "$LAYER" app/src/main/jniLibs/arm64-v8a/libVkLayer_khronos_validation.so
           test -s app/src/main/jniLibs/arm64-v8a/libVkLayer_khronos_validation.so
 
-      # JVM golden tests. -PskipAssetDownloads skips the 266 MB imagefs/proton downloads (tests do not read them);
+      # JVM tests of :core-api, :core (including the architecture test in warn mode) and the :app golden tests. -PskipAssetDownloads skips the 266 MB imagefs/proton downloads (tests do not read them);
       # needs JDK 17 and the adrenotools clones above only for compiling the app sources. Gradle cache comes from setup-java.
       - name: Run JVM unit tests
-        run: ./gradlew :app:testDebugUnitTest -PskipAssetDownloads=true --console=plain
+        run: ./gradlew :core-api:test :core:testDebugUnitTest :app:testDebugUnitTest -PskipAssetDownloads=true --console=plain
 
       - name: Build with Gradle
         run: ./gradlew assembleRelease
