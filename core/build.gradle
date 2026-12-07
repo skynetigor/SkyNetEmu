@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.google.devtools.ksp'
+}
+
+android {
+    namespace 'com.skynetemu.core'
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+
+    defaultConfig {
+        minSdkVersion 28
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    testOptions {
+        unitTests {
+            returnDefaultValues = true
+        }
+    }
+}
+
+dependencies {
+    api project(':core-api')
+    // Hilt modules in a library need only the KSP compiler; the Hilt Gradle plugin stays in :app (spike, section 5).
+    implementation 'com.google.dagger:hilt-android:2.52'
+    ksp 'com.google.dagger:hilt-android-compiler:2.52'
+
+    testImplementation 'junit:junit:4.13.2'
+    // Graph tests use a plain Dagger component (Hilt @Module classes are ordinary Dagger modules): no Robolectric.
+    testImplementation 'com.google.dagger:dagger:2.52'
+    kspTest 'com.google.dagger:dagger-compiler:2.52'
+}

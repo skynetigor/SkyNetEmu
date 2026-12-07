@@ -1,0 +1,17 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+// Pure Kotlin/JVM: no Android, no I/O, no dependency except the test framework.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
