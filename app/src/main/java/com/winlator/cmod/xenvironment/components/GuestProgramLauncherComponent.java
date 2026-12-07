@@ -603,21 +603,25 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
 
         String command = "";
         String overriddenCommand = execEnvVars.get("GUEST_PROGRAM_LAUNCHER_COMMAND");
-        if (nativeArm64Arguments != null) {
+        // The wine info is only consulted when neither the native route nor the command override applies, as before.
+        com.winlator.cmod.core.WindowsRuntimeSelector.Variant runtimeVariant = com.winlator.cmod.core.WindowsRuntimeSelector.select(
+                nativeArm64Arguments != null, nativeArm64Arguments != null ? "" : overriddenCommand,
+                nativeArm64Arguments == null && overriddenCommand.isEmpty() && wineInfo.isArm64EC(), emulator);
+        if (runtimeVariant == com.winlator.cmod.core.WindowsRuntimeSelector.Variant.W3_NATIVE_ARM64) {
             // Native games use the Android ARM64 Wine loader and matching helper. No translator is provisioned.
             execEnvVars.remove("HODLL");
             execEnvVars.remove("WINE_NO_DUPLICATE_EXPLORER");
             execEnvVars.remove("GUEST_PROGRAM_LAUNCHER_COMMAND");
-        } else if (!overriddenCommand.isEmpty()) {
+        } else if (runtimeVariant == com.winlator.cmod.core.WindowsRuntimeSelector.Variant.OVERRIDE_COMMAND) {
             String[] parts = overriddenCommand.split(";");
             for (String part : parts)
                 command += part + " ";
             command = command.trim();
         }
         else {
-            if (wineInfo.isArm64EC()) {
+            if (runtimeVariant != com.winlator.cmod.core.WindowsRuntimeSelector.Variant.W1_BOX64) {
                 command = winePath + "/" + guestExecutable;
-                if (emulator.toLowerCase().equals("fexcore"))
+                if (runtimeVariant == com.winlator.cmod.core.WindowsRuntimeSelector.Variant.W2_FEXCORE)
                     execEnvVars.put("HODLL", "libwow64fex.dll");
                 else
                     execEnvVars.put("HODLL", "wowbox64.dll");
