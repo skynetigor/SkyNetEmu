@@ -269,7 +269,7 @@ private fun ContainerSectionScreen(
     val initialWrapperValues = remember(initialWrapperConfig) { parseConfig(initialWrapperConfig) }
     var wrapperOptionsExpanded by remember { mutableStateOf(false) }
     var dxvkVersion by remember(initialWrapperConfig) {
-        mutableStateOf(initialWrapperValues["version"].orEmpty().ifBlank { DefaultVersion.DXVK })
+        mutableStateOf(initialWrapperValues["version"].orEmpty().ifBlank { DefaultVersion.dxvk() })
     }
     var vkd3dVersion by remember(initialWrapperConfig) {
         mutableStateOf(initialWrapperValues["vkd3dVersion"].orEmpty().ifBlank { DefaultVersion.VKD3D })

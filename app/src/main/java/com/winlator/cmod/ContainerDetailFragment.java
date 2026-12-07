@@ -418,7 +418,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
         final Spinner sDXWrapper = view.findViewById(R.id.SDXWrapper);
 
         final View vDXWrapperConfig = view.findViewById(R.id.BTDXWrapperConfig);
-        vDXWrapperConfig.setTag(isEditMode() ? container.getDXWrapperConfig() : Container.DEFAULT_DXWRAPPERCONFIG);
+        vDXWrapperConfig.setTag(isEditMode() ? container.getDXWrapperConfig() : Container.defaultDxWrapperConfig());
 
         final View vGraphicsDriverConfig = view.findViewById(R.id.BTGraphicsDriverConfig);
         vGraphicsDriverConfig
@@ -1206,7 +1206,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
         final LinearLayout parent = view.findViewById(R.id.LLDrives);
         final View emptyTextView = view.findViewById(R.id.TVDrivesEmptyText);
         LayoutInflater inflater = LayoutInflater.from(context);
-        final String drives = isEditMode() ? container.getDrives() : Container.DEFAULT_DRIVES;
+        final String drives = isEditMode() ? container.getDrives() : Container.defaultDrives();
         final String[] driveLetters = new String[Container.MAX_DRIVE_LETTERS];
         for (int i = 0; i < driveLetters.length; i++)
             driveLetters[i] = ((char) (i + 68)) + ":";

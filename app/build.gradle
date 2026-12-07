@@ -84,6 +84,13 @@ tasks.register("downloadProton") {
     }
 }
 
+// Opt-in for JVM unit tests: -PskipAssetDownloads=true skips the imagefs/proton downloads (unit tests do not read them).
+// Without the property nothing changes: every normal build still downloads and validates both archives.
+if (project.hasProperty("skipAssetDownloads")) {
+    downloadImageFS.onlyIf { false }
+    downloadProton.onlyIf { false }
+}
+
 tasks.register("prepareKotlinBuildScriptModel"){}
 downloadProton.dependsOn(downloadImageFS)
 preBuild.dependsOn(downloadProton)

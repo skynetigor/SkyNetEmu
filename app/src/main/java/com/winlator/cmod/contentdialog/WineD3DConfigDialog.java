@@ -20,7 +20,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 
 public class WineD3DConfigDialog extends ContentDialog {
-    public static String DEFAULT_CONFIG = Container.DEFAULT_DXWRAPPERCONFIG;
+    public static String DEFAULT_CONFIG = Container.defaultDxWrapperConfig();
     public static String[] csmtValues = { "Enabled", "Disabled" };
     public static String[] strictShaderMathValues = { "Enabled", "Disabled" };
     public static String[] offscreenRenderingModeValues = { "fbo", "backbuffer" };

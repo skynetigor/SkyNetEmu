@@ -16,6 +16,8 @@ public final class Fixtures {
     public static Container container(File root, int id, boolean linux) {
         Container container = new Container(id);
         container.setRootDir(root);
+        // What Container.defaultDrives() returns on the device (no Android Environment on the JVM).
+        container.setDrives("F:/storage/emulated/0D:/storage/emulated/0/Download");
         container.setType(linux ? Container.TYPE_LINUX : Container.TYPE_WINE);
         return container;
     }
