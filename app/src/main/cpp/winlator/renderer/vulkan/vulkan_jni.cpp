@@ -257,23 +257,6 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateCursorImage(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetRenderList(
-    JNIEnv* env, jobject, jlong handle,
-    jlongArray jids, jintArray jxs, jintArray jys, jint count)
-{
-    auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
-    if (!r || count <= 0) return;
-
-    jlong* ids = (jlong*)env->GetPrimitiveArrayCritical(jids, nullptr);
-    jint*  xs  = (jint*) env->GetPrimitiveArrayCritical(jxs,  nullptr);
-    jint*  ys  = (jint*) env->GetPrimitiveArrayCritical(jys,  nullptr);
-    r->setRenderList(reinterpret_cast<const int64_t*>(ids), xs, ys, count);
-    env->ReleasePrimitiveArrayCritical(jys,  ys,  JNI_ABORT);
-    env->ReleasePrimitiveArrayCritical(jxs,  xs,  JNI_ABORT);
-    env->ReleasePrimitiveArrayCritical(jids, ids, JNI_ABORT);
-}
-
-extern "C" JNIEXPORT void JNICALL
 Java_com_winlator_cmod_widget_VulkanXServerView_nativeRemoveWindow(
     JNIEnv*, jobject, jlong handle, jlong id)
 {

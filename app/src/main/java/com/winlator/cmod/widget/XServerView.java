@@ -352,8 +352,6 @@ public class XServerView extends XServerRendererView implements SurfaceHolder.Ca
     @FastNative
     public native void nativeSetWindowClassName(int id, String className);
     @FastNative
-    public native void nativeUpdatePointWindow(int id);
-    @FastNative
     public native void nativeUpdateWindowContent(int id);
     @FastNative
     public native void nativeReparentWindow(int id, int parentId, short x, short y);
