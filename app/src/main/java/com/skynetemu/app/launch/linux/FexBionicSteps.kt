@@ -6,7 +6,6 @@ import com.skynetemu.core.api.LaunchStep
 import com.skynetemu.core.api.PlanEffect
 import com.skynetemu.core.api.SettingsResolver
 import com.skynetemu.core.api.SettingsView
-import com.winlator.cmod.core.ProcessHelper
 import com.winlator.cmod.linux.LinuxFexBionicSession
 import com.winlator.cmod.linux.LinuxGpuMemory
 import org.json.JSONArray
@@ -310,7 +309,7 @@ class CpuAffinityCommandStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
         val cores = i.cpuList
         if (cores == null || cores.isEmpty()) return
-        val mask = ProcessHelper.getAffinityMask(cores)
+        val mask = CpuAffinity.mask(cores)
         if (mask == 0) throw IOException("Android FEX CPU affinity selects no cores")
         plan.addArgument("/system/bin/taskset")
         plan.addArgument(Integer.toHexString(mask))

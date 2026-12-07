@@ -1,0 +1,666 @@
+######## BeamNG 0.40 BinLinux, container storage, PERFORMANCE, no extras
+mode: fex_bionic   [fex-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive   [fex-working-directory@RESOLVE:10]
+arguments (3):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinux/BeamNG.drive.x64   [program-command@COMMAND:30]
+environment (52):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
+  USER=xuser   [host-base-env@ENVIRONMENT:0]
+  LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [host-base-env@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [host-base-env@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [host-base-env@ENVIRONMENT:0]
+  DISPLAY=:0   [host-base-env@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [host-library-path@ENVIRONMENT:110]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [host-base-env@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf   [host-base-env@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [host-base-env@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [host-base-env@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sysvshm/SM0   [host-base-env@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [host-base-env@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [host-base-env@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [host-forwarded-env@ENVIRONMENT:120]
+  SKY_SIGSYS_LOG=/storage/emulated/0/Winlator/logs/sigsys.log   [host-preload@ENVIRONMENT:100]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+  TU_DEBUG=noconform   [host-forwarded-env@ENVIRONMENT:120]
+  tu_allow_concurrent_binning=true   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_SILENTLOG=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_TSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_VECTORTSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MEMCPYSETTSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_HALFBARRIERTSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_X87REDUCEDPRECISION=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MULTIBLOCK=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_DYNAMICL1CACHE=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_DISABLEL2CACHE=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_APP_CONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_ROOTFS=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a   [fex-host-env@ENVIRONMENT:140]
+  FEX_THUNKCONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_SERVERSOCKETPATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/server   [fex-host-env@ENVIRONMENT:140]
+  FEX_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm   [fex-host-env@ENVIRONMENT:140]
+  FEX_NEEDSSECCOMP=1   [fex-host-env@ENVIRONMENT:140]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data   [fex-host-env@ENVIRONMENT:140]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config   [fex-host-env@ENVIRONMENT:140]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+childEnvironment (29):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
+  DISPLAY=:0   [guest-input-env@ENVIRONMENT:10]
+  PATH=/usr/bin:/bin   [guest-input-env@ENVIRONMENT:10]
+  LANG=C.UTF-8   [guest-input-env@ENVIRONMENT:10]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinux:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib   [guest-home-env@ENVIRONMENT:20]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [guest-input-env@ENVIRONMENT:10]
+  TU_DEBUG=noconform   [guest-input-env@ENVIRONMENT:10]
+  tu_allow_concurrent_binning=true   [guest-input-env@ENVIRONMENT:10]
+  FEX_SILENTLOG=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_TSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_VECTORTSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_MEMCPYSETTSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_HALFBARRIERTSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_X87REDUCEDPRECISION=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_MULTIBLOCK=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_DYNAMICL1CACHE=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_DISABLEL2CACHE=0   [guest-input-env@ENVIRONMENT:10]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share   [guest-home-env@ENVIRONMENT:20]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config   [guest-home-env@ENVIRONMENT:20]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache   [guest-home-env@ENVIRONMENT:20]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm   [guest-display-paths@ENVIRONMENT:50]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib   [guest-audio-env@ENVIRONMENT:60]
+preload (1):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+childPreload (6):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+effects (15):
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data/fex-emu/Server
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu
+  [fex-thunks-database@PREPARE_FILES:10] copy /data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/ThunksDB.json -> /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu/ThunksDB.json
+  [fex-platform-tls@PREPARE_FILES:20] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libcrypto.so -> /system/lib64/libcrypto.so
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libssl.so -> /system/lib64/libssl.so
+  [guest-audio-config@PREPARE_FILES:30] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf (56 chars)
+      pcm.!default { type pulse }
+      ctl.!default { type pulse }
+  [fex-config-file@COMMAND:0] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json (2324 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1},"Config":{"ThunkHostLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic","RootFS":"/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a","Env":["HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","DISPLAY=:0","PATH=/usr/bin:/bin","LANG=C.UTF-8","LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinux:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib","MESA_VK_WSI_PRESENT_MODE=mailbox","TU_DEBUG=noconform","tu_allow_concurrent_binning=true","FEX_SILENTLOG=1","FEX_TSOENABLED=0","FEX_VECTORTSOENABLED=0","FEX_MEMCPYSETTSOENABLED=0","FEX_HALFBARRIERTSOENABLED=0","FEX_X87REDUCEDPRECISION=1","FEX_MULTIBLOCK=1","FEX_DYNAMICL1CACHE=1","FEX_DISABLEL2CACHE=0","XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share","XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config","XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache","LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so","BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv","SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp","SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix","SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm","PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0","ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf","ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib"],"ThunkGuestLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/GuestThunks"}}
+  [fex-thunk-config-file@COMMAND:10] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json (78 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1}}
+hooks (1):
+  [fex-server@SESSION_START:0] fex-server: foreground FEXServer (--persistent 15) next to /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX, ready when its socket accepts, started by the launcher
+unsets (1):
+  ENVIRONMENT LD_PRELOAD   [host-preload@ENVIRONMENT:100]
+overrides (5):
+  ENVIRONMENT LD_LIBRARY_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> host-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT VK_LAYER_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+  ENVIRONMENT MESA_VK_WSI_PRESENT_MODE: host-base-env=mailbox -> host-forwarded-env(override)=mailbox
+  CHILD_ENVIRONMENT HOME: guest-input-env=/root -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+  CHILD_ENVIRONMENT LD_LIBRARY_PATH: guest-input-env=/root/lib:/usr/lib -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinux:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib
+conflicts (0):
+
+######## BeamNG 0.40 BinLinux, shared storage, COMPATIBILITY, FEX_* extras, cores 4-7, 4096 MiB budget, upscaler
+mode: fex_bionic   [fex-mode@RESOLVE:0]
+workingDirectory: /storage/emulated/0/Winlator/Games/BeamNG.drive   [fex-working-directory@RESOLVE:10]
+arguments (6):
+  0 /system/bin/taskset   [cpu-affinity@COMMAND:20]
+  1 f0   [cpu-affinity@COMMAND:20]
+  2 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
+  3 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
+  4 /storage/emulated/0/Winlator/Games/BeamNG.drive/BinLinux/BeamNG.drive.x64   [program-command@COMMAND:30]
+  5 -nosplash   [program-command@COMMAND:30]
+environment (52):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
+  USER=xuser   [host-base-env@ENVIRONMENT:0]
+  LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [host-base-env@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [host-base-env@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [host-base-env@ENVIRONMENT:0]
+  DISPLAY=:0   [host-base-env@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [host-library-path@ENVIRONMENT:110]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [host-base-env@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf   [host-base-env@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [host-base-env@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [host-base-env@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sysvshm/SM0   [host-base-env@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [host-base-env@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [host-base-env@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [host-forwarded-env@ENVIRONMENT:120]
+  SKY_SIGSYS_LOG=/storage/emulated/0/Winlator/logs/sigsys.log   [host-preload@ENVIRONMENT:100]
+  LD_PRELOAD=/host/libextra.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+  TU_DEBUG=noconform   [host-forwarded-env@ENVIRONMENT:120]
+  tu_allow_concurrent_binning=true   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_SILENTLOG=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_TSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_VECTORTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MEMCPYSETTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_HALFBARRIERTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_X87REDUCEDPRECISION=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MULTIBLOCK=0   [host-forwarded-env@ENVIRONMENT:120]
+  MESA_GLTHREAD=true   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_APP_CONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_ROOTFS=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a   [fex-host-env@ENVIRONMENT:140]
+  FEX_THUNKCONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_SERVERSOCKETPATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/server   [fex-host-env@ENVIRONMENT:140]
+  FEX_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm   [fex-host-env@ENVIRONMENT:140]
+  FEX_NEEDSSECCOMP=1   [fex-host-env@ENVIRONMENT:140]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data   [fex-host-env@ENVIRONMENT:140]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config   [fex-host-env@ENVIRONMENT:140]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
+  SKY_GPU_MEMORY_MB=4096   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+childEnvironment (30):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
+  DISPLAY=:0   [guest-input-env@ENVIRONMENT:10]
+  PATH=/usr/bin:/bin   [guest-input-env@ENVIRONMENT:10]
+  LANG=C.UTF-8   [guest-input-env@ENVIRONMENT:10]
+  LD_LIBRARY_PATH=/storage/emulated/0/Winlator/Games/BeamNG.drive/BinLinux:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib   [guest-home-env@ENVIRONMENT:20]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [guest-input-env@ENVIRONMENT:10]
+  TU_DEBUG=noconform   [guest-input-env@ENVIRONMENT:10]
+  tu_allow_concurrent_binning=true   [guest-input-env@ENVIRONMENT:10]
+  FEX_SILENTLOG=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_TSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_VECTORTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_MEMCPYSETTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_HALFBARRIERTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_X87REDUCEDPRECISION=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_MULTIBLOCK=0   [guest-input-env@ENVIRONMENT:10]
+  SKY_UP=1   [guest-input-env@ENVIRONMENT:10]
+  MESA_GLTHREAD=true   [guest-input-env@ENVIRONMENT:10]
+  SKY_HOST_PRELOAD=/host/libextra.so   [guest-input-env@ENVIRONMENT:10]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share   [guest-home-env@ENVIRONMENT:20]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config   [guest-home-env@ENVIRONMENT:20]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache   [guest-home-env@ENVIRONMENT:20]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyup_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm   [guest-display-paths@ENVIRONMENT:50]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib   [guest-audio-env@ENVIRONMENT:60]
+preload (2):
+  /host/libextra.so   [host-preload@ENVIRONMENT:100]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+childPreload (7):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyup_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+effects (15):
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data/fex-emu/Server
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu
+  [fex-thunks-database@PREPARE_FILES:10] copy /data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/ThunksDB.json -> /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu/ThunksDB.json
+  [fex-platform-tls@PREPARE_FILES:20] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libcrypto.so -> /system/lib64/libcrypto.so
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libssl.so -> /system/lib64/libssl.so
+  [guest-audio-config@PREPARE_FILES:30] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf (56 chars)
+      pcm.!default { type pulse }
+      ctl.!default { type pulse }
+  [fex-config-file@COMMAND:0] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json (2379 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1},"Config":{"ThunkHostLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic","RootFS":"/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a","Env":["HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","DISPLAY=:0","PATH=/usr/bin:/bin","LANG=C.UTF-8","LD_LIBRARY_PATH=/storage/emulated/0/Winlator/Games/BeamNG.drive/BinLinux:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib","MESA_VK_WSI_PRESENT_MODE=mailbox","TU_DEBUG=noconform","tu_allow_concurrent_binning=true","FEX_SILENTLOG=1","FEX_TSOENABLED=0","FEX_VECTORTSOENABLED=1","FEX_MEMCPYSETTSOENABLED=1","FEX_HALFBARRIERTSOENABLED=1","FEX_X87REDUCEDPRECISION=0","FEX_MULTIBLOCK=0","SKY_UP=1","MESA_GLTHREAD=true","SKY_HOST_PRELOAD=/host/libextra.so","XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share","XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config","XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache","LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyup_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so","BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv","SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp","SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix","SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm","PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0","ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf","ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib"],"ThunkGuestLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/GuestThunks"}}
+  [fex-thunk-config-file@COMMAND:10] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json (78 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1}}
+hooks (1):
+  [fex-server@SESSION_START:0] fex-server: foreground FEXServer (--persistent 15) next to /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX, ready when its socket accepts, started by the launcher
+unsets (1):
+  ENVIRONMENT LD_PRELOAD   [host-preload@ENVIRONMENT:100]
+overrides (5):
+  ENVIRONMENT LD_LIBRARY_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> host-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT VK_LAYER_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+  ENVIRONMENT MESA_VK_WSI_PRESENT_MODE: host-base-env=mailbox -> host-forwarded-env(override)=mailbox
+  CHILD_ENVIRONMENT HOME: guest-input-env=/root -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+  CHILD_ENVIRONMENT LD_LIBRARY_PATH: guest-input-env=/root/lib:/usr/lib -> guest-home-env(override)=/storage/emulated/0/Winlator/Games/BeamNG.drive/BinLinux:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib
+conflicts (0):
+
+######## CS2 bridge-free direct FEX, COMPATIBILITY, FEX_TSOENABLED=1
+mode: fex_bionic   [fex-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64   [fex-working-directory@RESOLVE:10]
+arguments (6):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64/cs2   [program-command@COMMAND:30]
+  3 -novid   [program-command@COMMAND:30]
+  4 +map   [program-command@COMMAND:30]
+  5 de_dust2   [program-command@COMMAND:30]
+environment (50):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
+  USER=xuser   [host-base-env@ENVIRONMENT:0]
+  LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [host-base-env@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [host-base-env@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [host-base-env@ENVIRONMENT:0]
+  DISPLAY=:0   [host-base-env@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [host-library-path@ENVIRONMENT:110]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [host-base-env@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf   [host-base-env@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [host-base-env@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [host-base-env@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sysvshm/SM0   [host-base-env@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [host-base-env@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [host-base-env@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [host-forwarded-env@ENVIRONMENT:120]
+  SKY_SIGSYS_LOG=/storage/emulated/0/Winlator/logs/sigsys.log   [host-preload@ENVIRONMENT:100]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+  TU_DEBUG=noconform   [host-forwarded-env@ENVIRONMENT:120]
+  tu_allow_concurrent_binning=true   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_SILENTLOG=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_TSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_VECTORTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MEMCPYSETTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_HALFBARRIERTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_X87REDUCEDPRECISION=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MULTIBLOCK=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_APP_CONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_ROOTFS=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a   [fex-host-env@ENVIRONMENT:140]
+  FEX_THUNKCONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_SERVERSOCKETPATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/server   [fex-host-env@ENVIRONMENT:140]
+  FEX_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm   [fex-host-env@ENVIRONMENT:140]
+  FEX_NEEDSSECCOMP=1   [fex-host-env@ENVIRONMENT:140]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data   [fex-host-env@ENVIRONMENT:140]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config   [fex-host-env@ENVIRONMENT:140]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+childEnvironment (27):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
+  DISPLAY=:0   [guest-input-env@ENVIRONMENT:10]
+  PATH=/usr/bin:/bin   [guest-input-env@ENVIRONMENT:10]
+  LANG=C.UTF-8   [guest-input-env@ENVIRONMENT:10]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib   [guest-home-env@ENVIRONMENT:20]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [guest-input-env@ENVIRONMENT:10]
+  TU_DEBUG=noconform   [guest-input-env@ENVIRONMENT:10]
+  tu_allow_concurrent_binning=true   [guest-input-env@ENVIRONMENT:10]
+  FEX_SILENTLOG=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_TSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_VECTORTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_MEMCPYSETTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_HALFBARRIERTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_X87REDUCEDPRECISION=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_MULTIBLOCK=1   [guest-input-env@ENVIRONMENT:10]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share   [guest-home-env@ENVIRONMENT:20]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config   [guest-home-env@ENVIRONMENT:20]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache   [guest-home-env@ENVIRONMENT:20]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm   [guest-display-paths@ENVIRONMENT:50]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib   [guest-audio-env@ENVIRONMENT:60]
+preload (1):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+childPreload (6):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+effects (15):
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data/fex-emu/Server
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu
+  [fex-thunks-database@PREPARE_FILES:10] copy /data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/ThunksDB.json -> /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu/ThunksDB.json
+  [fex-platform-tls@PREPARE_FILES:20] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libcrypto.so -> /system/lib64/libcrypto.so
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libssl.so -> /system/lib64/libssl.so
+  [guest-audio-config@PREPARE_FILES:30] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf (56 chars)
+      pcm.!default { type pulse }
+      ctl.!default { type pulse }
+  [fex-config-file@COMMAND:0] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json (2329 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1},"Config":{"ThunkHostLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic","RootFS":"/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a","Env":["HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","DISPLAY=:0","PATH=/usr/bin:/bin","LANG=C.UTF-8","LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib","MESA_VK_WSI_PRESENT_MODE=mailbox","TU_DEBUG=noconform","tu_allow_concurrent_binning=true","FEX_SILENTLOG=1","FEX_TSOENABLED=1","FEX_VECTORTSOENABLED=1","FEX_MEMCPYSETTSOENABLED=1","FEX_HALFBARRIERTSOENABLED=1","FEX_X87REDUCEDPRECISION=0","FEX_MULTIBLOCK=1","XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share","XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config","XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache","LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so","BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv","SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp","SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix","SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm","PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0","ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf","ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib"],"ThunkGuestLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/GuestThunks"}}
+  [fex-thunk-config-file@COMMAND:10] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json (78 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1}}
+hooks (1):
+  [fex-server@SESSION_START:0] fex-server: foreground FEXServer (--persistent 15) next to /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX, ready when its socket accepts, started by the launcher
+unsets (1):
+  ENVIRONMENT LD_PRELOAD   [host-preload@ENVIRONMENT:100]
+overrides (5):
+  ENVIRONMENT LD_LIBRARY_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> host-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT VK_LAYER_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+  ENVIRONMENT MESA_VK_WSI_PRESENT_MODE: host-base-env=mailbox -> host-forwarded-env(override)=mailbox
+  CHILD_ENVIRONMENT HOME: guest-input-env=/root -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+  CHILD_ENVIRONMENT LD_LIBRARY_PATH: guest-input-env=/root/lib:/usr/lib -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib
+conflicts (0):
+
+######## CS2 Steam form (appId 730, client tmp, the game's own thunk selection)
+mode: fex_bionic   [fex-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64   [fex-working-directory@RESOLVE:10]
+arguments (6):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64/cs2   [program-command@COMMAND:30]
+  3 -novid   [program-command@COMMAND:30]
+  4 +map   [program-command@COMMAND:30]
+  5 de_dust2   [program-command@COMMAND:30]
+environment (50):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
+  USER=xuser   [host-base-env@ENVIRONMENT:0]
+  LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [host-base-env@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [host-base-env@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [host-base-env@ENVIRONMENT:0]
+  DISPLAY=:0   [host-base-env@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [host-library-path@ENVIRONMENT:110]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [host-base-env@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf   [host-base-env@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [host-base-env@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [host-base-env@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sysvshm/SM0   [host-base-env@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [host-base-env@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [host-base-env@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [host-forwarded-env@ENVIRONMENT:120]
+  SKY_SIGSYS_LOG=/storage/emulated/0/Winlator/logs/sigsys.log   [host-preload@ENVIRONMENT:100]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+  TU_DEBUG=noconform   [host-forwarded-env@ENVIRONMENT:120]
+  tu_allow_concurrent_binning=true   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_SILENTLOG=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_TSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_VECTORTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MEMCPYSETTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_HALFBARRIERTSOENABLED=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_X87REDUCEDPRECISION=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MULTIBLOCK=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_APP_CONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/730.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_ROOTFS=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a   [fex-host-env@ENVIRONMENT:140]
+  FEX_THUNKCONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64-730.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_SERVERSOCKETPATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/server   [fex-host-env@ENVIRONMENT:140]
+  FEX_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm   [fex-host-env@ENVIRONMENT:140]
+  FEX_NEEDSSECCOMP=1   [fex-host-env@ENVIRONMENT:140]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data   [fex-host-env@ENVIRONMENT:140]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config   [fex-host-env@ENVIRONMENT:140]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+childEnvironment (31):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
+  DISPLAY=:0   [guest-input-env@ENVIRONMENT:10]
+  PATH=/usr/bin:/bin   [guest-input-env@ENVIRONMENT:10]
+  LANG=C.UTF-8   [guest-input-env@ENVIRONMENT:10]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib   [guest-home-env@ENVIRONMENT:20]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [guest-input-env@ENVIRONMENT:10]
+  TU_DEBUG=noconform   [guest-input-env@ENVIRONMENT:10]
+  tu_allow_concurrent_binning=true   [guest-input-env@ENVIRONMENT:10]
+  FEX_SILENTLOG=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_TSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_VECTORTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_MEMCPYSETTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_HALFBARRIERTSOENABLED=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_X87REDUCEDPRECISION=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_MULTIBLOCK=1   [guest-input-env@ENVIRONMENT:10]
+  SKY_PATHMAP_TMP=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.steam/tmp   [guest-input-env@ENVIRONMENT:10]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share   [guest-home-env@ENVIRONMENT:20]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config   [guest-home-env@ENVIRONMENT:20]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache   [guest-home-env@ENVIRONMENT:20]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  SteamAppId=730   [guest-steam-ids@ENVIRONMENT:40]
+  SteamGameId=730   [guest-steam-ids@ENVIRONMENT:40]
+  STEAM_COMPAT_APP_ID=730   [guest-steam-ids@ENVIRONMENT:40]
+  BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.steam/tmp   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm   [guest-display-paths@ENVIRONMENT:50]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib   [guest-audio-env@ENVIRONMENT:60]
+preload (1):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+childPreload (6):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+effects (15):
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data/fex-emu/Server
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu
+  [fex-thunks-database@PREPARE_FILES:10] copy /data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/ThunksDB.json -> /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu/ThunksDB.json
+  [fex-platform-tls@PREPARE_FILES:20] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libcrypto.so -> /system/lib64/libcrypto.so
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libssl.so -> /system/lib64/libssl.so
+  [guest-audio-config@PREPARE_FILES:30] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf (56 chars)
+      pcm.!default { type pulse }
+      ctl.!default { type pulse }
+  [fex-config-file@COMMAND:0] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/730.json (2498 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1},"Config":{"ThunkHostLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic","RootFS":"/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a","Env":["HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","DISPLAY=:0","PATH=/usr/bin:/bin","LANG=C.UTF-8","LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib","MESA_VK_WSI_PRESENT_MODE=mailbox","TU_DEBUG=noconform","tu_allow_concurrent_binning=true","FEX_SILENTLOG=1","FEX_TSOENABLED=1","FEX_VECTORTSOENABLED=1","FEX_MEMCPYSETTSOENABLED=1","FEX_HALFBARRIERTSOENABLED=1","FEX_X87REDUCEDPRECISION=0","FEX_MULTIBLOCK=1","SKY_PATHMAP_TMP=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.steam/tmp","XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share","XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config","XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache","LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so","SteamAppId=730","SteamGameId=730","STEAM_COMPAT_APP_ID=730","BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv","SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.steam/tmp","SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix","SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm","PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0","ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf","ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib"],"ThunkGuestLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/GuestThunks"}}
+  [fex-thunk-config-file@COMMAND:10] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64-730.json (32 chars)
+      {"ThunksDB":{"GL":1,"Vulkan":1}}
+hooks (1):
+  [fex-server@SESSION_START:0] fex-server: foreground FEXServer (--persistent 15) next to /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX, ready when its socket accepts, started by the launcher
+unsets (1):
+  ENVIRONMENT LD_PRELOAD   [host-preload@ENVIRONMENT:100]
+overrides (5):
+  ENVIRONMENT LD_LIBRARY_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> host-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT VK_LAYER_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+  ENVIRONMENT MESA_VK_WSI_PRESENT_MODE: host-base-env=mailbox -> host-forwarded-env(override)=mailbox
+  CHILD_ENVIRONMENT HOME: guest-input-env=/root -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+  CHILD_ENVIRONMENT LD_LIBRARY_PATH: guest-input-env=/root/lib:/usr/lib -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib
+conflicts (0):
+
+######## development fex-host.env (host only; LD_PRELOAD appended, FEX_APP_CONFIG overridden by FEX itself afterwards)
+mode: fex_bionic   [fex-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64   [fex-working-directory@RESOLVE:10]
+arguments (3):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64/cs2   [program-command@COMMAND:30]
+environment (53):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
+  USER=xuser   [host-base-env@ENVIRONMENT:0]
+  LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [host-base-env@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [host-base-env@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [host-base-env@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [host-base-env@ENVIRONMENT:0]
+  DISPLAY=:0   [host-base-env@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [host-library-path@ENVIRONMENT:110]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [host-base-env@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf   [host-base-env@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [host-base-env@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [host-base-env@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [host-base-env@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sysvshm/SM0   [host-base-env@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [host-base-env@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [host-base-env@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [host-base-env@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [host-forwarded-env@ENVIRONMENT:120]
+  SKY_SIGSYS_LOG=/storage/emulated/0/Winlator/logs/sigsys.log   [host-preload@ENVIRONMENT:100]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so:/extra/libdev.so   [host-dev-env@ENVIRONMENT:130]
+  TU_DEBUG=noconform   [host-forwarded-env@ENVIRONMENT:120]
+  tu_allow_concurrent_binning=true   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_SILENTLOG=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_TSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_VECTORTSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MEMCPYSETTSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_HALFBARRIERTSOENABLED=0   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_X87REDUCEDPRECISION=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_MULTIBLOCK=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_DYNAMICL1CACHE=1   [host-forwarded-env@ENVIRONMENT:120]
+  FEX_DISABLEL2CACHE=0   [host-forwarded-env@ENVIRONMENT:120]
+  MESA_GPU_TRACES=1   [host-dev-env@ENVIRONMENT:130]
+  FEX_APP_CONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_ROOTFS=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a   [fex-host-env@ENVIRONMENT:140]
+  FEX_THUNKCONFIG=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json   [fex-host-env@ENVIRONMENT:140]
+  FEX_SERVERSOCKETPATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/server   [fex-host-env@ENVIRONMENT:140]
+  FEX_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm   [fex-host-env@ENVIRONMENT:140]
+  FEX_NEEDSSECCOMP=1   [fex-host-env@ENVIRONMENT:140]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data   [fex-host-env@ENVIRONMENT:140]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config   [fex-host-env@ENVIRONMENT:140]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
+childEnvironment (29):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
+  DISPLAY=:0   [guest-input-env@ENVIRONMENT:10]
+  PATH=/usr/bin:/bin   [guest-input-env@ENVIRONMENT:10]
+  LANG=C.UTF-8   [guest-input-env@ENVIRONMENT:10]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib   [guest-home-env@ENVIRONMENT:20]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [guest-input-env@ENVIRONMENT:10]
+  TU_DEBUG=noconform   [guest-input-env@ENVIRONMENT:10]
+  tu_allow_concurrent_binning=true   [guest-input-env@ENVIRONMENT:10]
+  FEX_SILENTLOG=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_TSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_VECTORTSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_MEMCPYSETTSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_HALFBARRIERTSOENABLED=0   [guest-input-env@ENVIRONMENT:10]
+  FEX_X87REDUCEDPRECISION=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_MULTIBLOCK=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_DYNAMICL1CACHE=1   [guest-input-env@ENVIRONMENT:10]
+  FEX_DISABLEL2CACHE=0   [guest-input-env@ENVIRONMENT:10]
+  XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share   [guest-home-env@ENVIRONMENT:20]
+  XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config   [guest-home-env@ENVIRONMENT:20]
+  XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache   [guest-home-env@ENVIRONMENT:20]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-display-paths@ENVIRONMENT:50]
+  SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm   [guest-display-paths@ENVIRONMENT:50]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf   [guest-audio-env@ENVIRONMENT:60]
+  ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib   [guest-audio-env@ENVIRONMENT:60]
+preload (1):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so   [host-preload@ENVIRONMENT:100]
+childPreload (6):
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+  /data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so   [guest-shim-preload@ENVIRONMENT:30]
+effects (15):
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/shm
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/data/fex-emu/Server
+  [fex-directories@PREPARE_FILES:0] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu
+  [fex-thunks-database@PREPARE_FILES:10] copy /data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/ThunksDB.json -> /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/config/fex-emu/ThunksDB.json
+  [fex-platform-tls@PREPARE_FILES:20] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libcrypto.so -> /system/lib64/libcrypto.so
+  [fex-platform-tls@PREPARE_FILES:20] link /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls/libssl.so -> /system/lib64/libssl.so
+  [guest-audio-config@PREPARE_FILES:30] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf (56 chars)
+      pcm.!default { type pulse }
+      ctl.!default { type pulse }
+  [fex-config-file@COMMAND:0] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json (2375 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1},"Config":{"ThunkHostLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic","RootFS":"/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a","Env":["HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","DISPLAY=:0","PATH=/usr/bin:/bin","LANG=C.UTF-8","LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib","MESA_VK_WSI_PRESENT_MODE=mailbox","TU_DEBUG=noconform","tu_allow_concurrent_binning=true","FEX_SILENTLOG=1","FEX_TSOENABLED=0","FEX_VECTORTSOENABLED=0","FEX_MEMCPYSETTSOENABLED=0","FEX_HALFBARRIERTSOENABLED=0","FEX_X87REDUCEDPRECISION=1","FEX_MULTIBLOCK=1","FEX_DYNAMICL1CACHE=1","FEX_DISABLEL2CACHE=0","XDG_DATA_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.local/share","XDG_CONFIG_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config","XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.cache","LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyplatform_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysysv_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysockets_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libcefnosb_x64.so:/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshm_x64.so","BL_SYSV_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm/wnsysv","SKY_DIRECT_TMP=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/tmp","SKY_DIRECT_X11=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix","SKY_DIRECT_HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home","SKY_DIRECT_SHM=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/dev/shm","PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/tmp/.sound/PA0","ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/alsa-pulse.conf","ALSA_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/alsa-lib"],"ThunkGuestLibs":"/data/user/0/com.winlator.cmod.dev/files/linux-emulators/fex-2610/share/fex-emu/GuestThunks"}}
+  [fex-thunk-config-file@COMMAND:10] write /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/ThunkConfig64.json (78 chars)
+      {"ThunksDB":{"asound":0,"cuda":0,"WaylandClient":0,"GL":0,"drm":0,"Vulkan":1}}
+hooks (1):
+  [fex-server@SESSION_START:0] fex-server: foreground FEXServer (--persistent 15) next to /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX, ready when its socket accepts, started by the launcher
+unsets (1):
+  ENVIRONMENT LD_PRELOAD   [host-preload@ENVIRONMENT:100]
+overrides (7):
+  ENVIRONMENT LD_LIBRARY_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> host-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT VK_LAYER_PATH: host-base-env=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+  ENVIRONMENT MESA_VK_WSI_PRESENT_MODE: host-base-env=mailbox -> host-forwarded-env(override)=mailbox
+  ENVIRONMENT LD_PRELOAD: host-preload=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so -> host-dev-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskysigsys.so:/extra/libdev.so
+  ENVIRONMENT FEX_APP_CONFIG: host-dev-env(override)=/dev/config -> fex-host-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/Direct.json
+  CHILD_ENVIRONMENT HOME: guest-input-env=/root -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+  CHILD_ENVIRONMENT LD_LIBRARY_PATH: guest-input-env=/root/lib:/usr/lib -> guest-home-env(override)=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/lib:/usr/lib
+conflicts (0):
+

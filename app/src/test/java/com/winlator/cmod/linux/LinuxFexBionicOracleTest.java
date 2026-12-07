@@ -331,6 +331,11 @@ public class LinuxFexBionicOracleTest {
         elf(new File(box.getLinuxHomeDir(), "games/x/app"));
         same("choice box64", box, cmd, env);
 
+        Container noCores = newContainer("fex-2610", CONFIG_WITH_THUNKS);
+        noCores.setCPUList("-1");
+        elf(new File(noCores.getLinuxHomeDir(), "games/x/app"));
+        same("cpu list selecting no core", noCores, cmd, env);
+
         Container badCpu = newContainer("fex-2610", CONFIG_WITH_THUNKS);
         badCpu.setCPUList("a,b");
         elf(new File(badCpu.getLinuxHomeDir(), "games/x/app"));
@@ -353,6 +358,19 @@ public class LinuxFexBionicOracleTest {
         same("guest thunk missing", ok, cmd, env);
         assertTrue(guestKeep.renameTo(guest));
         same("all restored", ok, cmd, env);
+    }
+
+    @Test
+    public void cpuAffinityMaskEqualsProcessHelper() {
+        String[] lists = {null, "", "0", "0,1", "4,5,6,7", "-1", "63", "64", "127", "128", "a", "0,", ",", ",1", "0,,1", " 1", "1 ", "7,7"};
+        for (String list : lists) {
+            String expected, actual;
+            try { expected = String.valueOf(com.winlator.cmod.core.ProcessHelper.getAffinityMask(list)); }
+            catch (RuntimeException e) { expected = e.getClass().getName() + ": " + e.getMessage(); }
+            try { actual = String.valueOf(com.skynetemu.app.launch.linux.CpuAffinity.mask(list)); }
+            catch (RuntimeException e) { actual = e.getClass().getName() + ": " + e.getMessage(); }
+            assertEquals("cpu list [" + list + "]", expected, actual);
+        }
     }
 
     /** The Steam-game form of the old builder (build with an appId; used by the bridge): same launch from the new planner on the same facts. */
