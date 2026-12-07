@@ -199,6 +199,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
     private boolean linuxSession;
     /** The shortcut or container asks for the game window to be scaled up whatever the upscaler (Scaling: game window). */
     private boolean gameWindowZoomConfigured;
+    /** SGSR 2 is offered but the game's lighting is basic ("Lowest"): the launch uses the compositor's FSR-style upscaling instead. */
+    private boolean sgsr2Fallback;
     /** A Linux container started without a shortcut: its XFCE desktop (see {@link com.winlator.cmod.linux.LinuxDesktop}). */
     private boolean desktopSession;
     /** What the game's registry profile says about the Linux shortcut being run; null when there is none. */
@@ -2546,8 +2548,9 @@ public class XServerDisplayActivity extends AppCompatActivity {
     }
 
     /** The renderer's own filter mode for a sidebar upscaler mode: the in-game temporal upscaler leaves the compositor's scaling off. */
-    private static int compositorFilterMode(int mode) {
-        return mode == LinuxUpscale.MODE_SGSR2 ? 0 : mode;
+    private int compositorFilterMode(int mode) {
+        // With basic lighting the in-game upscaler has no velocity buffer: the compositor's FSR-style filter stands in for it on this launch.
+        return mode == LinuxUpscale.MODE_SGSR2 ? (sgsr2Fallback ? LinuxUpscale.FALLBACK_FILTER_MODE : 0) : mode;
     }
 
     /** Saves a setting of the in-game upscaler on the shortcut (or the container when there is no shortcut). */
@@ -2858,8 +2861,9 @@ public class XServerDisplayActivity extends AppCompatActivity {
         // Position + 2 is the renderer mode: 2 SGSR, 3 FSR-style (an SGSR variant), 4 Lanczos 2, 5 Color Boost, 6 AMD FSR 1.0 (EASU + RCAS).
         // Position 5 (mode 7) is the in-game temporal upscaler: only for a game that provides motion vectors (see LinuxUpscale).
         final boolean temporalOk = linuxSession && LinuxUpscale.temporalSupported(shortcut, container, gameProfile);
+        sgsr2Fallback = temporalOk && "Lowest".equals(LinuxUpscale.lightingQuality(gameProfile));
         final String[] upscalerLabels = temporalOk
-            ? new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0", "SGSR 2 (temporal)"}
+            ? new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0", sgsr2Fallback ? "FSR-style (fallback)" : "SGSR 2 (temporal)"}
             : new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0"};
         final Runnable[] sgsr2Ui = new Runnable[1];
         if (spUpscalerMode != null) {
@@ -2870,7 +2874,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
                     if (swEnableFSR != null && swEnableFSR.isChecked()) {
                         vkRenderer.setFilterMode(compositorFilterMode(pos + 2));
-                        if (linuxSession) vkRenderer.setGameWindowZoom(pos + 2 != LinuxUpscale.MODE_SGSR2 || gameWindowZoomConfigured);
+                        if (linuxSession) vkRenderer.setGameWindowZoom(pos + 2 != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || gameWindowZoomConfigured);
                     }
                     if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
                 }
@@ -2889,6 +2893,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 if (spUpscalerMode != null && swEnableFSR != null && swEnableFSR.isChecked()
                         && spUpscalerMode.getSelectedItemPosition() + 2 == LinuxUpscale.MODE_SGSR2) {
                     if (isFinal) saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, String.valueOf(Math.round(v)));
+                    if (sgsr2Fallback) vkRenderer.setSharpness(v / 100f);   // the FSR-style fallback sharpens through the compositor
                 }
                 else vkRenderer.setSharpness(v / 100f);
             });
@@ -2919,7 +2924,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
                 vkRenderer.setFilterMode(compositorFilterMode(appliedMode));
                 // An upscaler has nothing to scale up while a game's window sits 1:1 in a native-size container: scale the window.
                 // The in-game temporal upscaler already made the window the size of the container.
-                if (linuxSession) vkRenderer.setGameWindowZoom(appliedMode != LinuxUpscale.MODE_SGSR2 || gameWindowZoomConfigured);
+                if (linuxSession) vkRenderer.setGameWindowZoom(appliedMode != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || gameWindowZoomConfigured);
             }
             swEnableFSR.setOnCheckedChangeListener((btn, checked) -> {
                 if (linuxSession) vkRenderer.setGameWindowZoom(checked || gameWindowZoomConfigured);
@@ -2973,9 +2978,10 @@ public class XServerDisplayActivity extends AppCompatActivity {
             boolean on = temporalOk && swEnableFSR != null && swEnableFSR.isChecked() && spUpscalerMode != null
                 && spUpscalerMode.getSelectedItemPosition() + 2 == LinuxUpscale.MODE_SGSR2;
             if (llSgsr2 != null) llSgsr2.setVisibility(on ? View.VISIBLE : View.GONE);
-            if (tvUpscaleInfo != null) tvUpscaleInfo.setText(LinuxUpscale.describe(shortcut, container));
+            boolean fallbackOn = on && sgsr2Fallback;
+            if (tvUpscaleInfo != null) tvUpscaleInfo.setText(LinuxUpscale.describe(shortcut, container) + (fallbackOn ? "\n" + LinuxUpscale.FALLBACK_NOTE : ""));
             if (tvUpscaleHint != null) {
-                String reason = linuxSession && swEnableFSR != null && swEnableFSR.isChecked()
+                String reason = fallbackOn ? LinuxUpscale.FALLBACK_NOTE : linuxSession && swEnableFSR != null && swEnableFSR.isChecked()
                     ? LinuxUpscale.unavailableReason(shortcut, container, gameProfile) : "";
                 tvUpscaleHint.setText(reason);
                 tvUpscaleHint.setVisibility(reason.isEmpty() ? View.GONE : View.VISIBLE);

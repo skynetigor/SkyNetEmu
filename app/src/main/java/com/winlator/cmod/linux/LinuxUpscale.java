@@ -52,6 +52,10 @@ public final class LinuxUpscale {
     public static final String[] SHADOW_QUALITIES = {"auto", "Lowest", "Low", "Normal", "High"};
     /** The marker the shipped game build writes next to its library (see games/BeamNG.drive/0.39.4/standalone). */
     public static final String PAYLOAD_MARKER = "BinLinuxArm64/SKYNET-UPSCALER";
+    /** Shown in the sidebar when SGSR 2 is chosen but the game uses basic lighting. */
+    public static final String FALLBACK_NOTE = "Basic lighting has no motion vectors: using FSR-style upscaling. Use higher lighting for SGSR 2.";
+    /** The compositor's FSR-style filter (graphicsFilterMode 3): what a launch uses instead of SGSR 2 with basic lighting. */
+    public static final int FALLBACK_FILTER_MODE = 3;
 
     /** The aspect ratios differ by at most this much: the picture is stretched, without a border. */
     private static final double STRETCH_TOLERANCE = 0.02;
@@ -104,6 +108,37 @@ public final class LinuxUpscale {
         if (liftedBeamNg039(profile))
             return "SGSR 2 (temporal) is not available: this game build does not include the upscaler (the game folder has no " + PAYLOAD_MARKER + ").";
         return "SGSR 2 (temporal) needs motion vectors from the game; this game does not provide them, so only spatial upscalers are offered.";
+    }
+
+    /** The game's own settings file (through the profile's user data link), or null when it cannot be located. */
+    private static File settingsFile(GameProfiles.Effective profile) {
+        if (profile == null || profile.rootHost == null || profile.userData == null) return null;
+        String link = profile.userData.links.get("current/settings");
+        return link == null ? null : new File(profile.rootHost, link + "/settings.json");
+    }
+
+    /** The game's lighting quality ("Lowest", "Low", ...), or null when the settings cannot be read. */
+    public static String lightingQuality(GameProfiles.Effective profile) {
+        File file = settingsFile(profile);
+        if (file == null || !file.isFile() || file.length() > (1 << 20)) return null;
+        try {
+            String text = FileUtils.readString(file);
+            if (text == null) return null;
+            String value = new JSONObject(text).optString("GraphicLightingQuality", "");
+            return value.isEmpty() ? null : value;
+        }
+        catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /**
+     * SGSR 2 is chosen (and offered) but the game's lighting is basic ("Lowest"): the engine writes its velocity buffer only in the deferred
+     * pipeline, so this launch uses the compositor's FSR-style upscaling instead. The shortcut keeps SGSR 2 as its mode. A lighting level that
+     * cannot be read counts as deferred.
+     */
+    public static boolean basicLightingFallback(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
+        return selected(shortcut, container) && temporalSupported(shortcut, container, profile) && "Lowest".equals(lightingQuality(profile));
     }
 
     public static boolean selected(Shortcut shortcut, Container container) {
@@ -182,20 +217,23 @@ public final class LinuxUpscale {
         int sharp = clamp(extra(shortcut, container, SHARPNESS, "30"), 0, 100, 30);
         boolean velocity = !"0".equals(extra(shortcut, container, VELOCITY, "1"));
         String shadows = extra(shortcut, container, SHADOWS, "auto");
-        options.env.put("SKY_UP", out[0] + " " + out[1] + " " + game[0] + " " + game[1] + " 0");
-        options.env.put("SKY_UP_FX", aa.equals("none") ? "0 75 100" : "1 75 100");
-        options.env.put("SKY_UP_SHARP", sharp > 0 ? String.valueOf(sharp) : "-1");
-        if (!velocity) options.env.put("SKY_UP_NOVEL", "1");
-        if (profile != null && profile.rootHost != null && profile.userData != null) {
-            String settings = profile.userData.links.get("current/settings");
-            if (settings != null) {
-                File file = new File(profile.rootHost, settings + "/settings.json");
-                try {
-                    writeBeamNgSettings(file, game[0], game[1], aa, shadows);
-                }
-                catch (IOException | JSONException e) {
-                    Log.w(TAG, "Cannot write the game's graphics settings " + file + ": " + e.getMessage());
-                }
+        // Basic lighting has no velocity buffer: this launch gets no interposer variables, so the game renders at its resolution and the compositor
+        // scales it (FSR-style, the window zoomed to the container: see XServerDisplayActivity). The game's resolution is still set.
+        boolean fallback = basicLightingFallback(shortcut, container, profile);
+        if (fallback) Log.i(TAG, "Basic lighting: SGSR 2 is replaced by FSR-style upscaling for this launch");
+        else {
+            options.env.put("SKY_UP", out[0] + " " + out[1] + " " + game[0] + " " + game[1] + " 0");
+            options.env.put("SKY_UP_FX", aa.equals("none") ? "0 75 100" : "1 75 100");
+            options.env.put("SKY_UP_SHARP", sharp > 0 ? String.valueOf(sharp) : "-1");
+            if (!velocity) options.env.put("SKY_UP_NOVEL", "1");
+        }
+        File file = settingsFile(profile);
+        if (file != null) {
+            try {
+                writeBeamNgSettings(file, game[0], game[1], aa, shadows);
+            }
+            catch (IOException | JSONException e) {
+                Log.w(TAG, "Cannot write the game's graphics settings " + file + ": " + e.getMessage());
             }
         }
     }
@@ -218,9 +256,7 @@ public final class LinuxUpscale {
         String shadowNow = json.optString("GraphicShadowsQuality", "Lowest");
         if (!shadows.equals("auto")) json.put("GraphicShadowsQuality", shadows);
         else if (shadowNow.isEmpty() || shadowNow.equals("Lowest")) json.put("GraphicShadowsQuality", "Low");
-        // The engine renders its velocity buffer (the camera and object motion SGSR 2 needs) only in the deferred pipeline; "Lowest" is basic
-        // forward lighting, which has none and makes the temporal upscaler smear foliage while the camera moves, so keep at least "Low".
-        if ("Lowest".equals(json.optString("GraphicLightingQuality", ""))) json.put("GraphicLightingQuality", "Low");
+        // The lighting quality is never changed: with basic lighting ("Lowest") there is no velocity buffer and the launch falls back to FSR-style.
         json.put("GraphicAnisotropic", Math.max(8, json.optInt("GraphicAnisotropic", 0)));
         json.put("GraphicOverallQuality", "Custom");
         File tmp = new File(file.getParentFile(), file.getName() + ".skytmp");
