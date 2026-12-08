@@ -1,5 +1,6 @@
 package com.skynetemu.app.games
 
+import com.skynetemu.app.launch.linux.SteamBridgeGame
 import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.api.games.GameAdapter
 import com.skynetemu.core.api.games.GameAdapterRegistry
@@ -8,6 +9,7 @@ import com.skynetemu.core.api.games.GameRef
 import com.skynetemu.core.api.games.Payload
 import com.skynetemu.core.api.routing.GameId
 import com.skynetemu.games.beamng.BeamNgAdapter
+import com.skynetemu.games.cs2.Cs2Adapter
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.gameprofile.GameProfiles
@@ -20,7 +22,7 @@ import java.io.File
  */
 object GameAdapters {
     @JvmField
-    val registry = GameAdapterRegistry(listOf(BeamNgAdapter))
+    val registry = GameAdapterRegistry(listOf(BeamNgAdapter, Cs2Adapter))
 
     /** A launch of [program] on the Linux platform. */
     @JvmStatic
@@ -78,6 +80,11 @@ object GameAdapters {
         val adapter = forLinuxProgram(program?.path) ?: return options.args
         return adapter.emulatedArguments(container, program, runsOnFex, options)
     }
+
+    /** What the direct FEX bridge needs to start the Steam game [appId], when a game adapter knows it; null otherwise. */
+    @JvmStatic
+    fun steamBridgeGame(appId: String): SteamBridgeGame? =
+        (registry.find(GameRef(ProgramRoutes.LINUX, steamAppId = appId)) as? SteamGameAdapter)?.steamBridgeGame()
 
     private fun findForProfile(profile: GameProfiles.Effective?): GameAdapter? {
         if (profile?.profile == null) return null

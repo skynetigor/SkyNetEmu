@@ -1,5 +1,7 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.app.games.GameAdapters
+
 /**
  * A Steam game the direct FEX bridge may start (inventory variant L7): its install folder, its x86-64 executable and what it needs
  * around it. Plain data; nothing here is read from a device.
@@ -42,7 +44,7 @@ data class SteamBridgeGame(
 }
 
 /**
- * The six games the bridge starts, and the variables the Steam launcher may hand over. This table is where the bridge's game-specific rules
+ * The games the bridge starts (Counter-Strike 2 is its adapter's, see Cs2Adapter; the other five are here), and the variables the Steam launcher may hand over. This table is where the bridge's game-specific rules
  * live (library folders, scout and sniper libraries, per-game shims, CS2's TSO switches, the working directories).
  *
  * TODO(phase 3, game adapters): these rules belong to per-game adapters (a game's folder, entry point, libraries, environment and shims as
@@ -95,28 +97,11 @@ object SteamBridgeGames {
             "383150", "DIDE", "DeadIslandGame", null, false, listOf(""),
             listOf("lib/x86_64-linux-gnu/libpng12.so.0", "usr/lib/x86_64-linux-gnu/libGLEW.so.1.10"),
         ),
-        // cs2.sh (patched copy in the launcher) only sets these and starts the ELF from game/; SKY_MMAP32_GUARD is the shim's switch
-        // for the game's oversized MAP_32BIT probe.
-        "730" to SteamBridgeGame(
-            "730", "Counter-Strike Global Offensive", "game/bin/linuxsteamrt64/cs2", "game/cs2.sh", true,
-            listOf("game/bin/linuxsteamrt64"),
-            workingDir = "game",
-            environment = listOf(
-                "ENABLE_PATHMATCH=1", "SDL_VIDEO_DRIVER=x11", "SKY_MMAP32_GUARD=1",
-                // CS2's lock-free lists (libtier0) crash under FEX without TSO emulation; the arm64 Steam client has no browser host for the game's
-                // chrome_ipc connect (its failure fires Valve's asserts, whose minidump code faults inside FEX): see cs2fix.c.
-                "FEX_TSOENABLED=1", "FEX_VECTORTSOENABLED=1", "FEX_MEMCPYSETTSOENABLED=1", "FEX_HALFBARRIERTSOENABLED=1", "SKY_CS2FIX_SOCKET=1",
-            ),
-            preloads = listOf("libskycs2fix_x64.so"),
-            mapRoot = true,
-            // ~30,000 live 32 KiB blocks of the Turnip driver (retained NIR) cost scudo three mappings each and exhaust vm.max_map_count (65,530).
-            hostPreloads = listOf("libskyhostpool.so"),
-            sniperLibraries = listOf("libfribidi.so.0", "libthai.so.0", "libdatrie.so.1", "libharfbuzz.so.0", "libgraphite2.so.3", "libpixman-1.so.0"),
-        ),
         // 4A's native Vulkan port: Steam starts the ELF itself, whose SteamStub DRM needs the client.
         "412020" to SteamBridgeGame("412020", "Metro Exodus", "MetroExodus", null, true, listOf("")),
     )
 
+    /** The game of [appId]: its adapter's (Counter-Strike 2) or the table's. */
     @JvmStatic
-    operator fun get(appId: String): SteamBridgeGame? = games[appId]
+    operator fun get(appId: String): SteamBridgeGame? = GameAdapters.steamBridgeGame(appId) ?: games[appId]
 }

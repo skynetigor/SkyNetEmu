@@ -18,6 +18,8 @@ data class GameRef(
     val version: String? = null,
     /** The program as the caller names it (a path); not checked for existence. */
     val program: String? = null,
+    /** The Steam app id when the caller starts a Steam game by it (the direct FEX bridge does). */
+    val steamAppId: String? = null,
 )
 
 /** Something a game offers to a feature (for example a temporal upscaler needs motion vectors). An open set of words. */
