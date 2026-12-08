@@ -11,7 +11,12 @@ import com.skynetemu.core.api.games.GameRef
 import com.skynetemu.core.api.games.Payload
 import com.skynetemu.core.api.routing.GameId
 import com.skynetemu.games.beamng.BeamNgAdapter
+import com.skynetemu.games.alienisolation.AlienIsolationAdapter
 import com.skynetemu.games.cs2.Cs2Adapter
+import com.skynetemu.games.dide.DideAdapter
+import com.skynetemu.games.metroexodus.MetroExodusAdapter
+import com.skynetemu.games.riseofthetombraider.RiseOfTheTombRaiderAdapter
+import com.skynetemu.games.shadowofthetombraider.ShadowOfTheTombRaiderAdapter
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.FileUtils
@@ -27,7 +32,12 @@ import java.io.IOException
  */
 object GameAdapters {
     @JvmField
-    val registry = GameAdapterRegistry(listOf(BeamNgAdapter, Cs2Adapter))
+    val registry = GameAdapterRegistry(
+        listOf(
+            BeamNgAdapter, Cs2Adapter, RiseOfTheTombRaiderAdapter, ShadowOfTheTombRaiderAdapter, AlienIsolationAdapter, DideAdapter,
+            MetroExodusAdapter,
+        ),
+    )
 
     /** A launch of [program] on the Linux platform. */
     @JvmStatic
