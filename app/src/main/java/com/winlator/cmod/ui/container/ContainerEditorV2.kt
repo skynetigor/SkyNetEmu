@@ -2,6 +2,8 @@
 
 package com.winlator.cmod.ui.container
 
+import com.skynetemu.app.features.HudFeature
+import com.skynetemu.app.features.HudInputFeatures
 import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -151,7 +153,7 @@ private class ContainerEditorStateV2(
     var oboeAdaptive by mutableStateOf((editing?.getExtra("oboeAdaptive", "1") ?: "1") != "0")
     var oboeExclusive by mutableStateOf((editing?.getExtra("oboeExclusive", "0") ?: "0") == "1")
     var hudMode by mutableIntStateOf(
-        (editing?.getExtra("hudMode", if (editing.isShowFPS) "2" else "0")?.toIntOrNull() ?: 0).let { if (it == 0) 0 else 2 }
+        (editing?.getExtra(HudFeature.EXTRA_MODE, if (editing.isShowFPS) "2" else "0")?.toIntOrNull() ?: 0).let(HudInputFeatures::normalizeHudMode)
     )
     var locale by mutableStateOf(
         editing?.getLC_ALL().orEmpty().ifBlank {
@@ -498,7 +500,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
         container.setDesktopTheme(containerDesktopThemeValueV2(state.desktopTheme, state.desktopBackground, state.wallpaperStamp))
         container.setMidiSoundFont(state.soundFont)
         container.setLC_ALL(state.locale)
-        container.putExtra("hudMode", state.hudMode.toString())
+        container.putExtra(HudFeature.EXTRA_MODE, state.hudMode.toString())
         container.putExtra("mouseWarpOverride", state.mouseWarp)
         container.putExtra("fileCache", if (state.fileCache) "1" else "0")
         container.putExtra("openGlDefaultInitialized", if (state.openGlDefaultInitialized) "1" else "0")
@@ -561,7 +563,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                 put("midiSoundFont", state.soundFont)
                 put("lc_all", state.locale)
                 put("extraData", JSONObject()
-                    .put("hudMode", state.hudMode.toString())
+                    .put(HudFeature.EXTRA_MODE, state.hudMode.toString())
                     .put("mouseWarpOverride", state.mouseWarp)
                     .put("fileCache", if (state.fileCache) "1" else "0")
                     .put("useDisplayX", if (state.renderer == "DisplayX") "1" else "0")

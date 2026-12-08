@@ -1,5 +1,7 @@
 package com.winlator.cmod;
 
+import com.skynetemu.app.features.HudFeature;
+import com.skynetemu.app.features.HudInputFeatures;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -517,12 +519,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
 
         int savedHudMode = 0;
         if (isEditMode()) {
-            String hudModeExtra = container.getExtra("hudMode");
-            if (!hudModeExtra.isEmpty()) {
-                savedHudMode = Integer.parseInt(hudModeExtra);
-            } else if (container.isShowFPS()) {
-                savedHudMode = 2;
-            }
+            savedHudMode = HudInputFeatures.hudMode(container.getExtra(HudFeature.EXTRA_MODE), container.isShowFPS());
         }
         sHudMode.setSelection(savedHudMode == 0 ? 0 : 1);
 
@@ -734,7 +731,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
                 String wincomponents = getWinComponents(view);
                 String drives = getDrives(view);
                 int hudPosition = sHudMode.getSelectedItemPosition();
-                int hudMode = hudPosition == 0 ? 0 : 2;
+                int hudMode = hudPosition == 0 ? HudFeature.MODE_OFF : HudFeature.MODE_MODERN;
                 boolean showFPS = hudMode != 0;
                 boolean fullscreenStretched = cbFullscreenStretched.isChecked();
                 boolean exclusiveXInput = cbExclusiveXInput.isChecked();
@@ -780,7 +777,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
                     container.setWinComponents(wincomponents);
                     container.setDrives(drives);
                     container.setShowFPS(showFPS);
-                    container.putExtra("hudMode", String.valueOf(hudMode));
+                    container.putExtra(HudFeature.EXTRA_MODE, String.valueOf(hudMode));
                     container.setFullscreenStretched(fullscreenStretched);
                     container.setExclusiveXInput(exclusiveXInput);
                     container.setInputType(finalInputType);

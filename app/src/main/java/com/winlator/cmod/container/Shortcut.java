@@ -1,5 +1,6 @@
 package com.winlator.cmod.container;
 
+import com.skynetemu.app.features.HudFeature;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -161,10 +162,10 @@ public class Shortcut {
             }
             else extraData.remove(name);
 
-            if ("hudMode".equals(name) && container != null && !container.isLinux() && value != null) {
+            if (HudFeature.EXTRA_MODE.equals(name) && container != null && !container.isLinux() && value != null) {
                 int mode = 0;
                 try { mode = Integer.parseInt(value); } catch (NumberFormatException ignored) {}
-                container.putExtra("hudMode", String.valueOf(mode));
+                container.putExtra(HudFeature.EXTRA_MODE, String.valueOf(mode));
                 container.setShowFPS(mode != 0);
                 container.saveData();
             }

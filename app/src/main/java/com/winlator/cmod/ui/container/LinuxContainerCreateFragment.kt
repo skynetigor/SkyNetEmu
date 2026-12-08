@@ -1,5 +1,7 @@
 package com.winlator.cmod.ui.container
 
+import com.skynetemu.app.features.HudFeature
+import com.skynetemu.app.features.HudInputFeatures
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -445,7 +447,7 @@ private fun LinuxContainerEditorBody(
     var fpsIndex by remember { mutableStateOf(editing?.getExtra("graphicsFpsPreset")?.toIntOrNull()?.coerceIn(0, 4) ?: 0) }
     var hudMode by remember {
         mutableStateOf(
-            editing?.getExtra("hudMode")?.toIntOrNull()?.let { if (it == 0) 0 else 2 }
+            editing?.getExtra(HudFeature.EXTRA_MODE)?.toIntOrNull()?.let(HudInputFeatures::normalizeHudMode)
                 ?: if (editing?.isShowFPS == true) 2 else 0
         )
     }
@@ -545,7 +547,7 @@ private fun LinuxContainerEditorBody(
         container.putExtra(LinuxSession.EXTRA_KEYBOARD_BUTTON, if (keyboardButton) "1" else "0")
         container.putExtra(LinuxSession.EXTRA_AUTO_KEYBOARD, if (autoKeyboard) "1" else "0")
         container.putExtra("graphicsFpsPreset", fpsIndex.toString())
-        container.putExtra("hudMode", hudMode.toString())
+        container.putExtra(HudFeature.EXTRA_MODE, hudMode.toString())
         container.putExtra("graphicsFilterMode", upscaler)
     }
 

@@ -1,5 +1,6 @@
 package com.winlator.cmod.ui;
 
+import com.skynetemu.app.features.HudFeature;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
@@ -98,9 +99,9 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
             return;
         }
 
-        String storedMode = container.getExtra("hudMode");
+        String storedMode = container.getExtra(HudFeature.EXTRA_MODE);
         if (storedMode == null || storedMode.isEmpty()) {
-            container.putExtra("hudMode", "2");
+            container.putExtra(HudFeature.EXTRA_MODE, String.valueOf(HudFeature.MODE_MODERN));
             container.saveData();
         }
 

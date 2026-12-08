@@ -1,5 +1,7 @@
 package com.winlator.cmod.ui.container
 
+import com.skynetemu.app.features.HudFeature
+import com.skynetemu.app.features.HudInputFeatures
 import android.graphics.Color as AndroidColor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,7 +65,7 @@ internal fun ContainerSystemInline(containerId: Int, callbacks: ContainerInlineC
     }
     var name by remember { mutableStateOf(container.getName()) }
     var hudMode by remember {
-        mutableStateOf((container.getExtra("hudMode").toIntOrNull() ?: if (container.isShowFPS()) 2 else 0).let { if (it == 0) 0 else 2 })
+        mutableStateOf((container.getExtra(HudFeature.EXTRA_MODE).toIntOrNull() ?: if (container.isShowFPS()) 2 else 0).let(HudInputFeatures::normalizeHudMode))
     }
     var desktopTheme by remember {
         mutableStateOf(if (themeInfo.theme == WineThemeManager.Theme.LIGHT) "Light" else "Dark")
@@ -143,7 +145,7 @@ internal fun ContainerSystemInline(containerId: Int, callbacks: ContainerInlineC
         SSSave {
             name.trim().takeIf { it.isNotEmpty() }?.let(container::setName)
             container.setShowFPS(hudMode != 0)
-            container.putExtra("hudMode", hudMode.toString())
+            container.putExtra(HudFeature.EXTRA_MODE, hudMode.toString())
             container.setDesktopTheme(
                 "${desktopTheme.uppercase(Locale.ENGLISH)},${backgroundType.uppercase(Locale.ENGLISH)},${normalizeDesktopColor(backgroundColor)}"
             )

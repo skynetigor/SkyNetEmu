@@ -2,6 +2,8 @@
 
 package com.winlator.cmod.ui.shortcut
 
+import com.skynetemu.app.features.HudFeature
+import com.skynetemu.app.features.HudInputFeatures
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -266,7 +268,7 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
     )
     var envVars by mutableStateOf(shortcut.getExtra("envVars", container.getEnvVars()))
     var winlatorHudMode by mutableIntStateOf(
-        (shortcut.getExtra("hudMode", container.getExtra("hudMode", if (container.isShowFPS) "2" else "0")).toIntOrNull() ?: 0).let { if (it == 0) 0 else 2 }
+        (shortcut.getExtra(HudFeature.EXTRA_MODE, container.getExtra(HudFeature.EXTRA_MODE, if (container.isShowFPS) "2" else "0")).toIntOrNull() ?: 0).let(HudInputFeatures::normalizeHudMode)
     )
     var dxvkHud by mutableStateOf(!envValue(envVars, "DXVK_HUD").isNullOrBlank())
     var renderingMode by mutableStateOf(
@@ -932,7 +934,7 @@ private fun ShortcutCategoryV2(
                 val hudLabel = if (s.winlatorHudMode == 0) "Off" else "Modern"
                 SettingChoice("Winlator HUD", hudLabel, hudEntries) {
                     s.winlatorHudMode = if (it == "Modern") 2 else 0
-                    s.extra("hudMode", s.winlatorHudMode.toString())
+                    s.extra(HudFeature.EXTRA_MODE, s.winlatorHudMode.toString())
                 }
                 if (!s.nativeArm64) {
                     SettingsDivider()

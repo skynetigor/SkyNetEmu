@@ -1,5 +1,6 @@
 package com.winlator.cmod.widget;
 
+import com.skynetemu.app.features.OverlayGamepadInput;
 import android.view.InputDevice;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -619,7 +620,7 @@ public class InputControlsView extends View {
             }
             if (!captured.isEmpty()) {
                 nativeControls.put(id, captured);
-                if (preferences.getBoolean("touchscreen_haptics_enabled", true)) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                if (preferences.getBoolean(OverlayGamepadInput.PREF_HAPTICS, true)) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
             }
         } else if (action == MotionEvent.ACTION_MOVE) {
             for (int i = 0; i < event.getPointerCount(); i++) {
@@ -651,7 +652,7 @@ public class InputControlsView extends View {
             updateTouchscreenTimeout(event);
             return routeNativeInput(event);
         }
-        boolean hapticsEnabled = preferences.getBoolean("touchscreen_haptics_enabled", true);
+        boolean hapticsEnabled = preferences.getBoolean(OverlayGamepadInput.PREF_HAPTICS, true);
 
         // Do not let the auto-hide runnable hide controls while a finger is still down.
         // This fixes controls disappearing under load or while holding a stick/button.

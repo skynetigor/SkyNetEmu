@@ -1,5 +1,6 @@
 package com.winlator.cmod;
 
+import com.skynetemu.app.features.PhysicalGamepadInput;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -190,7 +191,7 @@ public class SettingsFragment extends Fragment {
 
         // Initialize the xinput toggle checkbox
         cbXinputToggle = view.findViewById(R.id.CBXinputToggle);
-        cbXinputToggle.setChecked(preferences.getBoolean("xinput_toggle", false));
+        cbXinputToggle.setChecked(preferences.getBoolean(PhysicalGamepadInput.PREF_XINPUT_DISABLED, false));
 
         Button btnChooseWinlatorPath = view.findViewById(R.id.BTChooseWinlatorPath);
         TextView tvWinlatorPath = view.findViewById(R.id.TVWinlatorPath);
@@ -362,7 +363,7 @@ public class SettingsFragment extends Fragment {
             editor.putBoolean("enable_winlator_logs", cbEnableWinlatorLogs.isChecked());
             editor.putBoolean("enable_box64_logs", cbEnableBox64Logs.isChecked());
             editor.putBoolean("cursor_lock", cbCursorLock.isChecked()); // Save cursor lock state
-            editor.putBoolean("xinput_toggle", cbXinputToggle.isChecked()); // Save xinput toggle state
+            editor.putBoolean(PhysicalGamepadInput.PREF_XINPUT_DISABLED, cbXinputToggle.isChecked()); // Save xinput toggle state
             editor.putBoolean("enable_file_provider", cbEnableFileProvider.isChecked());
             editor.putBoolean("open_with_android_browser", cbOpenInBrowser.isChecked());
             editor.putBoolean("share_android_clipboard", cbShareClipboard.isChecked());
@@ -450,7 +451,7 @@ public class SettingsFragment extends Fragment {
                 preferences.getBoolean("enable_big_picture_mode", false),
                 Math.round(preferences.getFloat("cursor_speed", 1.0f) * 100.0f),
                 preferences.getBoolean("cursor_lock", true),
-                preferences.getBoolean("xinput_toggle", false),
+                preferences.getBoolean(PhysicalGamepadInput.PREF_XINPUT_DISABLED, false),
                 preferences.getBoolean("use_dri3", true),
                 preferences.getBoolean("use_xr", true),
                 XrActivity.isSupported(),
