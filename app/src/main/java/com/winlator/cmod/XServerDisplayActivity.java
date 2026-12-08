@@ -1,6 +1,7 @@
 package com.winlator.cmod;
 
 import com.skynetemu.app.session.DesktopFileReader;
+import com.skynetemu.app.session.HudState;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.PlaytimeTracker;
 import com.skynetemu.app.session.ProgramExitDialog;
@@ -235,7 +236,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private XServer xServer;
     private InputControlsManager inputControlsManager;
     private ImageFs imageFs;
-    private WinlatorHUD modernHud = null;
+    private final HudState hudState = new HudState();
     private Runnable editInputControlsCallback;
     private Shortcut shortcut;
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
@@ -283,11 +284,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private short taskAffinityMask = 0;
     private short taskAffinityMaskWoW64 = 0;
     private String wineCpuTopologyValue = "";
-    private int frameRatingWindowId = -1;
     private boolean directRendererWindow;
 
-    private int activeRendererWindowId = -1;
-    private String lastRendererName = null;
     private boolean cursorLock;
     private final float[] xform = XForm.getInstance();
     private ContentsManager contentsManager;
@@ -834,27 +832,27 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 // Steam keeps its CPU-drawn windows next to the game, and one of them draws first. A window that
                 // presents GPU frames (a dma-buf) is the game: it takes the counting over from a CPU-drawn window,
                 // and from another presenting window once it holds the keyboard focus.
-                if (direct && window.id != activeRendererWindowId && (!directRendererWindow
+                if (direct && window.id != hudState.activeRendererWindowId && (!directRendererWindow
                         || window == xServer.windowManager.getFocusedWindow())) {
                     directRendererWindow = true;
-                    activeRendererWindowId = window.id;
+                    hudState.activeRendererWindowId = window.id;
                     if (xServerView != null) xServerView.setSessionWindowId(window.id);
-                    if (frameRatingWindowId != -1) {
-                        frameRatingWindowId = window.id;
+                    if (hudState.frameRatingWindowId != -1) {
+                        hudState.frameRatingWindowId = window.id;
                         if (xServerView != null) xServerView.setFpsWindowId(window.id);
                     }
                 }
                 // Telemetry must count accepted direct frames even with the HUD hidden.
-                if (activeRendererWindowId == -1) {
-                    activeRendererWindowId = window.id;
+                if (hudState.activeRendererWindowId == -1) {
+                    hudState.activeRendererWindowId = window.id;
                     if (xServerView != null) xServerView.setSessionWindowId(window.id);
                 }
-                if (frameRatingWindowId != -1) return;
-                if (!(modernHud != null && modernHud.isUserEnabled())) return;
-                frameRatingWindowId = window.id;
-                activeRendererWindowId = window.id;
+                if (hudState.frameRatingWindowId != -1) return;
+                if (!(hudState.modernHud != null && hudState.modernHud.isUserEnabled())) return;
+                hudState.frameRatingWindowId = window.id;
+                hudState.activeRendererWindowId = window.id;
                 if (xServerView != null) xServerView.setFpsWindowId(window.id);
-                if (modernHud != null) runOnUiThread(() -> modernHud.onRendererDetected(null));
+                if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.onRendererDetected(null));
             }
 
             @Override
@@ -870,19 +868,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 onApplicationWindowDrawn(window);
                 selectFrameRatingWindowOfLinuxSession(window, false);
 
-                if (window.id == activeRendererWindowId) GameSessionRecorder.onFrame();
+                if (window.id == hudState.activeRendererWindowId) GameSessionRecorder.onFrame();
 
-                if (frameRatingWindowId == window.id) {
-                    if (modernHud != null) modernHud.onFrame();
-                } else if (frameRatingWindowId == -1 && (lastRendererName != null || linuxSession)
+                if (hudState.frameRatingWindowId == window.id) {
+                    if (hudState.modernHud != null) hudState.modernHud.onFrame();
+                } else if (hudState.frameRatingWindowId == -1 && (hudState.lastRendererName != null || linuxSession)
                         && isSessionApplicationWindow(window)
-                        && modernHud != null && modernHud.isUserEnabled()) {
+                        && hudState.modernHud != null && hudState.modernHud.isUserEnabled()) {
 
-                    frameRatingWindowId = window.id;
-                    activeRendererWindowId = window.id;
+                    hudState.frameRatingWindowId = window.id;
+                    hudState.activeRendererWindowId = window.id;
                     if (xServerView != null) xServerView.setSessionWindowId(window.id);
                     if (xServerView != null) xServerView.setFpsWindowId(window.id);
-                    modernHud.onFrame();
+                    hudState.modernHud.onFrame();
                 }
             }
 
@@ -1810,11 +1808,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
             if (hudOn) {
                 // Any stored on-mode, including the removed classic and strip styles, uses the one Modern HUD.
-                modernHud = new WinlatorHUD(this);
-                modernHud.setVisibility(View.GONE);
-                rootView.addView(modernHud);
-                modernHud.enableByUser();
-                renderer.setFrameRating(modernHud);
+                hudState.modernHud = new WinlatorHUD(this);
+                hudState.modernHud.setVisibility(View.GONE);
+                rootView.addView(hudState.modernHud);
+                hudState.modernHud.enableByUser();
+                renderer.setFrameRating(hudState.modernHud);
             }
         }
 
@@ -2193,7 +2191,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         View         btResetHud      = findViewById(R.id.BTResetHud);
 
         int currentMode = 0;
-        if (modernHud != null) currentMode = 2;
+        if (hudState.modernHud != null) currentMode = 2;
         else if (container != null) {
             String extra = sessionSetting(HudFeature.EXTRA_MODE);
             currentMode = HudInputFeatures.hudMode(extra, container.isShowFPS());
@@ -2203,20 +2201,20 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         if (llModernOptions != null) llModernOptions.setVisibility(hudOn ? View.VISIBLE : View.GONE);
 
-        if (modernHud != null) {
+        if (hudState.modernHud != null) {
             syncModernHudSidebarUI(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbGraph, cbRenderer, sbScale, sbAlpha);
             bindModernHudCheckboxes(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbRenderer);
         }
         if (sbScale != null) sbScale.setOnValueChangeListener((sb, v, isFinal) -> {
-            if (modernHud != null) modernHud.setHudScale(1f + (v - 50f) / 50f, isFinal);
+            if (hudState.modernHud != null) hudState.modernHud.setHudScale(1f + (v - 50f) / 50f, isFinal);
         });
         if (sbAlpha != null) sbAlpha.setOnValueChangeListener((sb, v, isFinal) -> {
-            if (modernHud != null) modernHud.setHudAlpha(v / 100f, isFinal);
+            if (hudState.modernHud != null) hudState.modernHud.setHudAlpha(v / 100f, isFinal);
         });
         if (btResetHud != null) btResetHud.setOnClickListener(v -> {
             if (swHudMaster != null && swHudMaster.isChecked()) {
-                if (modernHud != null) {
-                    modernHud.forceReset();
+                if (hudState.modernHud != null) {
+                    hudState.modernHud.forceReset();
                     syncModernHudSidebarUI(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbGraph, cbRenderer, sbScale, sbAlpha);
                 }
             }
@@ -2228,13 +2226,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (checked) {
                     enableHudLazily();
                     if (llModernOptions != null) llModernOptions.setVisibility(View.VISIBLE);
-                    if (modernHud != null) {
+                    if (hudState.modernHud != null) {
                         syncModernHudSidebarUI(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbGraph, cbRenderer, sbScale, sbAlpha);
                         bindModernHudCheckboxes(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbRenderer);
                     }
                     saveHudModeToContainer(2);
                 } else {
-                    if (modernHud  != null) modernHud.disableByUser();
+                    if (hudState.modernHud  != null) hudState.modernHud.disableByUser();
                     if (llModernOptions != null) llModernOptions.setVisibility(View.GONE);
                     saveHudModeToContainer(0);
                 }
@@ -2245,10 +2243,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private void syncModernHudSidebarUI(CheckBox cbFps, CheckBox cbGpu, CheckBox cbCpuRam,
                                         CheckBox cbRam, CheckBox cbBattTemp, CheckBox cbGraph,
                                         CheckBox cbRenderer, SeekBar sbScale, SeekBar sbAlpha) {
-        if (modernHud == null) return;
-        modernHud.syncCheckboxes(cbFps, cbGpu, cbCpuRam, cbBattTemp, cbGraph, cbRenderer, cbRam);
-        if (sbScale != null) sbScale.setValue((modernHud.getHudScale() - 1f) * 50f + 50f);
-        if (sbAlpha != null) sbAlpha.setValue(modernHud.getHudAlpha() * 100f);
+        if (hudState.modernHud == null) return;
+        hudState.modernHud.syncCheckboxes(cbFps, cbGpu, cbCpuRam, cbBattTemp, cbGraph, cbRenderer, cbRam);
+        if (sbScale != null) sbScale.setValue((hudState.modernHud.getHudScale() - 1f) * 50f + 50f);
+        if (sbAlpha != null) sbAlpha.setValue(hudState.modernHud.getHudAlpha() * 100f);
     }
 
     private void enableHudLazily() {
@@ -2256,34 +2254,34 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if (rootView == null || xServerView == null) return;
         final XServerRendererView renderer = xServerView;
 
-        boolean rendererAlreadyActive = (activeRendererWindowId != -1);
+        boolean rendererAlreadyActive = (hudState.activeRendererWindowId != -1);
 
-        if (modernHud == null) {
-            modernHud = new WinlatorHUD(this);
-            modernHud.setVisibility(View.GONE);
-            rootView.addView(modernHud);
-            renderer.setFrameRating(modernHud);
+        if (hudState.modernHud == null) {
+            hudState.modernHud = new WinlatorHUD(this);
+            hudState.modernHud.setVisibility(View.GONE);
+            rootView.addView(hudState.modernHud);
+            renderer.setFrameRating(hudState.modernHud);
             if (rendererAlreadyActive) {
 
-                frameRatingWindowId = activeRendererWindowId;
-                renderer.setFpsWindowId(frameRatingWindowId);
+                hudState.frameRatingWindowId = hudState.activeRendererWindowId;
+                renderer.setFpsWindowId(hudState.frameRatingWindowId);
 
-                final String name = lastRendererName;
-                modernHud.onRendererDetected(name);
+                final String name = hudState.lastRendererName;
+                hudState.modernHud.onRendererDetected(name);
             }
         }
-        modernHud.enableByUser();
+        hudState.modernHud.enableByUser();
     }
 
     private void bindModernHudCheckboxes(CheckBox cbFps, CheckBox cbGpu, CheckBox cbCpuRam,
             CheckBox cbRam, CheckBox cbBattTemp, CheckBox cbRenderer) {
-        if (modernHud == null) return;
-        if (cbFps      != null) cbFps.setOnCheckedChangeListener((b, v) -> modernHud.toggleElement(0, v));
-        if (cbGpu      != null) cbGpu.setOnCheckedChangeListener((b, v) -> modernHud.toggleElement(2, v));
-        if (cbCpuRam   != null) cbCpuRam.setOnCheckedChangeListener((b, v) -> modernHud.toggleElement(3, v));
-        if (cbRam      != null) cbRam.setOnCheckedChangeListener((b, v) -> modernHud.toggleElement(7, v));
-        if (cbBattTemp != null) cbBattTemp.setOnCheckedChangeListener((b, v) -> modernHud.toggleElement(4, v));
-        if (cbRenderer != null) cbRenderer.setOnCheckedChangeListener((b, v) -> modernHud.toggleElement(6, v));
+        if (hudState.modernHud == null) return;
+        if (cbFps      != null) cbFps.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(0, v));
+        if (cbGpu      != null) cbGpu.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(2, v));
+        if (cbCpuRam   != null) cbCpuRam.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(3, v));
+        if (cbRam      != null) cbRam.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(7, v));
+        if (cbBattTemp != null) cbBattTemp.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(4, v));
+        if (cbRenderer != null) cbRenderer.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(6, v));
     }
 
     private void saveHudModeToContainer(int mode) {
@@ -3231,8 +3229,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     public void updateFrameRating(Window window) {
-        if (window == null || frameRatingWindowId != window.id) return;
-        if (modernHud != null) modernHud.onFrame();
+        if (window == null || hudState.frameRatingWindowId != window.id) return;
+        if (hudState.modernHud != null) hudState.modernHud.onFrame();
     }
 
     private void assignTaskAffinity(Window window) {
@@ -3254,50 +3252,50 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         String propName = (property != null) ? property.nameAsString() : null;
 
         if (property != null) {
-            if (activeRendererWindowId == -1 && propName.contains("_MESA_DRV")) {
-                activeRendererWindowId = window.id;
+            if (hudState.activeRendererWindowId == -1 && propName.contains("_MESA_DRV")) {
+                hudState.activeRendererWindowId = window.id;
                 if (xServerView != null) xServerView.setSessionWindowId(window.id);
                 GameSessionRecorder.onRenderer();
             }
 
             if (propName.contains("_MESA_DRV_ENGINE_NAME")
-                    && (activeRendererWindowId == -1 || window.id == activeRendererWindowId)) {
-                lastRendererName = property.toString();
+                    && (hudState.activeRendererWindowId == -1 || window.id == hudState.activeRendererWindowId)) {
+                hudState.lastRendererName = property.toString();
             }
-        } else if (activeRendererWindowId != -1 && window.id == activeRendererWindowId) {
+        } else if (hudState.activeRendererWindowId != -1 && window.id == hudState.activeRendererWindowId) {
 
-            activeRendererWindowId = -1;
-            lastRendererName = null;
+            hudState.activeRendererWindowId = -1;
+            hudState.lastRendererName = null;
             if (xServerView != null) xServerView.setSessionWindowId(-1);
         }
 
-        if (modernHud == null) return;
+        if (hudState.modernHud == null) return;
 
         if (property != null) {
-            if (frameRatingWindowId == -1 && propName.contains("_MESA_DRV")) {
-                frameRatingWindowId = window.id;
+            if (hudState.frameRatingWindowId == -1 && propName.contains("_MESA_DRV")) {
+                hudState.frameRatingWindowId = window.id;
                 if (xServerView != null) xServerView.setFpsWindowId(window.id);
                 Log.d("XServerDisplayActivity", "Showing hud for Window " + window.getName());
-                if (modernHud != null) {
-                    final String nameToPass = lastRendererName;
-                    runOnUiThread(() -> modernHud.onRendererDetected(nameToPass));
+                if (hudState.modernHud != null) {
+                    final String nameToPass = hudState.lastRendererName;
+                    runOnUiThread(() -> hudState.modernHud.onRendererDetected(nameToPass));
                 }
             }
 
-            if (propName.contains("_MESA_DRV_ENGINE_NAME") && window.id == frameRatingWindowId) {
+            if (propName.contains("_MESA_DRV_ENGINE_NAME") && window.id == hudState.frameRatingWindowId) {
                 String rendererName = property.toString();
-                if (modernHud != null) runOnUiThread(() -> modernHud.setRenderer(rendererName));
+                if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.setRenderer(rendererName));
             }
-            if (propName.contains("_MESA_DRV_GPU_NAME") && window.id == frameRatingWindowId) {
+            if (propName.contains("_MESA_DRV_GPU_NAME") && window.id == hudState.frameRatingWindowId) {
                 String gpuName = property.toString();
-                if (modernHud != null) runOnUiThread(() -> modernHud.setGpuName(gpuName));
+                if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.setGpuName(gpuName));
             }
-        } else if (frameRatingWindowId != -1 && window.id == frameRatingWindowId) {
+        } else if (hudState.frameRatingWindowId != -1 && window.id == hudState.frameRatingWindowId) {
 
-            frameRatingWindowId = -1;
+            hudState.frameRatingWindowId = -1;
             if (xServerView != null) xServerView.setFpsWindowId(-1);
             Log.d("XServerDisplayActivity", "Hiding hud for Window " + window.getName());
-            if (modernHud != null) runOnUiThread(() -> modernHud.onRendererGone());
+            if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.onRendererGone());
         }
     }
 
