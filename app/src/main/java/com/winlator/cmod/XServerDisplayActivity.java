@@ -344,6 +344,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
         @Override public void togglePause() { pauseOverlay.setPaused(!pauseOverlay.isPaused()); }
         @Override public void showKeyboard() { AppUtils.showKeyboard(XServerDisplayActivity.this); }
+        @Override public void showVibrationDialog() { XServerDisplayActivity.this.showVibrationDialog(); }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
@@ -1849,13 +1850,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarInputPresenter.setupSidebarControls();
 
-        View btSubVibration = findViewById(R.id.BTSubVibration);
-        if (btSubVibration != null) {
-            btSubVibration.setOnClickListener(v -> {
-                showVibrationDialog();
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarQuickActionsPresenter.setupVibration();
 
         sidebarMousePresenter.setup();
 

@@ -12,6 +12,7 @@ interface SidebarQuickActionsHost {
     /** Pauses the session, or resumes it when it is paused. */
     fun togglePause()
     fun showKeyboard()
+    fun showVibrationDialog()
     fun closeDrawers()
 }
 
@@ -36,6 +37,16 @@ class SidebarQuickActionsPresenter(private val host: SidebarQuickActionsHost) {
         if (btSubKeyboard != null) {
             btSubKeyboard.setOnClickListener {
                 host.showKeyboard()
+                host.closeDrawers()
+            }
+        }
+    }
+
+    fun setupVibration() {
+        val btSubVibration = host.activity.findViewById<View>(R.id.BTSubVibration)
+        if (btSubVibration != null) {
+            btSubVibration.setOnClickListener {
+                host.showVibrationDialog()
                 host.closeDrawers()
             }
         }
