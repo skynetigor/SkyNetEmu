@@ -29,6 +29,8 @@ import com.skynetemu.app.session.PlaytimeTracker;
 import com.skynetemu.app.session.ProgramExitDialog;
 import com.skynetemu.app.session.SessionSettings;
 import com.skynetemu.app.session.SidebarPanels;
+import com.skynetemu.app.session.WindowEvents;
+import com.skynetemu.app.session.WindowEventsHost;
 import com.skynetemu.app.session.WindowsEnvironmentSetup;
 import com.skynetemu.app.session.WineFileInspection;
 import com.skynetemu.app.features.HudFeature;
@@ -392,6 +394,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public boolean isInsideSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isInsideSessionApplicationWindow(window); }
         @Override public void runOnUiThread(Runnable action) { XServerDisplayActivity.this.runOnUiThread(action); }
     }, hudState);
+    private final WindowEvents windowEvents = new WindowEvents(new WindowEventsHost() {
+        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
+        @Override public Handler getHandler() { return handler; }
+        @Override public XServer getXServer() { return xServer; }
+        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
+        @Override public Container getContainer() { return container; }
+        @Override public Shortcut getShortcut() { return shortcut; }
+        @Override public SharedPreferences getPreferences() { return preferences; }
+        @Override public boolean getLinuxSession() { return linuxSession; }
+        @Override public boolean getDesktopSession() { return desktopSession; }
+        @Override public boolean getSimulateTouchScreen() { return simulateTouchScreen; }
+        @Override public boolean getExiting() { return exiting.get(); }
+        @Override public String linuxSetting(String name) { return XServerDisplayActivity.this.linuxSetting(name); }
+        @Override public boolean isDisplayXEnabled() { return XServerDisplayActivity.this.isDisplayXEnabled(); }
+        @Override public boolean isSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isSessionApplicationWindow(window); }
+        @Override public void applyCursorVisibility() { XServerDisplayActivity.this.applyCursorVisibility(); }
+        @Override public void assignTaskAffinity(Window window) { XServerDisplayActivity.this.assignTaskAffinity(window); }
+    }, frameRatingTracker);
     private Shortcut shortcut;
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
     private boolean steamClientSession;
@@ -881,96 +901,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         xServer.setRelativeMouseMovement(isRelativeMouseMovement);
         advertisePanelRefreshRates();
 
-        boolean[] winStarted = { false };
-        // A game that runs (it can be heard) but whose window the session never recognised as drawn would keep the loading screen up for
-        // good. After a minute it goes anyway, and the windows the X server has are logged so that the reason can be found.
-        if (linuxSession) handler.postDelayed(() -> {
-            if (winStarted[0] || exiting.get() || isFinishing() || isDestroyed()) return;
-            StringBuilder windows = new StringBuilder();
-            try {
-                for (Window w : xServer.windowManager.rootWindow.getChildren())
-                    windows.append(" id=0x").append(Integer.toHexString(w.id)).append(' ').append(w.getWidth()).append('x').append(w.getHeight())
-                            .append(w.isMappedTopLevel() ? " mapped" : " unmapped").append(';');
-            } catch (RuntimeException e) {
-                windows.append(" (cannot list: ").append(e).append(')');
-            }
-            Log.w("LinuxStartup", "stage=no_window_after_60s windows:" + windows);
-            preloaderDialog.closeOnUiThread();
-        }, 60_000);
-
-        xServer.windowManager.addOnWindowModificationListener(new WindowManager.OnWindowModificationListener() {
-            private void onApplicationWindowDrawn(Window window) {
-                if (!winStarted[0] && isSessionApplicationWindow(window)) {
-                    if (!simulateTouchScreen && (linuxSession || !preferences.getBoolean("touchscreen_toggle", false))) {
-                        // A finger is its own pointer, in either direct-touch mode: no cursor to draw.
-                        applyCursorVisibility();
-                    }
-                    preloaderDialog.closeOnUiThread();
-                    winStarted[0] = true;
-                    if (linuxSession) LinuxSessionStarter.stage("first_window_content");
-                    GameSessionRecorder.onWindow();
-                }
-            }
-
-            @Override
-            public void onUpdateWindowContentDirect(Window window, com.winlator.cmod.xserver.Drawable drawable) {
-                // A frame handed over as a dma-buf (or a hardware buffer) is the program drawing too. The renderer
-                // counts the frame for the HUD itself; what is left to do is to pick the window it counts.
-                onApplicationWindowDrawn(window);
-                frameRatingTracker.selectFrameRatingWindowOfLinuxSession(window, true);
-            }
-
-            @Override
-            public void onUpdateWindowContent(Window window) {
-                onApplicationWindowDrawn(window);
-                frameRatingTracker.selectFrameRatingWindowOfLinuxSession(window, false);
-
-                frameRatingTracker.onWindowContentUpdated(window);
-            }
-
-            @Override
-            public void onMapWindow(Window window) {
-                assignTaskAffinity(window);
-                // No window manager runs in a Linux session, so nothing would hand the keyboard to a window that
-                // has just opened. A toolkit waits to be told: SDL keeps no keyboard focus and drops every key,
-                // and only a program that asks for the focus itself (BeamNG does) ever gets one. So the server
-                // gives it, the way a window manager would.
-                if (linuxSession && !desktopSession && window.isMappedTopLevel() && window.acceptsAutomaticFocus()) {
-                    xServer.windowManager.setFocus(window, WindowManager.FocusRevertTo.POINTER_ROOT);
-                }
-            }
-
-            @Override
-            public void onModifyWindowProperty(Window window, Property property) {
-                frameRatingTracker.changeFrameRatingVisibility(window, property);
-            }
-
-            @Override
-            public void onUnmapWindow(Window window) {
-                restoreFocusOfLinuxSession();
-            }
-
-            @Override
-            public void onDestroyWindow(Window window) {
-                frameRatingTracker.changeFrameRatingVisibility(window, null);
-                restoreFocusOfLinuxSession();
-            }
-
-            /**
-             * When the focused window goes away (Steam's achievement toast takes the focus, then closes), X reverts the
-             * focus to nothing, and a window manager would hand it back. Without one the game keeps no focus: SDL
-             * drops its gamepad and keyboard input and Feral's games pause.
-             */
-            private void restoreFocusOfLinuxSession() {
-                if (!linuxSession || desktopSession) return;
-                WindowManager windowManager = xServer.windowManager;
-                Window focused = windowManager.getFocusedWindow();
-                if (focused != null && focused != windowManager.rootWindow
-                        && focused.getMapState() == Window.MapState.VIEWABLE) return;
-                Window previous = windowManager.getPreviouslyFocusedViewableWindow();
-                if (previous != null) windowManager.setFocus(previous, WindowManager.FocusRevertTo.POINTER_ROOT);
-            }
-        });
+        // The "no window after a minute" watchdog (Linux) and the X server's window listeners: see WindowEvents.
+        if (linuxSession) windowEvents.startNoWindowWatchdog();
+        windowEvents.registerWindowListener();
 
         if (!midiSoundFont.equals("")) {
             try {
@@ -1420,18 +1353,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     private boolean isLinuxNativeOutput() {
-        return linuxSession && container != null && "native".equals(linuxVulkanPresent());
-    }
-
-    /** Saved native present, or software when this GPU has no Turnip build. */
-    private String linuxVulkanPresent() {
-        return com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(this,
-                linuxSetting(com.winlator.cmod.linux.LinuxSession.EXTRA_VULKAN_PRESENT));
+        return windowEvents.isLinuxNativeOutput();
     }
 
     private boolean useEglRenderer() {
-        return !isDisplayXEnabled() && ((linuxSession && !isLinuxNativeOutput())
-                || (shortcut != null ? shortcut.getRendererNative() : container != null && container.getRendererNative()));
+        return windowEvents.useEglRenderer();
     }
 
     private void showRendererDriverFailure(String message) {
