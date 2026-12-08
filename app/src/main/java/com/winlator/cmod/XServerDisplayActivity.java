@@ -6,6 +6,8 @@ import com.skynetemu.app.session.FrameRatingTracker;
 import com.skynetemu.app.session.HudState;
 import com.skynetemu.app.session.InputHost;
 import com.skynetemu.app.session.InputHostContext;
+import com.skynetemu.app.session.LinuxKeyboard;
+import com.skynetemu.app.session.LinuxKeyboardHost;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
 import com.skynetemu.app.session.SidebarInputHost;
@@ -282,6 +284,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public InputControlsView getInputControlsView() { return inputControlsView; }
         @Override public String getTouchInputMode() { return touchInputMode; }
         @Override public boolean isPaused() { return pauseOverlay.isPaused(); }
+    });
+    private final LinuxKeyboard linuxKeyboard = new LinuxKeyboard(new LinuxKeyboardHost() {
+        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
+        @Override public Handler getHandler() { return handler; }
+        @Override public XServer getXServer() { return xServer; }
+        @Override public TouchpadView getTouchpadView() { return touchpadView; }
+        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
+        @Override public boolean getDesktopSession() { return desktopSession; }
+        @Override public boolean getSteamSession() { return steamSession; }
+        @Override public String getLinuxRuntimeId() { return linuxRuntime.id; }
+        @Override public String linuxSetting(String name) { return XServerDisplayActivity.this.linuxSetting(name); }
+        @Override public void hideInputControls() { sidebarInputPresenter.hideInputControls(); }
+        @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
@@ -1741,7 +1756,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if (linuxSession) {
             touchpadView.setInputMode(touchInputMode, true);
             inputHost.applyRealMouse();
-            setupLinuxKeyboard(rootView);
+            linuxKeyboard.setup(rootView);
         }
         touchpadView.setInputMode(touchInputMode, linuxSession);
         xServer.addOnScreenResizeListener((w, h) -> runOnUiThread(() -> touchpadView.onScreenResized()));
@@ -1973,92 +1988,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         int height = Math.min(bounds.width(), bounds.height());
         return width + "x" + height;
     }
-
-    private boolean keyboardShown() {
-        androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(getWindow().getDecorView());
-        return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
-    }
-
-    /**
-     * The on-screen keyboard in a Linux session: a button that opens and closes it, and (unless the container turns it
-     * off) it opens by itself when a tap lands on a text field. X11 does not tell the server that a field has the focus,
-     * but the program shows its text cursor (an I-beam) over one, so that is what is looked for after a tap.
-     */
-    private void setupLinuxKeyboard(FrameLayout rootView) {
-        if (desktopSession) {
-            // A desktop has its own on-screen keyboard (skynet-osk, run by the session): the Android one stays closed, and a tap on
-            // a text field is passed to the keyboard of the desktop through a file in the guest's /tmp, which it watches.
-            File show = new File(com.winlator.cmod.linux.LinuxRuntime.rootDir(this, linuxRuntime.id), "tmp/" + com.winlator.cmod.linux.LinuxDesktop.OSK_SHOW_FILE);
-            touchpadView.setFingerUpCallback(() -> {
-                for (int delay : new int[]{300, 800, 1500}) {
-                    handler.postDelayed(() -> {
-                        com.winlator.cmod.xserver.Window under = xServer.inputDeviceManager.getPointWindow();
-                        com.winlator.cmod.xserver.Cursor cursor = under != null ? under.attributes.getCursor() : null;
-                        if (com.winlator.cmod.xserver.TextCursor.isTextCursor(cursor)) {
-                            try { show.createNewFile(); } catch (java.io.IOException ignored) {}
-                        }
-                    }, delay);
-                }
-            });
-            return;
-        }
-        if (steamSession) {
-            // Steam draws its own keyboard: the corner button shows and hides the on-screen gamepad instead of opening Android's.
-            android.widget.ImageButton pad = new android.widget.ImageButton(this);
-            pad.setImageResource(R.drawable.ic_gamepad_toggle);
-            android.graphics.drawable.GradientDrawable padShape = new android.graphics.drawable.GradientDrawable();
-            padShape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            padShape.setColor(0xcc202428);
-            pad.setBackground(padShape);
-            pad.setColorFilter(0xffffffff);
-            pad.setAlpha(0.6f);
-            pad.setContentDescription("Gamepad");
-            int padSize = (int) (52 * getResources().getDisplayMetrics().density);
-            int padMargin = (int) (14 * getResources().getDisplayMetrics().density);
-            FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(padSize, padSize, android.view.Gravity.BOTTOM | android.view.Gravity.END);
-            padParams.setMargins(padMargin, padMargin, padMargin, padMargin);
-            pad.setOnClickListener(v -> {
-                boolean shown = inputControlsView.getVisibility() == View.VISIBLE && inputControlsView.getProfile() != null;
-                if (shown) sidebarInputPresenter.hideInputControls();
-                else sidebarInputPresenter.showDefaultVirtualGamepad();
-                pad.setAlpha(shown ? 0.6f : 1f);
-            });
-            rootView.addView(pad, padParams);
-        }
-        else if (!"0".equals(linuxSetting(LinuxSession.EXTRA_KEYBOARD_BUTTON))) {
-            android.widget.ImageButton button = new android.widget.ImageButton(this);
-            button.setImageResource(android.R.drawable.ic_menu_edit);
-            android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-            shape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            shape.setColor(0xcc202428);
-            button.setBackground(shape);
-            button.setColorFilter(0xffffffff);
-            button.setAlpha(0.6f);
-            button.setContentDescription("Keyboard");
-            int size = (int) (52 * getResources().getDisplayMetrics().density);
-            int margin = (int) (14 * getResources().getDisplayMetrics().density);
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size, android.view.Gravity.BOTTOM | android.view.Gravity.END);
-            params.setMargins(margin, margin, margin, margin);
-            button.setOnClickListener(v -> AppUtils.showKeyboard(this));
-            rootView.addView(button, params);
-        }
-        if (!"0".equals(linuxSetting(LinuxSession.EXTRA_AUTO_KEYBOARD))) {
-            touchpadView.setFingerUpCallback(() -> {
-                // The program changes the cursor when the pointer arrives over a field, and a slow one takes a while: look
-                // again a few times after the tap. The keyboard opens when a text cursor is seen. It is never closed from
-                // here: a program that does not show one (a web view such as Steam's) would then lose the keyboard it was
-                // given with the button at every tap.
-                for (int delay : new int[]{300, 800, 1500}) {
-                    handler.postDelayed(() -> {
-                        com.winlator.cmod.xserver.Window under = xServer.inputDeviceManager.getPointWindow();
-                        com.winlator.cmod.xserver.Cursor cursor = under != null ? under.attributes.getCursor() : null;
-                        if (com.winlator.cmod.xserver.TextCursor.isTextCursor(cursor) && !keyboardShown()) AppUtils.showKeyboard(this);
-                    }, delay);
-                }
-            });
-        }
-    }
-
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
