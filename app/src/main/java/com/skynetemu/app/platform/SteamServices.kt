@@ -1,0 +1,46 @@
+package com.skynetemu.app.platform
+
+import android.content.Context
+import com.winlator.cmod.container.Container
+import com.winlator.cmod.container.ContainerManager
+import org.json.JSONObject
+
+/**
+ * What the Steam flavor does with containers: finding, creating and marking the managed one. Exposed by [SteamLinuxPlatform].
+ *
+ * The flavor of a container is DERIVED, never stored (decision of phase 5b, see D9c): today every Linux container is the one managed
+ * Steam container, so "is it Steam's" is "is it a Linux container". Containers made by 0.2.x keep working unchanged and nothing is
+ * written on load. The existing `linuxManaged=steam` extra stays what it was (a marker that only [find] prefers).
+ */
+interface SteamContainers {
+    /** Whether the container is the app's managed Steam container (every Linux container today). Null is not managed. */
+    fun isManaged(container: Container?): Boolean
+
+    /** The managed Steam container (the one carrying the marker, else the Linux container with the lowest id), or null. */
+    fun find(manager: ContainerManager): Container?
+
+    /** Writes the managed marker into the container's extras (the caller saves). */
+    fun mark(container: Container)
+
+    /** Removes the Steam keys from a container profile that is being imported: the app makes its own Steam container. */
+    fun stripSteamKeys(extra: JSONObject)
+
+    /**
+     * Brings the Steam container and its client shortcut in line with what is installed: creates the container when every component is
+     * installed and there is none; the client shortcut exists only while the container's runtime does. Null while it cannot exist.
+     * Do not call while iterating the manager's containers.
+     */
+    fun ensure(context: Context, manager: ContainerManager): Container?
+
+    /** The shared Linux container cannot be reset or deleted: this is [ensure]. */
+    fun reset(context: Context, manager: ContainerManager): Container?
+}
+
+/** What the Steam flavor does with shortcuts: the client's own shortcut and the games installed in Steam. */
+interface SteamShortcuts {
+    /** Writes (enabled) or removes (not enabled) the shortcut of the Steam client in the container. Written once, never overwritten. */
+    fun syncClient(context: Context, container: Container, enabled: Boolean)
+
+    /** Makes the container's Steam game shortcuts match what Steam has installed. */
+    fun syncGames(context: Context, container: Container?)
+}

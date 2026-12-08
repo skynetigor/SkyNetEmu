@@ -97,7 +97,7 @@ public final class EnvironmentProvider {
 
     /** The Linux container made from the config, or null. */
     public static Container findLinux(ContainerManager manager, String configId) {
-        return com.winlator.cmod.steam.SteamContainer.find(manager);
+        return com.skynetemu.app.platform.AppPlatforms.steam().containers().find(manager);
     }
 
     /** The container made from the config with this Wine, or null. */

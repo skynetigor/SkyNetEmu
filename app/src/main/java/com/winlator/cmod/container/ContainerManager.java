@@ -155,7 +155,7 @@ public class ContainerManager {
             // Another manager may have created the shared container since this instance was loaded.
             loadContainers();
             com.winlator.cmod.linux.SharedLinuxContainers.consolidate(context, this);
-            Container existing = com.winlator.cmod.linux.SharedLinuxContainers.find(this);
+            Container existing = com.skynetemu.app.platform.AppPlatforms.steam().containers().find(this);
             if (existing != null) return existing;
             return createSharedLinuxContainer(data);
         }
@@ -181,7 +181,7 @@ public class ContainerManager {
             container.loadData(data);
             container.setName("Linux");
             container.putExtra("linuxSharedVersion", "1");
-            container.putExtra(com.winlator.cmod.steam.SteamContainer.EXTRA_MANAGED, com.winlator.cmod.steam.SteamContainer.MANAGED_STEAM);
+            com.skynetemu.app.platform.AppPlatforms.steam().containers().mark(container);
 
             if (!container.getLinuxHomeDir().mkdirs()) {
                 FileUtils.delete(containerDir);
@@ -257,23 +257,6 @@ public class ContainerManager {
         return file;
     }
 
-    public static final String STEAM_SHORTCUT = "Steam";
-
-    /**
-     * The app's Steam container has a shortcut for the Steam client that only the container owns: it is written here while
-     * Steam can run and removed with the container (or when its runtime is gone), never by the user.
-     */
-    public static void syncSteamShortcut(Context context, Container container, boolean enabled) {
-        File file = linuxShortcutFile(container, STEAM_SHORTCUT);
-        if (!enabled) {
-            if (file.exists() && file.delete()) Log.d("ContainerManager", "Removed the Steam shortcut");
-            return;
-        }
-        // Written once: what the app saves into it later (when it was last run) must survive the next sync.
-        if (file.isFile()) return;
-        addLinuxShortcut(context, container, STEAM_SHORTCUT, com.winlator.cmod.linux.LinuxSession.STEAM_PROGRAM);
-    }
-
     public void duplicateContainerAsync(Container container, Runnable callback) {
         final Handler handler = new Handler();
         Executors.newSingleThreadExecutor().execute(() -> {
@@ -342,7 +325,7 @@ public class ContainerManager {
 
     private void duplicateContainer(Container srcContainer) {
         // The Steam container is the app's only one: a copy would be a second Steam with the same login and games.
-        if (com.winlator.cmod.steam.SteamContainer.isManaged(srcContainer)) return;
+        if (com.skynetemu.app.platform.AppPlatforms.steam().containers().isManaged(srcContainer)) return;
         int id = findNextContainerId();
 
         File dstDir = new File(homeDir, ImageFs.USER + "-" + id);
@@ -385,7 +368,7 @@ public class ContainerManager {
 
     private void removeContainer(Container container) {
         // The Steam container is reset from its own screen, not removed from the list.
-        if (com.winlator.cmod.steam.SteamContainer.isManaged(container)) return;
+        if (com.skynetemu.app.platform.AppPlatforms.steam().containers().isManaged(container)) return;
         removeManagedContainer(container);
     }
 
@@ -399,11 +382,11 @@ public class ContainerManager {
         ArrayList<Shortcut> shortcuts = new ArrayList<>();
         // The Steam container appears once its components are installed (and may add itself to the list), and its Steam shortcut
         // follows its runtime: both are settled before the containers are walked.
-        com.winlator.cmod.steam.SteamContainer.ensure(context, this);
+        com.skynetemu.app.platform.AppPlatforms.steam().containers().ensure(context, this);
         for (Container container : containers) {
             // The games installed in the Steam container are shortcuts that follow Steam.
-            if (com.winlator.cmod.steam.SteamContainer.isManaged(container))
-                com.winlator.cmod.linux.LinuxSteamGames.sync(context, container);
+            if (com.skynetemu.app.platform.AppPlatforms.steam().containers().isManaged(container))
+                com.skynetemu.app.platform.AppPlatforms.steam().shortcuts().syncGames(context, container);
             File desktopDir = container.getDesktopDir();
             ArrayList<File> files = new ArrayList<>();
             if (desktopDir.exists())

@@ -6,7 +6,6 @@ import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.ContainerManager;
 import com.winlator.cmod.container.Shortcut;
 import com.winlator.cmod.core.FileUtils;
-import com.winlator.cmod.steam.SteamContainer;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -20,18 +19,9 @@ public final class SharedLinuxContainers {
     public static final String REDIRECT = ".linux-shared-id";
     private SharedLinuxContainers() {}
 
-    public static Container find(ContainerManager manager) {
-        Container first = null;
-        for (Container c : manager.getContainers()) {
-            if (!c.isLinux()) continue;
-            if (SteamContainer.MANAGED_STEAM.equals(c.getExtra(SteamContainer.EXTRA_MANAGED))) return c;
-            if (first == null || c.id < first.id) first = c;
-        }
-        return first;
-    }
-
     public static void consolidate(Context context, ContainerManager manager) {
-        Container shared = find(manager);
+        com.skynetemu.app.platform.SteamContainers steam = com.skynetemu.app.platform.AppPlatforms.steam().containers();
+        Container shared = steam.find(manager);
         if (shared == null) return;
         long linuxCount = manager.getContainers().stream().filter(Container::isLinux).count();
         if (linuxCount == 1 && "1".equals(shared.getExtra("linuxSharedVersion"))) return;
@@ -40,7 +30,7 @@ public final class SharedLinuxContainers {
         // Snapshot before changing any defaults or home: every existing shortcut keeps its previous configuration.
         for (Container c : old) if (c.isLinux()) snapshot(context, c);
         shared.setName("Linux");
-        shared.putExtra(SteamContainer.EXTRA_MANAGED, SteamContainer.MANAGED_STEAM);
+        steam.mark(shared);
         shared.saveData();
         for (Container source : old) {
             if (!source.isLinux() || source.id == shared.id) continue;

@@ -478,12 +478,12 @@ public class SettingsFragment extends Fragment {
     }
 
     private static boolean steamReady(Context context) {
-        return com.winlator.cmod.steam.SteamContainer.find(new com.winlator.cmod.container.ContainerManager(context)) != null;
+        return com.skynetemu.app.platform.AppPlatforms.steam().containers().find(new com.winlator.cmod.container.ContainerManager(context)) != null;
     }
 
     private static String steamSummary(Context context) {
         com.winlator.cmod.container.Container steam =
-                com.winlator.cmod.steam.SteamContainer.find(new com.winlator.cmod.container.ContainerManager(context));
+                com.skynetemu.app.platform.AppPlatforms.steam().containers().find(new com.winlator.cmod.container.ContainerManager(context));
         if (steam == null) {
             return com.winlator.cmod.steam.SteamContainer.componentsReady(context, com.winlator.cmod.steam.SteamContainer.defaults(context, false))
                     ? "Ready to be set up" : "Components to download";

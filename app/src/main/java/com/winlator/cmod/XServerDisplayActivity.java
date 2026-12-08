@@ -1853,7 +1853,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         boolean shouldStretch = false;
         // The Steam container is always native size, so the window of nearly every game is smaller than its screen: it is scaled to the
         // screen unless the container says otherwise ("scaleGameWindow" = 0). A container made before this was a default has no value.
-        boolean steamWindowDefault = linuxSession && container != null && com.winlator.cmod.steam.SteamContainer.isManaged(container)
+        boolean steamWindowDefault = linuxSession && container != null && com.skynetemu.app.platform.AppPlatforms.steam().containers().isManaged(container)
                 && container.getExtra("scaleGameWindow").isEmpty();
         // "2": scale the game's own window to the screen (a game smaller than a native-size container), with the upscaler.
         boolean zoomGameWindow = false;

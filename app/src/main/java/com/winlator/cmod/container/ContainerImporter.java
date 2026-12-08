@@ -616,9 +616,7 @@ public final class ContainerImporter {
             if (extra == null) extra = new JSONObject();
             data.put("extraData", extra);
             // There is one Steam container and the app makes it itself: a profile cannot bring another, or Steam's old per-container options.
-            extra.remove(com.winlator.cmod.steam.SteamContainer.EXTRA_MANAGED);
-            extra.remove("linuxSteam");
-            extra.remove("linuxSteamBigPicture");
+            com.skynetemu.app.platform.AppPlatforms.steam().containers().stripSteamKeys(extra);
 
             resolveAutoDriver(context, extra);
             String driver = extra.optString(com.winlator.cmod.linux.LinuxDriverManager.EXTRA_DRIVER, "");

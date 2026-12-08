@@ -1,5 +1,6 @@
 package com.winlator.cmod.ui.container
 
+import com.skynetemu.app.platform.AppPlatforms
 import com.skynetemu.app.features.HudFeature
 import com.skynetemu.app.features.HudInputFeatures
 import android.os.Bundle
@@ -224,7 +225,7 @@ private fun LinuxContainerEditor(
 
 /**
  * The Steam settings: the container's own settings, greyed out until the components Steam needs are installed. At the top, a card
- * says what is to be downloaded and does it; when the last package is in, the container appears (see [SteamContainer.ensure])
+ * says what is to be downloaded and does it; when the last package is in, the container appears (see [SteamContainers.ensure])
  * and the settings below become the container's.
  */
 @Composable
@@ -237,7 +238,7 @@ private fun SteamSettingsScreen(
 ) {
     val context = LocalContext.current
     val defaults = remember { SteamContainer.defaults(context, false) }
-    var container by remember { mutableStateOf(SteamContainer.ensure(context, manager)) }
+    var container by remember { mutableStateOf(AppPlatforms.steam().containers().ensure(context, manager)) }
     var plan by remember { mutableStateOf<SteamContainer.Plan?>(null) }
     var planTick by remember { mutableIntStateOf(0) }
 
@@ -249,7 +250,7 @@ private fun SteamSettingsScreen(
     }
     // The container appears when the last component is in.
     LaunchedEffect(install.finishedTick) {
-        if (install.finishedTick > 0 && container == null) container = SteamContainer.ensure(context, manager)
+        if (install.finishedTick > 0 && container == null) container = AppPlatforms.steam().containers().ensure(context, manager)
     }
 
     val header: @Composable () -> Unit = {
@@ -453,7 +454,7 @@ private fun LinuxContainerEditorBody(
     }
     // Scaled to fit the window with the proportions kept; unchecked, the screen is drawn 1:1 in the middle.
     // The Steam container scales a game's window by default (see XServerDisplayActivity): a container that has no value yet shows it on.
-    val steamScaling = editing != null && SteamContainer.isManaged(editing) && editing.getExtra("scaleGameWindow").isEmpty()
+    val steamScaling = editing != null && AppPlatforms.steam().containers().isManaged(editing) && editing.getExtra("scaleGameWindow").isEmpty()
     var stretched by remember { mutableStateOf(steamScaling || (editing?.isFullscreenStretched ?: true)) }
     var scaleWindow by remember { mutableStateOf(steamScaling || editing?.getExtra("scaleGameWindow") == "1") }
     var upscaler by remember {
@@ -513,7 +514,7 @@ private fun LinuxContainerEditorBody(
         )
         container.setFullscreenStretched(stretched)
         // Off is written as 0 for the Steam container: no value there means "on".
-        container.putExtra("scaleGameWindow", if (scaleWindow) "1" else if (SteamContainer.isManaged(container)) "0" else "")
+        container.putExtra("scaleGameWindow", if (scaleWindow) "1" else if (AppPlatforms.steam().containers().isManaged(container)) "0" else "")
         container.putExtra(LinuxDriverManager.EXTRA_DRIVER, driverId)
         container.setRendererDriverId(rendererDriverId)
         if (bionic && !rendererDriverId.equals("auto", ignoreCase = true)) {

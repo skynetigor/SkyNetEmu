@@ -1,5 +1,6 @@
 package com.skynetemu.app.platform
 
+import com.skynetemu.core.api.GameLauncher
 import com.skynetemu.core.api.PlatformFlavor
 
 /**
@@ -10,8 +11,20 @@ import com.skynetemu.core.api.PlatformFlavor
  * The Steam game table and the per-game adapters stay where they are (phase 3); the Steam UI, the library sync and the downloads
  * still sit in `com.winlator.cmod.steam` and `LinuxSteamGames` (phases 6 and later).
  */
-class SteamLinuxPlatform : LinuxPlatform() {
+class SteamLinuxPlatform(
+    private val containerService: SteamContainers = SteamContainerService(),
+    private val shortcutService: SteamShortcuts = SteamShortcutService(),
+) : LinuxPlatform() {
     override val flavor: PlatformFlavor get() = FLAVOR
+
+    /** Finding, creating and marking the managed Steam container. */
+    fun containers(): SteamContainers = containerService
+
+    /** The Steam client's own shortcut and the shortcuts of the games installed in Steam. */
+    fun shortcuts(): SteamShortcuts = shortcutService
+
+    /** The Linux start, plus the direct FEX bridge's launch rules as data. */
+    override fun launcher(): GameLauncher = SteamGameLauncher()
 
     /** The shortcut program of the Steam client itself (not a file). */
     fun isClient(path: String?): Boolean = CLIENT_PROGRAM == path
