@@ -161,7 +161,7 @@ import java.util.regex.Pattern;
 
 import cn.sherlock.com.sun.media.sound.SF2Soundbank;
 
-public class XServerDisplayActivity extends AppCompatActivity {
+public class XServerDisplayActivity extends AppCompatActivity implements com.skynetemu.app.platform.PlatformLaunchHost {
 
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = true;
     private static final HashMap<String, Boolean> WINE_XRANDR_SUPPORT_CACHE = new HashMap<>();
@@ -987,29 +987,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
                 simulateConfirmInputControlsDialog();
             }
-            Executors.newSingleThreadExecutor().execute(() -> {
-                if (linuxSession) {
-                    Log.i("LinuxStartup", "stage=environment_setup boot_ms=" + android.os.SystemClock.elapsedRealtime());
-                    setupLinuxEnvironment();
-                    return;
-                }
-                try {
-                    if (windowsLaunchPlan.nativeArm64) {
-                        String components = shortcut != null ? shortcut.getExtra("wincomponents", container.getWinComponents()) : container.getWinComponents();
-                        if (!dxwrapper.equals("wined3d") || components.contains("=1"))
-                            throw new IllegalArgumentException("Use the Windows ARM64 preset with Wine builtin DLLs. The selected DirectX wrappers or Windows components contain x86/x64 DLLs.");
-                    }
-                    setupWineSystemFiles();
-                    windowsLaunchPlan.installHelper(this, container);
-                    extractGraphicsDriverFiles();
-                    changeWineAudioDriver();
-                    applyGameRefreshRateUnlock();
-                    setupXEnvironment();
-                } catch (PackageManager.NameNotFoundException | java.io.IOException | IllegalArgumentException e) {
-                    Log.e("WindowsLaunch", "Unable to prepare Windows game", e);
-                    runOnUiThread(() -> showProgramExitDialog(e.getMessage()));
-                }
-            });
+            // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
+            Executors.newSingleThreadExecutor().execute(() -> com.skynetemu.app.platform.AppPlatforms.forContainer(container).launcher().start(this));
         };
 
         Runnable begin = () -> {
@@ -1866,6 +1845,33 @@ public class XServerDisplayActivity extends AppCompatActivity {
     private String linuxSetting(String name) {
         String own = shortcut != null ? shortcut.getExtra(name) : "";
         return !own.isEmpty() ? own : container.getExtra(name);
+    }
+
+    @Override
+    public void startLinuxEnvironment() {
+        Log.i("LinuxStartup", "stage=environment_setup boot_ms=" + android.os.SystemClock.elapsedRealtime());
+        setupLinuxEnvironment();
+    }
+
+    /** The Windows startup that used to be inline in the startup worker (moved, not changed). */
+    @Override
+    public void startWindowsEnvironment() {
+        try {
+            if (windowsLaunchPlan.nativeArm64) {
+                String components = shortcut != null ? shortcut.getExtra("wincomponents", container.getWinComponents()) : container.getWinComponents();
+                if (!dxwrapper.equals("wined3d") || components.contains("=1"))
+                    throw new IllegalArgumentException("Use the Windows ARM64 preset with Wine builtin DLLs. The selected DirectX wrappers or Windows components contain x86/x64 DLLs.");
+            }
+            setupWineSystemFiles();
+            windowsLaunchPlan.installHelper(this, container);
+            extractGraphicsDriverFiles();
+            changeWineAudioDriver();
+            applyGameRefreshRateUnlock();
+            setupXEnvironment();
+        } catch (PackageManager.NameNotFoundException | java.io.IOException | IllegalArgumentException e) {
+            Log.e("WindowsLaunch", "Unable to prepare Windows game", e);
+            runOnUiThread(() -> showProgramExitDialog(e.getMessage()));
+        }
     }
 
     private void setupLinuxEnvironment() {
