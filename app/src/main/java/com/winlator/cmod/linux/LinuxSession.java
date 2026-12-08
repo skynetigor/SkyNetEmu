@@ -584,7 +584,7 @@ public final class LinuxSession {
             Launch launch = null;
             switch (stage) {
                 case LIFTED_BIONIC:   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
-                    launch = LinuxLiftedBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    launch = LinuxLiftedBionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
                 case FEX_BIONIC_DIRECT:
                     try {
