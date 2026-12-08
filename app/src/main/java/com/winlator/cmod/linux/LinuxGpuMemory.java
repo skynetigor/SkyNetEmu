@@ -42,7 +42,12 @@ public final class LinuxGpuMemory {
             catch (java.io.IOException e) { throw new IllegalStateException("Cannot prepare GPU memory budget",e); }
         }
         GpuMemoryLayer.applyEnvironment(facts,env);
-        Log.i("LinuxGpuMemory","budget_mib="+facts.getMegabytes()+" loader="+facts.getVariant()+" active="+activate+" (reported budget)");
+        logPrepared(facts);
+    }
+
+    /** The line every build writes once the budget layer is in place (the Android-libc launch edges call it after their plan's effects). */
+    public static void logPrepared(GpuMemoryLayerFacts facts) {
+        Log.i("LinuxGpuMemory","budget_mib="+facts.getMegabytes()+" loader="+facts.getVariant()+" active="+facts.getActivate()+" (reported budget)");
     }
 
     /** Reads what the plan needs (not pure: stages files out of the APK). {@code env} is read for SKY_FEX_GL32 only. */

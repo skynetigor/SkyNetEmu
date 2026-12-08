@@ -116,7 +116,8 @@ internal object NoOpenGlLinksStep {
         plan.addEffect(PlanEffect.BestEffort(PlanEffect.CreateDirectory(folder)))
         for (name in NAMES) {
             if (name in i.noGlExisting) continue
-            plan.addEffect(PlanEffect.BestEffort(PlanEffect.CreateSymlink(File(folder, name).path, library)))
+            val link = File(folder, name).path
+            plan.addEffect(PlanEffect.BestEffort(PlanEffect.CreateSymlink(link, library), "Cannot link $link"))
         }
     }
 }
@@ -165,7 +166,8 @@ internal object CefLinksStep {
         if (!i.programHasLibcef) return
         for (name in NAMES) {
             if (name !in i.cefProgramFiles || name in i.cefGameFolderExisting) continue
-            plan.addEffect(PlanEffect.BestEffort(PlanEffect.CreateSymlink(File(gameDir, name).path, programDir.name + "/" + name)))
+            val link = File(gameDir, name).path
+            plan.addEffect(PlanEffect.BestEffort(PlanEffect.CreateSymlink(link, programDir.name + "/" + name), "Cannot link $link"))
         }
     }
 }

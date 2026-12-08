@@ -15,6 +15,11 @@ import java.nio.file.StandardCopyOption
  * temporary directory and a plan can be inspected without ever running it.
  */
 object PlanExecutor {
+    /** Told about a tolerated failure that the plan asked to have reported (the edge decides the log tag, level and error reporting). */
+    fun interface FailureReporter {
+        fun warn(message: String)
+    }
+
     @JvmStatic
     @Throws(IOException::class)
     fun apply(plan: LaunchPlan) {
@@ -22,7 +27,10 @@ object PlanExecutor {
     }
 
     @Throws(IOException::class)
-    fun apply(effect: PlanEffect) {
+    fun apply(effect: PlanEffect) = apply(effect, null)
+
+    @Throws(IOException::class)
+    fun apply(effect: PlanEffect, reporter: FailureReporter?) {
         when (effect) {
             is PlanEffect.CreateDirectory -> Files.createDirectories(File(effect.path).toPath())
             is PlanEffect.WriteFile -> Files.write(File(effect.path).toPath(), effect.text.toByteArray(StandardCharsets.UTF_8))
@@ -32,9 +40,10 @@ object PlanExecutor {
             is PlanEffect.DeleteTree -> deleteTree(File(effect.path))
             is PlanEffect.BestEffort ->
                 try {
-                    apply(effect.effect)
-                } catch (ignored: Exception) {
-                    // tolerated by the plan: the old code logged (or not) and went on
+                    apply(effect.effect, reporter)
+                } catch (failure: Exception) {
+                    // tolerated by the plan: the launch goes on; reported only when the plan names a diagnostic (the old code's warnings)
+                    if (effect.diagnostic != null) reporter?.warn(effect.diagnostic + ": " + failureText(effect.effect, failure))
                 }
             is PlanEffect.EnsureSymlink -> {
                 val link = File(effect.link).toPath()
@@ -44,6 +53,16 @@ object PlanExecutor {
                 Files.createSymbolicLink(link, target)
             }
         }
+    }
+
+    /** The failure text as the old code printed it: `Os.symlink` failures read "symlink failed: EACCES (Permission denied)". */
+    private fun failureText(effect: PlanEffect, failure: Exception): String? {
+        if (effect is PlanEffect.CreateSymlink) when (failure) {
+            is java.nio.file.FileAlreadyExistsException -> return "symlink failed: EEXIST (File exists)"
+            is java.nio.file.AccessDeniedException -> return "symlink failed: EACCES (Permission denied)"
+            is java.nio.file.NoSuchFileException -> return "symlink failed: ENOENT (No such file or directory)"
+        }
+        return failure.message
     }
 
     /** Like the old `FileUtils.delete`: a link is removed, never followed; folders are emptied first. Missing paths are fine. */

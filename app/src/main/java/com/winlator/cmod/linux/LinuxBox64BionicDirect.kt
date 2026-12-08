@@ -8,6 +8,7 @@ import com.skynetemu.app.launch.linux.AlsaPulseFacts
 import com.skynetemu.app.launch.linux.Box64BionicInputs
 import com.skynetemu.app.launch.linux.Box64BionicPlanner
 import com.skynetemu.app.launch.linux.CefLinksStep
+import com.skynetemu.app.launch.linux.GpuMemoryLayerFacts
 import com.skynetemu.app.launch.linux.LsfgHostRenderer
 import com.skynetemu.app.launch.linux.NoOpenGlLinksStep
 import com.skynetemu.app.launch.linux.X86LibsFacts
@@ -42,7 +43,7 @@ object LinuxBox64BionicDirect {
     ): LinuxSession.Launch? {
         val inputs = readInputs(context, imageFs, container, guestCommand, guestEnv, home) ?: return null
         val plan = Box64BionicPlanner.plan(inputs)
-        applyEffects(plan)
+        applyEffects(plan, inputs.gpuMemory)
         // The arming the plan declares as a hook (conf.toml, the compositor's multiplier), by the applier of LsfgManager.
         LsfgManager.applyHostRenderer(context, container, LsfgHostRenderer.plan(inputs.lsfg))
         Log.i(TAG, "Session on the Android Box64: " + inputs.hostProgram)
@@ -52,17 +53,26 @@ object LinuxBox64BionicDirect {
         )
     }
 
-    /** Performs the plan's file effects in order; a GPU memory layer failure is reported as the old `prepare` reported it. */
+    /**
+     * Performs the plan's file effects in order; a GPU memory layer failure is reported as the old `prepare` reported it. Diagnostics, as the
+     * old builders wrote them: the `LinuxGpuMemory ... (reported budget)` line when the budget layer was prepared, then a warning "Cannot link
+     * <link>: <errno text>" for each link that could not be made (the old builder prepared the layer before it made those links, and
+     * never reached them when the layer failed, so the warnings wait until every effect has succeeded).
+     */
     @JvmStatic
-    fun applyEffects(plan: LaunchPlan) {
+    fun applyEffects(plan: LaunchPlan, gpu: GpuMemoryLayerFacts) {
+        val warnings = ArrayList<String>()
+        val reporter = PlanExecutor.FailureReporter { message -> warnings.add(message) }
         for (planned in plan.effects) {
             try {
-                PlanExecutor.apply(planned.effect)
+                PlanExecutor.apply(planned.effect, reporter)
             } catch (e: IOException) {
                 if (planned.writer.plugin.value == "gpu-memory-layer") throw IllegalStateException("Cannot prepare GPU memory budget", e)
                 throw e
             }
         }
+        LinuxGpuMemory.logPrepared(gpu)
+        for (message in warnings) LinuxFail.w(TAG, message)
     }
 
     /** Reads the device and the container into the planner's inputs (the edge; public so tests can build inputs the same way). */

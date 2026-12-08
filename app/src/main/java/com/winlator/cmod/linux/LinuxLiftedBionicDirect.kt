@@ -37,7 +37,7 @@ object LinuxLiftedBionicDirect {
         LinuxLiftedBionicSession.markActive(false)
         val inputs = readInputs(context, imageFs, container, guestCommand, guestEnv, home) ?: return null
         val plan = LiftedBionicPlanner.plan(inputs)
-        LinuxBox64BionicDirect.applyEffects(plan)
+        LinuxBox64BionicDirect.applyEffects(plan, inputs.gpuMemory)
         LsfgManager.applyHostRenderer(context, container, LsfgHostRenderer.plan(inputs.lsfg))
         Log.i(TAG, "Session on Android's C library: " + inputs.program + " in " + plan.workingDirectory)
         LinuxLiftedBionicSession.markActive(true)

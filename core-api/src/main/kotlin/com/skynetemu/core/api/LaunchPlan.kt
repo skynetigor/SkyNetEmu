@@ -62,8 +62,11 @@ sealed interface PlanEffect {
     /** Deletes [path] and, when it is a folder (not a link to one), everything below it; nothing happens when it is missing. */
     data class DeleteTree(val path: String) : PlanEffect
 
-    /** Performs [effect], but a failure is not an error: the launch goes on without it (the old code logged and went on). */
-    data class BestEffort(val effect: PlanEffect) : PlanEffect
+    /**
+     * Performs [effect], but a failure is not an error: the launch goes on without it. When [diagnostic] is set, the executor reports the
+     * failure as a warning "[diagnostic]: [failure text]" to its reporter (the old code warned for some of these and stayed silent for others).
+     */
+    data class BestEffort(val effect: PlanEffect, val diagnostic: String? = null) : PlanEffect
 }
 
 /** An effect and the writer that asked for it. */
