@@ -3,6 +3,8 @@ package com.winlator.cmod;
 import com.skynetemu.app.session.DesktopFileReader;
 import com.skynetemu.app.session.HudState;
 import com.skynetemu.app.session.PauseOverlay;
+import com.skynetemu.app.session.SidebarHost;
+import com.skynetemu.app.session.SidebarHudPresenter;
 import com.skynetemu.app.session.PlaytimeTracker;
 import com.skynetemu.app.session.ProgramExitDialog;
 import com.skynetemu.app.session.SessionSettings;
@@ -236,7 +238,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private XServer xServer;
     private InputControlsManager inputControlsManager;
     private ImageFs imageFs;
+    private final SidebarHost sidebarHost = new SidebarHost() {
+        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public Container getContainer() { return container; }
+        @Override public Shortcut getShortcut() { return shortcut; }
+        @Override public boolean getLinuxSession() { return linuxSession; }
+        @Override public XServerRendererView getXServerView() { return xServerView; }
+        @Override public String sessionSetting(String name) { return XServerDisplayActivity.this.sessionSetting(name); }
+    };
     private final HudState hudState = new HudState();
+    private final SidebarHudPresenter sidebarHudPresenter = new SidebarHudPresenter(sidebarHost, hudState);
     private Runnable editInputControlsCallback;
     private Shortcut shortcut;
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
@@ -1883,7 +1894,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         AppUtils.observeSoftKeyboardVisibility(drawerLayout, renderer::setScreenOffsetYRelativeToCursor);
 
-        setupSidebarHudControls();
+        sidebarHudPresenter.setup();
         setupSidebarGraphicsControls();
         if (com.winlator.cmod.linux.FramePipelineDiagnostics.enabled()) {
             FrameLayout.LayoutParams probeLayout=new FrameLayout.LayoutParams(
@@ -2174,129 +2185,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 return view;
             }
         };
-    }
-
-    private void setupSidebarHudControls() {
-        Switch       swHudMaster     = findViewById(R.id.SWHudMaster);
-        LinearLayout llModernOptions = findViewById(R.id.LLModernHudOptions);
-        CheckBox     cbFps           = findViewById(R.id.CBHudFps);
-        CheckBox     cbGpu           = findViewById(R.id.CBHudGpu);
-        CheckBox     cbCpuRam        = findViewById(R.id.CBHudCpuRam);
-        CheckBox     cbRam           = findViewById(R.id.CBHudRam);
-        CheckBox     cbBattTemp      = findViewById(R.id.CBHudBattTemp);
-        CheckBox     cbGraph         = findViewById(R.id.CBHudGraph);
-        CheckBox     cbRenderer      = findViewById(R.id.CBHudRenderer);
-        SeekBar      sbScale         = findViewById(R.id.SBHudScale);
-        SeekBar      sbAlpha         = findViewById(R.id.SBHudAlpha);
-        View         btResetHud      = findViewById(R.id.BTResetHud);
-
-        int currentMode = 0;
-        if (hudState.modernHud != null) currentMode = 2;
-        else if (container != null) {
-            String extra = sessionSetting(HudFeature.EXTRA_MODE);
-            currentMode = HudInputFeatures.hudMode(extra, container.isShowFPS());
-        }
-
-        boolean hudOn = currentMode != 0;
-
-        if (llModernOptions != null) llModernOptions.setVisibility(hudOn ? View.VISIBLE : View.GONE);
-
-        if (hudState.modernHud != null) {
-            syncModernHudSidebarUI(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbGraph, cbRenderer, sbScale, sbAlpha);
-            bindModernHudCheckboxes(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbRenderer);
-        }
-        if (sbScale != null) sbScale.setOnValueChangeListener((sb, v, isFinal) -> {
-            if (hudState.modernHud != null) hudState.modernHud.setHudScale(1f + (v - 50f) / 50f, isFinal);
-        });
-        if (sbAlpha != null) sbAlpha.setOnValueChangeListener((sb, v, isFinal) -> {
-            if (hudState.modernHud != null) hudState.modernHud.setHudAlpha(v / 100f, isFinal);
-        });
-        if (btResetHud != null) btResetHud.setOnClickListener(v -> {
-            if (swHudMaster != null && swHudMaster.isChecked()) {
-                if (hudState.modernHud != null) {
-                    hudState.modernHud.forceReset();
-                    syncModernHudSidebarUI(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbGraph, cbRenderer, sbScale, sbAlpha);
-                }
-            }
-        });
-
-        if (swHudMaster != null) {
-            swHudMaster.setChecked(hudOn);
-            swHudMaster.setOnCheckedChangeListener((btn, checked) -> {
-                if (checked) {
-                    enableHudLazily();
-                    if (llModernOptions != null) llModernOptions.setVisibility(View.VISIBLE);
-                    if (hudState.modernHud != null) {
-                        syncModernHudSidebarUI(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbGraph, cbRenderer, sbScale, sbAlpha);
-                        bindModernHudCheckboxes(cbFps, cbGpu, cbCpuRam, cbRam, cbBattTemp, cbRenderer);
-                    }
-                    saveHudModeToContainer(2);
-                } else {
-                    if (hudState.modernHud  != null) hudState.modernHud.disableByUser();
-                    if (llModernOptions != null) llModernOptions.setVisibility(View.GONE);
-                    saveHudModeToContainer(0);
-                }
-            });
-        }
-    }
-
-    private void syncModernHudSidebarUI(CheckBox cbFps, CheckBox cbGpu, CheckBox cbCpuRam,
-                                        CheckBox cbRam, CheckBox cbBattTemp, CheckBox cbGraph,
-                                        CheckBox cbRenderer, SeekBar sbScale, SeekBar sbAlpha) {
-        if (hudState.modernHud == null) return;
-        hudState.modernHud.syncCheckboxes(cbFps, cbGpu, cbCpuRam, cbBattTemp, cbGraph, cbRenderer, cbRam);
-        if (sbScale != null) sbScale.setValue((hudState.modernHud.getHudScale() - 1f) * 50f + 50f);
-        if (sbAlpha != null) sbAlpha.setValue(hudState.modernHud.getHudAlpha() * 100f);
-    }
-
-    private void enableHudLazily() {
-        FrameLayout rootView = findViewById(R.id.FLXServerDisplay);
-        if (rootView == null || xServerView == null) return;
-        final XServerRendererView renderer = xServerView;
-
-        boolean rendererAlreadyActive = (hudState.activeRendererWindowId != -1);
-
-        if (hudState.modernHud == null) {
-            hudState.modernHud = new WinlatorHUD(this);
-            hudState.modernHud.setVisibility(View.GONE);
-            rootView.addView(hudState.modernHud);
-            renderer.setFrameRating(hudState.modernHud);
-            if (rendererAlreadyActive) {
-
-                hudState.frameRatingWindowId = hudState.activeRendererWindowId;
-                renderer.setFpsWindowId(hudState.frameRatingWindowId);
-
-                final String name = hudState.lastRendererName;
-                hudState.modernHud.onRendererDetected(name);
-            }
-        }
-        hudState.modernHud.enableByUser();
-    }
-
-    private void bindModernHudCheckboxes(CheckBox cbFps, CheckBox cbGpu, CheckBox cbCpuRam,
-            CheckBox cbRam, CheckBox cbBattTemp, CheckBox cbRenderer) {
-        if (hudState.modernHud == null) return;
-        if (cbFps      != null) cbFps.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(0, v));
-        if (cbGpu      != null) cbGpu.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(2, v));
-        if (cbCpuRam   != null) cbCpuRam.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(3, v));
-        if (cbRam      != null) cbRam.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(7, v));
-        if (cbBattTemp != null) cbBattTemp.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(4, v));
-        if (cbRenderer != null) cbRenderer.setOnCheckedChangeListener((b, v) -> hudState.modernHud.toggleElement(6, v));
-    }
-
-    private void saveHudModeToContainer(int mode) {
-        if (container == null) return;
-        if (linuxSession && shortcut != null) {
-            shortcut.putExtra(HudFeature.EXTRA_MODE, String.valueOf(mode));
-            shortcut.saveData();
-        } else {
-            container.putExtra(HudFeature.EXTRA_MODE, String.valueOf(mode));
-            container.setShowFPS(mode != 0);
-            container.saveData();
-        }
-        if (xServerView instanceof XServerView) {
-            ((XServerView) xServerView).setShowFPS(mode != 0);
-        }
     }
 
     private void setupSidebarGraphicsControls() {
