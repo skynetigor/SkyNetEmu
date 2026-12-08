@@ -38,6 +38,8 @@ object PlanExecutor {
                 Files.copy(File(effect.source).toPath(), File(effect.target).toPath(), StandardCopyOption.REPLACE_EXISTING)
             is PlanEffect.CreateSymlink -> Files.createSymbolicLink(File(effect.link).toPath(), Paths.get(effect.target))
             is PlanEffect.DeleteTree -> deleteTree(File(effect.path))
+            is PlanEffect.ClearDirectory -> clearDirectory(File(effect.path))
+            is PlanEffect.CreateFileIfMissing -> File(effect.path).createNewFile()
             is PlanEffect.BestEffort ->
                 try {
                     apply(effect.effect, reporter)
@@ -63,6 +65,16 @@ object PlanExecutor {
             is java.nio.file.NoSuchFileException -> return "symlink failed: ENOENT (No such file or directory)"
         }
         return failure.message
+    }
+
+    /** Like the old `FileUtils.clear`: everything inside goes (links are removed, never followed), the folder stays; a path that is no folder is fine. */
+    private fun clearDirectory(folder: File) {
+        if (!folder.isDirectory) return
+        folder.listFiles()?.forEach { child ->
+            val path = child.toPath()
+            if (child.isDirectory && !Files.isSymbolicLink(path)) clearDirectory(child)
+            if (!child.delete()) throw IOException("Cannot delete " + child)
+        }
     }
 
     /** Like the old `FileUtils.delete`: a link is removed, never followed; folders are emptied first. Missing paths are fine. */

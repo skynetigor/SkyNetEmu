@@ -69,23 +69,6 @@ public final class LinuxProot {
         return directory;
     }
 
-    static String bindMap(java.util.List<String> arguments, File root) {
-        StringBuilder table = new StringBuilder("/\t").append(root.getPath()).append('\n');
-        for (int i = 0; i + 1 < arguments.size(); i++) {
-            if (!"-b".equals(arguments.get(i))) continue;
-            String specification = arguments.get(++i);
-            int colon = specification.indexOf(':');
-            String host = colon < 0 ? specification : specification.substring(0, colon);
-            String guest = colon < 0 ? specification : specification.substring(colon + 1);
-            if (!host.startsWith("/") || !guest.startsWith("/") || host.contains("\n")
-                    || guest.contains("\n") || host.contains("\t") || guest.contains("\t")
-                    || guest.contains(":") || host.contains(":"))
-                throw new IllegalStateException("Unsupported fast-path bind specification: " + specification);
-            table.append(guest).append('\t').append(host).append('\n');
-        }
-        return table.toString();
-    }
-
     private static String hash(File file) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

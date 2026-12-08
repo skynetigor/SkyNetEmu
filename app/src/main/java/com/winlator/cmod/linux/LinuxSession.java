@@ -6,18 +6,14 @@ import android.os.Process;
 import android.util.Log;
 
 import com.winlator.cmod.container.Container;
-import com.winlator.cmod.core.EnvVars;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.gameprofile.GameProfiles;
-import com.winlator.cmod.xconnector.UnixSocketConfig;
 import com.winlator.cmod.xenvironment.ImageFs;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TimeZone;
 
 /**
  * Builds the proot command line and environment that run a program inside a Linux runtime:
@@ -60,13 +56,6 @@ public final class LinuxSession {
     public static final String EXTRA_KEYBOARD_BUTTON = "linuxKeyboardButton";
     /** "0" stops the keyboard opening by itself when a text field is tapped; on when absent. */
     public static final String EXTRA_AUTO_KEYBOARD = "linuxAutoKeyboard";
-    private static final String HOST_DIR = "opt/android-host";
-    private static final String PRELOAD = "/usr/local/lib/libblsession.so";
-    private static final String FAKE_PROC_DIR = "etc/bannerlator/proc";
-    private static final String EMPTY_DIR = "etc/bannerlator/empty";
-    private static final String[] FAKE_PROC_FILES = {
-            "stat", "version", "loadavg", "uptime", "vmstat", "bus/pci/devices"
-    };
 
     private LinuxSession() {}
 
@@ -413,171 +402,25 @@ public final class LinuxSession {
     }
 
     /**
-     * A game's data folders left on shared storage. Shared storage cannot run programs, but a game only reads its data,
-     * so only its program folder is copied and the rest is bound in beside it (a bind, unlike a symbolic link, is not
-     * seen by the game as one). Each line of programs/<game>/.binds is "host path, tab, guest path".
+     * The launch of a program of the glibc runtime. The session itself (the proot command and its binds, the guest and host environments and
+     * the files it prepares) is planned by {@code ProotSessionPlanner} and carried out by {@link LinuxProotSession}; the stages after it (the
+     * Android-libc builders, the session without proot) take the guest environment of that plan.
      */
-    private static void bindDataFolders(List<String> argv, File home) {
-        File[] games = new File(home, "programs").listFiles(File::isDirectory);
-        if (games == null) return;
-        for (File game : games) {
-            File list = new File(game, ".binds");
-            if (!list.isFile()) continue;
-            for (String line : FileUtils.readLines(list)) {
-                int tab = line.indexOf('\t');
-                if (tab <= 0) continue;
-                File host = new File(line.substring(0, tab));
-                if (host.exists()) bind(argv, host.getPath(), line.substring(tab + 1));
-                else LinuxFail.w(TAG, "The game's data is missing: " + host);
-            }
-        }
-    }
-
     public static Launch build(Context context, ImageFs imageFs, Container container,
                                LinuxRuntime.Installed runtime, String[] guestCommand) {
-        if (java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) LinuxSteamGames.removeEmptySharedLibrary(container);
+        boolean steam = java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER);
+        if (steam) LinuxSteamGames.removeEmptySharedLibrary(container);
         File rt = LinuxRuntime.rootDir(context, runtime.id);
-        File hostDir = LinuxProot.hostDir(context, container, new File(rt, HOST_DIR));
         String programGuestPath = programGuestPath(guestCommand);
         // The session choice is made by LinuxRuntimeSelector from the facts read here (once, before anything is built).
         LinuxRuntimeSelector.RuntimeChoice choice = LinuxRuntimeSelector.select(selectorInput(context, container, guestCommand, programGuestPath));
-        boolean fastpath = choice.fastpath;
-        File proot = new File(hostDir, "proot");
-        File loader = new File(hostDir, "loader");
-        FileUtils.chmod(proot, 0755);
-        FileUtils.chmod(loader, 0755);
-
-        int uid = Process.myUid();
-        File cacheDir = context.getCacheDir();
-        File shmDir = sessionDirectory(context, "shm");
-        File prootTmp = sessionDirectory(context, "proot-tmp");
         File home = container.getLinuxHomeDir();
-        File imageFsRoot = imageFs.getRootDir();
-
-        if (!FileUtils.clear(shmDir) || !FileUtils.clear(prootTmp))
-            throw new IllegalStateException("Cannot clear Linux session temporary files");
-        home.mkdirs();
-        new File(rt, "tmp/.X11-unix").mkdirs();
-        // The X server listens on X0 in this directory; the guest reaches it as X<displayNumber>.
-        File xLink = new File(imageFsRoot, "usr/tmp/.X11-unix/X" + displayNumber());
-        xLink.delete();
-        try {
-            android.system.Os.symlink("X0", xLink.getPath());
-        }
-        catch (android.system.ErrnoException e) {
-            LinuxFail.w(TAG, "Cannot link the X display", e);
-        }
-        writeAccounts(rt, uid);
-        // Steam's web helper clears kopper. The preload puts it back only when this session is Venus.
-        writePreload(context, rt, fastpath ? new File(hostDir, "libskyfastpath.so") : null,
-                LinuxVenus.selected(context) ? stageAsset(context, "libskyvenus.so") : null);
-
-        List<String> argv = new ArrayList<>();
-        argv.add(proot.getPath());
-        argv.add("--kill-on-exit");
-        argv.add("-i");
-        argv.add(uid + ":" + uid);
-        argv.add("-r");
-        argv.add(rt.getPath());
-        argv.add("-w");
-        argv.add("/root");
-        bind(argv, "/dev");
-        bind(argv, "/proc");
-        bind(argv, "/sys");
-        // Android denies desktop battery probes with EACCES; expose no guest power supplies instead.
-        File powerSupplies = sessionDirectory(context, "power-supply");
-        bind(argv, powerSupplies.getPath(), "/sys/class/power_supply");
-        bind(argv, "/dev/urandom", "/dev/random");
-        // The bound Android /dev already supplies fd/stdin/stdout/stderr symlinks into /proc.
-        // Binding individual pipe descriptors makes proot realpath() their anonymous pipe names and fail.
-        bind(argv, shmDir.getPath(), "/dev/shm");
-        // Android's own /dev/input is unreadable by apps, and SDL finds a pad by listing that directory: the app's
-        // gamepad files stand in for it. libskyshim turns them from plain files into evdev devices (see guestEnv).
-        File inputDir = inputDir(context);
-        inputDir.mkdirs();
-        try {
-            // SDL lists the pads once, as it starts: a node that appears later is only found if the program
-            // watches for one, so the first slot is always there, for the on-screen pad if for nothing else.
-            new File(inputDir, "event0").createNewFile();
-        }
-        catch (java.io.IOException e) {
-            LinuxFail.w(TAG, "Cannot create the gamepad file", e);
-        }
-        bind(argv, inputDir.getPath(), "/dev/input");
-        bindIfExists(argv, new File(rt, EMPTY_DIR), "/sys/fs/selinux");
-        // libpci lists /sys/bus/pci/devices and exits the process when it cannot read a device's "resource" file, which Android
-        // allows to nobody (a phone with a PCIe chip, such as the Redmagic tablet's, has one); an empty list finds no GPU and carries on.
-        bindIfExists(argv, new File(rt, EMPTY_DIR), "/sys/bus/pci/devices");
-        // Chromium (the Steam client's web helper, a game's CEF) reads the inotify limits and logs an error that it does not
-        // survive for long when they are missing; Android hides /proc/sys/fs from an app.
-        String[][] inotify = {
-                {"sys/fs/inotify/max_user_watches", "65536\n"},
-                {"sys/fs/inotify/max_user_instances", "1024\n"},
-                {"sys/fs/inotify/max_queued_events", "16384\n"},
-                // libpci (Chromium's GPU process, a Feral game) exits the process when it cannot open this file, which Android
-                // allows to nobody; with no device in it the scan finds no GPU on the bus and carries on.
-                {"bus/pci/devices", ""}};
-        java.util.List<String> fakeNames = new ArrayList<>(java.util.Arrays.asList(FAKE_PROC_FILES));
-        for (String[] entry : inotify) {
-            File fake = new File(rt, FAKE_PROC_DIR + "/" + entry[0]);
-            if (!fake.exists()) {
-                fake.getParentFile().mkdirs();
-                FileUtils.writeString(fake, entry[1]);
-            }
-            if (!fakeNames.contains(entry[0])) fakeNames.add(entry[0]);
-        }
-        for (String name : fakeNames) {
-            File fake = new File(rt, FAKE_PROC_DIR + "/" + name);
-            if (fake.exists() && !new File("/proc/" + name).canRead()) bind(argv, fake.getPath(), "/proc/" + name);
-        }
-
-        // The app's own directories at their own paths: the audio socket lives under the image fs.
-        bind(argv, context.getFilesDir().getPath());
-        bind(argv, cacheDir.getPath());
-        bind(argv, imageFsRoot.getPath());
-        String sharedStorage = Environment.getExternalStorageDirectory().getPath();
-        bind(argv, sharedStorage);
-        bind(argv, sharedStorage, "/sdcard");
-        bind(argv, sharedStorage, "/storage/self/primary");
-        // FEX looks a path up in the x86-64 root filesystem first, and that has /proc, /sys and /dev as empty folders: a path
-        // given whole (/proc/self/task) falls through to the phone's, but one opened as a directory and then looked into
-        // (Chromium opens "/proc" and stats "self/task/" in it; its sandbox check dies on that) finds nothing. The real
-        // ones are put over the root filesystem's, as a chroot would have them mounted.
-        LinuxEmulator.Installed fexEmulator = LinuxEmulator.resolve(context, container);
-        if ((fexEmulator != null && fexEmulator.emulator.equals(LinuxEmulator.FEX))
-                || java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER)) {
-            LinuxRootfs.Installed x86Root = LinuxRootfs.resolve(context, container);
-            if (x86Root != null) {
-                String root = x86Root.dir.getPath();
-                bind(argv, "/proc", root + "/proc");
-                bind(argv, "/sys", root + "/sys");
-                bind(argv, powerSupplies.getPath(), root + "/sys/class/power_supply");
-                bindIfExists(argv, new File(rt, EMPTY_DIR), root + "/sys/bus/pci/devices");
-                bind(argv, "/dev", root + "/dev");
-                bind(argv, shmDir.getPath(), root + "/dev/shm");
-                bind(argv, inputDir.getPath(), root + "/dev/input");
-            }
-        }
-        bind(argv, home.getPath(), "/root");
-        bindDataFolders(argv, home);
-        bind(argv, new File(imageFsRoot, "usr/tmp/.X11-unix").getPath(), "/tmp/.X11-unix");
-
-        argv.add("/usr/bin/env");
-        argv.add("-i");
-        if (java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER))
-            prepareSteamGames(context, rt, imageFsRoot, container);
-        List<String> guestEnv = guestEnv(context, rt, imageFsRoot, container,
-                programGuestPath == null ? null : hostFile(context, container, programGuestPath), programGuestPath,
-                !java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER));
-        if ("fastpath".equals(LinuxProot.mode(container)) && !fastpath)
-            LinuxFail.w(TAG, "Filesystem fast path is limited to direct Box64 PRoot sessions; using normal filesystem tracing");
-        if (fastpath) {
-            guestEnv.add("SKY_FASTPATH_MAP=" + LinuxProot.bindMap(argv, rt));
-        }
-        argv.addAll(guestEnv);
+        // A Steam session writes the launch files of the container's other games first (they need the guest environment of their containers).
+        if (steam) prepareSteamGames(context, rt, imageFs.getRootDir(), container);
+        LinuxProotSession.Session session = LinuxProotSession.prepare(context, imageFs, container, runtime, guestCommand, programGuestPath, choice.fastpath);
+        List<String> guestEnv = session.getGuestEnv();
         writeSteamEmulatorEnv(home, guestCommand, guestEnv,
                 "1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
-        for (String part : guestCommand) argv.add(part);
 
         // Keep Venus on the glibc PRoot route for both FEX and Box64 (LinuxRuntimeSelector lists no other attempt then).
         for (LinuxRuntimeSelector.Stage stage : choice.attempts) {
@@ -596,28 +439,14 @@ public final class LinuxSession {
                     launch = LinuxBox64BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
                 case NO_PROOT:
-                    launch = noProotLaunch(context, rt, home, argv, guestEnv, guestCommand);
+                    launch = LinuxNoProotDirect.build(context, rt, home, session.getPlan().getArguments(), guestEnv, guestCommand);
                     break;
             }
             if (launch != null) return launch;
         }
-
-        EnvVars host = new EnvVars();
-        host.put("PROOT_LOADER", loader.getPath());
-        if (fastpath) host.put("PROOT_SKY_FASTPATH", "1");
-        host.put("PROOT_TMP_DIR", prootTmp.getPath());
-        // Android's linker does not search an executable's own directory, and proot needs libtalloc from there.
-        host.put("LD_LIBRARY_PATH", hostDir.getPath());
-
-        String box64Build = "";
-        for (String entry : guestEnv) {
-            if (entry.startsWith("SKY_X86_BOX64_BUILD=")) {
-                box64Build = entry.substring("SKY_X86_BOX64_BUILD=".length());
-                break;
-            }
-        }
-        return new Launch(argv.toArray(new String[0]), host.toStringArray(), rt, "proot", box64Build);
+        return session.getLaunch();
     }
+
 
     /**
      * The facts LinuxSession.build's session choice reads, for {@link LinuxRuntimeSelector}. This is the only place the choice touches the
@@ -677,74 +506,14 @@ public final class LinuxSession {
     }
 
     /**
-     * The session without proot. proot stops the guest at every system call that names a path and translates it from outside, which
-     * costs about 100 us for a stat or an open (the call itself: about 1 us). Here the first program is started through the runtime's
-     * own loader and libskypath (tools/linux-shim/skypath.c) does the same translation inside the processes, in their libc, from the
-     * table of what proot's -b options bound over the runtime. Programs started later (exec, spawn) go through the loader the same way.
+     * The session without proot (inventory variant L3), as {@code NoProotPlanner} plans it; the direct FEX bridge starts its guest FEX session
+     * through the same function.
      *
-     * @param proot the arguments the session would have given proot: its -b options are the table
+     * @param proot the arguments the session would have given proot: its -b options are the path table
      * @return null when libskypath cannot be had (the session then runs under proot)
      */
     static Launch noProotLaunch(Context context, File rt, File home, List<String> proot, List<String> guestEnv, String[] guestCommand) {
-        File skypath = stageAsset(context, "libskypath.so");
-        if (skypath == null || guestCommand.length == 0) return null;
-        if (!new File(rt, "usr/lib/ld-linux-aarch64.so.1").exists()) return null;
-        String libpath = new File(rt, "usr/lib").getPath();
-        String sysfree = sigsysFreeLibc(context, rt);
-        if (sysfree == null) return null;
-        File ldso = new File(sysfree, "ld-linux-aarch64.so.1");
-        libpath = sysfree + ":" + libpath + ":" + new File(rt, "usr/lib/pulseaudio").getPath(); // libpulse finds libpulsecommon through an absolute RUNPATH
-        // The loader's --library-path replaces $LD_LIBRARY_PATH: the guest's own folders come first, then the runtime's.
-        for (String entry : guestEnv) {
-            if (entry.startsWith("LD_LIBRARY_PATH=") && entry.length() > 16) libpath = entry.substring(16) + ":" + libpath;
-        }
-
-        List<String[]> binds = new ArrayList<>();
-        StringBuilder table = new StringBuilder();
-        for (int i = 0; i + 1 < proot.size(); i++) {
-            if (!"-b".equals(proot.get(i))) continue;
-            String spec = proot.get(i + 1);
-            int colon = spec.indexOf(':');
-            String hostPath = colon < 0 ? spec : spec.substring(0, colon);
-            String guestPath = colon < 0 ? spec : spec.substring(colon + 1);
-            binds.add(new String[]{guestPath, hostPath});
-            if (table.length() > 0) table.append('|');
-            table.append(guestPath).append('=').append(hostPath);
-        }
-
-        String program = hostOf(guestCommand[0], binds, rt);
-        EnvVars host = new EnvVars();
-        for (String entry : guestEnv) {
-            int eq = entry.indexOf('=');
-            if (eq > 0) host.put(entry.substring(0, eq), entry.substring(eq + 1));
-        }
-        host.put("SKY_ROOT", rt.getPath());
-        host.put("SKY_PATHMAP", table.toString());
-        host.put("SKY_LIBPATH", libpath);
-        host.put("SKY_LOADER", ldso.getPath());
-        host.put("SKY_SELF", program);
-        // What /etc/ld.so.preload does under proot: that file is looked for on the phone's own file system here.
-        StringBuilder preload = new StringBuilder(skypath.getPath());
-        File session = new File(rt, PRELOAD.substring(1));
-        if (session.exists()) preload.append(':').append(session.getPath());
-        File shim = stageShim(context);
-        if (shim != null) preload.append(':').append(shim.getPath());
-        host.put("LD_PRELOAD", preload.toString());
-
-        // The app's own environment (Android's) is merged into whatever the process is given: env -i clears it, as proot's did.
-        List<String> argv = new ArrayList<>();
-        argv.add("/system/bin/env");
-        argv.add("-i");
-        argv.addAll(java.util.Arrays.asList(host.toStringArray()));
-        argv.add(ldso.getPath());
-        argv.add("--library-path");
-        argv.add(libpath);
-        argv.add("--argv0");
-        argv.add(guestCommand[0]);
-        argv.add(program);
-        for (int i = 1; i < guestCommand.length; i++) argv.add(guestCommand[i]);
-        Log.i(TAG, "Session without proot: " + program);
-        return new Launch(argv.toArray(new String[0]), new String[0], home, "direct");
+        return LinuxNoProotDirect.build(context, rt, home, proot, guestEnv, guestCommand);
     }
 
     /**
@@ -755,7 +524,7 @@ public final class LinuxSession {
      *
      * @return the folder holding the patched libc.so.6, or null when it cannot be made
      */
-    private static String sigsysFreeLibc(Context context, File rt) {
+    static String sigsysFreeLibc(Context context, File rt) {
         try {
             File dir = new File(context.getFilesDir(), "linux-shim/libc-v2-" + rt.getName());
             if (!dir.isDirectory() && !dir.mkdirs()) return null;
@@ -794,20 +563,6 @@ public final class LinuxSession {
         }
     }
 
-    /** Where a guest path is on the phone: a bound place, or under the runtime. */
-    private static String hostOf(String guest, List<String[]> binds, File rt) {
-        String best = null;
-        int bestLength = -1;
-        for (String[] bind : binds) {
-            String g = bind[0];
-            if ((guest.equals(g) || guest.startsWith(g.endsWith("/") ? g : g + "/")) && g.length() > bestLength) {
-                best = bind[1] + guest.substring(g.length());
-                bestLength = g.length();
-            }
-        }
-        return best != null ? best : rt.getPath() + guest;
-    }
-
     private static String shellWord(String word) {
         return "'" + word.replace("'", "'\\''") + "'";
     }
@@ -818,7 +573,7 @@ public final class LinuxSession {
      * exported, the wrapper goes before the game's command and the arguments after it (Steam's own launch options for the game, set in
      * Steam, are already in that command).
      */
-    private static void writeSteamLaunchOptions(Container container, String appId, LinuxLaunchOptions options) {
+    static void writeSteamLaunchOptions(Container container, String appId, LinuxLaunchOptions options) {
         StringBuilder text = new StringBuilder("unset sky_wrap sky_args\n");
         for (Map.Entry<String, String> entry : options.env.entrySet()) {
             text.append("export ").append(entry.getKey()).append('=').append(shellWord(entry.getValue())).append('\n');
@@ -832,13 +587,6 @@ public final class LinuxSession {
         dir.mkdirs();
         if (!FileUtils.writeString(new File(dir, appId + ".launch"), text.toString()))
             throw new IllegalStateException("Cannot prepare Steam launch options for " + appId);
-    }
-
-    /** The variables that make up the x86 emulator of a session: the launcher of a Steam game applies the ones of its own game. */
-    /** The script with the environment of a 32-bit game on the OpenGL thunk (skynet-gl32.sh), for the launcher and the shortcut's wrapper. */
-    private static void putGl32Script(Context context, Map<String, String> env) {
-        File script = stageAsset(context, "skynet-gl32.sh");
-        if (script != null) env.put("SKY_FEX_GL32_SCRIPT", script.getPath());
     }
 
     private static boolean isEmulatorVariable(String name) {
@@ -862,7 +610,7 @@ public final class LinuxSession {
      * ~/.skynet/steam-emulator/&lt;appId&gt;.env, and the selected SkyNetEmu compatibility tool applies them. This is
      * what lets each Steam game have its own emulator (see {@link LinuxEmulatorSetup}).
      */
-    private static void writeSteamEmulatorEnv(File home, String[] guestCommand, List<String> guestEnv, boolean isolateGameGpu) {
+    static void writeSteamEmulatorEnv(File home, String[] guestCommand, List<String> guestEnv, boolean isolateGameGpu) {
         String appId = null;
         for (int i = 0; i + 1 < guestCommand.length; i++) {
             if (STEAM_MARKER.equals(guestCommand[i])) appId = guestCommand[i + 1];
@@ -910,7 +658,7 @@ public final class LinuxSession {
             throw new IllegalStateException("Cannot prepare Steam emulator for " + appId);
     }
 
-    private static void prepareSteamGames(Context context, File rt, File imageFsRoot, Container container) {
+    static void prepareSteamGames(Context context, File rt, File imageFsRoot, Container container) {
         LinuxSteamGames.sync(context, container);
         File[] shortcuts = container.getDesktopDir().listFiles((dir, name) -> name.endsWith(".desktop"));
         if (shortcuts == null) return;
@@ -937,272 +685,17 @@ public final class LinuxSession {
                         java.util.Collections.singletonList("SKY_GAME_SETUP_ERROR=This game needs a different FEX root filesystem; start it from its SkyNetEmu shortcut."), false);
                 continue;
             }
-            List<String> env = guestEnv(context, rt, imageFsRoot, gameContainer, null, null, false);
+            List<String> env = LinuxGuestEnvironment.build(context, rt, imageFsRoot, gameContainer, null, null, false);
             writeSteamEmulatorEnv(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId}, env,
                     "1".equals(gameContainer.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
         }
     }
-
     /** The program a session starts, as the guest sees its path (the argument after "bannerlator-run"); null if none. */
-    private static String programGuestPath(String[] guestCommand) {
+    static String programGuestPath(String[] guestCommand) {
         for (int i = 0; i + 1 < guestCommand.length; i++) {
             if ("bannerlator-run".equals(guestCommand[i])) return guestCommand[i + 1];
         }
         return null;
-    }
-
-    private static List<String> guestEnv(Context context, File rt, File imageFsRoot, Container container, File program, String programGuestPath, boolean directProgram) {
-        File programFolder = program != null ? program.getParentFile() : null;
-        Map<String, String> env = new LinkedHashMap<>();
-        env.put("HOME", "/root");
-        env.put("USER", "root");
-        env.put("PATH", "/usr/local/bin:/usr/bin:/bin");
-        env.put("TERM", "xterm-256color");
-        env.put("LANG", "C.UTF-8");
-        env.put("TZ", TimeZone.getDefault().getID());
-        env.put("DISPLAY", ":" + displayNumber());
-        env.put("XDG_RUNTIME_DIR", "/tmp");
-        // Toolkits and SDL talk to the app's X server.
-        env.put("GDK_BACKEND", "x11");
-        env.put("QT_QPA_PLATFORM", "xcb");
-        env.put("SDL_VIDEODRIVER", "x11");
-        // MIT-SHM needs the app's bionic SysV shim; a glibc client sends images through the socket instead.
-        env.put("QT_X11_NO_MITSHM", "1");
-        env.put("_X11_NO_MITSHM", "1");
-        if ("zink".equals(container.getExtra(EXTRA_GL_DRIVER))) {
-            env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
-            env.put("GALLIUM_DRIVER", "zink");
-        }
-        else {
-            env.put("LIBGL_ALWAYS_SOFTWARE", "1");
-            env.put("GALLIUM_DRIVER", "llvmpipe");
-        }
-        env.put("PULSE_SERVER", "unix:" + new File(imageFsRoot, UnixSocketConfig.PULSE_SERVER_PATH).getPath());
-        try {
-            // Feral games key their "hardware notice seen" preferences by the renderer's name (skynet-launcher.sh).
-            String renderer = com.winlator.cmod.core.GPUInformation.getRenderer(null, context);
-            if (renderer != null && !renderer.trim().isEmpty() && !renderer.contains("\n")) env.put("SKY_GPU_RENDERER", renderer.trim());
-        } catch (Throwable ignored) {
-        }
-        // The Steam client's web helper draws on the GPU through this taskset stand-in unless the container turns that off.
-        File steamTaskset = stageAsset(context, "steam-taskset.sh");
-        if (steamTaskset != null) env.put("SKY_STEAM_TASKSET", steamTaskset.getPath());
-        if (!directProgram) {
-            File installer = stageAsset(context, "steam-install.sh");
-            File logExport = stageAsset(context, "steam-log-export.sh");
-            File compatInstaller = stageAsset(context, "steam-compat-install.sh");
-            if (installer == null || logExport == null || compatInstaller == null)
-                throw new IllegalStateException("Cannot prepare Steam startup scripts");
-            env.put("SKY_STEAM_INSTALLER", installer.getPath());
-            env.put("SKY_STEAM_LOG_EXPORT", logExport.getPath());
-            env.put("SKY_STEAM_COMPAT_INSTALLER", compatInstaller.getPath());
-        }
-        env.put("SKY_STEAM_GPU", "0".equals(container.getExtra(EXTRA_STEAM_GPU)) ? "0" : "1");
-
-        // Turnip: an imported Linux driver, or the one the runtime ships.
-        String driverId = LinuxDriverManager.resolve(context, container.getExtra(LinuxDriverManager.EXTRA_DRIVER));
-        if (!driverId.isEmpty() && LinuxDriverManager.isInstalled(context, driverId)) {
-            String icd = LinuxDriverManager.icdFile(context, driverId).getPath();
-            env.put("VK_DRIVER_FILES", icd);
-            env.put("VK_ICD_FILENAMES", icd);
-        }
-        else {
-            if (!driverId.isEmpty()) LinuxFail.w(TAG, "Linux driver " + driverId + " is not installed; using the runtime's");
-            if (new File(rt, "usr/share/vulkan/icd.d/freedreno_icd.json").exists()) {
-                env.put("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.json");
-            }
-        }
-
-        // Gamepad: libskyshim answers the evdev ioctls on the files in this folder (see inputDir), which build()
-        // binds over /dev/input. SDL lists a pad by reading that directory, so the bind is what makes it visible;
-        // on its own the shim only answers a path a program already knows.
-        env.put("SKY_INPUT_DIR", inputDir(context).getPath());
-        env.put("SKY_INPUT_PROTOCOL", com.winlator.cmod.inputcontrols.NativeInputTransport.isEnabled() ? "2" : "1");
-        // SDL before 2.0.14 (Feral's ports ship 2.0.10) has no SDL_JOYSTICK_DISABLE_UDEV and finds pads only through
-        // udev, which reports none here; it does read this list first. A slot without a file yet is skipped.
-        env.put("SDL_JOYSTICK_DEVICE", "/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3");
-        // Turnip's tiled rendering (GMEM) switched off: sysmem renders straight into memory. A game started by Steam gets it from
-        // ~/.skynet/steam-emulator/<appId>.env like the emulator's variables.
-        if ("1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM))) {
-            String tuDebug = env.get("TU_DEBUG");
-            env.put("TU_DEBUG", tuDebug == null || tuDebug.isEmpty() ? "sysmem" : tuDebug + ",sysmem");
-        }
-        // No udev runs in the session, so SDL must scan /dev/input itself instead of waiting on a monitor.
-        env.put("SDL_JOYSTICK_DISABLE_UDEV", "1");
-        env.put("SDL_HIDAPI_JOYSTICK_DISABLE_UDEV", "1");
-        // SDL drops joystick events while its window lacks keyboard focus, and without a window manager the
-        // core FocusIn never reaches SDL (see docs/linux-input-findings.md). Let pad events through regardless.
-        env.put("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
-        // Keep native touch and mouse independent, including when the sidebar changes mode in a running app.
-        // Explicit shortcut variables are applied after these defaults.
-        env.put("SDL_TOUCH_MOUSE_EVENTS", "0");
-        env.put("SDL_MOUSE_TOUCH_EVENTS", "0");
-
-        // The X server cannot take dma-bufs yet: with this on, Vulkan copies finished frames on the CPU.
-        // A saved native selection is also a CPU copy when the phone GPU has no Turnip build.
-        String vulkanPresent = com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, container.getExtra(EXTRA_VULKAN_PRESENT));
-        if (!"native".equals(vulkanPresent)) env.put("MESA_VK_WSI_DEBUG", "sw");
-
-        // Frame generation (Lossless Scaling through lsfg-vk): a Vulkan layer the guest's loader picks up.
-        com.winlator.cmod.lsfg.LsfgManager.useHostRenderer(true);
-        com.winlator.cmod.lsfg.LsfgManager.prepareLinuxLaunch(context, container, env);
-
-        LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
-        if (emulator != null && emulator.emulator.equals(LinuxEmulator.BOX64)) {
-            installDebugBox64(context, emulator);
-            // Patched Box64 can share read-only ELF segments that its normal loader
-            // would copy into every process. Older components ignore this variable.
-            // Keep backing private to the app; failure leaves Box64's loader intact.
-            File elfCache = new File(context.getCacheDir(), "elf-images-v1");
-            try {
-                if (!java.nio.file.Files.isSymbolicLink(elfCache.toPath())
-                        && (elfCache.isDirectory() || elfCache.mkdirs())) {
-                    android.system.Os.chmod(elfCache.getPath(), 0700);
-                    env.put("SKY_ELF_IMAGE_CACHE_DIR", elfCache.getPath());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Shared ELF backing unavailable", e);
-            }
-            // The libraries Box64 does not wrap come from the package; the program's own folder is searched too.
-            env.put("BOX64_LD_LIBRARY_PATH", new File(emulator.dir, "lib/box64-x86_64-linux-gnu").getPath());
-            env.put("BOX64_NOBANNER", "1");
-            // The Steam client is an arm64 program and starts a game as it is, and there is no binfmt_misc to hand an
-            // x86-64 program to Box64 (proot's own -q does not work in this build). libskyshim's exec and spawn functions
-            // do it: any program that starts an x86-64 one gets it run through this emulator.
-            env.put("SKY_X86_EMULATOR", LinuxEmulator.binary(emulator).getPath());
-            env.put("SKY_X86_BOX64_BUILD", emulator.id
-                    + (new File(LinuxEmulator.binary(emulator).getParentFile(), ".override-stamp").isFile() ? "+override" : ""));
-            // Box64 runs 64-bit programs only. A 32-bit one (Tomb Raider, 2013) goes to FEX when one is installed with a root
-            // filesystem that has the 32-bit libraries; libskyshim picks the emulator by the program's ELF class.
-            java.util.List<LinuxEmulator.Installed> fexBuilds = LinuxEmulator.list(context, LinuxEmulator.FEX);
-            java.util.List<LinuxRootfs.Installed> rootfsList = LinuxRootfs.list(context);
-            if (!fexBuilds.isEmpty() && !rootfsList.isEmpty()) {
-                FexComponents.ensureThunks32(context, fexBuilds.get(0));
-                env.put("SKY_X86_32_EMULATOR", LinuxEmulator.binary(fexBuilds.get(0)).getPath());
-                // FEX reads its root filesystem and thunks from the configuration LinuxFex writes (FEX_ROOTFS stays for the
-                // programs run by hand). A 32-bit game's OpenGL goes through the thunk to the runtime's Mesa; the launcher gives
-                // it Zink and the thunk selection (SKY_FEX_THUNKCONFIG32).
-                env.put("FEX_ROOTFS", rootfsList.get(0).dir.getPath());
-                env.put("FEX_SILENTLOG", "1");
-                LinuxFex.applyPreset(context, container, env);
-                String thunks32 = LinuxFex.prepareFor32Bit(context, container, fexBuilds.get(0), rootfsList.get(0));
-                if (thunks32 != null) {
-                    env.put("SKY_FEX_THUNKCONFIG32", thunks32);
-                    if (LinuxFex.gl32Enabled(container, fexBuilds.get(0))) { env.put("SKY_FEX_GL32", "1"); env.put("SKY_FEX_GL_VENDOR", LinuxFex.glVendor(container)); putGl32Script(context, env); }
-                }
-            }
-            // Steam starts a game through Valve's FEX tool, which needs what proot cannot give; this stands in for it.
-            File launcher = stageAsset(context, "skynet-launcher.sh");
-            if (launcher != null) env.put("SKY_LAUNCHER", launcher.getPath());
-            // The launcher preloads this stub for a game that ships mimalloc (see below), as a program started from a shortcut
-            // gets it here: the Steam client's session does not know the game when it starts.
-            File mimallocStub = stageAsset(context, "libmimalloc.so.3");
-            if (mimallocStub != null) env.put("SKY_MIMALLOC_STUB", mimallocStub.getPath());
-            // An emulated program is an x86-64 process, so the session's aarch64 libraries are never loaded into it:
-            // the shims it needs are preloaded again, built for that architecture.
-            StringBuilder preload = new StringBuilder();
-            for (String name : new String[]{
-                    "libskyshim_x64.so",   // the gamepad's evdev ioctls and the uevent socket
-                    "libcefnosb_x64.so"}) { // an embedded Chromium (CEF) aborts on the setuid sandbox check
-                File shim = stageAsset(context, name);
-                if (shim == null) continue;
-                if (preload.length() > 0) preload.append(':');
-                preload.append(shim.getPath());
-            }
-            // A game that ships mimalloc (BeamNG 0.39) has it take over malloc and free for the whole process, which Box64
-            // cannot follow: a block mimalloc allocated reaches glibc's free and the game dies a second after it starts.
-            // A library with its mi_* functions on plain malloc, preloaded under the soname the game asks for, takes the
-            // place of the game's own (tools/linux-shim/mimalloc_compat.c).
-            if (programFolder != null && new File(programFolder, "libmimalloc.so.3").isFile()) {
-                File stub = stageAsset(context, "libmimalloc.so.3");
-                if (stub != null) {
-                    if (preload.length() > 0) preload.append(':');
-                    preload.append(stub.getPath());
-                }
-            }
-            if (preload.length() > 0) env.put("BOX64_LD_PRELOAD", preload.toString());
-            // A game with an embedded Chromium looks for icudtl.dat and the .pak files in its game folder, one level above
-            // the program's, where its depot has none: the shim opens them from the program's folder when that fails.
-            if (programFolder != null && new File(programFolder, "libcef.so").isFile()
-                    && !new File(programFolder.getParentFile(), "icudtl.dat").exists()) {
-                env.put("SKY_RESOURCE_DIR", programGuestPath.substring(0, programGuestPath.lastIndexOf('/')));
-            }
-            env.put("BOX64_DYNAREC", "1");
-            // Box64 prints its native and emulated backtraces only for an unhandled crash or abort; launch telemetry keeps them.
-            env.put("BOX64_SHOWBT", "1");
-            // The Box64 log switch in Settings (on by default in a debug build) reaches Linux sessions too.
-            if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-                    .getBoolean("enable_box64_logs", com.winlator.cmod.core.AppUtils.isDebugBuild(context))) {
-                env.put("BOX64_LOG", "1");
-            }
-            String preset = container.getExtra(LinuxEmulator.EXTRA_PRESET);
-            if (preset.isEmpty()) preset = com.winlator.cmod.box64.Box64Preset.COMPATIBILITY;
-            for (String pair : com.winlator.cmod.box64.Box64PresetManager.getEnvVars("box64", context, preset).toStringArray()) {
-                int index = pair.indexOf('=');
-                if (index > 0) env.put(pair.substring(0, index), pair.substring(index + 1));
-            }
-        }
-
-        else if (emulator != null && emulator.emulator.equals(LinuxEmulator.FEX)) {
-            // FEX runs the program in an x86-64 root filesystem of its own, so nothing of Box64's applies. A missing
-            // root filesystem is reported when the program is started (programCommand).
-            FexComponents.ensureThunks32(context, emulator);
-            String problem = LinuxFex.prepare(context, container, emulator, env);
-            if (problem != null) LinuxFail.w(TAG, problem);
-            else {
-                // The Steam client starts a game through Valve's FEX tool, which needs what proot cannot give (see the Box64
-                // branch above): the stand-in runs the game's command, and libskyshim hands an x86 program to FEX.
-                String fexBinary = LinuxEmulator.binary(emulator).getPath();
-                // The launcher looks in the root filesystem for the libraries a 32-bit game's runtime would add (see skynet-launcher.sh).
-                LinuxRootfs.Installed rootfs = LinuxRootfs.resolve(context, container);
-                if (rootfs != null) env.put("FEX_ROOTFS", rootfs.dir.getPath());
-                env.put("SKY_X86_EMULATOR", fexBinary);
-                env.put("SKY_X86_32_EMULATOR", fexBinary);
-                File launcher = stageAsset(context, "skynet-launcher.sh");
-                if (launcher != null) env.put("SKY_LAUNCHER", launcher.getPath());
-                String thunks32 = LinuxFex.writeThunkConfig32(container, emulator);
-                if (thunks32 != null) {
-                    env.put("SKY_FEX_THUNKCONFIG32", thunks32);
-                    if (LinuxFex.gl32Enabled(container, emulator)) { env.put("SKY_FEX_GL32", "1"); env.put("SKY_FEX_GL_VENDOR", LinuxFex.glVendor(container)); putGl32Script(context, env); }
-                }
-            }
-        }
-
-        // Native libraries the emulated program's wrapped libraries need that the runtime does not ship: the
-        // emulator package's lib/host and the container's own hostlibs folder.
-        java.util.List<String> extraLibs = new ArrayList<>();
-        File containerLibs = new File(container.getLinuxHomeDir(), "hostlibs");
-        if (containerLibs.isDirectory()) extraLibs.add("/root/hostlibs");
-        // libXss (X screensaver): Box64 wraps it, the runtime does not ship it, and a game with an embedded
-        // Chromium (CEF) needs it to start. Arch Linux ARM's libxss 1.2.5, taken from the package unchanged.
-        // (Box64 only: FEX's guest uses the x86-64 libXss of its own root filesystem.)
-        File xss = emulator != null && emulator.emulator.equals(LinuxEmulator.FEX) ? null : stageAsset(context, "libXss.so.1");
-        if (xss != null) extraLibs.add(xss.getParent());
-        if (emulator != null && new File(emulator.dir, "lib/host").isDirectory()) {
-            extraLibs.add(new File(emulator.dir, "lib/host").getPath());
-        }
-        if (!extraLibs.isEmpty()) env.put("LD_LIBRARY_PATH", String.join(":", extraLibs));
-
-        env.putAll(userEnv(container));
-        // After the saved driver and GL choice: a known non-Adreno GPU uses Venus without rewriting those extras.
-        LinuxVenus.apply(context, env);
-        if ("1".equals(env.get("BL_VENUS")) && env.containsKey("SKY_X86_BOX64_BUILD")) {
-            File runner = stageAsset(context, "venus-probe", "venus-probe.sh");
-            File probe = stageAsset(context, "venus-probe", "venus-probe-x86_64");
-            if (runner != null && probe != null) {
-                env.put("SKY_VENUS_PROBE_RUNNER", runner.getPath());
-                env.put("SKY_VENUS_PROBE_BINARY", probe.getPath());
-            }
-        }
-        env.putAll(debugEnv(context));
-        // Bionic reconstructs the environment with its own loader ABI in LinuxBionicSession.build.
-        LinuxGpuMemory.prepare(context,container,env,false,directProgram && !LinuxBionicSession.enabled(container),program==null ? 0 : elfMachine(program));
-        if (emulator != null && LinuxEmulator.BOX64.equals(emulator.emulator) && !LinuxBionicSession.enabled(container))
-            FramePipelineDiagnostics.prepare(context, env, com.winlator.cmod.lsfg.LsfgManager.isArmed(context,container) && com.winlator.cmod.lsfg.LsfgManager.getMultiplier(container)>=2);
-
-        List<String> result = new ArrayList<>();
-        for (Map.Entry<String, String> entry : env.entrySet()) result.add(entry.getKey() + "=" + entry.getValue());
-        return result;
     }
 
     /**
@@ -1210,7 +703,7 @@ public final class LinuxSession {
      * a patched Box64 can be tried from a computer without publishing it. Shared storage cannot run programs, hence the
      * copy; it is made once per file (by size and time).
      */
-    private static void installDebugBox64(Context context, LinuxEmulator.Installed emulator) {
+    static void installDebugBox64(Context context, LinuxEmulator.Installed emulator) {
         if (!com.winlator.cmod.core.AppUtils.isDebugBuild(context)) return;
         File extras = new File(android.os.Environment.getExternalStorageDirectory(), "Winlator/box64-override-files");
         File[] extraFiles = extras.listFiles();
@@ -1231,66 +724,6 @@ public final class LinuxSession {
             FileUtils.writeString(stamp, id);
             Log.i(TAG, "Box64 replaced by " + source + " (" + id + ")");
         }
-    }
-
-    /**
-     * Debug builds only: Winlator/linux-env.txt on shared storage (one KEY=VALUE per line) adds variables to every Linux
-     * session, so an emulator setting can be tried from a computer without opening the container's settings each time.
-     */
-    private static Map<String, String> debugEnv(Context context) {
-        Map<String, String> result = new LinkedHashMap<>();
-        if (!com.winlator.cmod.core.AppUtils.isDebugBuild(context)) return result;
-        File file = new File(android.os.Environment.getExternalStorageDirectory(), "Winlator/linux-env.txt");
-        if (!file.isFile()) return result;
-        for (String line : FileUtils.readLines(file)) {
-            line = line.trim();
-            int index = line.indexOf('=');
-            if (line.startsWith("#") || index <= 0) continue;
-            result.put(line.substring(0, index), line.substring(index + 1));
-        }
-        return result;
-    }
-
-    /** The container's own variables ("A=1 B=2"). The untouched Wine default means "none", as for older Linux containers. */
-    private static Map<String, String> userEnv(Container container) {
-        Map<String, String> result = new LinkedHashMap<>();
-        String value = container.getEnvVars();
-        if (value == null || value.trim().isEmpty() || value.equals(Container.DEFAULT_ENV_VARS)) return result;
-        for (String token : value.trim().split("\\s+")) {
-            int index = token.indexOf('=');
-            if (index > 0) result.put(token.substring(0, index), token.substring(index + 1));
-        }
-        return result;
-    }
-
-    /** X access control and libc look the user up by uid, which is the app's, so "root" gets that uid. */
-    private static void writeAccounts(File rt, int uid) {
-        FileUtils.writeString(new File(rt, "etc/passwd"),
-                "root:x:" + uid + ":" + uid + ":root:/root:/bin/bash\n"
-                        + "nobody:x:65534:65534:nobody:/:/usr/bin/nologin\n");
-        FileUtils.writeString(new File(rt, "etc/group"),
-                "root:x:" + uid + ":\nnobody:x:65534:\n");
-    }
-
-    /** The runtime's shim library (SysV IPC and other things Android withholds) is loaded into every process. */
-    private static void writePreload(Context context, File rt, File fastpath, File venus) {
-        File preload = new File(rt, "etc/ld.so.preload");
-        StringBuilder libraries = new StringBuilder();
-        if (fastpath != null) libraries.append(fastpath.getPath()).append('\n');
-        if (new File(rt, PRELOAD.substring(1)).exists()) libraries.append(PRELOAD).append('\n');
-        File shim = stageShim(context);
-        if (shim != null) libraries.append(shim.getPath()).append('\n');
-        if (venus != null) libraries.append(venus.getPath()).append('\n');
-        if (libraries.length() > 0) FileUtils.writeString(preload, libraries.toString());
-        else preload.delete();
-    }
-
-    /**
-     * Copies our own preload library (tools/linux-shim: answers the uevent socket that Android refuses, which SDL needs
-     * to start) out of the APK. files/ is bound into the session at its own path, so the guest can load it from there.
-     */
-    private static File stageShim(Context context) {
-        return stageAsset(context, "libskyshim.so");
     }
 
     private static File stageAsset(Context context, String name) {
@@ -1330,16 +763,4 @@ public final class LinuxSession {
         return new File(context.getFilesDir(), "imagefs/dev/input");
     }
 
-    private static void bind(List<String> argv, String path) {
-        bind(argv, path, path);
-    }
-
-    private static void bind(List<String> argv, String host, String guest) {
-        argv.add("-b");
-        argv.add(host.equals(guest) ? host : host + ":" + guest);
-    }
-
-    private static void bindIfExists(List<String> argv, File host, String guest) {
-        if (host.exists()) bind(argv, host.getPath(), guest);
-    }
 }

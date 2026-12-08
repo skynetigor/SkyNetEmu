@@ -19,6 +19,8 @@ object PlanText {
         is PlanEffect.EnsureSymlink -> "link " + x.link + " -> " + x.target
         is PlanEffect.CreateSymlink -> "symlink-new " + x.link + " -> " + x.target
         is PlanEffect.DeleteTree -> "delete-tree " + x.path
+        is PlanEffect.ClearDirectory -> "clear-directory " + x.path
+        is PlanEffect.CreateFileIfMissing -> "touch " + x.path
         is PlanEffect.BestEffort -> "best-effort " + effect(x.effect)
     }
 

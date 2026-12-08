@@ -62,6 +62,12 @@ sealed interface PlanEffect {
     /** Deletes [path] and, when it is a folder (not a link to one), everything below it; nothing happens when it is missing. */
     data class DeleteTree(val path: String) : PlanEffect
 
+    /** Deletes everything inside the folder [path] (links are removed, never followed) and keeps the folder; nothing happens when it is no folder. Fails when something cannot be deleted. */
+    data class ClearDirectory(val path: String) : PlanEffect
+
+    /** Creates [path] as an empty file when nothing is there; an existing file is left as it is (it is NOT truncated). Fails when the file cannot be created. */
+    data class CreateFileIfMissing(val path: String) : PlanEffect
+
     /**
      * Performs [effect], but a failure is not an error: the launch goes on without it. When [diagnostic] is set, the executor reports the
      * failure as a warning "[diagnostic]: [failure text]" to its reporter (the old code warned for some of these and stayed silent for others).
@@ -197,6 +203,9 @@ class LaunchPlanBuilder {
      * plain write otherwise, `remove` is an `unset`. For code that edits a map in place; its reads and writes are current.
      */
     fun environmentView(): MutableMap<String, String> = View(PlanSlot.ENVIRONMENT)
+
+    /** Like [environmentView], for the environment of the program the launched process starts ([PlanSlot.CHILD_ENVIRONMENT]). */
+    fun childEnvironmentView(): MutableMap<String, String> = View(PlanSlot.CHILD_ENVIRONMENT)
 
     /** Runs [block] with [writer] as the owner of every write inside it. */
     fun <R> asWriter(writer: Writer, block: LaunchPlanBuilder.() -> R): R {
