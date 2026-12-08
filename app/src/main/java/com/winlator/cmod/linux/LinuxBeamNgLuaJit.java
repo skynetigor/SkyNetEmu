@@ -14,7 +14,7 @@ import java.util.List;
  * Under FEX the launcher therefore installs a small game extension that turns the Lua JIT off, and starts it with
  * {@code -onLevelLoad_ext}. Set {@code SKY_BEAMNG_LUAJIT=1} in the shortcut's variables to keep the JIT.
  */
-final class LinuxBeamNgLuaJit {
+public final class LinuxBeamNgLuaJit {
     static final String EXTENSION = "skynetfexjit";
     static final String KEEP_JIT_VARIABLE = "SKY_BEAMNG_LUAJIT";
     private static final String ARGUMENT = "-onLevelLoad_ext";
@@ -59,9 +59,9 @@ final class LinuxBeamNgLuaJit {
         return p.startsWith("/root/") ? new File(container.getLinuxHomeDir(), p.substring("/root/".length())) : path;
     }
 
-    /** The arguments to start the game with: unchanged unless this is BeamNG under FEX with nothing of the user's in the way. */
-    static List<String> arguments(Container container, File program, boolean runsOnFex, LinuxLaunchOptions options) {
-        if (!runsOnFex || !LinuxProgramPaths.isBeamNG(program) || "1".equals(options.env.get(KEEP_JIT_VARIABLE))
+    /** The arguments to start the game with: unchanged unless this is under FEX (the caller, BeamNgAdapter, has checked the program is BeamNG) with nothing of the user's in the way. */
+    public static List<String> arguments(Container container, File program, boolean runsOnFex, LinuxLaunchOptions options) {
+        if (!runsOnFex || "1".equals(options.env.get(KEEP_JIT_VARIABLE))
                 || options.args.contains(ARGUMENT)) return options.args;
         try {
             // The game's user folder: the container's default one, or the one -userpath gives it ("<path>/current").

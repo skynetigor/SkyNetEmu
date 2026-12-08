@@ -8,7 +8,6 @@ import com.skynetemu.core.api.routing.DataRouteRule
 import com.skynetemu.core.api.routing.DisplayServerId
 import com.skynetemu.core.api.routing.EmulatorId
 import com.skynetemu.core.api.routing.ExecutableFormat
-import com.skynetemu.core.api.routing.GameId
 import com.skynetemu.core.api.routing.LibcFlavor
 import com.skynetemu.core.api.routing.ProgramRouter
 import com.skynetemu.core.api.routing.Route
@@ -80,17 +79,8 @@ object ProgramRoutes {
         return rules
     }
 
-    /** Rules that belong to one game; they stand in for what a game module will contribute. Today: the Linux x86-64 program of the game that ships one. */
-    private fun gameRules(): List<RouteRule> = listOf(
-        DataRouteRule(
-            RuleName("game beamng-drive: linux x86-64 program"), PRIORITY_GAME_RULE,
-            RouteConditions(
-                formats = elf, architectures = setOf(CpuArchitecture.X86_64),
-                games = setOf(GameId("beamng-drive")), groups = setOf(RegistryProfiles.LINUX_GROUP),
-            ),
-            route(LINUX, BIONIC, FEX), adapterFromGame = true,
-        ),
-    )
+    /** Rules that belong to one game: what the game adapters declare. */
+    private fun gameRules(): List<RouteRule> = com.skynetemu.app.games.GameAdapters.registry.routes()
 
     fun router(): ProgramRouter = ProgramRouter(defaultRules())
 }

@@ -1,5 +1,6 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.core.api.Contribution
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.LaunchContext
@@ -8,6 +9,8 @@ import com.skynetemu.core.api.LaunchPlan
 import com.skynetemu.core.api.LaunchPlanBuilder
 import com.skynetemu.core.api.LaunchStep
 import com.skynetemu.core.api.PluginId
+import com.skynetemu.core.api.games.GameAdapter
+import com.skynetemu.core.api.games.GameRef
 import java.io.File
 
 /**
@@ -58,15 +61,21 @@ object LiftedBionicPlanner {
         block((context as LiftedContext).inputs, plan)
     }
 
+    /** The environment the program's game adapter asks for (step id `<adapter id>-environment`), when the program is a known game. */
+    private fun gameEnvironment(i: LiftedBionicInputs): List<Contribution> {
+        val context = LiftedContext(i)
+        val adapter = GameAdapters.registry.find(context.game) ?: return emptyList()
+        return listOf(step(adapter.id.value + "-environment", LaunchPhase.ENVIRONMENT, 30, GameEnvironmentStep(adapter)))
+    }
+
     @JvmStatic
-    fun contributions(i: LiftedBionicInputs): List<Contribution> = listOf(
+    fun contributions(i: LiftedBionicInputs): List<Contribution> = gameEnvironment(i) + listOf(
         step("lifted-mode", LaunchPhase.RESOLVE, 0, lifted { _, plan -> plan.setMode(EXECUTION_MODE) }),
         step("lifted-working-directory", LaunchPhase.RESOLVE, 10, lifted { inputs, plan -> LiftedWorkingDirectoryStep.plan(inputs, plan) }),
 
         step(NativeEnvironment.STEP_ID, LaunchPhase.ENVIRONMENT, 0, NativeEnvironmentStep(i.native)),
         step("platform-tls-library-path", LaunchPhase.ENVIRONMENT, 10, lifted { inputs, plan -> PlatformTlsLibraryPathStep.plan(inputs.platformTls, plan) }),
         step("lifted-session-env", LaunchPhase.ENVIRONMENT, 20, lifted { inputs, plan -> LiftedSessionEnvironmentStep.plan(inputs, plan) }),
-        step("beamng-environment", LaunchPhase.ENVIRONMENT, 30, lifted { inputs, plan -> BeamNgEnvironmentStep.plan(inputs, plan) }),
         step("gpu-memory-layer", LaunchPhase.ENVIRONMENT, 40, GpuMemoryReconcileStep(i.gpuMemory)),
         step("debug-environment-file", LaunchPhase.ENVIRONMENT, 50, lifted { inputs, plan -> DebugEnvironmentStep.plan(inputs.debugEnvironment, plan) }),
         step("lsfg-host-renderer", LaunchPhase.ENVIRONMENT, 60, LsfgHostRendererStep(i.lsfg)),
@@ -87,16 +96,20 @@ object LiftedBionicPlanner {
 
     /** BeamNG's Linux executable or its translated build: `BinLinux/BeamNG.drive.x64` or `BinLinuxArm64/BeamNG.drive.x64`. */
     @JvmStatic
-    fun isBeamNG(program: String): Boolean {
-        val file = File(program)
-        val folder = file.parentFile
-        return "BeamNG.drive.x64" == file.name && folder != null && ("BinLinux" == folder.name || "BinLinuxArm64" == folder.name)
-    }
+    fun isBeamNG(program: String): Boolean = com.skynetemu.games.beamng.BeamNgAdapter.isLinuxProgram(program)
 }
 
 /** The context the L6 steps run in: the one input object. */
 class LiftedContext(val inputs: LiftedBionicInputs) : LaunchContext {
     override val settings = NoSettingsContext.settings
+    override val game: GameRef = GameAdapters.linuxProgram(inputs.program)
+}
+
+/** Writes the variables a game adapter asks for, each unless the plan already has the name (the shortcut's and the session's values win). */
+internal class GameEnvironmentStep(private val adapter: GameAdapter) : LaunchStep {
+    override fun apply(context: LaunchContext, plan: LaunchPlanBuilder) {
+        for ((name, value) in adapter.environment(context)) if (plan.env(name) == null) plan.overrideEnv(name, value)
+    }
 }
 
 // ---- RESOLVE -----------------------------------------------------------------------------------------------------------
@@ -145,18 +158,6 @@ internal object LiftedSessionEnvironmentStep {
             val (key, raw) = splitEntry(entry) ?: continue
             if (key != "SKY_LIFTED_CWD") plan.overrideEnv(key, raw.replace("/root", i.home))
         }
-    }
-}
-
-/**
- * What a translated BeamNG needs unless the shortcut set it: no ALSA (FMOD's aserver plugin path crashes; its PulseAudio output is the one that
- * works) and its threads on the performance cores.
- */
-internal object BeamNgEnvironmentStep {
-    fun plan(i: LiftedBionicInputs, plan: LaunchPlanBuilder) {
-        if (!LiftedBionicPlanner.isBeamNG(i.program)) return
-        if (plan.env("SKY_DLOPEN_DENY") == null) plan.overrideEnv("SKY_DLOPEN_DENY", "libasound")
-        if (plan.env("SKY_PIN") == null) plan.overrideEnv("SKY_PIN", "auto")
     }
 }
 

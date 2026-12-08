@@ -5,6 +5,7 @@ import android.util.Log;
 
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.Shortcut;
+import com.skynetemu.app.games.GameAdapters;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.gameprofile.GameProfiles;
 
@@ -44,14 +45,15 @@ public final class LinuxUpscale {
     /** A container (or shortcut) may declare what its game provides; a space separated list. */
     public static final String CAPABILITIES = "upscaleCapabilities";
 
+    /** The marker the shipped game build writes next to its library; owned by the BeamNG adapter, kept here for the callers that name it. */
+    public static final String PAYLOAD_MARKER = com.skynetemu.games.beamng.BeamNgAdapter.PAYLOAD_MARKER;
+
     public static final String DEFAULT_GAME_RESOLUTION = "960x544";
     public static final String[] GAME_RESOLUTIONS = {"640x360", "854x480", "960x544", "1280x720", "1600x900"};
     public static final String[] ASPECTS = {"auto", "stretch", "fit"};
     public static final String[] ANTIALIASES = {"none", "fxaa", "smaa"};
     /** "auto" raises a Lowest game setting to Low and leaves a higher one alone; the others are written as they are. */
     public static final String[] SHADOW_QUALITIES = {"auto", "Lowest", "Low", "Normal", "High"};
-    /** The marker the shipped game build writes next to its library (see games/BeamNG.drive/0.39.4/standalone). */
-    public static final String PAYLOAD_MARKER = "BinLinuxArm64/SKYNET-UPSCALER";
     /** Shown in the sidebar when SGSR 2 is chosen but the game uses basic lighting. */
     public static final String FALLBACK_NOTE = "Basic lighting has no motion vectors: using FSR-style upscaling. Use higher lighting for SGSR 2.";
     /** The compositor's FSR-style filter (graphicsFilterMode 3): what a launch uses instead of SGSR 2 with basic lighting. */
@@ -70,42 +72,13 @@ public final class LinuxUpscale {
     }
 
     /**
-     * Whether the registry profile says this game is the lifted BeamNG 0.39 build ("beamng-drive-arm64", version 0.39): it provides the
-     * finished frame and its velocity buffer, but only a game folder whose payload contains the upscaler can use it ({@link #payloadHasUpscaler}).
-     */
-    private static boolean liftedBeamNg039(GameProfiles.Effective profile) {
-        return profile != null && profile.profile != null && "beamng-drive-arm64".equals(profile.profile.id)
-                && profile.version != null && "0.39".equals(profile.version.id);
-    }
-
-    /**
-     * The original x86-64 BeamNG 0.39 under FEX ("beamng-drive", version 0.39): nothing in its game folder is changed; the upscaler is an
-     * x86-64 shim (libskyup_x64.so, shipped in the app) that LinuxFexBionicSession preloads into the guest.
-     */
-    private static boolean fexBeamNg039(GameProfiles.Effective profile) {
-        return profile != null && profile.profile != null && "beamng-drive".equals(profile.profile.id)
-                && profile.version != null && "0.39".equals(profile.version.id);
-    }
-
-    /** The game folder's payload carries the upscaler: the marker file of the shipped build, with its first line. Cheap: one small file. */
-    public static boolean payloadHasUpscaler(GameProfiles.Effective profile) {
-        if (profile == null || profile.rootHost == null) return false;
-        File marker = new File(profile.rootHost, PAYLOAD_MARKER);
-        if (!marker.isFile() || marker.length() > 4096) return false;
-        String text = FileUtils.readString(marker);
-        return text != null && text.startsWith("skynet-upscaler sgsr2-temporal");
-    }
-
-    /**
-     * What the game provides to an upscaler: "temporal" means the finished frame and its motion vectors. The lifted BeamNG 0.39.x
-     * provides them when its payload has the upscaler; any other game says so with {@link #CAPABILITIES}.
+     * What the game provides to an upscaler: "temporal" means the finished frame and its motion vectors. A game says so through its adapter
+     * ({@link GameAdapters#capabilityWords}); any other game says so with {@link #CAPABILITIES}.
      */
     public static String capabilities(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
         String declared = extra(shortcut, container, CAPABILITIES, "");
         if (!declared.isEmpty()) return declared;
-        if (liftedBeamNg039(profile) && payloadHasUpscaler(profile)) return "temporal";
-        if (fexBeamNg039(profile)) return "temporal";
-        return "";
+        return GameAdapters.capabilityWords(profile);
     }
 
     public static boolean temporalSupported(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
@@ -115,16 +88,14 @@ public final class LinuxUpscale {
     /** Why the temporal upscaler is not offered, for the sidebar. */
     public static String unavailableReason(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
         if (temporalSupported(shortcut, container, profile)) return "";
-        if (liftedBeamNg039(profile))
-            return "SGSR 2 (temporal) is not available: this game build does not include the upscaler (the game folder has no " + PAYLOAD_MARKER + ").";
+        String specific = GameAdapters.unavailableReason(profile, "temporal");
+        if (specific != null) return specific;
         return "SGSR 2 (temporal) needs motion vectors from the game; this game does not provide them, so only spatial upscalers are offered.";
     }
 
     /** The game's own settings file (through the profile's user data link), or null when it cannot be located. */
     private static File settingsFile(GameProfiles.Effective profile) {
-        if (profile == null || profile.rootHost == null || profile.userData == null) return null;
-        String link = profile.userData.links.get("current/settings");
-        return link == null ? null : new File(profile.rootHost, link + "/settings.json");
+        return GameAdapters.settingsFile(profile);
     }
 
     /** The game's lighting quality ("Lowest", "Low", ...), or null when the settings cannot be read. */
