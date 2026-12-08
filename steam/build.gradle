@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// The Steam flavor (refactoring plan, phase 5d). Pure Steam code with no :app dependency. Allowed project dependency: :core-api only
+// (the Linux platform side still lives in :app, which depends on this module and binds its pieces; never the other way round).
+// No Hilt/KSP here yet: nothing in the module is injected (the bindings stay in :app's PlatformModules).
+android {
+    namespace 'com.skynetemu.steam'
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+
+    defaultConfig {
+        minSdkVersion 28
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    api project(':core-api')
+}

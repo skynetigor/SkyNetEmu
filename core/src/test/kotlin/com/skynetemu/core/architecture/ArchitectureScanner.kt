@@ -19,6 +19,7 @@ object ArchitectureScanner {
     val ALLOWED_EDGES: Map<String, Set<String>?> = mapOf(
         "core-api" to emptySet(),
         "core" to setOf("core-api"),
+        "steam" to setOf("core-api"),
         "app" to null,
     )
 
