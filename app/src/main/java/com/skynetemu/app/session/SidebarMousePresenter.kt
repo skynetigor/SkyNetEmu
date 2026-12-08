@@ -38,6 +38,8 @@ class SidebarMousePresenter(private val host: SidebarMouseHost) {
 
     fun setup() {
         val activity = host.activity
+        // The labels, modes and the relative switch use the value at wire time, as the old code did (the session flag is set
+        // later in onCreate). The click handler must read it when the button is pressed, as the old field read did.
         val linuxSession = host.linuxSession
 
         val inputMode = activity.findViewById<Button>(R.id.SInputMode)
@@ -59,11 +61,11 @@ class SidebarMousePresenter(private val host: SidebarMouseHost) {
                             host.touchpadView?.setMouseEnabled(true)
                         }
                         host.inputControlsView?.cancelNativeInput()
-                        host.touchpadView?.setInputMode(mode, linuxSession)
+                        host.touchpadView?.setInputMode(mode, host.linuxSession)
                         host.applyCursorVisibility()
                         val shortcut = host.shortcut
                         if (shortcut != null) {
-                            shortcut.putExtra(if (linuxSession) "linuxTouchMode" else "touchInputMode", mode)
+                            shortcut.putExtra(if (host.linuxSession) "linuxTouchMode" else "touchInputMode", mode)
                             shortcut.putExtra("simTouchScreen", if (host.simulateTouchScreen) "1" else "0")
                             if (!host.simulateTouchScreen) {
                                 shortcut.putExtra("disableMouse", "0")
@@ -71,7 +73,7 @@ class SidebarMousePresenter(private val host: SidebarMouseHost) {
                             shortcut.saveData()
                         } else {
                             val container = host.container!!
-                            container.putExtra(if (linuxSession) "linuxTouchMode" else "touchInputMode", mode)
+                            container.putExtra(if (host.linuxSession) "linuxTouchMode" else "touchInputMode", mode)
                             container.saveData()
                         }
                     })
