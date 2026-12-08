@@ -14,9 +14,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
+import javax.inject.Singleton
 
 /**
- * Registers the platforms (Linux, its Steam specialisation, legacy Windows) in the `PlatformRegistry` multibinding.
+ * Registers the platforms (Linux, its Steam specialisation, legacy Windows) in the `PlatformRegistry` multibinding, and binds the Steam
+ * services ([SteamContainers], [SteamShortcuts]) as singletons shared with the Steam platform.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -24,8 +26,18 @@ object PlatformModules {
     @Provides @IntoMap @PlatformKeyBinding("linux")
     fun linux(): GamePlatform = LinuxPlatform()
 
+    /** The one set of Steam services: the platform below and any injected user get these same instances. */
+    @Provides @Singleton
+    fun steamContainers(): SteamContainers = SteamContainerService()
+
+    @Provides @Singleton
+    fun steamShortcuts(): SteamShortcuts = SteamShortcutService()
+
+    @Provides @Singleton
+    fun steamPlatform(containers: SteamContainers, shortcuts: SteamShortcuts): SteamLinuxPlatform = SteamLinuxPlatform(containers, shortcuts)
+
     @Provides @IntoMap @PlatformKeyBinding("linux:steam")
-    fun steam(): GamePlatform = SteamLinuxPlatform()
+    fun steam(platform: SteamLinuxPlatform): GamePlatform = platform
 
     @Provides @IntoMap @PlatformKeyBinding("windows")
     fun windows(): GamePlatform = LegacyWindowsPlatform()
@@ -55,7 +67,9 @@ object AppPlatforms {
         PlatformRegistry(
             mapOf(
                 "linux" to PlatformModules.linux(),
-                "linux:steam" to PlatformModules.steam(),
+                "linux:steam" to PlatformModules.steam(
+                    PlatformModules.steamPlatform(PlatformModules.steamContainers(), PlatformModules.steamShortcuts()),
+                ),
                 "windows" to PlatformModules.windows(),
             ),
         )
