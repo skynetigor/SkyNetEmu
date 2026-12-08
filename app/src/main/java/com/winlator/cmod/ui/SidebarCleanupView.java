@@ -326,10 +326,12 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
         String filterValue = store.getExtra("graphicsFilterMode", "");
         if (!filterValue.isEmpty()) {
             int filter = parseInt(filterValue, 0);
-            if (filter > 0 && upscaler.getCount() > 0 && filter - 2 >= upscaler.getCount()) {
+            int filterPosition = com.skynetemu.app.features.UpscalerFeatures.positionOfFilterMode(filter);
+            if (filterPosition < 0) filterPosition = filter - 2;   // not a declared upscaler: the old position arithmetic
+            if (filter > 0 && upscaler.getCount() > 0 && filterPosition >= upscaler.getCount()) {
                 keepSavedFilter = true;   // not in this game's list: leave the controls as the activity set them and keep the saved mode
             } else if (filter > 0 && upscaler.getCount() > 0) {
-                int position = Math.max(0, Math.min(upscaler.getCount() - 1, filter - 2));
+                int position = Math.max(0, Math.min(upscaler.getCount() - 1, filterPosition));
                 upscaler.setSelection(position, false);
                 fsr.setChecked(true);
             } else {
@@ -369,7 +371,7 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
         if (fsr == null || upscaler == null || postFx == null || sharpness == null) return;
 
         int upscalerPosition = Math.max(0, upscaler.getSelectedItemPosition());
-        String filter = fsr.isChecked() ? String.valueOf(upscalerPosition + 2) : "0";
+        String filter = fsr.isChecked() ? String.valueOf(com.skynetemu.app.features.UpscalerFeatures.filterModeAtPosition(upscalerPosition)) : "0";
         String post = String.valueOf(Math.max(0, postFx.getSelectedItemPosition()));
         String sharp = String.valueOf(Math.round(sharpness.getValue()));
 

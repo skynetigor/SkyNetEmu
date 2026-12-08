@@ -5,6 +5,8 @@ import android.util.Log;
 
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.Shortcut;
+import com.skynetemu.app.features.Sgsr2InGameUpscaler;
+import com.skynetemu.app.features.UpscalerFeatures;
 import com.skynetemu.app.games.GameAdapters;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.gameprofile.GameProfiles;
@@ -32,16 +34,16 @@ public final class LinuxUpscale {
     private static final String TAG = "LinuxUpscale";
 
     /** The renderer filter mode that selects this upscaler (the compositor itself then does no scaling). */
-    public static final int MODE_SGSR2 = 7;
+    public static final int MODE_SGSR2 = UpscalerFeatures.sgsr2FilterMode();
     public static final String MODE_EXTRA = "graphicsFilterMode";
 
     /** Shortcut or container extras. */
-    public static final String GAME_RESOLUTION = "gameResolution";      // "960x544"
-    public static final String ASPECT = "upscaleAspect";                // auto (stretch below 2 % difference, else fit), stretch, fit
-    public static final String SHARPNESS = "sgsr2Sharp";               // 0 (off) to 100
-    public static final String ANTIALIAS = "sgsr2AA";                  // none, fxaa, smaa
-    public static final String VELOCITY = "sgsr2Velocity";             // 1 or 0
-    public static final String SHADOWS = "sgsr2Shadows";               // the game's shadow quality: auto, Lowest, Low, Normal, High
+    public static final String GAME_RESOLUTION = Sgsr2InGameUpscaler.EXTRA_GAME_RESOLUTION;      // "960x544"
+    public static final String ASPECT = Sgsr2InGameUpscaler.EXTRA_ASPECT;                // auto (stretch below 2 % difference, else fit), stretch, fit
+    public static final String SHARPNESS = Sgsr2InGameUpscaler.EXTRA_SHARPNESS;               // 0 (off) to 100
+    public static final String ANTIALIAS = Sgsr2InGameUpscaler.EXTRA_ANTIALIAS;                  // none, fxaa, smaa
+    public static final String VELOCITY = Sgsr2InGameUpscaler.EXTRA_VELOCITY;             // 1 or 0
+    public static final String SHADOWS = Sgsr2InGameUpscaler.EXTRA_SHADOWS;               // the game's shadow quality: auto, Lowest, Low, Normal, High
     /** A container (or shortcut) may declare what its game provides; a space separated list. */
     public static final String CAPABILITIES = "upscaleCapabilities";
 
@@ -57,7 +59,7 @@ public final class LinuxUpscale {
     /** Shown in the sidebar when SGSR 2 is chosen but the game uses basic lighting. */
     public static final String FALLBACK_NOTE = "Basic lighting has no motion vectors: using FSR-style upscaling. Use higher lighting for SGSR 2.";
     /** The compositor's FSR-style filter (graphicsFilterMode 3): what a launch uses instead of SGSR 2 with basic lighting. */
-    public static final int FALLBACK_FILTER_MODE = 3;
+    public static final int FALLBACK_FILTER_MODE = UpscalerFeatures.sgsr2FallbackFilterMode();
 
     /** The aspect ratios differ by at most this much: the picture is stretched, without a border. */
     private static final double STRETCH_TOLERANCE = 0.02;
@@ -82,7 +84,7 @@ public final class LinuxUpscale {
     }
 
     public static boolean temporalSupported(Shortcut shortcut, Container container, GameProfiles.Effective profile) {
-        return (" " + capabilities(shortcut, container, profile) + " ").contains(" temporal ");
+        return UpscalerFeatures.available(UpscalerFeatures.SGSR2, capabilities(shortcut, container, profile));
     }
 
     /** Why the temporal upscaler is not offered, for the sidebar. */
@@ -90,7 +92,7 @@ public final class LinuxUpscale {
         if (temporalSupported(shortcut, container, profile)) return "";
         String specific = GameAdapters.unavailableReason(profile, "temporal");
         if (specific != null) return specific;
-        return "SGSR 2 (temporal) needs motion vectors from the game; this game does not provide them, so only spatial upscalers are offered.";
+        return UpscalerFeatures.SGSR2.getUnavailableText();
     }
 
     /** The game's own settings file (through the profile's user data link), or null when it cannot be located. */

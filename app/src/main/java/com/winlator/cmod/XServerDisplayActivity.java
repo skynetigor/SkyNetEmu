@@ -2556,7 +2556,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     /** The renderer's own filter mode for a sidebar upscaler mode: the in-game temporal upscaler leaves the compositor's scaling off. */
     private int compositorFilterMode(int mode) {
         // With basic lighting the in-game upscaler has no velocity buffer: the compositor's FSR-style filter stands in for it on this launch.
-        return mode == LinuxUpscale.MODE_SGSR2 ? (sgsr2Fallback ? LinuxUpscale.FALLBACK_FILTER_MODE : 0) : mode;
+        return com.skynetemu.app.features.UpscalerFeatures.compositorFilterMode(mode, sgsr2Fallback);
+    }
+
+    /** The persisted integer of the upscaler spinner's item at [position] (declared by the upscaler plugins). */
+    private static int upscalerMode(int position) {
+        return com.skynetemu.app.features.UpscalerFeatures.filterModeAtPosition(position);
     }
 
     /** Saves a setting of the in-game upscaler on the shortcut (or the container when there is no shortcut). */
@@ -2835,7 +2840,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (vkRenderer != null) {
                     shortcut.putExtra("graphicsFilterMode",
                         String.valueOf(swEnableFSR != null && swEnableFSR.isChecked()
-                            ? (spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2) : 0));
+                            ? (spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2) : 0));
                     shortcut.putExtra("graphicsSharpness",
                         String.valueOf(sbSharpness != null ? sbSharpness.getValue() : 50f));
                     shortcut.putExtra("graphicsPostFXMode",
@@ -2849,7 +2854,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (vkRenderer != null) {
                     container.putExtra("graphicsFilterMode",
                         String.valueOf(swEnableFSR != null && swEnableFSR.isChecked()
-                            ? (spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2) : 0));
+                            ? (spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2) : 0));
                     container.putExtra("graphicsSharpness",
                         String.valueOf(sbSharpness != null ? sbSharpness.getValue() : 50f));
                     container.putExtra("graphicsPostFXMode",
@@ -2868,9 +2873,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         // Position 5 (mode 7) is the in-game temporal upscaler: only for a game that provides motion vectors (see LinuxUpscale).
         final boolean temporalOk = linuxSession && LinuxUpscale.temporalSupported(shortcut, container, gameProfile);
         sgsr2Fallback = temporalOk && "Lowest".equals(LinuxUpscale.lightingQuality(gameProfile));
-        final String[] upscalerLabels = temporalOk
-            ? new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0", sgsr2Fallback ? "FSR-style (fallback)" : "SGSR 2 (temporal)"}
-            : new String[]{"SGSR", "FSR-style", "Lanczos 2", "Color Boost", "AMD FSR 1.0"};
+        // The list is the path's declared upscalers the game can use (core: FeatureRegistry); position plus two stays the persisted integer.
+        final java.util.List<com.skynetemu.core.api.features.UpscalerPlugin> upscalerPlugins =
+            com.skynetemu.app.features.UpscalerFeatures.sidebarUpscalers(linuxSession, temporalOk ? "temporal" : "");
+        final String[] upscalerLabels = new String[upscalerPlugins.size()];
+        for (int i = 0; i < upscalerLabels.length; i++)
+            upscalerLabels[i] = com.skynetemu.app.features.UpscalerFeatures.sidebarLabel(upscalerPlugins.get(i), sgsr2Fallback);
         final Runnable[] sgsr2Ui = new Runnable[1];
         if (spUpscalerMode != null) {
             ArrayAdapter<String> a = createSidebarSpinnerAdapter(upscalerLabels);
@@ -2879,8 +2887,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             spUpscalerMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                 @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
                     if (swEnableFSR != null && swEnableFSR.isChecked()) {
-                        vkRenderer.setFilterMode(compositorFilterMode(pos + 2));
-                        if (linuxSession) vkRenderer.setGameWindowZoom(pos + 2 != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || gameWindowZoomConfigured);
+                        vkRenderer.setFilterMode(compositorFilterMode(upscalerMode(pos)));
+                        if (linuxSession) vkRenderer.setGameWindowZoom(upscalerMode(pos) != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || gameWindowZoomConfigured);
                     }
                     if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
                 }
@@ -2897,7 +2905,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             vkRenderer.setSharpness(initSharp / 100f);
             sbSharpness.setOnValueChangeListener((sb, v, isFinal) -> {
                 if (spUpscalerMode != null && swEnableFSR != null && swEnableFSR.isChecked()
-                        && spUpscalerMode.getSelectedItemPosition() + 2 == LinuxUpscale.MODE_SGSR2) {
+                        && upscalerMode(spUpscalerMode.getSelectedItemPosition()) == LinuxUpscale.MODE_SGSR2) {
                     if (isFinal) saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, String.valueOf(Math.round(v)));
                     if (sgsr2Fallback) vkRenderer.setSharpness(v / 100f);   // the FSR-style fallback sharpens through the compositor
                 }
@@ -2924,9 +2932,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (fsrOn) {
                 // The mode the container was saved with (SGSR 2, FSR-style 3, Lanczos 2 = 4, Color Boost 5, AMD FSR 1.0 = 6), not the spinner's first item.
                 int savedMode = Integer.parseInt(savedFilter);
-                if (spUpscalerMode != null && savedMode >= 2 && savedMode - 2 < upscalerLabels.length)
-                    spUpscalerMode.setSelection(savedMode - 2);
-                final int appliedMode = spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2;
+                int savedPosition = com.skynetemu.app.features.UpscalerFeatures.positionOfFilterMode(savedMode);
+                if (spUpscalerMode != null && savedPosition >= 0 && savedPosition < upscalerLabels.length)
+                    spUpscalerMode.setSelection(savedPosition);
+                final int appliedMode = spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2;
                 vkRenderer.setFilterMode(compositorFilterMode(appliedMode));
                 // An upscaler has nothing to scale up while a game's window sits 1:1 in a native-size container: scale the window.
                 // The in-game temporal upscaler already made the window the size of the container.
@@ -2937,7 +2946,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (spUpscalerMode != null)
                     spUpscalerMode.setVisibility(checked ? View.VISIBLE : View.GONE);
                 vkRenderer.setFilterMode(checked
-                    ? compositorFilterMode(spUpscalerMode != null ? spUpscalerMode.getSelectedItemPosition() + 2 : 2)
+                    ? compositorFilterMode(spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2)
                     : (container != null ? container.getRendererFilterMode() : 0));
                 updateSharpnessVis.run();
                 if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
@@ -2982,7 +2991,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         final boolean[] sgsr2Ready = {false};
         sgsr2Ui[0] = () -> {
             boolean on = temporalOk && swEnableFSR != null && swEnableFSR.isChecked() && spUpscalerMode != null
-                && spUpscalerMode.getSelectedItemPosition() + 2 == LinuxUpscale.MODE_SGSR2;
+                && upscalerMode(spUpscalerMode.getSelectedItemPosition()) == LinuxUpscale.MODE_SGSR2;
             if (llSgsr2 != null) llSgsr2.setVisibility(on ? View.VISIBLE : View.GONE);
             boolean fallbackOn = on && sgsr2Fallback;
             if (tvUpscaleInfo != null) tvUpscaleInfo.setText(LinuxUpscale.describe(shortcut, container) + (fallbackOn ? "\n" + LinuxUpscale.FALLBACK_NOTE : ""));
