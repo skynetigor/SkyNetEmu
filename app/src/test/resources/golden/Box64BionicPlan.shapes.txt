@@ -1,0 +1,503 @@
+######## BeamNG 0.34 Linux on Box64, 4096 MiB budget, no frame generation
+mode: bionic   [bionic-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux   [bionic-mode@RESOLVE:0]
+arguments (6):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64   [bionic-command@COMMAND:0]
+  3 -nosteam   [bionic-command@COMMAND:0]
+  4 -gfx   [bionic-command@COMMAND:0]
+  5 vk   [bionic-command@COMMAND:0]
+environment (43):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:20]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf   [alsa-pulse-env@ENVIRONMENT:50]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib   [alsa-pulse-env@ENVIRONMENT:50]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [native-environment@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [box64-session-env@ENVIRONMENT:30]
+  BOX64_DYNAREC_SAFEFLAGS=1   [box64-session-env@ENVIRONMENT:30]
+  BOX64_MAXCPU=8   [box64-session-env@ENVIRONMENT:30]
+  BOX64_LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [box64-session-env@ENVIRONMENT:30]
+  TU_DEBUG=noconform   [box64-session-env@ENVIRONMENT:30]
+  SKY_UP=1   [box64-session-env@ENVIRONMENT:30]
+  SKY_GPU_MEMORY_MB=4096   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory   [gpu-memory-layer@ENVIRONMENT:40]
+  BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_NOBANNER=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [box64-paths-env@ENVIRONMENT:60]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (19):
+  [nogl-links@PREPARE_FILES:0] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGL.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLESv2.so.2 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLdispatch.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+  [x86-libs-links@PREPARE_FILES:20] best-effort delete-tree /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs
+  [x86-libs-links@PREPARE_FILES:20] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libc.so.6 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libc.so.6
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libz.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libz.so.1
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libgtk-3.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libgtk-3.so.0
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libglib-2.0.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libglib-2.0.so.0
+  [x86-libs-links@PREPARE_FILES:20] best-effort write /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/.done-8-1700000000000--1443863263 (0 chars)
+      
+  [gpu-memory-layer@ENVIRONMENT:40] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+  [gpu-memory-layer@ENVIRONMENT:40] write /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic/VkLayer_skynet_gpu_memory.json (302 chars)
+      {"file_format_version":"1.2.0","layer":{"name":"VK_LAYER_SKYNET_gpu_memory","description":"SkyNet reported GPU memory budget","type":"GLOBAL","api_version":"1.3.0","library_path":"/data/user/0/com.winlator.cmod.dev/files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so","implementation_version":"1"}}
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3742 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64
+      ARG -nosteam
+      ARG -gfx
+      ARG vk
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV BOX64_DYNAREC_SAFEFLAGS=1
+      ENV BOX64_MAXCPU=8
+      ENV BOX64_LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so
+      ENV TU_DEBUG=noconform
+      ENV SKY_UP=1
+      ENV SKY_GPU_MEMORY_MB=4096
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory
+      ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux
+      ENV BOX64_ALLOWMISSINGLIBS=1
+      ENV BOX64_NOBANNER=1
+      ENV BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+      ENV BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0
+      ENV BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:10] lsfg-host-renderer: not armed
+unsets (0):
+overrides (5):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT ALSA_CONFIG_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf -> alsa-pulse-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf
+  ENVIRONMENT ALSA_PLUGIN_DIR: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib -> alsa-pulse-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib
+  ENVIRONMENT VK_LAYER_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+  ENVIRONMENT MESA_VK_WSI_PRESENT_MODE: native-environment=mailbox -> box64-session-env(override)=mailbox
+conflicts (0):
+
+######## embedded Chromium game, frame generation 2x, debugging file and pipe, shortcut overrides
+mode: bionic   [bionic-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin   [bionic-mode@RESOLVE:0]
+arguments (9):
+  0 /system/bin/sh   [bionic-command@COMMAND:0]
+  1 -c   [bionic-command@COMMAND:0]
+  2 "$@" 2>&1 | grep -B3 foo; echo "piped" >&2   [bionic-command@COMMAND:0]
+  3 sh   [bionic-command@COMMAND:0]
+  4 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
+  5 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
+  6 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game   [bionic-command@COMMAND:0]
+  7 -novid   [bionic-command@COMMAND:0]
+  8 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/save   [bionic-command@COMMAND:0]
+environment (40):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:20]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf   [alsa-pulse-env@ENVIRONMENT:50]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib   [alsa-pulse-env@ENVIRONMENT:50]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [native-environment@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [native-environment@ENVIRONMENT:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_NOBANNER=0   [shortcut-environment@ENVIRONMENT:80]
+  BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [box64-paths-env@ENVIRONMENT:60]
+  SKY_BIONIC_PIPE=grep -B3 foo   [debug-environment-file@ENVIRONMENT:70]
+  BOX64_LOG=1   [debug-environment-file@ENVIRONMENT:70]
+  SKY_X=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/y   [shortcut-environment@ENVIRONMENT:80]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (19):
+  [nogl-links@PREPARE_FILES:0] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGL.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLESv2.so.2 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLdispatch.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+  [x86-libs-links@PREPARE_FILES:20] best-effort delete-tree /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs
+  [x86-libs-links@PREPARE_FILES:20] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libc.so.6 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libc.so.6
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libz.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libz.so.1
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libgtk-3.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libgtk-3.so.0
+  [x86-libs-links@PREPARE_FILES:20] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/libglib-2.0.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/libglib-2.0.so.0
+  [x86-libs-links@PREPARE_FILES:20] best-effort write /data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs/.done-8-1700000000000--1443863263 (0 chars)
+      
+  [cef-resource-links@PREPARE_FILES:30] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/icudtl.dat -> bin/icudtl.dat
+  [cef-resource-links@PREPARE_FILES:30] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/v8_context_snapshot.bin -> bin/v8_context_snapshot.bin
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3570 chars)
+      ARG /system/bin/sh
+      ARG -c
+      ARG "$@" 2>&1 | grep -B3 foo; echo "piped" >&2
+      ARG sh
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game
+      ARG -novid
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/save
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV SKY_GPU_MEMORY_MB=0
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin
+      ENV BOX64_ALLOWMISSINGLIBS=1
+      ENV BOX64_NOBANNER=0
+      ENV BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+      ENV BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0
+      ENV BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+      ENV SKY_BIONIC_PIPE=grep -B3 foo
+      ENV BOX64_LOG=1
+      ENV SKY_X=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/y
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:10] lsfg-host-renderer: arm: multiplier 2 flowScale 0.80, config /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config/lsfg-vk/conf.toml
+version = 1
+
+[global]
+dll = "/data/user/0/com.winlator.cmod.dev/files/lsfg-vk/Lossless.dll"
+no_fp16 = false
+
+[[game]]
+exe = "winlator-lsfg"
+multiplier = 2
+flow_scale = 0.80
+performance_mode = false
+hdr_mode = false
+fps_limit = 60
+experimental_present_mode = "mailbox"
+unsets (0):
+overrides (4):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT ALSA_CONFIG_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf -> alsa-pulse-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf
+  ENVIRONMENT ALSA_PLUGIN_DIR: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib -> alsa-pulse-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib
+  ENVIRONMENT BOX64_NOBANNER: box64-paths-env(override)=1 -> shortcut-environment(override)=0
+conflicts (0):
+
+######## no root filesystem, platform TLS links failed
+mode: bionic   [bionic-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin   [bionic-mode@RESOLVE:0]
+arguments (3):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game   [bionic-command@COMMAND:0]
+environment (37):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [native-environment@ENVIRONMENT:0]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf   [native-environment@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [native-environment@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [native-environment@ENVIRONMENT:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_NOBANNER=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [box64-paths-env@ENVIRONMENT:60]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (10):
+  [nogl-links@PREPARE_FILES:0] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGL.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLESv2.so.2 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLdispatch.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3213 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV SKY_GPU_MEMORY_MB=0
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin
+      ENV BOX64_ALLOWMISSINGLIBS=1
+      ENV BOX64_NOBANNER=1
+      ENV BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+      ENV BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0
+      ENV BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:10] lsfg-host-renderer: not armed
+unsets (0):
+overrides (0):
+conflicts (0):
+
+######## the x86-64 library links are up to date
+mode: bionic   [bionic-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux   [bionic-mode@RESOLVE:0]
+arguments (3):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
+  2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64   [bionic-command@COMMAND:0]
+environment (37):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:20]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf   [alsa-pulse-env@ENVIRONMENT:50]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib   [alsa-pulse-env@ENVIRONMENT:50]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [native-environment@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [native-environment@ENVIRONMENT:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_NOBANNER=1   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0   [box64-paths-env@ENVIRONMENT:60]
+  BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [box64-paths-env@ENVIRONMENT:60]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (10):
+  [nogl-links@PREPARE_FILES:0] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGL.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX.so.1 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLESv2.so.2 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLdispatch.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
+  [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3321 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV SKY_GPU_MEMORY_MB=0
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux
+      ENV BOX64_ALLOWMISSINGLIBS=1
+      ENV BOX64_NOBANNER=1
+      ENV BOX64_DYNACACHE_FOLDER=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
+      ENV BOX64_EMULATED_LIBS=libglib-2.0.so.0:libgobject-2.0.so.0:libgio-2.0.so.0:libgmodule-2.0.so.0:libgthread-2.0.so.0:libpango-1.0.so.0:libpangocairo-1.0.so.0:libpangoft2-1.0.so.0:libcairo.so.2:libcairo-gobject.so.2:libgdk_pixbuf-2.0.so.0:libgtk-3.so.0:libgdk-3.so.0:libatk-1.0.so.0:libatk-bridge-2.0.so.0:libpixman-1.so.0:libxcb-render.so.0
+      ENV BOX64_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:10] lsfg-host-renderer: not armed
+unsets (0):
+overrides (3):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT ALSA_CONFIG_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf -> alsa-pulse-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/alsa-pulse.conf
+  ENVIRONMENT ALSA_PLUGIN_DIR: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib -> alsa-pulse-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-rootfs/rootfs-a/usr/lib/x86_64-linux-gnu/alsa-lib
+conflicts (0):
+

@@ -1,0 +1,489 @@
+######## lifted BeamNG 0.40 (BinLinuxArm64, BinLinux beside it), internal UI and upscaler environment, UI extension installed, 2x, 4096 MiB
+mode: bionic   [lifted-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinux   [lifted-working-directory@RESOLVE:10]
+arguments (6):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [lifted-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64   [lifted-command@COMMAND:0]
+  2 -nosteam   [beamng-arguments@COMMAND:10]
+  3 -nogfxbindless   [beamng-arguments@COMMAND:10]
+  4 -lua   [beamng-arguments@COMMAND:10]
+  5 extensions.load('skynetwebui')   [beamng-arguments@COMMAND:10]
+environment (53):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:10]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf   [native-environment@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [gamepad-shim-env@ENVIRONMENT:70]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  SKY_UP=1   [lifted-session-env@ENVIRONMENT:20]
+  SKY_UP_SCALE=0.7   [lifted-session-env@ENVIRONMENT:20]
+  SKY_UP_MODE=fsr   [lifted-session-env@ENVIRONMENT:20]
+  SKY_CEF_NATIVE_TOUCH=1   [lifted-session-env@ENVIRONMENT:20]
+  SDL_TOUCH_MOUSE_EVENTS=0   [lifted-session-env@ENVIRONMENT:20]
+  SDL_VIDEO_X11_XINPUT2=1   [lifted-session-env@ENVIRONMENT:20]
+  SKY_CEF_LIB=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/cef040/cef/libcef.so   [lifted-session-env@ENVIRONMENT:20]
+  SKY_CEF_DIR=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/cef040/cef   [lifted-session-env@ENVIRONMENT:20]
+  SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/cef040/game/BinLinux/BeamNG.drive.x64   [lifted-session-env@ENVIRONMENT:20]
+  SKY_CEF_CACHE=/data/cache/bi040   [lifted-session-env@ENVIRONMENT:20]
+  SKY_CEF_ARGS=--disable-gpu,--disable-in-process-stack-traces   [lifted-session-env@ENVIRONMENT:20]
+  SKY_DLOPEN_DENY=libasound   [beamng-environment@ENVIRONMENT:30]
+  SKY_PIN=auto   [beamng-environment@ENVIRONMENT:30]
+  SKY_GPU_MEMORY_MB=4096   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_INPUT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/dev/input   [gamepad-shim-env@ENVIRONMENT:70]
+  SKY_INPUT_PROTOCOL=2   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_DEVICE=/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_DISABLE_UDEV=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_HIDAPI_JOYSTICK_DISABLE_UDEV=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [lifted-paths-env@ENVIRONMENT:80]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (3):
+  [gpu-memory-layer@ENVIRONMENT:40] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+  [gpu-memory-layer@ENVIRONMENT:40] write /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic/VkLayer_skynet_gpu_memory.json (302 chars)
+      {"file_format_version":"1.2.0","layer":{"name":"VK_LAYER_SKYNET_gpu_memory","description":"SkyNet reported GPU memory budget","type":"GLOBAL","api_version":"1.3.0","library_path":"/data/user/0/com.winlator.cmod.dev/files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so","implementation_version":"1"}}
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3848 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64
+      ARG -nosteam
+      ARG -nogfxbindless
+      ARG -lua
+      ARG extensions.load('skynetwebui')
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV SKY_UP=1
+      ENV SKY_UP_SCALE=0.7
+      ENV SKY_UP_MODE=fsr
+      ENV SKY_CEF_NATIVE_TOUCH=1
+      ENV SDL_TOUCH_MOUSE_EVENTS=0
+      ENV SDL_VIDEO_X11_XINPUT2=1
+      ENV SKY_CEF_LIB=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/cef040/cef/libcef.so
+      ENV SKY_CEF_DIR=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/cef040/cef
+      ENV SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/cef040/game/BinLinux/BeamNG.drive.x64
+      ENV SKY_CEF_CACHE=/data/cache/bi040
+      ENV SKY_CEF_ARGS=--disable-gpu,--disable-in-process-stack-traces
+      ENV SKY_DLOPEN_DENY=libasound
+      ENV SKY_PIN=auto
+      ENV SKY_GPU_MEMORY_MB=4096
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory
+      ENV SKY_INPUT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/dev/input
+      ENV SKY_INPUT_PROTOCOL=2
+      ENV SDL_JOYSTICK_DEVICE=/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3
+      ENV SDL_JOYSTICK_DISABLE_UDEV=1
+      ENV SDL_HIDAPI_JOYSTICK_DISABLE_UDEV=1
+      ENV SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1
+      ENV SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+      ENV SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:60] lsfg-host-renderer: arm: multiplier 2 flowScale 0.80, config /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/.config/lsfg-vk/conf.toml
+version = 1
+
+[global]
+dll = "/data/user/0/com.winlator.cmod.dev/files/lsfg-vk/Lossless.dll"
+no_fp16 = false
+
+[[game]]
+exe = "winlator-lsfg"
+multiplier = 2
+flow_scale = 0.80
+performance_mode = false
+hdr_mode = false
+fps_limit = 60
+experimental_present_mode = "mailbox"
+unsets (0):
+overrides (3):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT LD_PRELOAD: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so -> gamepad-shim-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+  ENVIRONMENT VK_LAYER_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d -> gpu-memory-layer(override)=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
+conflicts (0):
+
+######## lifted BeamNG 0.39.4 (no BinLinux folder), UI extension installed
+mode: bionic   [lifted-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.39.4/BinLinuxArm64   [lifted-working-directory@RESOLVE:10]
+arguments (7):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [lifted-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.39.4/BinLinuxArm64/BeamNG.drive.x64   [lifted-command@COMMAND:0]
+  2 -nosfx   [lifted-command@COMMAND:0]
+  3 -nosteam   [beamng-arguments@COMMAND:10]
+  4 -nogfxbindless   [beamng-arguments@COMMAND:10]
+  5 -lua   [beamng-arguments@COMMAND:10]
+  6 extensions.load('skynetwebui')   [beamng-arguments@COMMAND:10]
+environment (42):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:10]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf   [native-environment@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [gamepad-shim-env@ENVIRONMENT:70]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [native-environment@ENVIRONMENT:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  SKY_DLOPEN_DENY=libasound   [beamng-environment@ENVIRONMENT:30]
+  SKY_PIN=auto   [beamng-environment@ENVIRONMENT:30]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_INPUT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/dev/input   [gamepad-shim-env@ENVIRONMENT:70]
+  SKY_INPUT_PROTOCOL=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_DEVICE=/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_DISABLE_UDEV=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_HIDAPI_JOYSTICK_DISABLE_UDEV=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.39.4/BinLinuxArm64/BeamNG.drive.x64   [lifted-paths-env@ENVIRONMENT:80]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (1):
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3334 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.39.4/BinLinuxArm64/BeamNG.drive.x64
+      ARG -nosfx
+      ARG -nosteam
+      ARG -nogfxbindless
+      ARG -lua
+      ARG extensions.load('skynetwebui')
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV SKY_DLOPEN_DENY=libasound
+      ENV SKY_PIN=auto
+      ENV SKY_GPU_MEMORY_MB=0
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV SKY_INPUT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/dev/input
+      ENV SKY_INPUT_PROTOCOL=1
+      ENV SDL_JOYSTICK_DEVICE=/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3
+      ENV SDL_JOYSTICK_DISABLE_UDEV=1
+      ENV SDL_HIDAPI_JOYSTICK_DISABLE_UDEV=1
+      ENV SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1
+      ENV SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+      ENV SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix
+      ENV SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.39.4/BinLinuxArm64/BeamNG.drive.x64
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:60] lsfg-host-renderer: not armed
+unsets (0):
+overrides (2):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT LD_PRELOAD: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so -> gamepad-shim-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+conflicts (0):
+
+######## lifted BeamNG 0.40, upscaler, the shortcut brings its own -lua and SKY_LIFTED_CWD and SKY_PIN
+mode: bionic   [lifted-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/Content   [lifted-working-directory@RESOLVE:10]
+arguments (6):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [lifted-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64   [lifted-command@COMMAND:0]
+  2 -lua   [lifted-command@COMMAND:0]
+  3 mine()   [lifted-command@COMMAND:0]
+  4 -nosteam   [beamng-arguments@COMMAND:10]
+  5 -nogfxbindless   [beamng-arguments@COMMAND:10]
+environment (45):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:10]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf   [native-environment@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [gamepad-shim-env@ENVIRONMENT:70]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [native-environment@ENVIRONMENT:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  SKY_UP=1   [lifted-session-env@ENVIRONMENT:20]
+  SKY_UP_SCALE=0.7   [lifted-session-env@ENVIRONMENT:20]
+  SKY_UP_MODE=fsr   [lifted-session-env@ENVIRONMENT:20]
+  SKY_PIN=2   [lifted-session-env@ENVIRONMENT:20]
+  SKY_DLOPEN_DENY=libasound   [beamng-environment@ENVIRONMENT:30]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_INPUT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/dev/input   [gamepad-shim-env@ENVIRONMENT:70]
+  SKY_INPUT_PROTOCOL=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_DEVICE=/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_DISABLE_UDEV=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_HIDAPI_JOYSTICK_DISABLE_UDEV=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1   [gamepad-shim-env@ENVIRONMENT:70]
+  SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64   [lifted-paths-env@ENVIRONMENT:80]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (1):
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3336 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64
+      ARG -lua
+      ARG mine()
+      ARG -nosteam
+      ARG -nogfxbindless
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV SKY_UP=1
+      ENV SKY_UP_SCALE=0.7
+      ENV SKY_UP_MODE=fsr
+      ENV SKY_PIN=2
+      ENV SKY_DLOPEN_DENY=libasound
+      ENV SKY_GPU_MEMORY_MB=0
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV SKY_INPUT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/dev/input
+      ENV SKY_INPUT_PROTOCOL=1
+      ENV SDL_JOYSTICK_DEVICE=/dev/input/event0:/dev/input/event1:/dev/input/event2:/dev/input/event3
+      ENV SDL_JOYSTICK_DISABLE_UDEV=1
+      ENV SDL_HIDAPI_JOYSTICK_DISABLE_UDEV=1
+      ENV SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1
+      ENV SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+      ENV SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix
+      ENV SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:60] lsfg-host-renderer: not armed
+unsets (0):
+overrides (2):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+  ENVIRONMENT LD_PRELOAD: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so -> gamepad-shim-env(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskyshim_bionic.so:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+conflicts (0):
+
+######## any other lifted program: SKY_LIFTED_CWD, no gamepad shim, a debugging file
+mode: bionic   [lifted-mode@RESOLVE:0]
+workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/bin   [lifted-working-directory@RESOLVE:10]
+arguments (2):
+  0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [lifted-command@COMMAND:0]
+  1 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/app   [lifted-command@COMMAND:0]
+environment (39):
+  HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
+  USER=xuser   [native-environment@ENVIRONMENT:0]
+  LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
+  TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp   [native-environment@ENVIRONMENT:0]
+  XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share   [native-environment@ENVIRONMENT:0]
+  XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg   [native-environment@ENVIRONMENT:0]
+  PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin   [native-environment@ENVIRONMENT:0]
+  DISPLAY=:135   [native-environment@ENVIRONMENT:0]
+  LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64   [platform-tls-library-path@ENVIRONMENT:10]
+  FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts   [native-environment@ENVIRONMENT:0]
+  ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf   [native-environment@ENVIRONMENT:0]
+  ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem   [native-environment@ENVIRONMENT:0]
+  SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs   [native-environment@ENVIRONMENT:0]
+  PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0   [native-environment@ENVIRONMENT:0]
+  ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0   [native-environment@ENVIRONMENT:0]
+  LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so   [native-environment@ENVIRONMENT:0]
+  VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json   [native-environment@ENVIRONMENT:0]
+  VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d   [native-environment@ENVIRONMENT:0]
+  WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
+  WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
+  WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
+  WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  TZ=UTC   [lifted-session-env@ENVIRONMENT:20]
+  WRAPPER_X=y   [lifted-session-env@ENVIRONMENT:20]
+  FEX_NOT_THIS=1   [lifted-session-env@ENVIRONMENT:20]
+  SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
+  SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
+  BOX64_LOG=1   [debug-environment-file@ENVIRONMENT:50]
+  SKY_PIN=0   [debug-environment-file@ENVIRONMENT:50]
+  SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix   [lifted-paths-env@ENVIRONMENT:80]
+  SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/app   [lifted-paths-env@ENVIRONMENT:80]
+childEnvironment (0):
+preload (0):
+childPreload (0):
+effects (1):
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (2809 chars)
+      ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
+      ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/app
+      ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
+      ENV USER=xuser
+      ENV LANG=C.UTF-8
+      ENV TMPDIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_RUNTIME_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp
+      ENV XDG_DATA_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share
+      ENV XDG_CONFIG_DIRS=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/xdg
+      ENV PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/bin:/system/bin
+      ENV DISPLAY=:135
+      ENV LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+      ENV FONTCONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/fonts
+      ENV ALSA_CONFIG_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/alsa/alsa.conf:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/alsa/conf.d/android_aserver.conf
+      ENV ALSA_PLUGIN_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/alsa-lib
+      ENV SSL_CERT_FILE=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/cert.pem
+      ENV SSL_CERT_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/etc/tls/certs
+      ENV PULSE_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sound/PS0
+      ENV ANDROID_SYSVSHM_SERVER=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.sysvshm/SM0
+      ENV LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib/libandroid-sysvshm.so
+      ENV VK_ICD_FILENAMES=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/wrapper_icd.json
+      ENV VK_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/implicit_layer.d:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/share/vulkan/explicit_layer.d
+      ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
+      ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
+      ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_RESOURCE_TYPE=auto
+      ENV WRAPPER_DISABLE_PRESENT_WAIT=0
+      ENV WRAPPER_EMULATE_BCN=1
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV TZ=UTC
+      ENV WRAPPER_X=y
+      ENV FEX_NOT_THIS=1
+      ENV SKY_GPU_MEMORY_MB=0
+      ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
+      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
+      ENV SKY_GPU_MEMORY_VARIANT=bionic
+      ENV BOX64_LOG=1
+      ENV SKY_PIN=0
+      ENV SKY_SHM_DIR=/data/user/0/com.winlator.cmod.dev/files/linux-session/shm
+      ENV SKY_X11_DIR=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/tmp/.X11-unix
+      ENV SKY_EXE_PATH=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/app
+hooks (1):
+  [lsfg-host-renderer@ENVIRONMENT:60] lsfg-host-renderer: not armed
+unsets (0):
+overrides (1):
+  ENVIRONMENT LD_LIBRARY_PATH: native-environment=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64 -> platform-tls-library-path(override)=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/platform-tls:/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib:/system/lib64
+conflicts (0):
+

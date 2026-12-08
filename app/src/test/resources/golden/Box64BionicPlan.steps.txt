@@ -1,0 +1,16 @@
+RESOLVE 0 bionic-mode
+PREPARE_FILES 0 nogl-links
+PREPARE_FILES 10 dynacache-directory
+PREPARE_FILES 20 x86-libs-links
+PREPARE_FILES 30 cef-resource-links
+ENVIRONMENT 0 native-environment
+ENVIRONMENT 10 lsfg-host-renderer
+ENVIRONMENT 20 platform-tls-library-path
+ENVIRONMENT 30 box64-session-env
+ENVIRONMENT 40 gpu-memory-layer
+ENVIRONMENT 50 alsa-pulse-env
+ENVIRONMENT 60 box64-paths-env
+ENVIRONMENT 70 debug-environment-file
+ENVIRONMENT 80 shortcut-environment
+COMMAND 0 bionic-command
+COMMAND 10 launch-dump
