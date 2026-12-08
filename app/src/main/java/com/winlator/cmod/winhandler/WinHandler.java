@@ -1,5 +1,6 @@
 package com.winlator.cmod.winhandler;
 
+import com.skynetemu.app.features.PhysicalGamepadInput;
 import android.content.SharedPreferences;
 import android.util.Log;
 import android.view.InputDevice;
@@ -111,7 +112,7 @@ public class WinHandler {
         preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
 
         for (int i = 0; i < MAX_CONTROLLERS; i++) {
-            vibrationEnabledSlots[i] = preferences.getBoolean("vibration_slot_" + i, true);
+            vibrationEnabledSlots[i] = preferences.getBoolean(PhysicalGamepadInput.PREF_VIBRATION_SLOT_PREFIX + i, true);
         }
     }
 
@@ -475,7 +476,7 @@ public boolean isVibrationEnabledForSlot(int slot) {
 public void setVibrationEnabledForSlot(int slot, boolean enabled) {
     if (isValidSlot(slot)) {
         vibrationEnabledSlots[slot] = enabled;
-        preferences.edit().putBoolean("vibration_slot_" + slot, enabled).apply();
+        preferences.edit().putBoolean(PhysicalGamepadInput.PREF_VIBRATION_SLOT_PREFIX + slot, enabled).apply();
     }
 }
 
@@ -491,7 +492,7 @@ public void setVibrationEnabledForSlot(int slot, boolean enabled) {
                 preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
 
                 if (!xinputDisabledInitialized) {
-                    xinputDisabled = preferences.getBoolean("xinput_toggle", false);
+                    xinputDisabled = preferences.getBoolean(PhysicalGamepadInput.PREF_XINPUT_DISABLED, false);
                 }
                 synchronized (actions) {
                     actions.notify();

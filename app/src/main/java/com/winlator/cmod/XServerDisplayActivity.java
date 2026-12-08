@@ -1,5 +1,9 @@
 package com.winlator.cmod;
 
+import com.skynetemu.app.features.HudFeature;
+import com.skynetemu.app.features.HudInputFeatures;
+import com.skynetemu.app.features.OverlayGamepadInput;
+import com.skynetemu.app.features.PhysicalGamepadInput;
 import static com.winlator.cmod.core.AppUtils.showToast;
 
 import android.Manifest;
@@ -442,7 +446,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 return;
             }
 
-            if (preferences.getBoolean("touchscreen_timeout_enabled", false)
+            if (preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false)
                     && inputControlsView != null
                     && inputControlsView.getProfile() != null) {
                 inputControlsView.setVisibility(View.GONE);
@@ -2130,24 +2134,23 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         inputControlsView = new InputControlsView(this, timeoutHandler, hideControlsRunnable);
         inputControlsView
-                .setOverlayOpacity(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY));
+                .setOverlayOpacity(preferences.getFloat(OverlayGamepadInput.PREF_OPACITY, InputControlsView.DEFAULT_OVERLAY_OPACITY));
         inputControlsView.setTouchpadView(touchpadView);
         inputControlsView.setXServer(xServer);
         inputControlsView.setVisibility(View.GONE);
         rootView.addView(inputControlsView);
 
-        boolean isTimeoutEnabled = preferences.getBoolean("touchscreen_timeout_enabled", false);
+        boolean isTimeoutEnabled = preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false);
         if (isTimeoutEnabled) {
             startTouchscreenTimeout();
         }
 
         if (container != null) {
-            String hudModeExtra = linuxSession ? linuxSetting("hudMode") : container.getExtra("hudMode");
-            int hudMode = !hudModeExtra.isEmpty()
-                    ? Integer.parseInt(hudModeExtra)
-                    : (container.isShowFPS() ? 2 : 0);
+            String hudModeExtra = linuxSession ? linuxSetting(HudFeature.EXTRA_MODE) : container.getExtra(HudFeature.EXTRA_MODE);
+            boolean hudOn = HudInputFeatures.hudOffered(linuxSession)
+                    && HudInputFeatures.hudEnabled(hudModeExtra, container.isShowFPS());
 
-            if (hudMode != 0) {
+            if (hudOn) {
                 // Any stored on-mode, including the removed classic and strip styles, uses the one Modern HUD.
                 modernHud = new WinlatorHUD(this);
                 modernHud.setVisibility(View.GONE);
@@ -2639,9 +2642,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         int currentMode = 0;
         if (modernHud != null) currentMode = 2;
         else if (container != null) {
-            String extra = linuxSession ? linuxSetting("hudMode") : container.getExtra("hudMode");
-            if (!extra.isEmpty())           currentMode = Integer.parseInt(extra);
-            else if (container.isShowFPS()) currentMode = 2;
+            String extra = linuxSession ? linuxSetting(HudFeature.EXTRA_MODE) : container.getExtra(HudFeature.EXTRA_MODE);
+            currentMode = HudInputFeatures.hudMode(extra, container.isShowFPS());
         }
 
         boolean hudOn = currentMode != 0;
@@ -2734,10 +2736,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private void saveHudModeToContainer(int mode) {
         if (container == null) return;
         if (linuxSession && shortcut != null) {
-            shortcut.putExtra("hudMode", String.valueOf(mode));
+            shortcut.putExtra(HudFeature.EXTRA_MODE, String.valueOf(mode));
             shortcut.saveData();
         } else {
-            container.putExtra("hudMode", String.valueOf(mode));
+            container.putExtra(HudFeature.EXTRA_MODE, String.valueOf(mode));
             container.setShowFPS(mode != 0);
             container.saveData();
         }
@@ -3223,15 +3225,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if (swShowTouchscreenControls != null)
             swShowTouchscreenControls.setChecked(inputControlsView.isShowTouchscreenControls());
         if (swEnableTimeout != null)
-            swEnableTimeout.setChecked(preferences.getBoolean("touchscreen_timeout_enabled", false));
+            swEnableTimeout.setChecked(preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false));
         if (swEnableHaptics != null)
-            swEnableHaptics.setChecked(preferences.getBoolean("touchscreen_haptics_enabled", false));
+            swEnableHaptics.setChecked(preferences.getBoolean(OverlayGamepadInput.PREF_HAPTICS, false));
 
         if (sbControlsOpacity != null) {
-            sbControlsOpacity.setValue(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY) * 100f);
+            sbControlsOpacity.setValue(preferences.getFloat(OverlayGamepadInput.PREF_OPACITY, InputControlsView.DEFAULT_OVERLAY_OPACITY) * 100f);
             sbControlsOpacity.setOnValueChangeListener((sb, v, isFinal) -> {
                 float opacity = v / 100f;
-                if (isFinal) preferences.edit().putFloat("overlay_opacity", opacity).apply();
+                if (isFinal) preferences.edit().putFloat(OverlayGamepadInput.PREF_OPACITY, opacity).apply();
                 inputControlsView.setOverlayOpacity(opacity);
                 inputControlsView.invalidate();
             });
@@ -3241,15 +3243,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (swShowTouchscreenControls != null) {
                 boolean showControls = swShowTouchscreenControls.isChecked();
                 inputControlsView.setShowTouchscreenControls(showControls);
-                preferences.edit().putBoolean("show_touchscreen_controls_enabled", showControls).apply();
+                preferences.edit().putBoolean(OverlayGamepadInput.PREF_SHOW_CONTROLS, showControls).apply();
             }
 
             boolean isTimeoutEnabled = swEnableTimeout != null && swEnableTimeout.isChecked();
             boolean isHapticsEnabled = swEnableHaptics != null && swEnableHaptics.isChecked();
             SharedPreferences.Editor editor = preferences.edit();
-            editor.putBoolean("touchscreen_timeout_enabled", isTimeoutEnabled);
-            editor.putBoolean("touchscreen_haptics_enabled", isHapticsEnabled);
-            editor.putInt("selected_profile_index", spInputControlsProfile.getSelectedItemPosition() - 1);
+            editor.putBoolean(OverlayGamepadInput.PREF_TIMEOUT, isTimeoutEnabled);
+            editor.putBoolean(OverlayGamepadInput.PREF_HAPTICS, isHapticsEnabled);
+            editor.putInt(OverlayGamepadInput.PREF_SELECTED_PROFILE, spInputControlsProfile.getSelectedItemPosition() - 1);
             editor.apply();
 
             int position = spInputControlsProfile.getSelectedItemPosition();
@@ -3342,10 +3344,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         cbShowTouchscreenControls.setChecked(inputControlsView.isShowTouchscreenControls());
 
         final CheckBox cbEnableTimeout = dialog.findViewById(R.id.CBEnableTimeout);
-        cbEnableTimeout.setChecked(preferences.getBoolean("touchscreen_timeout_enabled", false));
+        cbEnableTimeout.setChecked(preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false));
 
         final CheckBox cbEnableHaptics = dialog.findViewById(R.id.CBEnableHaptics);
-        cbEnableHaptics.setChecked(preferences.getBoolean("touchscreen_haptics_enabled", false));
+        cbEnableHaptics.setChecked(preferences.getBoolean(OverlayGamepadInput.PREF_HAPTICS, false));
 
         final Runnable updateProfile = () -> {
             int position = sProfile.getSelectedItemPosition();
@@ -3375,8 +3377,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             boolean isTimeoutEnabled = cbEnableTimeout.isChecked();
             boolean isHapticsEnabled = cbEnableHaptics.isChecked();
             SharedPreferences.Editor editor = preferences.edit();
-            editor.putBoolean("touchscreen_timeout_enabled", isTimeoutEnabled);
-            editor.putBoolean("touchscreen_haptics_enabled", isHapticsEnabled);
+            editor.putBoolean(OverlayGamepadInput.PREF_TIMEOUT, isTimeoutEnabled);
+            editor.putBoolean(OverlayGamepadInput.PREF_HAPTICS, isHapticsEnabled);
             editor.apply();
 
             if (isTimeoutEnabled) {
@@ -3400,19 +3402,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     private void simulateConfirmInputControlsDialog() {
 
-        boolean isShowTouchscreenControls = preferences.getBoolean("show_touchscreen_controls_enabled", false);
+        boolean isShowTouchscreenControls = preferences.getBoolean(OverlayGamepadInput.PREF_SHOW_CONTROLS, false);
 
         inputControlsView.setShowTouchscreenControls(isShowTouchscreenControls);
 
-        boolean isTimeoutEnabled = preferences.getBoolean("touchscreen_timeout_enabled", false);
-        boolean isHapticsEnabled = preferences.getBoolean("touchscreen_haptics_enabled", false);
+        boolean isTimeoutEnabled = preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false);
+        boolean isHapticsEnabled = preferences.getBoolean(OverlayGamepadInput.PREF_HAPTICS, false);
 
         SharedPreferences.Editor editor = preferences.edit();
-        editor.putBoolean("touchscreen_timeout_enabled", isTimeoutEnabled);
-        editor.putBoolean("touchscreen_haptics_enabled", isHapticsEnabled);
+        editor.putBoolean(OverlayGamepadInput.PREF_TIMEOUT, isTimeoutEnabled);
+        editor.putBoolean(OverlayGamepadInput.PREF_HAPTICS, isHapticsEnabled);
         editor.apply();
 
-        int selectedProfileIndex = preferences.getInt("selected_profile_index", -1);
+        int selectedProfileIndex = preferences.getInt(OverlayGamepadInput.PREF_SELECTED_PROFILE, -1);
 
         if (selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.getProfiles().size()) {
 
@@ -3448,7 +3450,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             return;
         }
 
-        boolean isTimeoutEnabled = preferences.getBoolean("touchscreen_timeout_enabled", false);
+        boolean isTimeoutEnabled = preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false);
 
         if (isTimeoutEnabled) {
             if (inputControlsView != null && inputControlsView.getProfile() != null) {
@@ -4238,8 +4240,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     public boolean isShowFPS() {
         if (container == null) return false;
-        String hudMode = linuxSession ? linuxSetting("hudMode") : container.getExtra("hudMode");
-        return !hudMode.isEmpty() ? !"0".equals(hudMode) : container.isShowFPS();
+        String hudMode = linuxSession ? linuxSetting(HudFeature.EXTRA_MODE) : container.getExtra(HudFeature.EXTRA_MODE);
+        return HudInputFeatures.hudEnabled(hudMode, container.isShowFPS());
     }
 
     public void updateFrameRating(Window window) {

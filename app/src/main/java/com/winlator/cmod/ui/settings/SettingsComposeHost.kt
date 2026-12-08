@@ -289,7 +289,7 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 GroupDivider()
                 ToggleRow("Capture External Pointer", model.cursorLock) { callbacks.onBooleanChanged("cursor_lock", it) }
                 GroupDivider()
-                ToggleRow("Disable Xinput (Used for Exclusive M/KB support)", model.xInput) { callbacks.onBooleanChanged("xinput_toggle", it) }
+                ToggleRow("Disable Xinput (Used for Exclusive M/KB support)", model.xInput) { callbacks.onBooleanChanged(com.skynetemu.app.features.PhysicalGamepadInput.PREF_XINPUT_DISABLED, it) }
             }
         },
         EditorCategory(

@@ -1,5 +1,6 @@
 package com.winlator.cmod;
 
+import com.skynetemu.app.features.OverlayGamepadInput;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -138,7 +139,7 @@ public class InputControlsFragment extends Fragment {
             @Override
             public void onOpacityChanged(int percent) {
                 int snapped = Math.max(0, Math.min(100, Math.round(percent / 5.0f) * 5));
-                preferences.edit().putFloat("overlay_opacity", snapped / 100.0f).apply();
+                preferences.edit().putFloat(OverlayGamepadInput.PREF_OPACITY, snapped / 100.0f).apply();
                 refreshCompose();
             }
 
@@ -247,7 +248,7 @@ public class InputControlsFragment extends Fragment {
         }
 
         int opacity = Math.round(preferences.getFloat(
-                "overlay_opacity",
+                OverlayGamepadInput.PREF_OPACITY,
                 InputControlsView.DEFAULT_OVERLAY_OPACITY
         ) * 100.0f);
         return new InputControlsModel(

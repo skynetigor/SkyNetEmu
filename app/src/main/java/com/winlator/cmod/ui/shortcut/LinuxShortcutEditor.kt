@@ -1,5 +1,7 @@
 package com.winlator.cmod.ui.shortcut
 
+import com.skynetemu.app.features.HudFeature
+import com.skynetemu.app.features.HudInputFeatures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,7 +102,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val gpuSystem = remember { com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM }
     var prootEnabled by remember { mutableStateOf(!gpuSystem && LinuxSession.prootEnabled(shortcut.getExtra(LinuxSession.EXTRA_NO_PROOT))) }
     var fps by remember { mutableStateOf(shortcut.getExtra("graphicsFpsPreset", "0")) }
-    var hud by remember { mutableStateOf(if (shortcut.getExtra("hudMode", "0") == "0") "0" else "2") }
+    var hud by remember { mutableStateOf(if (shortcut.getExtra(HudFeature.EXTRA_MODE, "0") == "0") "0" else "2") }
     val cpuSelected = remember {
         val selected = shortcut.getExtra("cpuList").split(",").mapNotNull { it.toIntOrNull() }.toSet()
         mutableStateListOf<Boolean>().apply {
@@ -246,7 +248,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             for (i in cpuSelected.indices) cpuSelected[i] = chosen.isEmpty() || i in chosen
         }
         values["graphicsFpsPreset"]?.let { fps = it }
-        values["hudMode"]?.let { hud = if (it == "0") "0" else "2" }
+        values[HudFeature.EXTRA_MODE]?.let { hud = if (it == "0") "0" else "2" }
         values[SIZE]?.let { size = it }
         values[FIT]?.let { fit = it }
         values[UPSCALER]?.let { upscaler = it }
@@ -309,7 +311,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(LinuxSession.EXTRA_NO_PROOT, if (prootEnabled) "0" else "1")
         shortcut.putExtra("cpuList", cpuSelected.indices.filter { cpuSelected[it] }.joinToString(","))
         shortcut.putExtra("graphicsFpsPreset", fps)
-        shortcut.putExtra("hudMode", hud)
+        shortcut.putExtra(HudFeature.EXTRA_MODE, hud)
         shortcut.putExtra(SIZE, size.trim().ifEmpty { null })
         shortcut.putExtra(FIT, fit.ifEmpty { null })
         shortcut.putExtra("linuxTouchMode", touch)
