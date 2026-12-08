@@ -1,5 +1,7 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.app.display.DisplayServers
+import com.skynetemu.app.display.GuestDisplayEnv
 import com.skynetemu.core.api.Contribution
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.LaunchPhase
@@ -145,7 +147,7 @@ object GuestEnvironment {
 
     @JvmStatic
     fun contributions(f: GuestEnvFacts): List<Contribution> = listOf(
-        step("guest-base-env", 0) { plan -> baseEnvironment(f, plan.childEnvironmentView()) },
+        step("guest-base-env", 0) { plan -> baseEnvironment(f, plan) },
         step("guest-gl-driver", 10) { plan -> glDriver(f, plan.childEnvironmentView()) },
         step("guest-audio-and-renderer", 20) { plan -> audioAndRenderer(f, plan.childEnvironmentView()) },
         step("guest-steam-startup", 30) { plan -> steamStartup(f, plan.childEnvironmentView()) },
@@ -194,22 +196,18 @@ object GuestEnvironment {
 
     // ---- the steps ------------------------------------------------------------------------------------------------------
 
-    private fun baseEnvironment(f: GuestEnvFacts, e: MutableMap<String, String>) {
+    private fun baseEnvironment(f: GuestEnvFacts, plan: LaunchPlanBuilder) {
+        val e = plan.childEnvironmentView()
         e["HOME"] = "/root"
         e["USER"] = "root"
         e["PATH"] = "/usr/local/bin:/usr/bin:/bin"
         e["TERM"] = "xterm-256color"
         e["LANG"] = "C.UTF-8"
         e["TZ"] = f.timeZone
-        e["DISPLAY"] = ":" + f.displayNumber
+        val display = DisplayServers.linuxIntegration()
+        display.contribute(GuestDisplayEnv(GuestDisplayEnv.Part.ENDPOINT, GuestDisplayEnv.Target.CHILD, displayNumber = f.displayNumber), plan)
         e["XDG_RUNTIME_DIR"] = "/tmp"
-        // Toolkits and SDL talk to the app's X server.
-        e["GDK_BACKEND"] = "x11"
-        e["QT_QPA_PLATFORM"] = "xcb"
-        e["SDL_VIDEODRIVER"] = "x11"
-        // MIT-SHM needs the app's bionic SysV shim; a glibc client sends images through the socket instead.
-        e["QT_X11_NO_MITSHM"] = "1"
-        e["_X11_NO_MITSHM"] = "1"
+        display.contribute(GuestDisplayEnv(GuestDisplayEnv.Part.TOOLKITS, GuestDisplayEnv.Target.CHILD), plan)
     }
 
     private fun glDriver(f: GuestEnvFacts, e: MutableMap<String, String>) {

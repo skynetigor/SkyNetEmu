@@ -1,5 +1,7 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.app.display.DisplayServers
+import com.skynetemu.app.display.GuestDisplayEnv
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPhase
 import com.skynetemu.core.api.LaunchPlanBuilder
@@ -78,7 +80,7 @@ object NativeEnvironment {
         plan.setEnv("XDG_DATA_DIRS", "$root/usr/share")
         plan.setEnv("XDG_CONFIG_DIRS", "$root/usr/etc/xdg")
         plan.setEnv("PATH", "$root/usr/bin:/system/bin")
-        plan.setEnv("DISPLAY", ":" + f.displayNumber)
+        DisplayServers.linuxIntegration().contribute(GuestDisplayEnv(GuestDisplayEnv.Part.ENDPOINT, GuestDisplayEnv.Target.PROCESS, displayNumber = f.displayNumber), plan)
         plan.setEnv("LD_LIBRARY_PATH", f.imageFsLibDir + ":/system/lib64")
         plan.setEnv("FONTCONFIG_PATH", "$root/usr/etc/fonts")
         plan.setEnv("ALSA_CONFIG_PATH", "$root/usr/share/alsa/alsa.conf:$root/usr/etc/alsa/conf.d/android_aserver.conf")
