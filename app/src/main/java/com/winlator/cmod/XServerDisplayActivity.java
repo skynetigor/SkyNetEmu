@@ -12,6 +12,8 @@ import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
 import com.skynetemu.app.session.SidebarMouseHost;
 import com.skynetemu.app.session.SidebarMousePresenter;
+import com.skynetemu.app.session.SidebarQuickActionsHost;
+import com.skynetemu.app.session.SidebarQuickActionsPresenter;
 import com.skynetemu.app.session.SidebarScreenToolsHost;
 import com.skynetemu.app.session.SidebarScreenToolsPresenter;
 import com.skynetemu.app.session.SidebarSessionToolsHost;
@@ -337,6 +339,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public void openPanel(int parentId, int subId) { sidebarPanels.open(parentId, subId); }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
         @Override public void exit() { XServerDisplayActivity.this.exit(); }
+    });
+    private final SidebarQuickActionsPresenter sidebarQuickActionsPresenter = new SidebarQuickActionsPresenter(new SidebarQuickActionsHost() {
+        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public void togglePause() { pauseOverlay.setPaused(!pauseOverlay.isPaused()); }
+        @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
@@ -1835,13 +1842,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         sidebarPanels.openOnClick(R.id.BTItemScreen, R.id.LLSubScreen);
         sidebarPanels.open(R.id.BTItemFPS, R.id.LLSubFPS);
 
-        ViewGroup btItemPause = (ViewGroup) findViewById(R.id.BTItemPause);
-        if (btItemPause != null) {
-            btItemPause.setOnClickListener(v -> {
-                pauseOverlay.setPaused(!pauseOverlay.isPaused());
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarQuickActionsPresenter.setupPause();
 
         View btSubKeyboard = findViewById(R.id.BTSubKeyboard);
         if (btSubKeyboard != null) {
