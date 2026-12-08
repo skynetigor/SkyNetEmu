@@ -14,6 +14,8 @@ import com.skynetemu.app.session.SidebarMouseHost;
 import com.skynetemu.app.session.SidebarMousePresenter;
 import com.skynetemu.app.session.SidebarScreenToolsHost;
 import com.skynetemu.app.session.SidebarScreenToolsPresenter;
+import com.skynetemu.app.session.SidebarSessionToolsHost;
+import com.skynetemu.app.session.SidebarSessionToolsPresenter;
 import com.skynetemu.app.session.SidebarInputHost;
 import com.skynetemu.app.session.SidebarInputPresenter;
 import com.skynetemu.app.session.SidebarGraphicsPresenter;
@@ -325,6 +327,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public TouchpadView getTouchpadView() { return touchpadView; }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
         @Override public void enterPipMode() { XServerDisplayActivity.this.enterPipMode(); }
+    });
+    private final SidebarSessionToolsPresenter sidebarSessionToolsPresenter = new SidebarSessionToolsPresenter(new SidebarSessionToolsHost() {
+        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public TaskManagerSidebar getTaskManagerSidebar() { return taskManagerSidebar; }
+        @Override public void setTaskManagerSidebar(TaskManagerSidebar value) { taskManagerSidebar = value; }
+        @Override public TaskManagerSidebar createTaskManagerSidebar(View panel) { return new TaskManagerSidebar(XServerDisplayActivity.this, panel); }
+        @Override public void openPanel(int parentId, int subId) { sidebarPanels.open(parentId, subId); }
+        @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
@@ -1859,18 +1869,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarScreenToolsPresenter.setupSoftStretch();
 
-        View btItemTaskManager = findViewById(R.id.BTItemTaskManager);
-        if (btItemTaskManager != null) {
-            btItemTaskManager.setOnClickListener(v -> {
-                sidebarPanels.open(R.id.BTItemTaskManager, R.id.LLSubTaskManager);
-                View taskPanel = findViewById(R.id.LLSubTaskManager);
-                if (taskPanel != null) {
-                    if (taskManagerSidebar == null)
-                        taskManagerSidebar = new TaskManagerSidebar(this, taskPanel);
-                    taskManagerSidebar.start();
-                }
-            });
-        }
+        sidebarSessionToolsPresenter.setupTaskManager();
 
         if (btItemLogs != null) {
             btItemLogs.setOnClickListener(v -> {
