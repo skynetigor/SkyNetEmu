@@ -3,9 +3,12 @@ package com.skynetemu.app.display
 import android.content.Context
 import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.api.Extension
+import com.skynetemu.core.api.LaunchContext
+import com.skynetemu.core.api.LaunchPlanBuilder
 import com.skynetemu.core.api.PlatformId
 import com.skynetemu.core.api.PluginId
 import com.skynetemu.core.api.PluginKind
+import com.skynetemu.core.api.display.Compositor
 import com.skynetemu.core.api.display.DisplayCapability
 import com.skynetemu.core.api.display.DisplayServerDeclaration
 import com.skynetemu.core.api.display.DisplayServerIntegration
@@ -47,14 +50,44 @@ object X11DisplayServer : DisplayServerPlugin {
      * is loaded first). The caller keeps the Vulkan-only setup (refresh rate, driver requirements).
      */
     fun createRenderer(context: Context, server: XServer, gles: Boolean): XServerRendererView {
-        if (gles) return XServerView(context, server)
-        VulkanXServerView.loadNativeLibrary()
-        return VulkanXServerView(context, server)
+        val view = if (gles) XServerView(context, server) else {
+            VulkanXServerView.loadNativeLibrary()
+            VulkanXServerView(context, server)
+        }
+        presentSurfaces(server, RendererCompositor(view))
+        return view
     }
+
+    /**
+     * Presents the server's windows to [compositor] through the contract: a passive observer of the existing window events (it runs
+     * beside the renderer's own listener, which stays authoritative for drawing). Returns it so a caller can detach it.
+     */
+    fun presentSurfaces(server: XServer, compositor: Compositor): WindowSurfaceAdapter =
+        WindowSurfaceAdapter(server.windowManager, compositor).also { it.attach() }
 }
 
-/** The Linux path's guest reaches the server through its socket directory; the environment is still produced by the Linux launch code. */
-object LinuxDisplayServerIntegration : DisplayServerIntegration
+/**
+ * The Linux path's guest reaches the X server through `DISPLAY` and its socket directory. The variables come from here; the Linux
+ * planners call [contribute] with a [GuestDisplayEnv] at the place in their environment where each part belongs.
+ */
+object LinuxDisplayServerIntegration : DisplayServerIntegration {
+    override fun contribute(context: LaunchContext, plan: LaunchPlanBuilder) {
+        val request = context as? GuestDisplayEnv ?: return
+        when (request.part) {
+            GuestDisplayEnv.Part.ENDPOINT -> request.put(plan, "DISPLAY", ":" + request.displayNumber)
+            GuestDisplayEnv.Part.TOOLKITS -> {
+                // Toolkits and SDL talk to the app's X server.
+                request.put(plan, "GDK_BACKEND", "x11")
+                request.put(plan, "QT_QPA_PLATFORM", "xcb")
+                request.put(plan, "SDL_VIDEODRIVER", "x11")
+                // MIT-SHM needs the app's bionic SysV shim; a glibc client sends images through the socket instead.
+                request.put(plan, "QT_X11_NO_MITSHM", "1")
+                request.put(plan, "_X11_NO_MITSHM", "1")
+            }
+            GuestDisplayEnv.Part.SOCKET_DIR -> request.put(plan, "SKY_X11_DIR", request.socketDirectory, override = true)
+        }
+    }
+}
 
 /** The Windows path keeps its own code (decision D25); this only lists that it uses the X server. */
 object LegacyDisplayServerIntegration : DisplayServerIntegration
@@ -69,6 +102,11 @@ object DisplayServers {
     )
 
     /** The server a session on this path uses: the route's default (`x11`) until a path declares another. */
+    /** The Linux path's integration of its X server: what the launch planners ask for the display variables. */
+    @JvmStatic
+    fun linuxIntegration(): DisplayServerIntegration =
+        checkNotNull(registry.find(ProgramRoutes.LINUX, ProgramRoutes.X11)?.integration) { "the Linux path declares no X server integration" }
+
     @JvmStatic
     fun forSession(linuxSession: Boolean): X11DisplayServer {
         val path: PlatformId = if (linuxSession) ProgramRoutes.LINUX else ProgramRoutes.WINDOWS

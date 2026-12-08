@@ -1,5 +1,7 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.app.display.DisplayServers
+import com.skynetemu.app.display.GuestDisplayEnv
 import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.games.LiftedFacts
 import com.skynetemu.app.games.LinuxGameAdapter
@@ -190,7 +192,9 @@ internal object GamepadShimStep {
 internal object LiftedPathsStep {
     fun plan(i: LiftedBionicInputs, plan: LaunchPlanBuilder) {
         plan.overrideEnv("SKY_SHM_DIR", i.sessionShmDir)
-        plan.overrideEnv("SKY_X11_DIR", File(i.native.imageFsRoot, "usr/tmp/.X11-unix").path)
+        DisplayServers.linuxIntegration().contribute(
+            GuestDisplayEnv(GuestDisplayEnv.Part.SOCKET_DIR, GuestDisplayEnv.Target.PROCESS, socketDirectory = File(i.native.imageFsRoot, "usr/tmp/.X11-unix").path), plan,
+        )
         if (plan.env("SKY_EXE_PATH") == null) {
             val adapter = GameAdapters.forLinuxProgram(i.program)
             val own = adapter?.liftedExecutablePath(i.program, LiftedFacts(i.binLinuxFolderExists, i.binLinuxExecutableExists))
