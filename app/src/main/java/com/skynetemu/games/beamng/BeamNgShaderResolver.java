@@ -1,4 +1,4 @@
-package com.winlator.cmod.linux;
+package com.skynetemu.games.beamng;
 
 import android.content.Context;
 import android.os.Build;
@@ -7,6 +7,7 @@ import android.util.Log;
 import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.core.GpuIdentity;
 import com.winlator.cmod.gameprofile.GameProfiles;
+import com.winlator.cmod.linux.LinuxLiftedBionicSession;
 
 import java.io.File;
 import java.io.IOException;
@@ -50,7 +51,7 @@ public final class BeamNgShaderResolver {
         return GPU.matcher(renderer).find();
     }
 
-    static File resolve(Context context, GameProfiles.Effective profile, File executable,
+    public static File resolve(Context context, GameProfiles.Effective profile, File executable,
                         String driverId, File stockProfile) {
         if (!"beamng-drive-arm64".equals(profile.profile.id) || !DRIVER.equals(driverId)
                 || executable == null || !supportedDevice(context)) return null;

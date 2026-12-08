@@ -3,6 +3,8 @@ package com.winlator.cmod.linux
 import android.content.Context
 import android.os.Environment
 import android.util.Log
+import com.skynetemu.app.games.GameAdapters
+import com.skynetemu.app.games.LiftedFacts
 import com.skynetemu.app.launch.linux.LiftedBionicInputs
 import com.skynetemu.app.launch.linux.LiftedBionicPlanner
 import com.skynetemu.app.launch.linux.LsfgHostRenderer
@@ -82,8 +84,7 @@ object LinuxLiftedBionicDirect {
         }
         val native = LinuxNativeEnvironment.readFacts(context, imageFs, container, home)
         val platformTls = LinuxBionicSession.platformTlsOrNull(context, TAG, false)
-        val beamng = LiftedBionicPlanner.isBeamNG(program.path)
-        val programFolder = program.parentFile
+        val adapter = GameAdapters.forLinuxProgram(program.path)
         val arguments = commandWords(guestCommand, first + nenv + nwrap, guestCommand.size)
         val gpu = LinuxGpuMemory.readFacts(context, container, HashMap(), true, true, 0)
         val external = Environment.getExternalStorageDirectory()
@@ -94,11 +95,8 @@ object LinuxLiftedBionicDirect {
         val lsfg = LsfgManager.hostRendererFacts(context, container)
         val shim = LinuxSession.stageAsset(context, "linux-bionic", "libskyshim_bionic.so")
         val shm = LinuxSession.sessionDirectory(context, "shm")
-        val arm64Build = beamng && "BinLinuxArm64" == programFolder.name
-        val binLinuxFolderExists = arm64Build && File(programFolder.parentFile, "BinLinux").isDirectory
-        val binLinuxExecutableExists = arm64Build && File(programFolder.parentFile, "BinLinux/" + program.name).isFile
-        var webUi: Boolean? = null
-        if (beamng && "-lua" !in arguments) webUi = BeamNgWebUi.install(context, program)
+        val facts = adapter?.liftedFacts(program) ?: LiftedFacts.NONE
+        val webUi = adapter?.prepareLifted(context, program, arguments)
         return LiftedBionicInputs(
             program = program.path,
             arguments = arguments,
@@ -116,36 +114,9 @@ object LinuxLiftedBionicDirect {
             nativeInputTransport = NativeInputTransport.isEnabled(),
             sessionShmDir = shm.path,
             externalStorage = external.path,
-            binLinuxFolderExists = binLinuxFolderExists,
-            binLinuxExecutableExists = binLinuxExecutableExists,
+            binLinuxFolderExists = facts.twinFolderExists,
+            binLinuxExecutableExists = facts.twinExecutableExists,
             webUiExtensionInstalled = webUi,
         )
-    }
-}
-
-/**
- * IMPURE EDGE STEP: installs the extension that serves BeamNG's own UI to the app's WebView (copied from the APK into the game's
- * `lua/ge/extensions`, only when it differs). Returns whether the extension is in place: the old builder adds the `-lua` arguments only then.
- */
-internal object BeamNgWebUi {
-    private const val TAG = "LinuxLiftedBionic"
-
-    fun install(context: Context, program: File): Boolean {
-        val game = program.parentFile?.parentFile
-        val target = if (game == null) null else File(game, "lua/ge/extensions/skynetwebui.lua")
-        if (target == null) return false
-        try {
-            context.assets.open("linux/skynetwebui.lua").use { input ->
-                val data = input.readBytes()
-                if (!target.isFile || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(target.toPath()), data)) {
-                    target.parentFile.mkdirs()
-                    java.nio.file.Files.write(target.toPath(), data)
-                }
-            }
-            return true
-        } catch (e: IOException) {
-            Log.w(TAG, "Cannot install the UI extension: " + e.message)
-            return false
-        }
     }
 }

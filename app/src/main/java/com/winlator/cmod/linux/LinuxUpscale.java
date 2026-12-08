@@ -100,17 +100,7 @@ public final class LinuxUpscale {
 
     /** The game's lighting quality ("Lowest", "Low", ...), or null when the settings cannot be read. */
     public static String lightingQuality(GameProfiles.Effective profile) {
-        File file = settingsFile(profile);
-        if (file == null || !file.isFile() || file.length() > (1 << 20)) return null;
-        try {
-            String text = FileUtils.readString(file);
-            if (text == null) return null;
-            String value = new JSONObject(text).optString("GraphicLightingQuality", "");
-            return value.isEmpty() ? null : value;
-        }
-        catch (JSONException e) {
-            return null;
-        }
+        return GameAdapters.lightingQuality(profile);
     }
 
     /**
@@ -211,37 +201,11 @@ public final class LinuxUpscale {
         File file = settingsFile(profile);
         if (file != null) {
             try {
-                writeBeamNgSettings(file, game[0], game[1], aa, shadows);
+                GameAdapters.writeUpscalerSettings(profile, game[0], game[1], aa, shadows);
             }
-            catch (IOException | JSONException e) {
+            catch (IOException | IllegalArgumentException e) {
                 Log.w(TAG, "Cannot write the game's graphics settings " + file + ": " + e.getMessage());
             }
         }
-    }
-
-    /**
-     * BeamNG's {@code settings.json}: the window size the game renders at, its own anti-aliasing (SMAA is the one that works with the
-     * upscaler; "fxaa" is done on the upscaled picture, "none" turns the game's off), the shadow quality (Lowest uses a dithered
-     * shadow filter that shows as a coarse raster at a low resolution) and 8x anisotropic filtering.
-     */
-    static void writeBeamNgSettings(File file, int width, int height, String antialias, String shadows) throws IOException, JSONException {
-        if (!file.isFile()) throw new IOException("the game has not written its settings yet");
-        JSONObject json = new JSONObject(FileUtils.readString(file));
-        json.put("GraphicDisplayResolutions", width + " " + height);
-        if (antialias.equals("smaa")) {
-            json.put("GraphicAntialias", 4);
-            json.put("GraphicAntialiasType", "smaa");
-        }
-        else json.put("GraphicAntialias", 0);
-        // The player's own levels are never lowered: "auto" lifts only a Lowest shadow quality; the texture filtering stays if it is higher.
-        String shadowNow = json.optString("GraphicShadowsQuality", "Lowest");
-        if (!shadows.equals("auto")) json.put("GraphicShadowsQuality", shadows);
-        else if (shadowNow.isEmpty() || shadowNow.equals("Lowest")) json.put("GraphicShadowsQuality", "Low");
-        // The lighting quality is never changed: with basic lighting ("Lowest") there is no velocity buffer and the launch falls back to FSR-style.
-        json.put("GraphicAnisotropic", Math.max(8, json.optInt("GraphicAnisotropic", 0)));
-        json.put("GraphicOverallQuality", "Custom");
-        File tmp = new File(file.getParentFile(), file.getName() + ".skytmp");
-        if (!FileUtils.writeString(tmp, json.toString(2))) throw new IOException("cannot write " + tmp);
-        if (!tmp.renameTo(file)) throw new IOException("cannot replace " + file);
     }
 }

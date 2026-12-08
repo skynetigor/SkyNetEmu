@@ -1,6 +1,8 @@
 package com.skynetemu.app.games
 
+import android.content.Context
 import com.skynetemu.app.routing.ProgramRoutes
+import com.skynetemu.core.api.PlatformId
 import com.skynetemu.core.api.games.GameAdapter
 import com.skynetemu.core.api.games.GameAdapterRegistry
 import com.skynetemu.core.api.games.GameCapability
@@ -9,10 +11,13 @@ import com.skynetemu.core.api.games.Payload
 import com.skynetemu.core.api.routing.GameId
 import com.skynetemu.games.beamng.BeamNgAdapter
 import com.winlator.cmod.container.Container
+import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.linux.LinuxLaunchOptions
+import com.winlator.cmod.linux.LinuxSession
 import java.io.File
+import java.io.IOException
 
 /**
  * The games the app knows and the one place shared code asks about them. Nothing outside the adapters checks for a game by name.
@@ -77,6 +82,109 @@ object GameAdapters {
     fun emulatedArguments(container: Container, program: File?, runsOnFex: Boolean, options: LinuxLaunchOptions): List<String> {
         val adapter = forLinuxProgram(program?.path) ?: return options.args
         return adapter.emulatedArguments(container, program, runsOnFex, options)
+    }
+
+    private fun linuxAdapters(): List<LinuxGameAdapter> = registry.all().filterIsInstance<LinuxGameAdapter>()
+
+    /** FEX with the bionic runtime may run [program] from shared storage as it is: its game's adapter says so. */
+    @JvmStatic
+    fun runsOnFexFromSharedStorage(program: File?): Boolean {
+        if (program == null) return false
+        return forLinuxProgram(program.path)?.runsOnFexFromSharedStorage(program) == true
+    }
+
+    /**
+     * The program a shortcut starts, for the question above: its absolute [path], or else the default program of a game found in [gameRoot]
+     * (the first adapter that has one); null when there is none.
+     */
+    @JvmStatic
+    fun sharedStorageProgram(path: String?, gameRoot: String): File? {
+        if (path != null && path.startsWith("/")) return File(path)
+        return linuxAdapters().firstNotNullOfOrNull { it.defaultProgram(gameRoot) }
+    }
+
+    /** The program to run instead of the guest [path] (the game's own UI program), possibly changing [options]; [path] itself for a game that has none. */
+    @JvmStatic
+    fun selectProgram(context: Context?, container: Container?, path: String, options: LinuxLaunchOptions): String {
+        val host = LinuxSession.hostFile(context, container, path)
+        val adapter = forLinuxProgram(host?.path) ?: return path
+        return adapter.selectProgram(context!!, container!!, path, options)
+    }
+
+    /** The [command] runs a program a game's adapter swapped in, which needs another runtime than the container's. */
+    @JvmStatic
+    fun usesAlternateRuntime(command: Array<String>): Boolean = linuxAdapters().any { it.usesAlternateRuntime(command) }
+
+    /** The container with the runtime the swapped-in program of [command] needs; [container] itself when no adapter swapped one in. */
+    @JvmStatic
+    fun alternateRuntime(command: Array<String>, container: Container): Container {
+        val adapter = linuxAdapters().firstOrNull { it.usesAlternateRuntime(command) } ?: return container
+        return adapter.alternateRuntime(container)
+    }
+
+    /** The shortcut chose the shader profile of the profile's game. */
+    @JvmStatic
+    fun wantsShaderProfile(profile: GameProfiles.Effective?, shortcut: Shortcut): Boolean {
+        val adapter = findForProfile(profile) as? LinuxGameAdapter ?: return false
+        return adapter.wantsShaderProfile(shortcut)
+    }
+
+    /** The staged user-data folder with the profile's game's shader profile, or null to keep the stock one. */
+    @JvmStatic
+    fun resolveShaderProfile(context: Context, profile: GameProfiles.Effective, executable: File?, driverId: String?, stockProfile: File): File? {
+        val adapter = findForProfile(profile) as? LinuxGameAdapter ?: return null
+        return adapter.resolveShaderProfile(context, profile, executable, driverId, stockProfile)
+    }
+
+    /** The game's lighting quality from its own settings file, or null when the settings cannot be read. */
+    @JvmStatic
+    fun lightingQuality(profile: GameProfiles.Effective?): String? {
+        val file = settingsFile(profile) ?: return null
+        if (!file.isFile || file.length() > (1 shl 20)) return null
+        val text = FileUtils.readString(file) ?: return null
+        return findForProfile(profile)?.gameSettings()?.lightingQuality(text)
+    }
+
+    /**
+     * Writes the settings the temporal upscaler needs into the game's own settings file. Nothing happens when the game has no settings file
+     * location or nothing to change.
+     * @throws IOException when the game has not written its settings yet or the file cannot be replaced
+     * @throws IllegalArgumentException when the settings cannot be read
+     */
+    @JvmStatic
+    @Throws(IOException::class)
+    fun writeUpscalerSettings(profile: GameProfiles.Effective?, width: Int, height: Int, antialias: String, shadows: String) {
+        val file = settingsFile(profile) ?: return
+        if (!file.isFile) throw IOException("the game has not written its settings yet")
+        val text = FileUtils.readString(file) ?: throw IOException("cannot read $file")
+        val changed = findForProfile(profile)?.gameSettings()?.withUpscalerSettings(text, width, height, antialias, shadows) ?: return
+        val tmp = File(file.parentFile, file.name + ".skytmp")
+        if (!FileUtils.writeString(tmp, changed)) throw IOException("cannot write $tmp")
+        if (!tmp.renameTo(file)) throw IOException("cannot replace $file")
+    }
+
+    /** Every setting the games add to the shortcut editor. */
+    @JvmStatic
+    fun shortcutSettings(): List<ShortcutSetting> = linuxAdapters().flatMap { it.shortcutSettings() }
+
+    /** Whether the device can use [setting] (the adapter that declared it decides). */
+    @JvmStatic
+    fun deviceSupports(setting: ShortcutSetting, context: Context): Boolean =
+        linuxAdapters().firstOrNull { setting in it.shortcutSettings() }?.deviceSupports(setting, context) ?: false
+
+    /** Whether the editor shows [setting] for the profile's game now. */
+    @JvmStatic
+    fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, prootEnabled: Boolean, arguments: List<String>): Boolean {
+        val adapter = findForProfile(profile) as? LinuxGameAdapter ?: return false
+        return setting in adapter.shortcutSettings() && adapter.offers(setting, profile, prootEnabled, arguments)
+    }
+
+    /** The extras the preset of the registry game [gameId] on [platform] keeps over the game's generic defaults. */
+    @JvmStatic
+    fun presetExtrasKept(platform: PlatformId, gameId: String?): List<String> {
+        val id = gameId?.let { runCatching { GameId(it) }.getOrNull() } ?: return emptyList()
+        val adapter = registry.find(GameRef(platform, id)) as? LinuxGameAdapter ?: return emptyList()
+        return adapter.presetExtrasKept(GameRef(platform, id))
     }
 
     private fun findForProfile(profile: GameProfiles.Effective?): GameAdapter? {

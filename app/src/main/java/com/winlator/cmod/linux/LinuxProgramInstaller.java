@@ -38,7 +38,7 @@ public final class LinuxProgramInstaller {
         if (LinuxProgramPaths.inHome(container.getLinuxHomeDir(), file) != null) return false;
         if (LinuxLiftedBionicSession.isBionicProgram(file) && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file)) return false;
         if (LinuxSession.elfMachine(file) != 62) return true;
-        if (LinuxProgramPaths.isBeamNG(file) && LinuxBionicSession.enabled(container)
+        if (com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(file) && LinuxBionicSession.enabled(container)
                 && LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
                 && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file)) return false;
         if (!LinuxEmulator.BOX64.equals(LinuxEmulator.choice(container))) return true;

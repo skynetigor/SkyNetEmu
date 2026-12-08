@@ -1,6 +1,8 @@
-package com.winlator.cmod.linux;
+package com.skynetemu.games.beamng;
 
 import com.winlator.cmod.container.Container;
+import com.winlator.cmod.linux.LinuxFail;
+import com.winlator.cmod.linux.LinuxLaunchOptions;
 
 import java.io.File;
 import java.io.IOException;
@@ -14,12 +16,12 @@ import java.util.List;
  * Under FEX the launcher therefore installs a small game extension that turns the Lua JIT off, and starts it with
  * {@code -onLevelLoad_ext}. Set {@code SKY_BEAMNG_LUAJIT=1} in the shortcut's variables to keep the JIT.
  */
-public final class LinuxBeamNgLuaJit {
+public final class BeamNgLuaJit {
     static final String EXTENSION = "skynetfexjit";
     static final String KEEP_JIT_VARIABLE = "SKY_BEAMNG_LUAJIT";
     private static final String ARGUMENT = "-onLevelLoad_ext";
     private static final String SOURCE = String.join("\n",
-            "-- Written by SkyNetEmu: the Lua JIT stays off under FEX (see LinuxBeamNgLuaJit).",
+            "-- Written by SkyNetEmu: the Lua JIT stays off under FEX (see BeamNgLuaJit).",
             "local M = {}",
             "",
             "local function vehicleJitOff(vid)",
@@ -41,7 +43,7 @@ public final class LinuxBeamNgLuaJit {
             "return M",
             "");
 
-    private LinuxBeamNgLuaJit() {}
+    private BeamNgLuaJit() {}
 
     /** The directory of {@code -userpath <dir>} in the arguments (a relative one is taken from the program's folder, where the launcher starts it), or null. */
     private static File userPath(File program, List<String> args) {
@@ -75,7 +77,7 @@ public final class LinuxBeamNgLuaJit {
                 Files.write(file.toPath(), bytes);
             }
         } catch (IOException e) {
-            LinuxFail.w("LinuxBeamNgLuaJit", "Cannot install the Lua JIT extension; BeamNG starts with its JIT on", e);
+            LinuxFail.w("BeamNgLuaJit", "Cannot install the Lua JIT extension; BeamNG starts with its JIT on", e);
             return options.args;
         }
         List<String> arguments = new java.util.ArrayList<>(options.args);

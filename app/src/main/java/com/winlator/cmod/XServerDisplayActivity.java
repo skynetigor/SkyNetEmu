@@ -1917,8 +1917,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 : LinuxSession.programCommand(this, linuxContainer, shortcut,
                         // A version download: the same client, the desktop one, with the download's own screen over it.
                         steamClientSession && getIntent().getStringExtra(com.winlator.cmod.ui.library.GameVersionDownloadDialog.EXTRA_JOB) != null);
-        boolean internalBeamNgUi = com.winlator.cmod.linux.BeamNgInternalUi.selected(command);
-        if (internalBeamNgUi) linuxContainer = com.winlator.cmod.linux.BeamNgInternalUi.runtimeFor(linuxContainer);
+        boolean alternateUi = com.skynetemu.app.games.GameAdapters.usesAlternateRuntime(command);
+        if (alternateUi) linuxContainer = com.skynetemu.app.games.GameAdapters.alternateRuntime(command, linuxContainer);
         LinuxProgramLauncherComponent launcher = new LinuxProgramLauncherComponent(linuxContainer, linuxRuntime, command);
         steamGameLaunchMonitor = new com.winlator.cmod.linux.SteamGameLaunchMonitor(container.getLinuxHomeDir(), (appId, code, probe) -> {
             if (!exiting.get() && !isFinishing() && !isDestroyed()) {
@@ -1957,7 +1957,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 launcher::processSnapshot, launcher::crashEvidence);
         environment.startEnvironmentComponents();
         if (performanceSession != null) performanceSession.setGuestRoot(launcher.getPid());
-        if (!desktopSession && !internalBeamNgUi && com.winlator.cmod.linux.LinuxLiftedBionicSession.enabled(linuxContainer)) {   // a translated game's UI: its own page, served by the engine
+        if (!desktopSession && !alternateUi && com.winlator.cmod.linux.LinuxLiftedBionicSession.enabled(linuxContainer)) {   // a translated game's UI: its own page, served by the engine
             runOnUiThread(() -> {   // this method runs on a worker thread; a WebView belongs to the main one
                 FrameLayout uiRoot = findViewById(R.id.FLXServerDisplay);
                 if (uiRoot != null && liftedUi == null && !isFinishing()) liftedUi = com.winlator.cmod.linux.LinuxLiftedUiOverlay.attach(this, uiRoot, inputControlsView);

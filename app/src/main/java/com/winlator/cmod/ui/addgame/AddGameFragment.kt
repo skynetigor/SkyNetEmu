@@ -496,10 +496,11 @@ class AddGameFragment : Fragment() {
             val settings = game?.game?.effective(game.version, platform)
             val extras = com.winlator.cmod.linux.GameVersionShortcut.buildExtras(
                 linuxSettings, settings?.extras, game?.game, game?.version, (pick as? Pick.Registry)?.config?.id)
-            // The native BeamNG preset has an explicit cache choice; retain it over the game's
+            // A game's native preset may have an explicit choice (the game's adapter says which); retain it over the game's
             // generic Windows default. The shortcut remains editable after it has been created.
-            if (nativeArm64 && game?.game?.id == "beamng-drive") {
-                container.getExtra("fileCache").takeIf { it.isNotEmpty() }?.let { extras["fileCache"] = it }
+            if (nativeArm64) {
+                for (name in com.skynetemu.app.games.GameAdapters.presetExtrasKept(com.skynetemu.app.routing.ProgramRoutes.WINDOWS, game?.game?.id))
+                    container.getExtra(name).takeIf { it.isNotEmpty() }?.let { extras[name] = it }
             }
             val name = ShortcutWriter.freeName(container, game?.game?.name ?: ShortcutWriter.smartName(exe))
             val desktop: File? = if (container.isLinux) {
