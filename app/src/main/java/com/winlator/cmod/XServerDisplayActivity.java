@@ -10,6 +10,8 @@ import com.skynetemu.app.session.LinuxKeyboard;
 import com.skynetemu.app.session.LinuxKeyboardHost;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
+import com.skynetemu.app.session.SidebarMouseHost;
+import com.skynetemu.app.session.SidebarMousePresenter;
 import com.skynetemu.app.session.SidebarInputHost;
 import com.skynetemu.app.session.SidebarInputPresenter;
 import com.skynetemu.app.session.SidebarGraphicsPresenter;
@@ -297,6 +299,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public String linuxSetting(String name) { return XServerDisplayActivity.this.linuxSetting(name); }
         @Override public void hideInputControls() { sidebarInputPresenter.hideInputControls(); }
         @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
+    });
+    private final SidebarMousePresenter sidebarMousePresenter = new SidebarMousePresenter(new SidebarMouseHost() {
+        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public Container getContainer() { return container; }
+        @Override public Shortcut getShortcut() { return shortcut; }
+        @Override public boolean getLinuxSession() { return linuxSession; }
+        @Override public XServer getXServer() { return xServer; }
+        @Override public TouchpadView getTouchpadView() { return touchpadView; }
+        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
+        @Override public String getTouchInputMode() { return touchInputMode; }
+        @Override public void setTouchInputMode(String value) { touchInputMode = value; }
+        @Override public boolean getSimulateTouchScreen() { return simulateTouchScreen; }
+        @Override public void setSimulateTouchScreen(boolean value) { simulateTouchScreen = value; }
+        @Override public boolean isMouseDisabled() { return isMouseDisabled; }
+        @Override public void setMouseDisabled(boolean value) { isMouseDisabled = value; }
+        @Override public boolean isRelativeMouseMovement() { return isRelativeMouseMovement; }
+        @Override public void setRelativeMouseMovement(boolean value) { isRelativeMouseMovement = value; }
+        @Override public void applyCursorVisibility() { XServerDisplayActivity.this.applyCursorVisibility(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
@@ -1823,64 +1843,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             });
         }
 
-        android.widget.Button inputMode = findViewById(R.id.SInputMode);
-        if (inputMode != null) {
-            String[] modes = {linuxSession ? "native" : "touchscreen", "touchpad", "mouse"};
-            String[] labels = getResources().getStringArray(linuxSession ? R.array.linux_input_modes : R.array.input_modes);
-            inputMode.setText(labels[java.util.Arrays.asList(modes).indexOf(touchInputMode)]);
-            inputMode.setOnClickListener(button -> com.winlator.cmod.input.TouchInputModeDialog.show(this,
-                    getString(R.string.input_mode), labels, modes, touchInputMode, mode -> {
-                if (mode.equals(touchInputMode)) return;
-                touchInputMode = mode;
-                inputMode.setText(labels[java.util.Arrays.asList(modes).indexOf(mode)]);
-                simulateTouchScreen = "native".equals(mode) || "touchscreen".equals(mode);
-                if (!simulateTouchScreen) {
-                    isMouseDisabled = false;
-                    Switch disabled = findViewById(R.id.SWDisableMouse);
-                    if (disabled != null) disabled.setChecked(false);
-                    if (touchpadView != null) touchpadView.setMouseEnabled(true);
-                }
-                if (inputControlsView != null) inputControlsView.cancelNativeInput();
-                if (touchpadView != null) {
-                    touchpadView.setInputMode(mode, linuxSession);
-                }
-                applyCursorVisibility();
-                if (shortcut != null) {
-                    shortcut.putExtra(linuxSession ? "linuxTouchMode" : "touchInputMode", mode);
-                    shortcut.putExtra("simTouchScreen", simulateTouchScreen ? "1" : "0");
-                    if (!simulateTouchScreen) {
-                        shortcut.putExtra("disableMouse", "0");
-                    }
-                    shortcut.saveData();
-                } else {
-                    container.putExtra(linuxSession ? "linuxTouchMode" : "touchInputMode", mode);
-                    container.saveData();
-                }
-            }));
-        }
-
-        applyCursorVisibility();
-        Switch swRelativeMouse = findViewById(R.id.SWRelativeMouse);
-        if (swRelativeMouse != null) {
-            swRelativeMouse.setEnabled(!linuxSession);
-            swRelativeMouse.setChecked(!linuxSession && isRelativeMouseMovement);
-            swRelativeMouse.setOnCheckedChangeListener((btn, checked) -> {
-                isRelativeMouseMovement = checked;
-                if (xServer != null)
-                    xServer.setRelativeMouseMovement(isRelativeMouseMovement);
-            });
-        }
-
-        Switch swDisableMouse = findViewById(R.id.SWDisableMouse);
-        if (swDisableMouse != null) {
-            swDisableMouse.setChecked(isMouseDisabled);
-            swDisableMouse.setOnCheckedChangeListener((btn, checked) -> {
-                isMouseDisabled = checked;
-                if (touchpadView != null)
-                    touchpadView.setMouseEnabled(!isMouseDisabled);
-                applyCursorVisibility();
-            });
-        }
+        sidebarMousePresenter.setup();
 
         View btItemPipMode = findViewById(R.id.BTItemPipMode);
         if (btItemPipMode != null) {
