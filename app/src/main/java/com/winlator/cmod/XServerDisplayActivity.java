@@ -4,7 +4,9 @@ import com.skynetemu.app.session.DesktopFileReader;
 import com.skynetemu.app.session.HudState;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
+import com.skynetemu.app.session.SidebarGraphicsPresenter;
 import com.skynetemu.app.session.SidebarHudPresenter;
+import com.skynetemu.app.session.SidebarSpinners;
 import com.skynetemu.app.session.PlaytimeTracker;
 import com.skynetemu.app.session.ProgramExitDialog;
 import com.skynetemu.app.session.SessionSettings;
@@ -244,8 +246,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public Shortcut getShortcut() { return shortcut; }
         @Override public boolean getLinuxSession() { return linuxSession; }
         @Override public XServerRendererView getXServerView() { return xServerView; }
+        @Override public GameProfiles.Effective getGameProfile() { return gameProfile; }
+        @Override public com.winlator.cmod.perf.PerformanceSession getPerformanceSession() { return performanceSession; }
+        @Override public boolean getGameWindowZoomConfigured() { return gameWindowZoomConfigured; }
         @Override public String sessionSetting(String name) { return XServerDisplayActivity.this.sessionSetting(name); }
     };
+    private final SidebarGraphicsPresenter sidebarGraphicsPresenter = new SidebarGraphicsPresenter(sidebarHost);
     private final HudState hudState = new HudState();
     private final SidebarHudPresenter sidebarHudPresenter = new SidebarHudPresenter(sidebarHost, hudState);
     private Runnable editInputControlsCallback;
@@ -265,8 +271,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private boolean linuxSession;
     /** The shortcut or container asks for the game window to be scaled up whatever the upscaler (Scaling: game window). */
     private boolean gameWindowZoomConfigured;
-    /** SGSR 2 is offered but the game's lighting is basic ("Lowest"): the launch uses the compositor's FSR-style upscaling instead. */
-    private boolean sgsr2Fallback;
     /** A Linux container started without a shortcut: its XFCE desktop (see {@link com.winlator.cmod.linux.LinuxDesktop}). */
     private boolean desktopSession;
     /** What the game's registry profile says about the Linux shortcut being run; null when there is none. */
@@ -1895,7 +1899,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         AppUtils.observeSoftKeyboardVisibility(drawerLayout, renderer::setScreenOffsetYRelativeToCursor);
 
         sidebarHudPresenter.setup();
-        setupSidebarGraphicsControls();
+        sidebarGraphicsPresenter.setup();
         if (com.winlator.cmod.linux.FramePipelineDiagnostics.enabled()) {
             FrameLayout.LayoutParams probeLayout=new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2130,398 +2134,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
     }
 
-    /** The renderer's own filter mode for a sidebar upscaler mode: the in-game temporal upscaler leaves the compositor's scaling off. */
-    private int compositorFilterMode(int mode) {
-        // With basic lighting the in-game upscaler has no velocity buffer: the compositor's FSR-style filter stands in for it on this launch.
-        return com.skynetemu.app.features.UpscalerFeatures.compositorFilterMode(mode, sgsr2Fallback);
-    }
-
-    /** The persisted integer of the upscaler spinner's item at [position] (declared by the upscaler plugins). */
-    private static int upscalerMode(int position) {
-        return com.skynetemu.app.features.UpscalerFeatures.filterModeAtPosition(position);
-    }
-
-    /** A spinner of the in-game upscaler: shows [labels], stores the matching [values] entry under [key] when the user picks one. */
-    private void bindUpscaleSpinner(Spinner spinner, String[] labels, String[] values, String key, String fallback,
-                                    com.winlator.cmod.container.Shortcut shortcut, Container container, Runnable changed) {
-        if (spinner == null) return;
-        ArrayAdapter<String> adapter = createSidebarSpinnerAdapter(labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        String saved = LinuxUpscale.extra(shortcut, container, key, fallback);
-        int at = 0;
-        for (int i = 0; i < values.length; i++) if (values[i].equalsIgnoreCase(saved)) at = i;
-        spinner.setSelection(at, false);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (pos < 0 || pos >= values.length) return;
-                String now = LinuxUpscale.extra(shortcut, container, key, fallback);
-                if (values[pos].equalsIgnoreCase(now)) return;
-                SessionSettings.saveUpscaleExtra(shortcut, container, key, values[pos]);
-                if (changed != null) changed.run();
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
-        });
-    }
-
-    private ArrayAdapter<String> createSidebarSpinnerAdapter(String[] items) {
-        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
-            @NonNull
-            @Override
-            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
-                TextView view = (TextView) super.getView(position, convertView, parent);
-                view.setTextColor(Color.parseColor("#EEF7FF"));
-                view.setTextSize(14);
-                view.setSingleLine(true);
-                return view;
-            }
-
-            @Override
-            public View getDropDownView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
-                TextView view = (TextView) super.getDropDownView(position, convertView, parent);
-                view.setTextColor(Color.parseColor("#EEF7FF"));
-                view.setBackgroundColor(Color.parseColor("#0E2231"));
-                view.setTextSize(14);
-                return view;
-            }
-        };
-    }
-
-    private void setupSidebarGraphicsControls() {
-        findViewById(R.id.BTPerformanceTuning).setOnClickListener(v ->
-                com.winlator.cmod.ui.settings.PerformanceTuningDialog.show(this, shortcut, performanceSession));
-        final boolean isVulkanRenderer = xServerView instanceof VulkanXServerView;
-
-        View reshadePanel = findViewById(R.id.LLSubReshade);
-        View postFxDivider = findViewById(R.id.VPostFXDivider);
-        View postFxOptions = findViewById(R.id.LLPostFXOptions);
-
-        if (reshadePanel != null) {
-            reshadePanel.setVisibility(isVulkanRenderer ? View.VISIBLE : View.GONE);
-        }
-        if (postFxDivider != null) {
-            postFxDivider.setVisibility(isVulkanRenderer ? View.VISIBLE : View.GONE);
-        }
-        if (postFxOptions != null) {
-            postFxOptions.setVisibility(isVulkanRenderer ? View.VISIBLE : View.GONE);
-        }
-
-        final XServerRendererView renderer = xServerView;
-        final VulkanXServerView  vkRenderer = renderer instanceof VulkanXServerView ? (VulkanXServerView) renderer : null;
-        final XServerView nativeRenderer = renderer instanceof XServerView ? (XServerView) renderer : null;
-
-        Spinner spNativeFPS        = findViewById(R.id.SPNativeFPS);
-        View    llStandardOptions  = findViewById(R.id.LLStandardOptions);
-        Switch  swEnableFSR        = findViewById(R.id.SWEnableFSR);
-        Spinner spUpscalerMode     = findViewById(R.id.SPUpscalerMode);
-        View    lblSharpnessHeader = findViewById(R.id.LBLSharpnessHeader);
-        SeekBar sbSharpness        = findViewById(R.id.SBSharpness);
-        Spinner spPostFXMode       = findViewById(R.id.SPPostFXMode);
-        Spinner spColorMode        = findViewById(R.id.SPColorMode);
-        View    btSaveGraphicsPreset = findViewById(R.id.BTSaveGraphicsPreset);
-        View    llFrameGenOptions  = findViewById(R.id.LLFrameGenOptions);
-        Spinner spFrameGenFPS      = findViewById(R.id.SPFrameGenFPS);
-        SeekBar sbFrameGenFlow     = findViewById(R.id.SBFrameGenFlow);
-        View    tvFrameGenHint     = findViewById(R.id.TVFrameGenHint);
-        View    lblFrameGenFlow    = findViewById(R.id.LBLFrameGenFlow);
-
-        if (llFrameGenOptions != null) llFrameGenOptions.setVisibility(View.GONE);
-        if (spFrameGenFPS  != null) spFrameGenFPS.setVisibility(View.GONE);
-        if (spColorMode    != null) spColorMode.setVisibility(View.GONE);
-        if (llStandardOptions != null) llStandardOptions.setVisibility(isVulkanRenderer ? View.VISIBLE : View.GONE);
-        if (btSaveGraphicsPreset != null) btSaveGraphicsPreset.setVisibility(isVulkanRenderer ? View.VISIBLE : View.GONE);
-        if (nativeRenderer != null) {
-            if (swEnableFSR        != null) swEnableFSR.setVisibility(View.GONE);
-            if (spUpscalerMode     != null) spUpscalerMode.setVisibility(View.GONE);
-            if (lblSharpnessHeader != null) lblSharpnessHeader.setVisibility(View.GONE);
-            if (sbSharpness        != null) sbSharpness.setVisibility(View.GONE);
-            if (spPostFXMode       != null) spPostFXMode.setVisibility(View.GONE);
-        }
-
-        final int[]    fpsValues = {0, 30, 60, 90, 120};
-        final String[] fpsLabels = {"Off", "30 FPS", "60 FPS", "90 FPS", "120 FPS"};
-
-        if (spNativeFPS != null) {
-            ArrayAdapter<String> a = createSidebarSpinnerAdapter(fpsLabels);
-            a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            spNativeFPS.setAdapter(a);
-            String savedFps = container != null ? (sessionSetting("graphicsFpsPreset")) : "";
-            int savedFpsPos = savedFps.isEmpty() ? 0 : Integer.parseInt(savedFps);
-            if (savedFpsPos < 0 || savedFpsPos >= fpsLabels.length) savedFpsPos = 0;
-            spNativeFPS.setSelection(savedFpsPos);
-            int initialFpsLimit = savedFpsPos < fpsValues.length ? fpsValues[savedFpsPos] : 0;
-            if (vkRenderer != null) vkRenderer.setFpsLimit(initialFpsLimit);
-            if (nativeRenderer != null) nativeRenderer.setFpsLimit(initialFpsLimit);
-            spNativeFPS.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                    if (llStandardOptions != null) llStandardOptions.setVisibility(isVulkanRenderer ? View.VISIBLE : View.GONE);
-                    int fpsLimit = pos < fpsValues.length ? fpsValues[pos] : 0;
-                    if (vkRenderer != null) vkRenderer.setFpsLimit(fpsLimit);
-                    if (nativeRenderer != null) nativeRenderer.setFpsLimit(fpsLimit);
-                    if (!isVulkanRenderer && container != null) {
-                        if (linuxSession && shortcut != null) {
-                            shortcut.putExtra("graphicsFpsPreset", String.valueOf(pos));
-                            shortcut.saveData();
-                        } else {
-                            container.putExtra("graphicsFpsPreset", String.valueOf(pos));
-                            container.saveData();
-                        }
-                    }
-                }
-                @Override public void onNothingSelected(AdapterView<?> p) {}
-            });
-        }
-
-        if (btSaveGraphicsPreset != null) {
-            btSaveGraphicsPreset.setOnClickListener(v -> {
-                if (container == null) return;
-                if (linuxSession && shortcut != null) {
-                shortcut.putExtra("graphicsFpsPreset",
-                    String.valueOf(spNativeFPS != null ? spNativeFPS.getSelectedItemPosition() : 0));
-                if (vkRenderer != null) {
-                    shortcut.putExtra("graphicsFilterMode",
-                        String.valueOf(swEnableFSR != null && swEnableFSR.isChecked()
-                            ? (spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2) : 0));
-                    shortcut.putExtra("graphicsSharpness",
-                        String.valueOf(sbSharpness != null ? sbSharpness.getValue() : 50f));
-                    shortcut.putExtra("graphicsPostFXMode",
-                        String.valueOf(spPostFXMode != null ? spPostFXMode.getSelectedItemPosition() : 0));
-                    shortcut.putExtra("graphicsColorMode", "0");
-                }
-                shortcut.saveData();
-                } else {
-                container.putExtra("graphicsFpsPreset",
-                    String.valueOf(spNativeFPS != null ? spNativeFPS.getSelectedItemPosition() : 0));
-                if (vkRenderer != null) {
-                    container.putExtra("graphicsFilterMode",
-                        String.valueOf(swEnableFSR != null && swEnableFSR.isChecked()
-                            ? (spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2) : 0));
-                    container.putExtra("graphicsSharpness",
-                        String.valueOf(sbSharpness != null ? sbSharpness.getValue() : 50f));
-                    container.putExtra("graphicsPostFXMode",
-                        String.valueOf(spPostFXMode != null ? spPostFXMode.getSelectedItemPosition() : 0));
-                    container.putExtra("graphicsColorMode", "0");
-                }
-                container.saveData();
-                }
-                Toast.makeText(this, "Preset saved", Toast.LENGTH_SHORT).show();
-            });
-        }
-
-        if (vkRenderer == null) return;
-
-        // Position + 2 is the renderer mode: 2 SGSR, 3 FSR-style (an SGSR variant), 4 Lanczos 2, 5 Color Boost, 6 AMD FSR 1.0 (EASU + RCAS).
-        // Position 5 (mode 7) is the in-game temporal upscaler: only for a game that provides motion vectors (see LinuxUpscale).
-        final boolean temporalOk = linuxSession && LinuxUpscale.temporalSupported(shortcut, container, gameProfile);
-        sgsr2Fallback = temporalOk && "Lowest".equals(LinuxUpscale.lightingQuality(gameProfile));
-        // The list is the path's declared upscalers the game can use (core: FeatureRegistry); position plus two stays the persisted integer.
-        final java.util.List<com.skynetemu.core.api.features.UpscalerPlugin> upscalerPlugins =
-            com.skynetemu.app.features.UpscalerFeatures.sidebarUpscalers(linuxSession, temporalOk ? "temporal" : "");
-        final String[] upscalerLabels = new String[upscalerPlugins.size()];
-        for (int i = 0; i < upscalerLabels.length; i++)
-            upscalerLabels[i] = com.skynetemu.app.features.UpscalerFeatures.sidebarLabel(upscalerPlugins.get(i), sgsr2Fallback);
-        final Runnable[] sgsr2Ui = new Runnable[1];
-        if (spUpscalerMode != null) {
-            ArrayAdapter<String> a = createSidebarSpinnerAdapter(upscalerLabels);
-            a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            spUpscalerMode.setAdapter(a);
-            spUpscalerMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                    if (swEnableFSR != null && swEnableFSR.isChecked()) {
-                        vkRenderer.setFilterMode(compositorFilterMode(upscalerMode(pos)));
-                        if (linuxSession) vkRenderer.setGameWindowZoom(upscalerMode(pos) != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || gameWindowZoomConfigured);
-                    }
-                    if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
-                }
-                @Override public void onNothingSelected(AdapterView<?> p) {}
-            });
-        }
-
-        String savedSharp = container != null ? (sessionSetting("graphicsSharpness")) : "";
-        // The in-game temporal upscaler keeps its own sharpening strength.
-        if (linuxSession && LinuxUpscale.selected(shortcut, container)) savedSharp = LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30");
-        float  initSharp  = savedSharp.isEmpty() ? 50f : Float.parseFloat(savedSharp);
-        if (sbSharpness != null) {
-            sbSharpness.setValue(initSharp);
-            vkRenderer.setSharpness(initSharp / 100f);
-            sbSharpness.setOnValueChangeListener((sb, v, isFinal) -> {
-                if (spUpscalerMode != null && swEnableFSR != null && swEnableFSR.isChecked()
-                        && upscalerMode(spUpscalerMode.getSelectedItemPosition()) == LinuxUpscale.MODE_SGSR2) {
-                    if (isFinal) SessionSettings.saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, String.valueOf(Math.round(v)));
-                    if (sgsr2Fallback) vkRenderer.setSharpness(v / 100f);   // the FSR-style fallback sharpens through the compositor
-                }
-                else vkRenderer.setSharpness(v / 100f);
-            });
-        }
-
-        Runnable updateSharpnessVis = () -> {
-            boolean fsrOn = swEnableFSR  != null && swEnableFSR.isChecked();
-            boolean dlsOn = spPostFXMode != null && spPostFXMode.getSelectedItemPosition() == 1;
-            int vis = (fsrOn || dlsOn) ? View.VISIBLE : View.GONE;
-            if (lblSharpnessHeader != null) lblSharpnessHeader.setVisibility(vis);
-            if (sbSharpness        != null) sbSharpness.setVisibility(vis);
-        };
-
-        String savedFilter = container != null ? container.getExtra("graphicsFilterMode") : "";
-        if (shortcut != null && linuxSession && !GameProfiles.extra(shortcut, gameProfile, "graphicsFilterMode").isEmpty())
-            savedFilter = GameProfiles.extra(shortcut, gameProfile, "graphicsFilterMode");
-        boolean fsrOn = !savedFilter.isEmpty() && Integer.parseInt(savedFilter) > 0;
-        if (swEnableFSR != null) {
-            swEnableFSR.setChecked(fsrOn);
-            if (spUpscalerMode != null)
-                spUpscalerMode.setVisibility(fsrOn ? View.VISIBLE : View.GONE);
-            if (fsrOn) {
-                // The mode the container was saved with (SGSR 2, FSR-style 3, Lanczos 2 = 4, Color Boost 5, AMD FSR 1.0 = 6), not the spinner's first item.
-                int savedMode = Integer.parseInt(savedFilter);
-                int savedPosition = com.skynetemu.app.features.UpscalerFeatures.positionOfFilterMode(savedMode);
-                if (spUpscalerMode != null && savedPosition >= 0 && savedPosition < upscalerLabels.length)
-                    spUpscalerMode.setSelection(savedPosition);
-                final int appliedMode = spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2;
-                vkRenderer.setFilterMode(compositorFilterMode(appliedMode));
-                // An upscaler has nothing to scale up while a game's window sits 1:1 in a native-size container: scale the window.
-                // The in-game temporal upscaler already made the window the size of the container.
-                if (linuxSession) vkRenderer.setGameWindowZoom(appliedMode != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || gameWindowZoomConfigured);
-            }
-            swEnableFSR.setOnCheckedChangeListener((btn, checked) -> {
-                if (linuxSession) vkRenderer.setGameWindowZoom(checked || gameWindowZoomConfigured);
-                if (spUpscalerMode != null)
-                    spUpscalerMode.setVisibility(checked ? View.VISIBLE : View.GONE);
-                vkRenderer.setFilterMode(checked
-                    ? compositorFilterMode(spUpscalerMode != null ? upscalerMode(spUpscalerMode.getSelectedItemPosition()) : 2)
-                    : (container != null ? container.getRendererFilterMode() : 0));
-                updateSharpnessVis.run();
-                if (sgsr2Ui[0] != null) sgsr2Ui[0].run();
-            });
-        }
-
-        final String[] pfxLabels = {"None", "DLS", "CRT", "HDR", "Natural"};
-        if (spPostFXMode != null) {
-            ArrayAdapter<String> a = createSidebarSpinnerAdapter(pfxLabels);
-            a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            spPostFXMode.setAdapter(a);
-
-            String savedPFX = container != null ? (sessionSetting("graphicsPostFXMode")) : "";
-            int initPFX = savedPFX.isEmpty() ? 0 : Integer.parseInt(savedPFX);
-            if (initPFX < 0 || initPFX >= pfxLabels.length) initPFX = 0;
-
-            spPostFXMode.setSelection(initPFX, false);
-            if (initPFX > 0) vkRenderer.setPostFXMode(initPFX);
-
-            spPostFXMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                    vkRenderer.setPostFXMode(pos);
-                    updateSharpnessVis.run();
-                }
-                @Override public void onNothingSelected(AdapterView<?> p) {}
-            });
-        }
-
-        String savedPFXInit = container != null ? (sessionSetting("graphicsPostFXMode")) : "";
-        boolean dlsRestored = !savedPFXInit.isEmpty() && Integer.parseInt(savedPFXInit) == 1;
-        int sharpVis = (fsrOn || dlsRestored) ? View.VISIBLE : View.GONE;
-        if (lblSharpnessHeader != null) lblSharpnessHeader.setVisibility(sharpVis);
-        if (sbSharpness        != null) sbSharpness.setVisibility(sharpVis);
-
-        // SGSR 2 (temporal), the in-game upscaler: the two resolutions and its settings. Applied to the next launch.
-        final TextView tvUpscaleInfo = findViewById(R.id.TVUpscaleInfo);
-        final TextView tvUpscaleHint = findViewById(R.id.TVUpscaleHint);
-        final View llSgsr2 = findViewById(R.id.LLSgsr2Options);
-        final Spinner spSgsr2Res = findViewById(R.id.SPSgsr2Res), spSgsr2Aspect = findViewById(R.id.SPSgsr2Aspect),
-            spSgsr2AA = findViewById(R.id.SPSgsr2AA), spSgsr2Shadows = findViewById(R.id.SPSgsr2Shadows);
-        final Switch swSgsr2Velocity = findViewById(R.id.SWSgsr2Velocity);
-        final boolean[] sgsr2Ready = {false};
-        sgsr2Ui[0] = () -> {
-            boolean on = temporalOk && swEnableFSR != null && swEnableFSR.isChecked() && spUpscalerMode != null
-                && upscalerMode(spUpscalerMode.getSelectedItemPosition()) == LinuxUpscale.MODE_SGSR2;
-            if (llSgsr2 != null) llSgsr2.setVisibility(on ? View.VISIBLE : View.GONE);
-            boolean fallbackOn = on && sgsr2Fallback;
-            if (tvUpscaleInfo != null) tvUpscaleInfo.setText(LinuxUpscale.describe(shortcut, container) + (fallbackOn ? "\n" + LinuxUpscale.FALLBACK_NOTE : ""));
-            if (tvUpscaleHint != null) {
-                String reason = fallbackOn ? LinuxUpscale.FALLBACK_NOTE : linuxSession && swEnableFSR != null && swEnableFSR.isChecked()
-                    ? LinuxUpscale.unavailableReason(shortcut, container, gameProfile) : "";
-                tvUpscaleHint.setText(reason);
-                tvUpscaleHint.setVisibility(reason.isEmpty() ? View.GONE : View.VISIBLE);
-            }
-            if (on && sbSharpness != null && sgsr2Ready[0])
-                sbSharpness.setValue(Float.parseFloat(LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30")));
-        };
-        if (temporalOk) {
-            bindUpscaleSpinner(spSgsr2Res, LinuxUpscale.GAME_RESOLUTIONS, LinuxUpscale.GAME_RESOLUTIONS, LinuxUpscale.GAME_RESOLUTION,
-                LinuxUpscale.DEFAULT_GAME_RESOLUTION, shortcut, container, sgsr2Ui[0]);
-            bindUpscaleSpinner(spSgsr2Aspect, new String[]{"Auto", "Stretch", "Fit (border)"}, LinuxUpscale.ASPECTS, LinuxUpscale.ASPECT,
-                "auto", shortcut, container, sgsr2Ui[0]);
-            bindUpscaleSpinner(spSgsr2AA, new String[]{"None", "FXAA", "SMAA"}, LinuxUpscale.ANTIALIASES, LinuxUpscale.ANTIALIAS,
-                "smaa", shortcut, container, sgsr2Ui[0]);
-            bindUpscaleSpinner(spSgsr2Shadows, new String[]{"Auto (min. Low)", "Lowest", "Low", "Normal", "High"}, LinuxUpscale.SHADOW_QUALITIES,
-                LinuxUpscale.SHADOWS, "auto", shortcut, container, sgsr2Ui[0]);
-            if (swSgsr2Velocity != null) {
-                swSgsr2Velocity.setChecked(!"0".equals(LinuxUpscale.extra(shortcut, container, LinuxUpscale.VELOCITY, "1")));
-                swSgsr2Velocity.setOnCheckedChangeListener((b, checked) ->
-                    SessionSettings.saveUpscaleExtra(shortcut, container, LinuxUpscale.VELOCITY, checked ? "1" : "0"));
-            }
-        }
-        sgsr2Ready[0] = true;
-        sgsr2Ui[0].run();
-
-        // Frame Generation (LSFG): a Vulkan layer inside the game, adjustable live because the
-        // layer reloads conf.toml on change. Only reachable when armed at launch, since the layer
-        // cannot be injected into an already-running Vulkan instance.
-        final boolean lsfgArmed = container != null && com.skynetemu.app.features.FrameGenerationFeatures.offered(container.isLinux())
-                && LsfgManager.isArmed(this, container);
-        if (llFrameGenOptions != null) llFrameGenOptions.setVisibility(View.VISIBLE);
-        if (tvFrameGenHint  != null) {
-            tvFrameGenHint.setVisibility(lsfgArmed ? View.GONE : View.VISIBLE);
-            if (tvFrameGenHint instanceof TextView) {
-                boolean layerOff = container != null && LsfgManager.hasDll(this) && !LsfgManager.isLayerEnabled(container);
-                ((TextView) tvFrameGenHint).setText(layerOff
-                        ? "Frame generation is switched off for this game and is not loaded. Turn it on in the "
-                            + (shortcut != null && container.isLinux() ? "shortcut's" : "container's") + " Frame generation settings, then relaunch."
-                        : "Import Lossless.dll in Settings > Components > Frame Generation, then relaunch.");
-            }
-        }
-        if (spFrameGenFPS   != null) spFrameGenFPS.setVisibility(lsfgArmed ? View.VISIBLE : View.GONE);
-        if (lblFrameGenFlow != null) lblFrameGenFlow.setVisibility(lsfgArmed ? View.VISIBLE : View.GONE);
-        if (sbFrameGenFlow  != null) sbFrameGenFlow.setVisibility(lsfgArmed ? View.VISIBLE : View.GONE);
-
-        if (lsfgArmed && spFrameGenFPS != null) {
-            final Spinner fgSpinner = spFrameGenFPS;
-            final SeekBar fgFlow = sbFrameGenFlow;
-            final int[] fgMultipliers = {LsfgManager.RUNTIME_OFF_MULTIPLIER, 2, 3, 4};
-            final String[] fgLabels = {"Off", "2x", "3x", "4x"};
-
-            ArrayAdapter<String> a = createSidebarSpinnerAdapter(fgLabels);
-            a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            fgSpinner.setAdapter(a);
-
-            int currentMultiplier = LsfgManager.getMultiplier(container);
-            int selected = 0;
-            for (int i = 0; i < fgMultipliers.length; i++) if (fgMultipliers[i] == currentMultiplier) selected = i;
-            fgSpinner.setSelection(selected, false);
-
-            fgSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                    float flow = fgFlow != null ? fgFlow.getValue() : LsfgManager.getFlowScale(XServerDisplayActivity.this, container);
-                    applyFrameGeneration(fgMultipliers[pos], flow);
-                }
-                @Override public void onNothingSelected(AdapterView<?> p) {}
-            });
-
-            if (fgFlow != null) {
-                fgFlow.setMinValue(0.25f);
-                fgFlow.setMaxValue(1.0f);
-                fgFlow.setStep(0.05f);
-                fgFlow.setValue(LsfgManager.getFlowScale(this, container));
-                fgFlow.setOnValueChangeListener((sb, value, isFinal) -> {
-                    // Apply on release only: each change recreates the layer's swapchain.
-                    if (!isFinal) return;
-                    int pos = fgSpinner.getSelectedItemPosition();
-                    int mul = (pos >= 0 && pos < fgMultipliers.length) ? fgMultipliers[pos] : LsfgManager.getMultiplier(container);
-                    applyFrameGeneration(mul, value);
-                });
-            }
-        }
-    }
-
     /** The device's display in pixels, wide side first, as "WxH": what a container whose size is "native" renders at. */
     private String nativeScreenSize() {
         android.graphics.Rect bounds = getWindowManager().getMaximumWindowMetrics().getBounds();
@@ -2615,21 +2227,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
     }
 
-    /**
-     * A change from the sidebar: kept on the shortcut when the session's multiplier came from the shortcut (or its game
-     * profile), else on the container. "Off" is kept like any other choice.
-     */
-    private void applyFrameGeneration(int multiplier, float flowScale) {
-        boolean ownSettings = shortcut != null && container.isLinux()
-                && !GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_MULTIPLIER).isEmpty();
-        if (ownSettings) {
-            shortcut.putExtra(LsfgManager.EXTRA_MULTIPLIER, String.valueOf(multiplier >= 2 ? multiplier : LsfgManager.MULTIPLIER_OFF));
-            shortcut.putExtra(LsfgManager.EXTRA_FLOW_SCALE, String.format(java.util.Locale.US, "%.2f", flowScale));
-            shortcut.saveData();
-        }
-        LsfgManager.applyRuntimeConfig(this, container, multiplier, flowScale, !ownSettings);
-    }
-
     private void setupSidebarInputControls() {
         if (inputControlsView == null || inputControlsManager == null) return;
 
@@ -2655,7 +2252,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 profileItems.add(profile.getName());
             }
 
-            ArrayAdapter<String> adapter = createSidebarSpinnerAdapter(profileItems.toArray(new String[0]));
+            ArrayAdapter<String> adapter = SidebarSpinners.adapter(this, profileItems.toArray(new String[0]));
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spInputControlsProfile.setAdapter(adapter);
             spInputControlsProfile.setSelection(selectedPosition, false);
