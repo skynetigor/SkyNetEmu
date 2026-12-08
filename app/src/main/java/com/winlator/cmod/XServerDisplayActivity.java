@@ -2,6 +2,7 @@ package com.winlator.cmod;
 
 import com.skynetemu.app.session.DesktopFileReader;
 import com.skynetemu.app.session.ProgramExitDialog;
+import com.skynetemu.app.session.SidebarPanels;
 import com.skynetemu.app.session.WineFileInspection;
 import com.skynetemu.app.features.HudFeature;
 import com.skynetemu.app.features.HudInputFeatures;
@@ -173,6 +174,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = true;
     private static final HashMap<String, Boolean> WINE_XRANDR_SUPPORT_CACHE = new HashMap<>();
     private final AtomicBoolean exiting = new AtomicBoolean(false);
+    private final SidebarPanels sidebarPanels = new SidebarPanels(
+            this, () -> { if (this.taskManagerSidebar != null) this.taskManagerSidebar.stop(); });
     private final ProgramExitDialog programExitDialog = new ProgramExitDialog(
             this, exiting::get, () -> this.preloaderDialog.closeOnUiThread(), this::exit);
 
@@ -469,12 +472,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
             @Override
             public void onDrawerOpened(View drawerView) {
-                openSidebarPanel(activeSidebarItemId, activeSidebarPanelId);
+                sidebarPanels.reopenActive();
             }
 
             @Override
             public void onDrawerClosed(View drawerView) {
-                hideAllSidebarPanels();
+                sidebarPanels.hideAll();
             }
         });
 
@@ -2209,12 +2212,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 btItemMagnifier.setVisibility(View.GONE);
         }
 
-        toggleOnClick(R.id.BTItemInput, R.id.LLSubInput);
-        toggleOnClick(R.id.BTItemMouse, R.id.LLSubMouse);
-        toggleOnClick(R.id.BTItemFPS, R.id.LLSubFPS);
-        toggleOnClick(R.id.BTItemGraphics, R.id.LLSubGraphics);
-        toggleOnClick(R.id.BTItemScreen, R.id.LLSubScreen);
-        openSidebarPanel(R.id.BTItemFPS, R.id.LLSubFPS);
+        sidebarPanels.openOnClick(R.id.BTItemInput, R.id.LLSubInput);
+        sidebarPanels.openOnClick(R.id.BTItemMouse, R.id.LLSubMouse);
+        sidebarPanels.openOnClick(R.id.BTItemFPS, R.id.LLSubFPS);
+        sidebarPanels.openOnClick(R.id.BTItemGraphics, R.id.LLSubGraphics);
+        sidebarPanels.openOnClick(R.id.BTItemScreen, R.id.LLSubScreen);
+        sidebarPanels.open(R.id.BTItemFPS, R.id.LLSubFPS);
 
         ViewGroup btItemPause = (ViewGroup) findViewById(R.id.BTItemPause);
         if (btItemPause != null) {
@@ -2373,7 +2376,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         View btItemTaskManager = findViewById(R.id.BTItemTaskManager);
         if (btItemTaskManager != null) {
             btItemTaskManager.setOnClickListener(v -> {
-                openSidebarPanel(R.id.BTItemTaskManager, R.id.LLSubTaskManager);
+                sidebarPanels.open(R.id.BTItemTaskManager, R.id.LLSubTaskManager);
                 View taskPanel = findViewById(R.id.LLSubTaskManager);
                 if (taskPanel != null) {
                     if (taskManagerSidebar == null)
@@ -2397,81 +2400,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 drawerLayout.closeDrawers();
                 exit();
             });
-        }
-    }
-
-    private int activeSidebarItemId = R.id.BTItemFPS;
-    private int activeSidebarPanelId = R.id.LLSubFPS;
-
-    private final int[] sidebarPanelIds = {
-        R.id.LLSubInput,
-        R.id.LLSubMouse,
-        R.id.LLSubFPS,
-        R.id.LLSubGraphics,
-        R.id.LLSubScreen,
-        R.id.LLSubTaskManager
-    };
-
-    private final int[] sidebarItemIds = {
-        R.id.BTItemInput,
-        R.id.BTItemMouse,
-        R.id.BTItemFPS,
-        R.id.BTItemGraphics,
-        R.id.BTItemScreen,
-        R.id.BTItemTaskManager
-    };
-
-    private void hideAllSidebarPanels() {
-        if (taskManagerSidebar != null) taskManagerSidebar.stop();
-        for (int panelId : sidebarPanelIds) {
-            View panel = findViewById(panelId);
-            if (panel != null) panel.setVisibility(View.GONE);
-        }
-    }
-
-    private void setSidebarActiveItem(int activeId) {
-        float density = getResources().getDisplayMetrics().density;
-        for (int itemId : sidebarItemIds) {
-            View item = findViewById(itemId);
-            if (item == null) continue;
-            if (itemId == activeId) {
-                GradientDrawable background = new GradientDrawable();
-                background.setColor(Color.parseColor("#0F2D42"));
-                background.setStroke((int) (1.1f * density), Color.parseColor("#0288D1"));
-                background.setCornerRadius(density * 15);
-                item.setBackground(background);
-                item.animate().scaleX(1.025f).scaleY(1.025f).setDuration(105).start();
-            } else {
-                TypedValue outValue = new TypedValue();
-                getTheme().resolveAttribute(android.R.attr.selectableItemBackground, outValue, true);
-                item.setBackgroundResource(outValue.resourceId);
-                item.animate().scaleX(1.0f).scaleY(1.0f).setDuration(90).start();
-            }
-        }
-    }
-
-    private void openSidebarPanel(int parentId, int subId) {
-        hideAllSidebarPanels();
-        View sub = findViewById(subId);
-        if (sub != null) {
-            float density = getResources().getDisplayMetrics().density;
-            sub.setVisibility(View.VISIBLE);
-            sub.setAlpha(0.0f);
-            sub.setTranslationX(-8.0f * density);
-            sub.animate().alpha(1.0f).translationX(0.0f).setDuration(130).start();
-        }
-        setSidebarActiveItem(parentId);
-        if (parentId != R.id.BTItemMouse && parentId != R.id.BTItemPause) {
-            activeSidebarItemId = parentId;
-            activeSidebarPanelId = subId;
-        }
-    }
-
-    private void toggleOnClick(int parentId, int subId) {
-        View parent = findViewById(parentId);
-        View sub = findViewById(subId);
-        if (parent != null && sub != null) {
-            parent.setOnClickListener(v -> openSidebarPanel(parentId, subId));
         }
     }
 
