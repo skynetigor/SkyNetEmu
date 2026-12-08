@@ -1,6 +1,8 @@
 package com.winlator.cmod;
 
 import com.skynetemu.app.session.DesktopFileReader;
+import com.skynetemu.app.session.FrameRatingHost;
+import com.skynetemu.app.session.FrameRatingTracker;
 import com.skynetemu.app.session.HudState;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
@@ -269,6 +271,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     });
     private final HudState hudState = new HudState();
     private final SidebarHudPresenter sidebarHudPresenter = new SidebarHudPresenter(sidebarHost, hudState);
+    private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
+        @Override public XServer getXServer() { return xServer; }
+        @Override public XServerRendererView getXServerView() { return xServerView; }
+        @Override public boolean getLinuxSession() { return linuxSession; }
+        @Override public boolean getDesktopSession() { return desktopSession; }
+        @Override public boolean getDirectRendererWindow() { return directRendererWindow; }
+        @Override public void setDirectRendererWindow(boolean value) { directRendererWindow = value; }
+        @Override public boolean isSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isSessionApplicationWindow(window); }
+        @Override public boolean isInsideSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isInsideSessionApplicationWindow(window); }
+        @Override public void runOnUiThread(Runnable action) { XServerDisplayActivity.this.runOnUiThread(action); }
+    }, hudState);
     private Shortcut shortcut;
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
     private boolean steamClientSession;
@@ -848,69 +861,20 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 }
             }
 
-            /**
-             * Wine's wrapper tags the window it renders with a _MESA_DRV property, and that is how the HUD finds the
-             * window whose frames it counts. A Linux session has no such tag: the first top-level window that draws is it.
-             */
-            private void selectFrameRatingWindowOfLinuxSession(Window window, boolean direct) {
-                if (!linuxSession) return;
-                if (direct && !desktopSession) xServer.windowManager.protectGameWindow(window);
-                // A game may present into a child of its top-level window (Shadow of the Tomb Raider does), and the
-                // renderer counts frames by the window they are presented to.
-                if (!(isSessionApplicationWindow(window) || direct && isInsideSessionApplicationWindow(window))) return;
-                // Steam keeps its CPU-drawn windows next to the game, and one of them draws first. A window that
-                // presents GPU frames (a dma-buf) is the game: it takes the counting over from a CPU-drawn window,
-                // and from another presenting window once it holds the keyboard focus.
-                if (direct && window.id != hudState.activeRendererWindowId && (!directRendererWindow
-                        || window == xServer.windowManager.getFocusedWindow())) {
-                    directRendererWindow = true;
-                    hudState.activeRendererWindowId = window.id;
-                    if (xServerView != null) xServerView.setSessionWindowId(window.id);
-                    if (hudState.frameRatingWindowId != -1) {
-                        hudState.frameRatingWindowId = window.id;
-                        if (xServerView != null) xServerView.setFpsWindowId(window.id);
-                    }
-                }
-                // Telemetry must count accepted direct frames even with the HUD hidden.
-                if (hudState.activeRendererWindowId == -1) {
-                    hudState.activeRendererWindowId = window.id;
-                    if (xServerView != null) xServerView.setSessionWindowId(window.id);
-                }
-                if (hudState.frameRatingWindowId != -1) return;
-                if (!(hudState.modernHud != null && hudState.modernHud.isUserEnabled())) return;
-                hudState.frameRatingWindowId = window.id;
-                hudState.activeRendererWindowId = window.id;
-                if (xServerView != null) xServerView.setFpsWindowId(window.id);
-                if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.onRendererDetected(null));
-            }
-
             @Override
             public void onUpdateWindowContentDirect(Window window, com.winlator.cmod.xserver.Drawable drawable) {
                 // A frame handed over as a dma-buf (or a hardware buffer) is the program drawing too. The renderer
                 // counts the frame for the HUD itself; what is left to do is to pick the window it counts.
                 onApplicationWindowDrawn(window);
-                selectFrameRatingWindowOfLinuxSession(window, true);
+                frameRatingTracker.selectFrameRatingWindowOfLinuxSession(window, true);
             }
 
             @Override
             public void onUpdateWindowContent(Window window) {
                 onApplicationWindowDrawn(window);
-                selectFrameRatingWindowOfLinuxSession(window, false);
+                frameRatingTracker.selectFrameRatingWindowOfLinuxSession(window, false);
 
-                if (window.id == hudState.activeRendererWindowId) GameSessionRecorder.onFrame();
-
-                if (hudState.frameRatingWindowId == window.id) {
-                    if (hudState.modernHud != null) hudState.modernHud.onFrame();
-                } else if (hudState.frameRatingWindowId == -1 && (hudState.lastRendererName != null || linuxSession)
-                        && isSessionApplicationWindow(window)
-                        && hudState.modernHud != null && hudState.modernHud.isUserEnabled()) {
-
-                    hudState.frameRatingWindowId = window.id;
-                    hudState.activeRendererWindowId = window.id;
-                    if (xServerView != null) xServerView.setSessionWindowId(window.id);
-                    if (xServerView != null) xServerView.setFpsWindowId(window.id);
-                    hudState.modernHud.onFrame();
-                }
+                frameRatingTracker.onWindowContentUpdated(window);
             }
 
             @Override
@@ -927,7 +891,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
             @Override
             public void onModifyWindowProperty(Window window, Property property) {
-                changeFrameRatingVisibility(window, property);
+                frameRatingTracker.changeFrameRatingVisibility(window, property);
             }
 
             @Override
@@ -937,7 +901,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
             @Override
             public void onDestroyWindow(Window window) {
-                changeFrameRatingVisibility(window, null);
+                frameRatingTracker.changeFrameRatingVisibility(window, null);
                 restoreFocusOfLinuxSession();
             }
 
@@ -2345,8 +2309,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     public void updateFrameRating(Window window) {
-        if (window == null || hudState.frameRatingWindowId != window.id) return;
-        if (hudState.modernHud != null) hudState.modernHud.onFrame();
+        frameRatingTracker.updateFrameRating(window);
     }
 
     private void assignTaskAffinity(Window window) {
@@ -2360,58 +2323,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             winHandler.setProcessAffinity(processId, processAffinity);
         } else if (!className.isEmpty()) {
             winHandler.setProcessAffinity(window.getClassName(), processAffinity);
-        }
-    }
-
-    private void changeFrameRatingVisibility(Window window, Property property) {
-
-        String propName = (property != null) ? property.nameAsString() : null;
-
-        if (property != null) {
-            if (hudState.activeRendererWindowId == -1 && propName.contains("_MESA_DRV")) {
-                hudState.activeRendererWindowId = window.id;
-                if (xServerView != null) xServerView.setSessionWindowId(window.id);
-                GameSessionRecorder.onRenderer();
-            }
-
-            if (propName.contains("_MESA_DRV_ENGINE_NAME")
-                    && (hudState.activeRendererWindowId == -1 || window.id == hudState.activeRendererWindowId)) {
-                hudState.lastRendererName = property.toString();
-            }
-        } else if (hudState.activeRendererWindowId != -1 && window.id == hudState.activeRendererWindowId) {
-
-            hudState.activeRendererWindowId = -1;
-            hudState.lastRendererName = null;
-            if (xServerView != null) xServerView.setSessionWindowId(-1);
-        }
-
-        if (hudState.modernHud == null) return;
-
-        if (property != null) {
-            if (hudState.frameRatingWindowId == -1 && propName.contains("_MESA_DRV")) {
-                hudState.frameRatingWindowId = window.id;
-                if (xServerView != null) xServerView.setFpsWindowId(window.id);
-                Log.d("XServerDisplayActivity", "Showing hud for Window " + window.getName());
-                if (hudState.modernHud != null) {
-                    final String nameToPass = hudState.lastRendererName;
-                    runOnUiThread(() -> hudState.modernHud.onRendererDetected(nameToPass));
-                }
-            }
-
-            if (propName.contains("_MESA_DRV_ENGINE_NAME") && window.id == hudState.frameRatingWindowId) {
-                String rendererName = property.toString();
-                if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.setRenderer(rendererName));
-            }
-            if (propName.contains("_MESA_DRV_GPU_NAME") && window.id == hudState.frameRatingWindowId) {
-                String gpuName = property.toString();
-                if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.setGpuName(gpuName));
-            }
-        } else if (hudState.frameRatingWindowId != -1 && window.id == hudState.frameRatingWindowId) {
-
-            hudState.frameRatingWindowId = -1;
-            if (xServerView != null) xServerView.setFpsWindowId(-1);
-            Log.d("XServerDisplayActivity", "Hiding hud for Window " + window.getName());
-            if (hudState.modernHud != null) runOnUiThread(() -> hudState.modernHud.onRendererGone());
         }
     }
 
