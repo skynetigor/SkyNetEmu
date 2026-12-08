@@ -118,21 +118,21 @@ object LegacyGamepadInputIntegration : FeatureIntegration<PhysicalGamepadInput>
 
 /** The HUD and the two input plugins of the app and the per-path declarations. Shared code asks this object instead of parsing extras. */
 object HudInputFeatures {
-    @JvmField
-    val registry = FeatureRegistry(
-        mapOf(
-            ProgramRoutes.LINUX to listOf(
-                FeatureDeclaration(HudFeature, LinuxHudIntegration),
-                FeatureDeclaration(OverlayGamepadInput, LinuxOverlayInputIntegration),
-                FeatureDeclaration(PhysicalGamepadInput, LinuxGamepadInputIntegration),
-            ),
-            ProgramRoutes.WINDOWS to listOf(
-                FeatureDeclaration(HudFeature, LegacyHudIntegration),
-                FeatureDeclaration(OverlayGamepadInput, LegacyOverlayInputIntegration),
-                FeatureDeclaration(PhysicalGamepadInput, LegacyGamepadInputIntegration),
-            ),
-        )
+    /** The Linux path's HUD and input declarations (a share of [AppFeatures.registry]). */
+    val linuxDeclarations: List<FeatureDeclaration> = listOf(
+        FeatureDeclaration(HudFeature, LinuxHudIntegration),
+        FeatureDeclaration(OverlayGamepadInput, LinuxOverlayInputIntegration),
+        FeatureDeclaration(PhysicalGamepadInput, LinuxGamepadInputIntegration),
     )
+
+    /** The Windows path's HUD and input declarations. */
+    val windowsDeclarations: List<FeatureDeclaration> = listOf(
+        FeatureDeclaration(HudFeature, LegacyHudIntegration),
+        FeatureDeclaration(OverlayGamepadInput, LegacyOverlayInputIntegration),
+        FeatureDeclaration(PhysicalGamepadInput, LegacyGamepadInputIntegration),
+    )
+
+    private val registry: FeatureRegistry get() = AppFeatures.registry
 
     private fun path(linux: Boolean): PlatformId = if (linux) ProgramRoutes.LINUX else ProgramRoutes.WINDOWS
 

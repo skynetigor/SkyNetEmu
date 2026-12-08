@@ -27,10 +27,13 @@ interface SessionHandle
 interface FeatureIntegration<F : Feature> {
     fun support(context: LaunchContext): Support = Support.Supported
 
-    /** Environment, layers, preload entries and files the feature needs on this path. */
+    /**
+     * Environment, layers, preload entries and files the feature needs on this path. Phase 4e: no launch code calls this yet; the work
+     * is still done by the planners' steps and `LsfgManager`, and moves here when a launch plan golden covers it.
+     */
     fun contribute(context: LaunchContext, plan: LaunchPlanBuilder) {}
 
-    /** Runtime hooks at session start. */
+    /** Runtime hooks at session start. Phase 4e: not called yet (sessions arm features through their own edge calls). */
     fun attach(session: SessionHandle) {}
 }
 
