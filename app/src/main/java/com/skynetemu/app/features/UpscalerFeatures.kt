@@ -112,16 +112,18 @@ object LegacyUpscalerIntegration : FeatureIntegration<SpatialUpscaler>
 object UpscalerFeatures {
     private val spatial = listOf(Sgsr1Upscaler, FsrStyleUpscaler, Lanczos2Upscaler, ColorBoostUpscaler, AmdFsr1Upscaler)
 
-    /** What each path ships. Order is the spinner's order: position plus two is the persisted integer. */
-    @JvmField
-    val registry = FeatureRegistry(
-        mapOf(
-            ProgramRoutes.LINUX to spatial.map { FeatureDeclaration(it, CompositorFilterIntegration) } +
-                FeatureDeclaration(Sgsr2InGameUpscaler, InGameInterposerIntegration),
-            ProgramRoutes.WINDOWS to spatial.map { FeatureDeclaration(it, LegacyUpscalerIntegration) } +
-                FeatureDeclaration(Sgsr2InGameUpscaler, null, "The in-game upscaler runs only on the Linux path."),
-        )
-    )
+    /** The Linux path's upscaler declarations. Order is the spinner's order: position plus two is the persisted integer. */
+    val linuxDeclarations: List<FeatureDeclaration> =
+        spatial.map { FeatureDeclaration(it, CompositorFilterIntegration) } +
+            FeatureDeclaration(Sgsr2InGameUpscaler, InGameInterposerIntegration)
+
+    /** The Windows path's upscaler declarations. */
+    val windowsDeclarations: List<FeatureDeclaration> =
+        spatial.map { FeatureDeclaration(it, LegacyUpscalerIntegration) } +
+            FeatureDeclaration(Sgsr2InGameUpscaler, null, "The in-game upscaler runs only on the Linux path.")
+
+    /** The app-wide registry ([AppFeatures]); the declarations above are this feature's share of it. */
+    private val registry: FeatureRegistry get() = AppFeatures.registry
 
     @JvmField
     val SGSR2: UpscalerPlugin = Sgsr2InGameUpscaler

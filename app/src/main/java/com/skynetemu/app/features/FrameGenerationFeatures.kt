@@ -132,13 +132,13 @@ object LegacyFrameGenIntegration : FeatureIntegration<FrameGenerationFeature>
 
 /** Frame generation's declarations and the helpers callers use instead of reaching into `LsfgManager` for path questions. */
 object FrameGenerationFeatures {
-    @JvmField
-    val registry = FeatureRegistry(
-        mapOf(
-            ProgramRoutes.LINUX to listOf(FeatureDeclaration(FrameGenerationFeature, LinuxFrameGenIntegration)),
-            ProgramRoutes.WINDOWS to listOf(FeatureDeclaration(FrameGenerationFeature, LegacyFrameGenIntegration)),
-        )
-    )
+    /** The Linux path's frame generation declarations (a share of [AppFeatures.registry]). */
+    val linuxDeclarations: List<FeatureDeclaration> = listOf(FeatureDeclaration(FrameGenerationFeature, LinuxFrameGenIntegration))
+
+    /** The Windows path's frame generation declarations. */
+    val windowsDeclarations: List<FeatureDeclaration> = listOf(FeatureDeclaration(FrameGenerationFeature, LegacyFrameGenIntegration))
+
+    private val registry: FeatureRegistry get() = AppFeatures.registry
 
     private fun declaration(linux: Boolean) =
         registry.find(if (linux) ProgramRoutes.LINUX else ProgramRoutes.WINDOWS, FrameGenerationFeature.id)
