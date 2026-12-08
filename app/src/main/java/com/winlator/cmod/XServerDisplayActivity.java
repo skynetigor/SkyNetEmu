@@ -12,6 +12,8 @@ import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
 import com.skynetemu.app.session.SidebarMouseHost;
 import com.skynetemu.app.session.SidebarMousePresenter;
+import com.skynetemu.app.session.SidebarScreenToolsHost;
+import com.skynetemu.app.session.SidebarScreenToolsPresenter;
 import com.skynetemu.app.session.SidebarInputHost;
 import com.skynetemu.app.session.SidebarInputPresenter;
 import com.skynetemu.app.session.SidebarGraphicsPresenter;
@@ -317,6 +319,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public boolean isRelativeMouseMovement() { return isRelativeMouseMovement; }
         @Override public void setRelativeMouseMovement(boolean value) { isRelativeMouseMovement = value; }
         @Override public void applyCursorVisibility() { XServerDisplayActivity.this.applyCursorVisibility(); }
+    });
+    private final SidebarScreenToolsPresenter sidebarScreenToolsPresenter = new SidebarScreenToolsPresenter(new SidebarScreenToolsHost() {
+        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
+        @Override public void enterPipMode() { XServerDisplayActivity.this.enterPipMode(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
@@ -1845,13 +1852,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarMousePresenter.setup();
 
-        View btItemPipMode = findViewById(R.id.BTItemPipMode);
-        if (btItemPipMode != null) {
-            btItemPipMode.setOnClickListener(v -> {
-                enterPipMode();
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarScreenToolsPresenter.setupPip();
 
         View btItemToggleFullscreen = findViewById(R.id.BTItemToggleFullscreen);
         if (btItemToggleFullscreen != null) {
