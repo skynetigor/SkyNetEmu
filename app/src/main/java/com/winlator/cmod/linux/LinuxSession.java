@@ -593,7 +593,7 @@ public final class LinuxSession {
                         throw new IllegalStateException("Cannot prepare Android FEX direct launch", e);
                     }
                 case BOX64_BIONIC:
-                    launch = LinuxBionicSession.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    launch = LinuxBox64BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
                 case NO_PROOT:
                     launch = noProotLaunch(context, rt, home, argv, guestEnv, guestCommand);
