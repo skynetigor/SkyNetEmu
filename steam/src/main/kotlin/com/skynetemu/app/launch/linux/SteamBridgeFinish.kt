@@ -1,5 +1,7 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.core.api.CpuAffinity
+import com.skynetemu.core.api.NoSettingsContext
 import com.skynetemu.core.api.Contribution
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPhase

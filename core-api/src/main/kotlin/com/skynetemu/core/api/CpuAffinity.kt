@@ -1,4 +1,4 @@
-package com.skynetemu.app.launch.linux
+package com.skynetemu.core.api
 
 /**
  * The CPU affinity mask of a container's core list ("4,5,6,7" is 0xf0), the same arithmetic as `ProcessHelper.getAffinityMask(String)`.

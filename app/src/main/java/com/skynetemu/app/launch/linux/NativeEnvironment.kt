@@ -123,8 +123,3 @@ object NativeEnvironment {
 class NativeEnvironmentStep(private val facts: NativeEnvironmentFacts) : LaunchStep {
     override fun apply(context: LaunchContext, plan: LaunchPlanBuilder) = NativeEnvironment.apply(facts, plan)
 }
-
-/** A context for planners whose steps carry their own facts (no settings are consulted). */
-object NoSettingsContext : LaunchContext {
-    override val settings: SettingsView = SettingsResolver(emptyList())
-}

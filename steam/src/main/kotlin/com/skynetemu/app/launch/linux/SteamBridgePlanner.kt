@@ -1,5 +1,6 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.core.api.NoSettingsContext
 import com.skynetemu.core.api.Contribution
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.LaunchContext
@@ -9,7 +10,6 @@ import com.skynetemu.core.api.LaunchPlanBuilder
 import com.skynetemu.core.api.LaunchStep
 import com.skynetemu.core.api.PlanEffect
 import com.skynetemu.core.api.PluginId
-import com.winlator.cmod.linux.LinuxFexBionicSession
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -102,6 +102,9 @@ class SteamBridgeContext(val inputs: SteamBridgeInputs) : LaunchContext {
 object SteamBridgePlanner {
     const val LIBRARY_PATH_HOOK = "library-path"
     const val SNIPER_FONT_HOOK = "stage-sniper-font"
+
+    /** The host-process preload variable; the same string as `LinuxFexBionicSession.HOST_PRELOAD` (that class stays in `:app`): change both together. */
+    const val HOST_PRELOAD_VARIABLE = "SKY_HOST_PRELOAD"
 
     /** The file names the variant must have staged before planning (the edge stages them in this order). */
     @JvmStatic
@@ -222,7 +225,7 @@ object SteamBridgePlanner {
         },
         step("bridge-host-preload", LaunchPhase.ENVIRONMENT, 40) { i, plan ->
             if (i.game.hostPreloads.isEmpty()) return@step
-            plan.overrideChildEnv(LinuxFexBionicSession.HOST_PRELOAD, i.game.hostPreloads.joinToString(":") { asset(i, it) })
+            plan.overrideChildEnv(HOST_PRELOAD_VARIABLE, i.game.hostPreloads.joinToString(":") { asset(i, it) })
         },
         step("bridge-library-path", LaunchPhase.ENVIRONMENT, 50) { i, plan ->
             plan.addHook(LIBRARY_PATH_HOOK, libraries(i, plan))

@@ -1,5 +1,6 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.core.api.CpuAffinity
 import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPlanBuilder

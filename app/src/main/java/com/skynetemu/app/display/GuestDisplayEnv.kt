@@ -1,6 +1,6 @@
 package com.skynetemu.app.display
 
-import com.skynetemu.app.launch.linux.NoSettingsContext
+import com.skynetemu.core.api.NoSettingsContext
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPlanBuilder
 import com.skynetemu.core.api.SettingsView

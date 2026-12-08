@@ -367,7 +367,7 @@ public class LinuxFexBionicOracleTest {
             String expected, actual;
             try { expected = String.valueOf(com.winlator.cmod.core.ProcessHelper.getAffinityMask(list)); }
             catch (RuntimeException e) { expected = e.getClass().getName() + ": " + e.getMessage(); }
-            try { actual = String.valueOf(com.skynetemu.app.launch.linux.CpuAffinity.mask(list)); }
+            try { actual = String.valueOf(com.skynetemu.core.api.CpuAffinity.mask(list)); }
             catch (RuntimeException e) { actual = e.getClass().getName() + ": " + e.getMessage(); }
             assertEquals("cpu list [" + list + "]", expected, actual);
         }

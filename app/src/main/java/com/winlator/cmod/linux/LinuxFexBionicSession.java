@@ -20,6 +20,7 @@ import org.json.JSONObject;
 /** Android-hosted FEX with real x86 glibc and a matching bionic Vulkan thunk. */
 public final class LinuxFexBionicSession {
     /** Environment key (in the guest environment map) whose value, a colon list of host libraries, becomes the FEX process's LD_PRELOAD. */
+    // Also written as SteamBridgePlanner.HOST_PRELOAD_VARIABLE in :steam: change both together.
     public static final String HOST_PRELOAD = "SKY_HOST_PRELOAD";
 
     private LinuxFexBionicSession() {}
