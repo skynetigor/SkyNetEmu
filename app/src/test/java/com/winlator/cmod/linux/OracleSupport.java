@@ -155,6 +155,19 @@ final class OracleSupport {
         LISTENER_CALLS.set(0);
     }
 
+    /**
+     * The diagnostics a launch builder is expected to write, in order, with their level: every LinuxGpuMemory line and every "Cannot link ..."
+     * warning (the Android-libc builders' only diagnostics about the shared helpers and tolerated links). Clear with {@code ShadowLog.clear()}.
+     */
+    static String diagnostics() {
+        StringBuilder out = new StringBuilder();
+        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+            if ("LinuxGpuMemory".equals(item.tag) || (item.msg != null && item.msg.startsWith("Cannot link ")))
+                out.append(item.type).append(' ').append(item.tag).append(": ").append(item.msg.replace("(null)", "(File exists)")).append('\n');   // Robolectric's strerror gives null for EEXIST; the device says "File exists"
+        }
+        return out.toString();
+    }
+
     static String lsfgState() {
         return "multiplier=" + LsfgManager.activeFrameMultiplier() + " flow=" + LsfgManager.activeFlowScale() + " hostRenderer=" + LsfgManager.isHostRenderer()
                 + " listenerCalls=" + LISTENER_CALLS.get();

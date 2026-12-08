@@ -149,11 +149,13 @@ public class LinuxBox64BionicOracleTest {
         File[] roots = {files, external, c.getRootDir()};
         prepare(bits, gameDir);
         OracleSupport.resetLsfgState();
-        String before = describe(() -> OldBox64BionicSessionOracle.build(context, imageFs, c, command, env, c.getLinuxHomeDir())) + "\n" + OracleSupport.lsfgState();
+        org.robolectric.shadows.ShadowLog.clear();
+        String before = describe(() -> OldBox64BionicSessionOracle.build(context, imageFs, c, command, env, c.getLinuxHomeDir())) + "\n" + OracleSupport.lsfgState() + "\n" + OracleSupport.diagnostics();
         Map<String, String> oldTree = OracleSupport.tree(roots);
         prepare(bits, gameDir);
         OracleSupport.resetLsfgState();
-        String after = describe(() -> LinuxBox64BionicDirect.build(context, imageFs, c, command, env, c.getLinuxHomeDir())) + "\n" + OracleSupport.lsfgState();
+        org.robolectric.shadows.ShadowLog.clear();
+        String after = describe(() -> LinuxBox64BionicDirect.build(context, imageFs, c, command, env, c.getLinuxHomeDir())) + "\n" + OracleSupport.lsfgState() + "\n" + OracleSupport.diagnostics();
         Map<String, String> newTree = OracleSupport.tree(roots);
         prepare(0, gameDir);
         assertEquals(name + ": launch", before, after);

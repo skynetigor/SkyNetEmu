@@ -114,13 +114,15 @@ public class LinuxLiftedBionicOracleTest {
         File[] roots = {files, external, c.getRootDir()};
         prepare(bits, game);
         OracleSupport.resetLsfgState();
+        org.robolectric.shadows.ShadowLog.clear();
         String before = describe(() -> OldLiftedBionicSessionOracle.build(context, imageFs, c, command, env, c.getLinuxHomeDir()))
-                + "\n" + OracleSupport.lsfgState() + " active=" + OldLiftedBionicSessionOracle.enabled(c);
+                + "\n" + OracleSupport.lsfgState() + " active=" + OldLiftedBionicSessionOracle.enabled(c) + "\n" + OracleSupport.diagnostics();
         Map<String, String> oldTree = OracleSupport.tree(roots);
         prepare(bits, game);
         OracleSupport.resetLsfgState();
+        org.robolectric.shadows.ShadowLog.clear();
         String after = describe(() -> LinuxLiftedBionicDirect.build(context, imageFs, c, command, env, c.getLinuxHomeDir()))
-                + "\n" + OracleSupport.lsfgState() + " active=" + LinuxLiftedBionicSession.enabled(c);
+                + "\n" + OracleSupport.lsfgState() + " active=" + LinuxLiftedBionicSession.enabled(c) + "\n" + OracleSupport.diagnostics();
         Map<String, String> newTree = OracleSupport.tree(roots);
         prepare(0, game);
         assertEquals(name + ": launch", before, after);

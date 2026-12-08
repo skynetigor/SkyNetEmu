@@ -326,4 +326,19 @@ class LinuxBionicPlansTest {
         assertTrue(LsfgHostRenderer.toml("d", "p", 9, 7f, true, 0, "fifo").contains("multiplier = 4\nflow_scale = 1.00\nperformance_mode = true"))
         assertThrows(IllegalArgumentException::class.java) { LaunchPlanBuilder().asWriter(Writer(PluginId("x"), LaunchPhase.RESOLVE, 0)) { setEnv("", "v") } }
     }
+
+    @Test
+    fun theLinksTheOldBuilderWarnedAboutCarryTheirDiagnosticAndTheRestStaySilent() {
+        val plan = Box64BionicPlanner.plan(box64(beamng034, cef = true))
+        val links = plan.effects.map { it.effect }.filterIsInstance<PlanEffect.BestEffort>()
+            .filter { it.effect is PlanEffect.CreateSymlink }
+        val reported = links.filter { it.diagnostic != null }
+        // the "no OpenGL" links (7 of the 8 names: libEGL.so.1 exists) and the Chromium links (icudtl.dat, v8_context_snapshot.bin)
+        assertEquals(9, reported.size)
+        for (e in reported) assertEquals("Cannot link " + (e.effect as PlanEffect.CreateSymlink).link, e.diagnostic)
+        assertTrue(reported.any { (it.effect as PlanEffect.CreateSymlink).link.endsWith("/icudtl.dat") })
+        // the x86-64 library links (and every other tolerated effect) were never warned about
+        assertTrue(links.filter { it.diagnostic == null }.all { (it.effect as PlanEffect.CreateSymlink).link.contains("/x86libs/") })
+        assertTrue(plan.effects.map { it.effect }.filterIsInstance<PlanEffect.BestEffort>().filter { it.effect !is PlanEffect.CreateSymlink }.all { it.diagnostic == null })
+    }
 }
