@@ -1837,12 +1837,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 btItemMagnifier.setVisibility(View.GONE);
         }
 
-        sidebarPanels.openOnClick(R.id.BTItemInput, R.id.LLSubInput);
-        sidebarPanels.openOnClick(R.id.BTItemMouse, R.id.LLSubMouse);
-        sidebarPanels.openOnClick(R.id.BTItemFPS, R.id.LLSubFPS);
-        sidebarPanels.openOnClick(R.id.BTItemGraphics, R.id.LLSubGraphics);
-        sidebarPanels.openOnClick(R.id.BTItemScreen, R.id.LLSubScreen);
-        sidebarPanels.open(R.id.BTItemFPS, R.id.LLSubFPS);
+        sidebarPanels.wireNavigation();
 
         sidebarQuickActionsPresenter.setupPause();
 
