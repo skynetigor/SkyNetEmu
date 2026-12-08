@@ -1,5 +1,6 @@
 package com.skynetemu.app.launch.linux
 
+import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPlanBuilder
 import com.skynetemu.core.api.LaunchStep
@@ -60,10 +61,11 @@ class WorkingDirectoryStep : FexStep() {
         val executable = File(i.executable)
         val folder = executable.parentFile
         var directory: File? = folder
-        if ("BeamNG.drive.x64" == executable.name && folder != null && "BinLinux" == folder.name) {
-            directory = if (i.gameRoot.isEmpty()) folder.parentFile else i.resolvedGameRoot?.let { File(it) }
+        val adapter = GameAdapters.forLinuxProgram(i.executable)
+        if (adapter != null && adapter.runsFromGameRoot(executable)) {
+            directory = if (i.gameRoot.isEmpty()) folder?.parentFile else i.resolvedGameRoot?.let { File(it) }
             if (directory == null || directory.path !in i.existingDirectories)
-                throw IOException("BeamNG game data root is unavailable: " + i.gameRoot)
+                throw IOException(adapter.gameRootUnavailable(i.gameRoot))
         }
         directory?.let { plan.setWorkingDirectory(it.path) }
     }

@@ -1,8 +1,13 @@
-package com.winlator.cmod.linux;
+package com.skynetemu.games.beamng;
 
 import android.content.Context;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.core.FileUtils;
+import com.winlator.cmod.linux.LinuxBionicSession;
+import com.winlator.cmod.linux.LinuxFail;
+import com.winlator.cmod.linux.LinuxLaunchOptions;
+import com.winlator.cmod.linux.LinuxLiftedBionicSession;
+import com.winlator.cmod.linux.LinuxSession;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,7 +28,7 @@ public final class BeamNgInternalUi {
 
     private BeamNgInternalUi() {}
 
-    static String select(Context context, Container container, String path, LinuxLaunchOptions options) {
+    public static String select(Context context, Container container, String path, LinuxLaunchOptions options) {
         if ("0".equals(options.env.get(ENABLE))) return path;
         File original = LinuxSession.hostFile(context, container, path);
         if (original == null || !original.getName().equals("BeamNG.drive.x64")

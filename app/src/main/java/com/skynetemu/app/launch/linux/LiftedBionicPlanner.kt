@@ -1,6 +1,8 @@
 package com.skynetemu.app.launch.linux
 
 import com.skynetemu.app.games.GameAdapters
+import com.skynetemu.app.games.LiftedFacts
+import com.skynetemu.app.games.LinuxGameAdapter
 import com.skynetemu.core.api.Contribution
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.LaunchContext
@@ -61,15 +63,21 @@ object LiftedBionicPlanner {
         block((context as LiftedContext).inputs, plan)
     }
 
-    /** The environment the program's game adapter asks for (step id `<adapter id>-environment`), when the program is a known game. */
-    private fun gameEnvironment(i: LiftedBionicInputs): List<Contribution> {
+    /**
+     * What the program's game adapter asks for when the program is a known game: its environment (step id `<adapter id>-environment`) and its
+     * arguments (`<adapter id>-arguments`).
+     */
+    private fun gameSteps(i: LiftedBionicInputs): List<Contribution> {
         val context = LiftedContext(i)
         val adapter = GameAdapters.registry.find(context.game) ?: return emptyList()
-        return listOf(step(adapter.id.value + "-environment", LaunchPhase.ENVIRONMENT, 30, GameEnvironmentStep(adapter)))
+        val steps = mutableListOf(step(adapter.id.value + "-environment", LaunchPhase.ENVIRONMENT, 30, GameEnvironmentStep(adapter)))
+        if (adapter is LinuxGameAdapter)
+            steps += step(adapter.id.value + "-arguments", LaunchPhase.COMMAND, 10, GameArgumentsStep(adapter))
+        return steps
     }
 
     @JvmStatic
-    fun contributions(i: LiftedBionicInputs): List<Contribution> = gameEnvironment(i) + listOf(
+    fun contributions(i: LiftedBionicInputs): List<Contribution> = gameSteps(i) + listOf(
         step("lifted-mode", LaunchPhase.RESOLVE, 0, lifted { _, plan -> plan.setMode(EXECUTION_MODE) }),
         step("lifted-working-directory", LaunchPhase.RESOLVE, 10, lifted { inputs, plan -> LiftedWorkingDirectoryStep.plan(inputs, plan) }),
 
@@ -83,7 +91,6 @@ object LiftedBionicPlanner {
         step("lifted-paths-env", LaunchPhase.ENVIRONMENT, 80, lifted { inputs, plan -> LiftedPathsStep.plan(inputs, plan) }),
 
         step("lifted-command", LaunchPhase.COMMAND, 0, lifted { inputs, plan -> LiftedCommandStep.plan(inputs, plan) }),
-        step("beamng-arguments", LaunchPhase.COMMAND, 10, lifted { inputs, plan -> BeamNgArgumentsStep.plan(inputs, plan) }),
         step("launch-dump", LaunchPhase.COMMAND, 20, lifted { inputs, plan ->
             LaunchDumpStep.plan(File(inputs.externalStorage, "Winlator/logs/linux-lifted-bionic-launch.txt").path, plan)
         }),
@@ -93,10 +100,6 @@ object LiftedBionicPlanner {
     @JvmOverloads
     fun plan(inputs: LiftedBionicInputs, extra: List<Contribution> = emptyList()): LaunchPlan =
         LaunchPlanBuilder().runContributions(LiftedContext(inputs), contributions(inputs) + extra).build()
-
-    /** BeamNG's Linux executable or its translated build: `BinLinux/BeamNG.drive.x64` or `BinLinuxArm64/BeamNG.drive.x64`. */
-    @JvmStatic
-    fun isBeamNG(program: String): Boolean = com.skynetemu.games.beamng.BeamNgAdapter.isLinuxProgram(program)
 }
 
 /** The context the L6 steps run in: the one input object. */
@@ -115,15 +118,16 @@ internal class GameEnvironmentStep(private val adapter: GameAdapter) : LaunchSte
 // ---- RESOLVE -----------------------------------------------------------------------------------------------------------
 
 /**
- * Where the program starts: its own folder; for BeamNG's translated build (`BinLinuxArm64`) the game's `BinLinux` folder when it exists (the
- * game knows its own folder by that name); the shortcut's `SKY_LIFTED_CWD` wins, the shortcut command's over the session's (the last one in each).
+ * Where the program starts: its own folder, or the folder its game adapter names (BeamNG's translated build starts in the game's `BinLinux` folder
+ * when it exists); the shortcut's `SKY_LIFTED_CWD` wins, the shortcut command's over the session's (the last one in each).
  */
 internal object LiftedWorkingDirectoryStep {
     fun plan(i: LiftedBionicInputs, plan: LaunchPlanBuilder) {
         val program = File(i.program)
         var directory = program.parentFile
-        if (LiftedBionicPlanner.isBeamNG(i.program) && "BinLinuxArm64" == directory.name && i.binLinuxFolderExists)
-            directory = File(directory.parentFile, "BinLinux")
+        val adapter = GameAdapters.forLinuxProgram(i.program)
+        val own = adapter?.liftedWorkingFolder(i.program, LiftedFacts(i.binLinuxFolderExists, i.binLinuxExecutableExists))
+        if (own != null) directory = File(own)
         for (entry in i.guestEnv) {
             val (key, raw) = splitEntry(entry) ?: continue
             if (key == "SKY_LIFTED_CWD") directory = File(raw.replace("/root", i.home))
@@ -181,18 +185,16 @@ internal object GamepadShimStep {
 
 /**
  * The folders the runtime maps: shared memory, the X socket folder (libxcb connects to /tmp/.X11-unix) and the path the program answers for
- * /proc/self/exe (BeamNG finds its game folder from it and knows only `BinLinux`).
+ * /proc/self/exe (the program's game adapter may name another one: BeamNG finds its game folder from it and knows only `BinLinux`).
  */
 internal object LiftedPathsStep {
     fun plan(i: LiftedBionicInputs, plan: LaunchPlanBuilder) {
         plan.overrideEnv("SKY_SHM_DIR", i.sessionShmDir)
         plan.overrideEnv("SKY_X11_DIR", File(i.native.imageFsRoot, "usr/tmp/.X11-unix").path)
         if (plan.env("SKY_EXE_PATH") == null) {
-            val program = File(i.program)
-            var exe = i.program
-            if (LiftedBionicPlanner.isBeamNG(i.program) && "BinLinuxArm64" == program.parentFile.name && i.binLinuxExecutableExists)
-                exe = File(program.parentFile.parentFile, "BinLinux/" + program.name).path
-            plan.overrideEnv("SKY_EXE_PATH", exe)
+            val adapter = GameAdapters.forLinuxProgram(i.program)
+            val own = adapter?.liftedExecutablePath(i.program, LiftedFacts(i.binLinuxFolderExists, i.binLinuxExecutableExists))
+            plan.overrideEnv("SKY_EXE_PATH", own ?: i.program)
         }
     }
 }
@@ -209,18 +211,12 @@ internal object LiftedCommandStep {
 }
 
 /**
- * The arguments a translated BeamNG needs and the shortcut did not give: no Steam, no bindless graphics, and the extension that serves the game's
- * own UI to the app's WebView (installed into the game's `lua/ge/extensions` by the edge, which says whether it is there). A shortcut that
- * brings its own `-lua` keeps it.
+ * The arguments the program's game adapter adds to a lifted launch that the shortcut did not give (BeamNG: no Steam, no bindless graphics, and the
+ * extension that serves its own UI to the app's WebView, which the edge installed and says whether it is there).
  */
-internal object BeamNgArgumentsStep {
-    fun plan(i: LiftedBionicInputs, plan: LaunchPlanBuilder) {
-        if (!LiftedBionicPlanner.isBeamNG(i.program)) return
-        for (flag in listOf("-nosteam", "-nogfxbindless")) if (flag !in plan.argumentsSnapshot()) plan.addArgument(flag)
-        if ("-lua" in plan.argumentsSnapshot()) return
-        if (i.webUiExtensionInstalled == true) {
-            plan.addArgument("-lua")
-            plan.addArgument("extensions.load('skynetwebui')")
-        }
+internal class GameArgumentsStep(private val adapter: LinuxGameAdapter) : LaunchStep {
+    override fun apply(context: LaunchContext, plan: LaunchPlanBuilder) {
+        val inputs = (context as LiftedContext).inputs
+        for (argument in adapter.liftedArguments(plan.argumentsSnapshot(), inputs.webUiExtensionInstalled)) plan.addArgument(argument)
     }
 }

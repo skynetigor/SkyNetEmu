@@ -54,9 +54,8 @@ public final class LinuxEmulatorSetup {
         if (effective == null || shortcut == null || !effective.isLinux()
                 || !LinuxEmulator.FEX.equals(LinuxEmulator.choice(effective)) || LinuxBionicSession.enabled(effective)) return effective;
         String path = shortcut.path;
-        File program = path != null && path.startsWith("/") ? new File(path)
-                : new File(shortcut.getExtra("gameRoot"), "BinLinux/BeamNG.drive.x64");
-        if (!LinuxProgramPaths.isBeamNG(program)
+        File program = com.skynetemu.app.games.GameAdapters.sharedStorageProgram(path, shortcut.getExtra("gameRoot"));
+        if (program == null || !com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(program)
                 || !LinuxProgramPaths.isWithin(android.os.Environment.getExternalStorageDirectory(), program)
                 || LinuxSession.elfMachine(program) != 62) return effective;
         Map<String, String> over = new LinkedHashMap<>();

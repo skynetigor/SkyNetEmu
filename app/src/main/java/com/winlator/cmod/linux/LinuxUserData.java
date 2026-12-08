@@ -61,7 +61,7 @@ final class LinuxUserData {
             if (driver != null && !driver.isEmpty() && !driver.equals(rendererDriver)) return false;
             driver = rendererDriver;
         }
-        File path = BeamNgShaderResolver.resolve(context, profile, executable, driver, userPath(container, profile));
+        File path = com.skynetemu.app.games.GameAdapters.resolveShaderProfile(context, profile, executable, driver, userPath(container, profile));
         if (path == null) return false;
         try {
             List<String> notes = UserDataLinks.make(path, profile.rootHost, profile.rootHost.getPath(), profile.userData.links);

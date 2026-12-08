@@ -50,6 +50,16 @@ fun interface GameSettingsWriter {
      * @param userDataLinks the profile's user-data links: link name to target (see the registry's `userData`)
      */
     fun settingsFile(root: String, userDataLinks: Map<String, String>): String?
+
+    /** The game's lighting quality as its settings [text] says ("Lowest", "Low", ...), or null when the text has none or cannot be read. */
+    fun lightingQuality(text: String): String? = null
+
+    /**
+     * The settings [text] changed for the temporal upscaler: the game renders at [width] x [height], with the anti-aliasing and shadow quality
+     * the upscaler needs. Returns the new text, or null when the game has nothing to change.
+     * @throws IllegalArgumentException when [text] cannot be read
+     */
+    fun withUpscalerSettings(text: String, width: Int, height: Int, antialias: String, shadows: String): String? = null
 }
 
 /** Vetoes or tunes features, emulators and drivers for a game (6a, 6b). Nothing is defined yet. */

@@ -28,7 +28,7 @@ public final class LinuxLiftedBionicSession {
     private static volatile boolean active;
 
     /** An AArch64 executable whose interpreter is Android's linker (built for Android's C library): this session runs it, wherever it lies. */
-    static boolean isBionicProgram(File file) {
+    public static boolean isBionicProgram(File file) {
         if (LinuxSession.elfMachine(file) != 183) return false;
         String interpreter = LinuxSession.elfInterpreter(file);
         return interpreter != null && interpreter.startsWith("/system/bin/linker");

@@ -188,7 +188,7 @@ public final class LinuxSession {
         }
         // The in-game temporal upscaler (SGSR 2): the runtime's configuration and the game's own graphics settings.
         LinuxUpscale.apply(context, container, shortcut, profile, options);
-        if (BeamNgShaderResolver.SGSR2.equals(shortcut.getExtra(BeamNgShaderResolver.EXTRA))) {
+        if (com.skynetemu.app.games.GameAdapters.wantsShaderProfile(profile, shortcut)) {
             File executable = hostFile(context, container, path);
             if (LinuxUserData.applySgsr2(context, container, profile, options, executable, shortcut.getRendererDriverId()))
                 return directCommand(context, container, path, options);
@@ -209,7 +209,7 @@ public final class LinuxSession {
 
     /** A program of the guest, run with these launch options through the container's emulator when it is an x86-64 one. */
     private static String[] directCommand(Context context, Container container, String path, LinuxLaunchOptions options) {
-        path = BeamNgInternalUi.select(context, container, path, options);
+        path = com.skynetemu.app.games.GameAdapters.selectProgram(context, container, path, options);
         String emulatorPath = "";
         boolean runsOnFex = false;
         int machine = elfMachine(hostFile(context, container, path));
@@ -246,7 +246,7 @@ public final class LinuxSession {
         if (runsOnFex && program != null
                 && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), program)
                 && !(machine == 62 && LinuxBionicSession.enabled(container)
-                && LinuxProgramPaths.isBeamNG(program))) {
+                && com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(program))) {
             // FEX maps a program and its libraries as executable, which shared storage (mounted noexec) refuses.
             return refusal((machine == 3 ? "This 32-bit program is run by FEX (Box64 cannot run it), and " : "") + "FEX cannot run a program from shared storage. Copy the program into the container (add it with \"Program only\" "
                     + "or \"Whole game\"), or choose Box64 for this shortcut.");

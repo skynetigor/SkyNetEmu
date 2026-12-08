@@ -2,6 +2,7 @@ package com.winlator.cmod.linux
 
 import android.content.Context
 import android.os.Environment
+import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.launch.PlanExecutor
 import com.skynetemu.app.launch.linux.FexBionicInputs
 import com.skynetemu.app.launch.linux.GpuMemoryFacts
@@ -204,7 +205,7 @@ object LinuxFexBionicDirect {
         val gameRoot = container.getExtra("gameRoot")
         var resolvedGameRoot: File? = null
         val folder = executable.parentFile
-        if ("BeamNG.drive.x64" == executable.name && folder != null && "BinLinux" == folder.name && gameRoot.isNotEmpty())
+        if (GameAdapters.forLinuxProgram(executable.path)?.runsFromGameRoot(executable) == true && gameRoot.isNotEmpty())
             resolvedGameRoot = LinuxSession.hostFile(context, container, gameRoot)
         val existing = HashSet<String>()
         for (candidate in listOf(folder?.parentFile, resolvedGameRoot)) if (candidate != null && candidate.isDirectory) existing.add(candidate.path)

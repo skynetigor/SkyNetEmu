@@ -13,10 +13,6 @@ public final class LinuxProgramPaths {
         return relative == null ? null : relative.isEmpty() ? "/root" : "/root/" + relative;
     }
 
-    /** BeamNG's Linux executable, BinLinux/BeamNG.drive.x64. */
-    public static boolean isBeamNG(File executable) {
-        return com.skynetemu.games.beamng.BeamNgAdapter.isLinuxX86Program(executable);
-    }
 
     public static boolean isWithin(File directory, File file) {
         return relativeTo(directory, file) != null;
