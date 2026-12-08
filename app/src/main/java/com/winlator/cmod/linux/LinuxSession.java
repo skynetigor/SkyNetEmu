@@ -183,7 +183,7 @@ public final class LinuxSession {
                 }
             }
             // A Steam game starts the client without its window unless the shortcut asks for the whole client.
-            writeSteamLaunchOptions(container, appId, options);
+            LinuxSteamFiles.writeLaunchOptions(container, appId, options);
             return steamCommand(appId, !"0".equals(shortcut.getExtra(EXTRA_STEAM_MINIMAL)), false);
         }
         // The in-game temporal upscaler (SGSR 2): the runtime's configuration and the game's own graphics settings.
@@ -288,7 +288,7 @@ public final class LinuxSession {
     /** The program of a shortcut for a game installed in the container's Steam: started through the client. */
     public static final String STEAM_GAME_PREFIX = "steam://rungameid/";
     /** The word after the script of a Steam session's command: what tells {@link #build} that the session runs the Steam client. */
-    static final String STEAM_MARKER = "bannerlator-steam";
+    static final String STEAM_MARKER = com.skynetemu.app.launch.linux.SteamClientPlanner.MARKER;
 
     public static boolean isSteamGame(String path) {
         return path != null && path.startsWith(STEAM_GAME_PREFIX) && path.length() > STEAM_GAME_PREFIX.length();
@@ -341,64 +341,7 @@ public final class LinuxSession {
      * unless SKY_STEAM_LOG_DIR selects another destination. Files a killed session left behind are cleared first.
      */
     private static String[] steamCommand(String appId, boolean minimal, boolean bigPicture) {
-        return new String[]{"/bin/bash", "-c",
-                "export XDG_DATA_HOME=\"${XDG_DATA_HOME:-$HOME/.local/share}\"; steam_root=\"$XDG_DATA_HOME/Steam\"; "
-                        + "log_dir=\"${SKY_STEAM_LOG_DIR:-/storage/emulated/0/Winlator/logs}\"; "
-                        + "mkdir -p \"$log_dir\" || exit 1; exec >\"$log_dir/linux-steam.log\" 2>&1; "
-                        + "echo \"== steam start $(date) uid=$(id -u) home=$HOME\"; "
-                        // The runtime ships gawk (what awk links to) without the execute bit, and the installer needs awk.
-                        + "chmod 755 /usr/bin/gawk; "
-                        + "sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
-                        + "sky_stage installer_start; "
-                        + "if [ -z \"$SKY_STEAM_INSTALLER\" ] || [ ! -f \"$SKY_STEAM_INSTALLER\" ]; then "
-                        + "echo 'SkyNetEmu Steam installer is missing' >&2; exit 1; fi; "
-                        + "/bin/bash \"$SKY_STEAM_INSTALLER\" || exit 1; sky_stage installer_complete; "
-                        // ~/.steam/sdk64 is where an x86-64 game looks for steamclient.so, and the installer points it at the arm64
-                        // client (which Box64 cannot load): the client's x86-64 copy is in linux64. sdkarm64 keeps the arm64 one.
-                        + "if [ -f \"$steam_root/linux64/steamclient.so\" ]; then mkdir -p \"$HOME/.steam\"; "
-                        + "ln -sfn \"$steam_root/linux64\" \"$HOME/.steam/sdk64\"; fi; "
-                        + "/bin/bash \"$SKY_STEAM_COMPAT_INSTALLER\" || exit 1; "
-                        // The client's own logs are in the container's private home: keep a copy on shared storage.
-                        + "( while sleep 10; do "
-                        + "if ! /bin/bash \"$SKY_STEAM_LOG_EXPORT\" \"$steam_root/logs\" \"$log_dir/steam-logs\"; then "
-                        + "echo 'SkyNetEmu: Steam diagnostic log export failed' >&2; fi; done ) & "
-                        + "rm -f \"$steam_root/.crash\" \"$steam_root/steam.pid\" \"$steam_root/config/htmlcache/\"Singleton*; "
-                        // The client starts its web helper through taskset: the stand-in (first in PATH) has the helper draw on the GPU.
-                        + "if [ -n \"$SKY_STEAM_TASKSET\" ] && [ -f \"$SKY_STEAM_TASKSET\" ]; then mkdir -p \"$HOME/.skynet/bin\"; "
-                        + "if ! cmp -s \"$SKY_STEAM_TASKSET\" \"$HOME/.skynet/bin/taskset\"; then "
-                        + "cp -f \"$SKY_STEAM_TASKSET\" \"$HOME/.skynet/bin/taskset\" || exit 1; fi; "
-                        + "chmod 755 \"$HOME/.skynet/bin/taskset\"; "
-                        + "export PATH=\"$HOME/.skynet/bin:$PATH\"; fi; "
-                        // The client works around a bug of old libXrandr by looking its functions up behind its own; with RandR 1.3 offered
-                        // it asks for XRRGetOutputInfo, finds nothing (the library is not loaded yet) and crashes. Loading it first fixes that.
-                        // The client's own OpenGL stays in software: Zink would break it (its web helper draws through Vulkan, see
-                        // steam-taskset.sh). The games it starts get Zink back from the launcher (SKY_GAME_GL).
-                        + "if [ \"$GALLIUM_DRIVER\" = zink ]; then export SKY_GAME_GL=zink LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe; "
-                        + "unset MESA_LOADER_DRIVER_OVERRIDE; fi; "
-                        + "[ -f /usr/lib/libXrandr.so.2 ] && export LD_PRELOAD=\"/usr/lib/libXrandr.so.2${LD_PRELOAD:+:$LD_PRELOAD}\"; "
-                        + "export STEAM_RUNTIME=1 SDL_VIDEO_X11_DGAMOUSE=0 STEAM_LAUNCH_WRAPPER_AUDIO_NAMESPACE=0 "
-                        + "LD_LIBRARY_PATH=\"$steam_root/steamrtarm64:$steam_root/steamrtarm64/panorama\"; "
-                        // The client exits with 42 after updating itself and wants a fresh start; an update that cannot
-                        // install asks again every time, so the restarts are capped.
-                        // $1: the game to start once the client is up (empty: just the client).
-                        + "game=\"$1\"; minimal=\"$2\"; extra=\"\"; "
-                        // Big Picture (the Steam Deck interface) fills the screen; the desktop interface is a window of about
-                        // 1280x800 that does not fit a smaller screen.
-                        + "[ \"$3\" = 1 ] && [ -z \"$game\" ] && extra=\"-gamepadui\"; "
-                        // To start a game the client needs no window and no web helper (the Chromium process that draws its
-                        // interface and takes most of its memory), but it cannot sign in without them: only when a login is
-                        // remembered does the game start that way.
-                        + "if [ -n \"$game\" ] && [ \"$minimal\" = 1 ] && grep -qs '\"RememberPassword\"[[:space:]]*\"1\"' "
-                        + "\"$steam_root/config/loginusers.vdf\"; then extra=\"$extra -silent -no-browser\"; fi; "
-                        + "echo \"== steam launch: game=$game minimal=$minimal flags=$extra\"; "
-                        // The client also crashes now and then within seconds of starting (a segmentation fault, exit 139, before any game ran): that
-                        // is started again like an update restart. A crash later (a game ran, or the person used the client) ends the session.
-                        + "for try in 1 2 3 4; do sky_stage client_attempt_$try; began=$(date +%s); "
-                        + "\"$steam_root/steamrtarm64/steam\" -clientbeta publicbeta -no-cef-sandbox "
-                        + "-cef-disable-gpu -cef-disable-gpu-compositing -cef-ozone-platform=x11 $extra ${game:+-applaunch $game} \"${@:4}\"; code=$?; "
-                        + "sky_stage client_exit_$code; [ \"$code\" = 42 ] && continue; "
-                        + "[ \"$code\" = 139 ] && [ $(( $(date +%s) - began )) -lt 45 ] && continue; break; done; exit $code",
-                STEAM_MARKER, appId, minimal ? "1" : "0", bigPicture ? "1" : "0"};
+        return com.skynetemu.app.launch.linux.SteamClientPlanner.command(appId, minimal, bigPicture);
     }
 
     /**
@@ -419,7 +362,7 @@ public final class LinuxSession {
         if (steam) prepareSteamGames(context, rt, imageFs.getRootDir(), container);
         LinuxProotSession.Session session = LinuxProotSession.prepare(context, imageFs, container, runtime, guestCommand, programGuestPath, choice.fastpath);
         List<String> guestEnv = session.getGuestEnv();
-        writeSteamEmulatorEnv(home, guestCommand, guestEnv,
+        LinuxSteamFiles.writeEmulatorEnvironment(home, guestCommand, guestEnv,
                 "1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
 
         // Keep Venus on the glibc PRoot route for both FEX and Box64 (LinuxRuntimeSelector lists no other attempt then).
@@ -563,101 +506,6 @@ public final class LinuxSession {
         }
     }
 
-    private static String shellWord(String word) {
-        return "'" + word.replace("'", "'\\''") + "'";
-    }
-
-    /**
-     * The launch options of a shortcut of a Steam game (the ones in the shortcut's settings, written like Steam's), in
-     * ~/.skynet/steam-emulator/&lt;appId&gt;.launch for the registered compatibility tool: the variables are
-     * exported, the wrapper goes before the game's command and the arguments after it (Steam's own launch options for the game, set in
-     * Steam, are already in that command).
-     */
-    static void writeSteamLaunchOptions(Container container, String appId, LinuxLaunchOptions options) {
-        StringBuilder text = new StringBuilder("unset sky_wrap sky_args\n");
-        for (Map.Entry<String, String> entry : options.env.entrySet()) {
-            text.append("export ").append(entry.getKey()).append('=').append(shellWord(entry.getValue())).append('\n');
-        }
-        text.append("sky_wrap=(");
-        for (String word : options.wrapper) text.append(shellWord(word)).append(' ');
-        text.append(")\nsky_args=(");
-        for (String word : options.args) text.append(shellWord(word)).append(' ');
-        text.append(")\n");
-        File dir = new File(container.getLinuxHomeDir(), ".skynet/steam-emulator");
-        dir.mkdirs();
-        if (!FileUtils.writeString(new File(dir, appId + ".launch"), text.toString()))
-            throw new IllegalStateException("Cannot prepare Steam launch options for " + appId);
-    }
-
-    private static boolean isEmulatorVariable(String name) {
-        return name.startsWith("BOX64_") || name.startsWith("FEX_") || name.startsWith("SKY_X86_") || name.startsWith("SKY_FEX_")
-                || name.startsWith("SKY_GPU_MEMORY_")
-                || name.equals("SKY_VENUS_PROBE_RUNNER") || name.equals("SKY_VENUS_PROBE_BINARY")
-                || name.equals("SKY_GAME_SETUP_ERROR")
-                || name.equals("VK_DRIVER_FILES") || name.equals("VK_ICD_FILENAMES")
-                || name.equals("GALLIUM_DRIVER") || name.equals("MESA_LOADER_DRIVER_OVERRIDE")
-                || name.equals("LIBGL_ALWAYS_SOFTWARE") || name.equals("LD_LIBRARY_PATH")
-                || name.equals("VN_DEBUG") || name.equals("VTEST_SOCKET_NAME") || name.equals("MESA_VK_WSI_DEBUG")
-                || name.equals("DROIDDECK_MALI_COMPAT") || name.equals("BL_VENUS") || name.equals("GAMESCOPE_NO_YCBCR_SAMPLERS")
-                || name.equals("VK_LAYER_PATH") || name.equals("VK_ADD_IMPLICIT_LAYER_PATH") || name.equals("VK_INSTANCE_LAYERS")
-                || name.equals("SDL_TOUCH_MOUSE_EVENTS") || name.equals("SDL_MOUSE_TOUCH_EVENTS")
-                || name.equals("SKY_LAUNCHER") || name.equals("SKY_MIMALLOC_STUB") || name.equals("TU_DEBUG");
-    }
-
-    /**
-     * A Steam game is started by the Steam client, which may already be running (another session of the container started it) with the
-     * environment of that session. So a shortcut of a Steam game leaves the emulator's variables for its game in
-     * ~/.skynet/steam-emulator/&lt;appId&gt;.env, and the selected SkyNetEmu compatibility tool applies them. This is
-     * what lets each Steam game have its own emulator (see {@link LinuxEmulatorSetup}).
-     */
-    static void writeSteamEmulatorEnv(File home, String[] guestCommand, List<String> guestEnv, boolean isolateGameGpu) {
-        String appId = null;
-        for (int i = 0; i + 1 < guestCommand.length; i++) {
-            if (STEAM_MARKER.equals(guestCommand[i])) appId = guestCommand[i + 1];
-        }
-        if (appId == null || !appId.matches("\\d+")) return;
-        StringBuilder text = new StringBuilder("unset LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES "
-                + "VN_DEBUG VTEST_SOCKET_NAME MESA_VK_WSI_DEBUG DROIDDECK_MALI_COMPAT BL_VENUS GAMESCOPE_NO_YCBCR_SAMPLERS "
-                + "VK_LAYER_PATH VK_ADD_IMPLICIT_LAYER_PATH VK_INSTANCE_LAYERS "
-                + "SKY_X86_BOX64_BUILD SKY_VENUS_PROBE_RUNNER SKY_VENUS_PROBE_BINARY\n");
-        // Steam may still carry another session's Turnip policy. Reapply this game's
-        // complete policy below rather than stripping tokens from explicit overrides.
-        if (isolateGameGpu) text.append("unset TU_DEBUG\n");
-        for (String entry : guestEnv) {
-            int eq = entry.indexOf('=');
-            if (eq <= 0 || !isEmulatorVariable(entry.substring(0, eq))) continue;
-            text.append("export ").append(entry, 0, eq).append("='").append(entry.substring(eq + 1).replace("'", "'\\''")).append("'\n");
-        }
-        File dir = new File(home, ".skynet/steam-emulator");
-        dir.mkdirs();
-        File fexConfig = new File(home, ".config/fex-emu/Config.json");
-        if (fexConfig.isFile()) {
-            try {
-                org.json.JSONObject config = new org.json.JSONObject(FileUtils.readString(fexConfig));
-                org.json.JSONObject thunkConfig = new org.json.JSONObject();
-                if (config.has("ThunksDB")) thunkConfig.put("ThunksDB", config.getJSONObject("ThunksDB"));
-                if (!FileUtils.writeString(new File(dir, appId + ".thunks64.json"), thunkConfig.toString()))
-                    throw new IllegalStateException("Cannot prepare Steam 64-bit FEX thunks for " + appId);
-                // Architecture-specific thunk selection belongs to FEX_THUNKCONFIG, not the app override.
-                config.remove("ThunksDB");
-                if (!FileUtils.writeString(new File(dir, appId + ".fex.json"), config.toString()))
-                    throw new IllegalStateException("Cannot prepare Steam FEX configuration for " + appId);
-            } catch (org.json.JSONException e) {
-                throw new IllegalStateException("Invalid Steam FEX configuration for " + appId, e);
-            }
-            text.append("export FEX_APP_CONFIG='/root/.skynet/steam-emulator/").append(appId).append(".fex.json'\n");
-            text.append("export SKY_FEX_THUNKCONFIG64='/root/.skynet/steam-emulator/").append(appId).append(".thunks64.json'\n");
-        }
-        File thunks = new File(home, ".config/fex-emu/ThunkConfig32.json");
-        if (thunks.isFile()) {
-            if (!FileUtils.copy(thunks, new File(dir, appId + ".thunks.json")))
-                throw new IllegalStateException("Cannot prepare Steam FEX thunks for " + appId);
-            text.append("export SKY_FEX_THUNKCONFIG32='/root/.skynet/steam-emulator/").append(appId).append(".thunks.json'\n");
-        }
-        if (!FileUtils.writeString(new File(dir, appId + ".env"), text.toString()))
-            throw new IllegalStateException("Cannot prepare Steam emulator for " + appId);
-    }
-
     static void prepareSteamGames(Context context, File rt, File imageFsRoot, Container container) {
         LinuxSteamGames.sync(context, container);
         File[] shortcuts = container.getDesktopDir().listFiles((dir, name) -> name.endsWith(".desktop"));
@@ -671,22 +519,22 @@ public final class LinuxSession {
             LinuxLaunchOptions own = LinuxLaunchOptions.parse(shortcut.getExtra(LinuxLaunchOptions.EXTRA),
                     shortcut.getExtra(LinuxLaunchOptions.EXTRA_ENV_VARS));
             LinuxLaunchOptions options = profile == null ? own : LinuxLaunchOptions.merged(profile.env, profile.programArgs(), own);
-            writeSteamLaunchOptions(container, appId, options);
+            LinuxSteamFiles.writeLaunchOptions(container, appId, options);
             Container gameContainer = LinuxEmulatorSetup.of(container, shortcut);
             if (!gameContainer.getLinuxRuntime().equals(container.getLinuxRuntime())) {
-                writeSteamEmulatorEnv(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId},
+                LinuxSteamFiles.writeEmulatorEnvironment(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId},
                         java.util.Collections.singletonList("SKY_GAME_SETUP_ERROR=This game needs a different Linux runtime; start it from its SkyNetEmu shortcut."), false);
                 continue;
             }
             LinuxRootfs.Installed sessionRootfs = LinuxRootfs.resolve(context, container);
             LinuxRootfs.Installed gameRootfs = LinuxRootfs.resolve(context, gameContainer);
             if (gameRootfs != null && (sessionRootfs == null || !gameRootfs.dir.equals(sessionRootfs.dir))) {
-                writeSteamEmulatorEnv(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId},
+                LinuxSteamFiles.writeEmulatorEnvironment(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId},
                         java.util.Collections.singletonList("SKY_GAME_SETUP_ERROR=This game needs a different FEX root filesystem; start it from its SkyNetEmu shortcut."), false);
                 continue;
             }
             List<String> env = LinuxGuestEnvironment.build(context, rt, imageFsRoot, gameContainer, null, null, false);
-            writeSteamEmulatorEnv(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId}, env,
+            LinuxSteamFiles.writeEmulatorEnvironment(container.getLinuxHomeDir(), new String[]{STEAM_MARKER, appId}, env,
                     "1".equals(gameContainer.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
         }
     }

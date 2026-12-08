@@ -1,0 +1,67 @@
+package com.skynetemu.app.launch.linux;
+
+/**
+ * The shell script of the Steam client's session (L8): text only, kept in Java because the script is full of dollar signs that a Kotlin
+ * string would read as templates. It is the argument after {@code /bin/bash -c} of the command {@link SteamClientPlanner} plans.
+ */
+final class SteamClientScript {
+    private SteamClientScript() {}
+
+    static final String TEXT =
+                "export XDG_DATA_HOME=\"${XDG_DATA_HOME:-$HOME/.local/share}\"; steam_root=\"$XDG_DATA_HOME/Steam\"; "
+                        + "log_dir=\"${SKY_STEAM_LOG_DIR:-/storage/emulated/0/Winlator/logs}\"; "
+                        + "mkdir -p \"$log_dir\" || exit 1; exec >\"$log_dir/linux-steam.log\" 2>&1; "
+                        + "echo \"== steam start $(date) uid=$(id -u) home=$HOME\"; "
+                        // The runtime ships gawk (what awk links to) without the execute bit, and the installer needs awk.
+                        + "chmod 755 /usr/bin/gawk; "
+                        + "sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
+                        + "sky_stage installer_start; "
+                        + "if [ -z \"$SKY_STEAM_INSTALLER\" ] || [ ! -f \"$SKY_STEAM_INSTALLER\" ]; then "
+                        + "echo 'SkyNetEmu Steam installer is missing' >&2; exit 1; fi; "
+                        + "/bin/bash \"$SKY_STEAM_INSTALLER\" || exit 1; sky_stage installer_complete; "
+                        // ~/.steam/sdk64 is where an x86-64 game looks for steamclient.so, and the installer points it at the arm64
+                        // client (which Box64 cannot load): the client's x86-64 copy is in linux64. sdkarm64 keeps the arm64 one.
+                        + "if [ -f \"$steam_root/linux64/steamclient.so\" ]; then mkdir -p \"$HOME/.steam\"; "
+                        + "ln -sfn \"$steam_root/linux64\" \"$HOME/.steam/sdk64\"; fi; "
+                        + "/bin/bash \"$SKY_STEAM_COMPAT_INSTALLER\" || exit 1; "
+                        // The client's own logs are in the container's private home: keep a copy on shared storage.
+                        + "( while sleep 10; do "
+                        + "if ! /bin/bash \"$SKY_STEAM_LOG_EXPORT\" \"$steam_root/logs\" \"$log_dir/steam-logs\"; then "
+                        + "echo 'SkyNetEmu: Steam diagnostic log export failed' >&2; fi; done ) & "
+                        + "rm -f \"$steam_root/.crash\" \"$steam_root/steam.pid\" \"$steam_root/config/htmlcache/\"Singleton*; "
+                        // The client starts its web helper through taskset: the stand-in (first in PATH) has the helper draw on the GPU.
+                        + "if [ -n \"$SKY_STEAM_TASKSET\" ] && [ -f \"$SKY_STEAM_TASKSET\" ]; then mkdir -p \"$HOME/.skynet/bin\"; "
+                        + "if ! cmp -s \"$SKY_STEAM_TASKSET\" \"$HOME/.skynet/bin/taskset\"; then "
+                        + "cp -f \"$SKY_STEAM_TASKSET\" \"$HOME/.skynet/bin/taskset\" || exit 1; fi; "
+                        + "chmod 755 \"$HOME/.skynet/bin/taskset\"; "
+                        + "export PATH=\"$HOME/.skynet/bin:$PATH\"; fi; "
+                        // The client works around a bug of old libXrandr by looking its functions up behind its own; with RandR 1.3 offered
+                        // it asks for XRRGetOutputInfo, finds nothing (the library is not loaded yet) and crashes. Loading it first fixes that.
+                        // The client's own OpenGL stays in software: Zink would break it (its web helper draws through Vulkan, see
+                        // steam-taskset.sh). The games it starts get Zink back from the launcher (SKY_GAME_GL).
+                        + "if [ \"$GALLIUM_DRIVER\" = zink ]; then export SKY_GAME_GL=zink LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe; "
+                        + "unset MESA_LOADER_DRIVER_OVERRIDE; fi; "
+                        + "[ -f /usr/lib/libXrandr.so.2 ] && export LD_PRELOAD=\"/usr/lib/libXrandr.so.2${LD_PRELOAD:+:$LD_PRELOAD}\"; "
+                        + "export STEAM_RUNTIME=1 SDL_VIDEO_X11_DGAMOUSE=0 STEAM_LAUNCH_WRAPPER_AUDIO_NAMESPACE=0 "
+                        + "LD_LIBRARY_PATH=\"$steam_root/steamrtarm64:$steam_root/steamrtarm64/panorama\"; "
+                        // The client exits with 42 after updating itself and wants a fresh start; an update that cannot
+                        // install asks again every time, so the restarts are capped.
+                        // $1: the game to start once the client is up (empty: just the client).
+                        + "game=\"$1\"; minimal=\"$2\"; extra=\"\"; "
+                        // Big Picture (the Steam Deck interface) fills the screen; the desktop interface is a window of about
+                        // 1280x800 that does not fit a smaller screen.
+                        + "[ \"$3\" = 1 ] && [ -z \"$game\" ] && extra=\"-gamepadui\"; "
+                        // To start a game the client needs no window and no web helper (the Chromium process that draws its
+                        // interface and takes most of its memory), but it cannot sign in without them: only when a login is
+                        // remembered does the game start that way.
+                        + "if [ -n \"$game\" ] && [ \"$minimal\" = 1 ] && grep -qs '\"RememberPassword\"[[:space:]]*\"1\"' "
+                        + "\"$steam_root/config/loginusers.vdf\"; then extra=\"$extra -silent -no-browser\"; fi; "
+                        + "echo \"== steam launch: game=$game minimal=$minimal flags=$extra\"; "
+                        // The client also crashes now and then within seconds of starting (a segmentation fault, exit 139, before any game ran): that
+                        // is started again like an update restart. A crash later (a game ran, or the person used the client) ends the session.
+                        + "for try in 1 2 3 4; do sky_stage client_attempt_$try; began=$(date +%s); "
+                        + "\"$steam_root/steamrtarm64/steam\" -clientbeta publicbeta -no-cef-sandbox "
+                        + "-cef-disable-gpu -cef-disable-gpu-compositing -cef-ozone-platform=x11 $extra ${game:+-applaunch $game} \"${@:4}\"; code=$?; "
+                        + "sky_stage client_exit_$code; [ \"$code\" = 42 ] && continue; "
+                        + "[ \"$code\" = 139 ] && [ $(( $(date +%s) - began )) -lt 45 ] && continue; break; done; exit $code";
+}
