@@ -4,9 +4,31 @@ import android.app.PictureInPictureParams
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
+import android.util.Log
 import android.util.Rational
+import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
+import androidx.preference.PreferenceManager
+import com.winlator.cmod.R
+import com.winlator.cmod.core.AppUtils
+import com.winlator.cmod.core.GameSaveManager
+import com.winlator.cmod.core.PreloaderDialog
 import com.winlator.cmod.core.ProcessHelper
+import com.winlator.cmod.core.WineRequestHandler
+import com.winlator.cmod.core.WinlatorLogcatLogger
+import com.winlator.cmod.container.Shortcut
+import com.winlator.cmod.linux.FramePipelineDiagnostics
+import com.winlator.cmod.linux.LinuxLiftedUiOverlay
+import com.winlator.cmod.linux.SteamConsoleBridge
+import com.winlator.cmod.linux.SteamGameLaunchMonitor
+import com.winlator.cmod.lsfg.LsfgManager
+import com.winlator.cmod.midi.MidiHandler
+import com.winlator.cmod.telemetry.GameSessionRecorder
+import com.winlator.cmod.telemetry.LinuxDiagnostics
+import com.winlator.cmod.telemetry.Telemetry
+import com.winlator.cmod.xserver.extensions.XInput2Extension
+import java.util.concurrent.Executors
 import com.winlator.cmod.perf.GameModeSignal
 import com.winlator.cmod.perf.PerformanceSession
 import com.winlator.cmod.widget.InputControlsView
@@ -35,6 +57,18 @@ interface SessionHostContext {
     val linuxSession: Boolean
     val desktopSession: Boolean
     val cursorLock: Boolean
+    val preloaderDialog: PreloaderDialog?
+    val shortcut: Shortcut?
+    val midiHandler: MidiHandler?
+    val wineRequestHandler: WineRequestHandler?
+    val steamGameLaunchMonitor: SteamGameLaunchMonitor?
+    val steamConsoleBridge: SteamConsoleBridge?
+    var liftedUi: android.webkit.WebView?
+    var winlatorLogcatLogger: WinlatorLogcatLogger?
+    /** The static `XServerDisplayActivity.NOTIFICATION_ID`, which is not final: read at the moment of the call. */
+    val notificationId: Int
+
+    fun stopWatchingRealMouse()
 }
 
 /**
@@ -156,5 +190,101 @@ class SessionHost(private val host: SessionHostContext) {
             host.xServer!!.windowManager.restoreGameFocus()
             host.xServer!!.inputDeviceManager.refreshFocusedWindow()
         }
+    }
+
+    /** Ends the session: stops the environment and, on a worker thread, waits for the teardown, then restarts the application. */
+    fun exit() {
+        if (!host.exiting.compareAndSet(false, true)) return
+        if (host.xServerView != null) host.xServerView!!.setDisplayRateActive(false)
+        GameModeSignal.report(host.activity, false)
+        FramePipelineDiagnostics.stop()
+        if (host.performanceSession != null) host.performanceSession!!.close()
+        LinuxDiagnostics.stop()
+        GameSessionRecorder.end()
+        NotificationManagerCompat.from(host.activity).cancel(host.notificationId)
+        val removeLoadingBar = PreferenceManager.getDefaultSharedPreferences(host.activity)
+                .getBoolean("remove_loading_bar_when_booting_games", false)
+        if (!removeLoadingBar) host.preloaderDialog!!.showOnUiThread(R.string.shutdown)
+
+        if (host.xServerView != null) {
+            host.xServerView!!.forceCleanup()
+        }
+
+        host.playtimeTracker!!.saveAndStop()
+
+        if (host.midiHandler != null)
+            host.midiHandler!!.stop()
+
+        if (host.xServer != null) {
+            val xi = host.xServer!!.getExtension<XInput2Extension>(XInput2Extension.MAJOR_OPCODE.toInt())
+            if (xi != null) xi.touch.close()
+        }
+        if (host.environment != null)
+            host.environment!!.stopEnvironmentComponents()
+        if (host.winHandler != null)
+            host.winHandler!!.stop()
+        if (host.wineRequestHandler != null)
+            host.wineRequestHandler!!.stop()
+
+        Executors.newSingleThreadExecutor().execute {
+
+            try {
+                if (host.environment != null) host.environment!!.awaitTeardown()
+            } catch (error: IllegalStateException) {
+                Log.e("ContainerShutdown", "Container shutdown did not complete", error)
+                host.activity.runOnUiThread {
+                    host.preloaderDialog!!.closeOnUiThread()
+                    host.exiting.set(false)
+                    android.app.AlertDialog.Builder(host.activity).setMessage(R.string.container_shutdown_failed)
+                            .setPositiveButton(android.R.string.ok, null).show()
+                }
+                return@execute
+            }
+            if (host.shortcut != null && GameSaveManager.shouldAutoBackup(host.activity, host.shortcut)) {
+                val saveResult = GameSaveManager.backup(host.shortcut, true)
+                if (saveResult.ok) {
+                    Log.i("GameSaveManager", "Auto backup completed: " + saveResult.fileCount + " files")
+                } else {
+                    Log.w("GameSaveManager", "Auto backup skipped/failed: " + saveResult.error)
+                }
+            }
+
+            // The process ends right after this: one bounded attempt to send the session summary.
+            if (host.performanceSession != null) host.performanceSession!!.awaitRestore()
+            Telemetry.flushNow(1500)
+            host.preloaderDialog!!.closeOnUiThread()
+            host.activity.runOnUiThread { AppUtils.restartApplication(host.activity.applicationContext) }
+        }
+    }
+
+    /** Before `super.onDestroy()`. */
+    fun onDestroy() {
+        if (host.winHandler != null && !host.exiting.get()) host.winHandler!!.stop()
+        if (host.liftedUi != null && host.inputControlsView != null) host.inputControlsView!!.setUiTouchTarget(null)
+        if (host.liftedUi != null) {
+            LinuxLiftedUiOverlay.detach(host.activity.findViewById<FrameLayout>(R.id.FLXServerDisplay), host.liftedUi)
+            host.liftedUi = null
+        }
+        GameModeSignal.report(host.activity, false)
+        if (host.steamGameLaunchMonitor != null) host.steamGameLaunchMonitor!!.stop()
+        if (host.steamConsoleBridge != null) host.steamConsoleBridge!!.stop()
+        if (!host.activity.isChangingConfigurations && host.environment != null)
+            host.environment!!.stopEnvironmentComponents()
+        if (host.inputControlsView != null) host.inputControlsView!!.cancelNativeInput()
+        if (host.touchpadView != null) host.touchpadView!!.cancelNativeTouches()
+        FramePipelineDiagnostics.stop()
+        if (host.performanceSession != null) host.performanceSession!!.close()
+        host.stopWatchingRealMouse()
+        if (host.winlatorLogcatLogger != null) {
+            ProcessHelper.removeDebugCallback(host.winlatorLogcatLogger)
+            host.winlatorLogcatLogger!!.stop()
+            host.winlatorLogcatLogger = null
+        }
+        if (host.taskManagerSidebar != null) host.taskManagerSidebar!!.stop()
+        if (host.xServer != null) {
+            val xi = host.xServer!!.getExtension<XInput2Extension>(XInput2Extension.MAJOR_OPCODE.toInt())
+            if (xi != null) xi.touch.close()
+        }
+        LsfgManager.endSession()
     }
 }

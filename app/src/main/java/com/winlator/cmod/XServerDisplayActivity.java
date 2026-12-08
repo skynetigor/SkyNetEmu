@@ -483,6 +483,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public boolean getLinuxSession() { return linuxSession; }
         @Override public boolean getDesktopSession() { return desktopSession; }
         @Override public boolean getCursorLock() { return cursorLock; }
+        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
+        @Override public Shortcut getShortcut() { return shortcut; }
+        @Override public MidiHandler getMidiHandler() { return midiHandler; }
+        @Override public WineRequestHandler getWineRequestHandler() { return wineRequestHandler; }
+        @Override public com.winlator.cmod.linux.SteamGameLaunchMonitor getSteamGameLaunchMonitor() { return steamGameLaunchMonitor; }
+        @Override public com.winlator.cmod.linux.SteamConsoleBridge getSteamConsoleBridge() { return steamConsoleBridge; }
+        @Override public android.webkit.WebView getLiftedUi() { return liftedUi; }
+        @Override public void setLiftedUi(android.webkit.WebView value) { liftedUi = value; }
+        @Override public WinlatorLogcatLogger getWinlatorLogcatLogger() { return winlatorLogcatLogger; }
+        @Override public void setWinlatorLogcatLogger(WinlatorLogcatLogger value) { winlatorLogcatLogger = value; }
+        @Override public int getNotificationId() { return NOTIFICATION_ID; }
+        @Override public void stopWatchingRealMouse() { inputHost.stopWatchingRealMouse(); }
     });
     private final PauseOverlay pauseOverlay = new PauseOverlay(
             this,
@@ -1089,95 +1101,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     private void exit() {
-        if (!exiting.compareAndSet(false, true)) return;
-        if (xServerView != null) xServerView.setDisplayRateActive(false);
-        com.winlator.cmod.perf.GameModeSignal.report(this, false);
-        com.winlator.cmod.linux.FramePipelineDiagnostics.stop();
-        if (performanceSession != null) performanceSession.close();
-        com.winlator.cmod.telemetry.LinuxDiagnostics.stop();
-        GameSessionRecorder.end();
-        NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID);
-        boolean removeLoadingBar = PreferenceManager.getDefaultSharedPreferences(this)
-                .getBoolean("remove_loading_bar_when_booting_games", false);
-        if (!removeLoadingBar) preloaderDialog.showOnUiThread(R.string.shutdown);
-
-        if (xServerView != null) {
-            xServerView.forceCleanup();
-        }
-
-        playtimeTracker.saveAndStop();
-
-        if (midiHandler != null)
-            midiHandler.stop();
-
-        if (xServer != null) {
-            com.winlator.cmod.xserver.extensions.XInput2Extension xi = xServer.getExtension(com.winlator.cmod.xserver.extensions.XInput2Extension.MAJOR_OPCODE);
-            if (xi != null) xi.touch.close();
-        }
-        if (environment != null)
-            environment.stopEnvironmentComponents();
-        if (winHandler != null)
-            winHandler.stop();
-        if (wineRequestHandler != null)
-            wineRequestHandler.stop();
-
-        Executors.newSingleThreadExecutor().execute(() -> {
-
-            try {
-                if (environment != null) environment.awaitTeardown();
-            } catch (IllegalStateException error) {
-                Log.e("ContainerShutdown", "Container shutdown did not complete", error);
-                runOnUiThread(() -> {
-                    preloaderDialog.closeOnUiThread();
-                    exiting.set(false);
-                    new android.app.AlertDialog.Builder(this).setMessage(R.string.container_shutdown_failed)
-                            .setPositiveButton(android.R.string.ok, null).show();
-                });
-                return;
-            }
-            if (shortcut != null && GameSaveManager.shouldAutoBackup(this, shortcut)) {
-                GameSaveManager.BackupResult saveResult = GameSaveManager.backup(shortcut, true);
-                if (saveResult.ok) {
-                    Log.i("GameSaveManager", "Auto backup completed: " + saveResult.fileCount + " files");
-                } else {
-                    Log.w("GameSaveManager", "Auto backup skipped/failed: " + saveResult.error);
-                }
-            }
-
-            // The process ends right after this: one bounded attempt to send the session summary.
-            if (performanceSession != null) performanceSession.awaitRestore();
-            Telemetry.flushNow(1500);
-            preloaderDialog.closeOnUiThread();
-            runOnUiThread(() -> AppUtils.restartApplication(getApplicationContext()));
-        });
+        sessionHost.exit();
     }
 
     @Override
     protected void onDestroy() {
-        if (winHandler != null && !exiting.get()) winHandler.stop();
-        if (liftedUi != null && inputControlsView != null) inputControlsView.setUiTouchTarget(null);
-        if (liftedUi != null) { com.winlator.cmod.linux.LinuxLiftedUiOverlay.detach(findViewById(R.id.FLXServerDisplay), liftedUi); liftedUi = null; }
-        com.winlator.cmod.perf.GameModeSignal.report(this, false);
-        if (steamGameLaunchMonitor != null) steamGameLaunchMonitor.stop();
-        if (steamConsoleBridge != null) steamConsoleBridge.stop();
-        if (!isChangingConfigurations() && environment != null)
-            environment.stopEnvironmentComponents();
-        if (inputControlsView != null) inputControlsView.cancelNativeInput();
-        if (touchpadView != null) touchpadView.cancelNativeTouches();
-        com.winlator.cmod.linux.FramePipelineDiagnostics.stop();
-        if (performanceSession != null) performanceSession.close();
-        inputHost.stopWatchingRealMouse();
-        if (winlatorLogcatLogger != null) {
-            ProcessHelper.removeDebugCallback(winlatorLogcatLogger);
-            winlatorLogcatLogger.stop();
-            winlatorLogcatLogger = null;
-        }
-        if (taskManagerSidebar != null) taskManagerSidebar.stop();
-        if (xServer != null) {
-            com.winlator.cmod.xserver.extensions.XInput2Extension xi = xServer.getExtension(com.winlator.cmod.xserver.extensions.XInput2Extension.MAJOR_OPCODE);
-            if (xi != null) xi.touch.close();
-        }
-        LsfgManager.endSession();
+        sessionHost.onDestroy();
         super.onDestroy();
     }
 
