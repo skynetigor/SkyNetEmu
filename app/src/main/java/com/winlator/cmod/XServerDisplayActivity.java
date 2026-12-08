@@ -4,6 +4,8 @@ import com.skynetemu.app.session.DesktopFileReader;
 import com.skynetemu.app.session.FrameRatingHost;
 import com.skynetemu.app.session.FrameRatingTracker;
 import com.skynetemu.app.session.HudState;
+import com.skynetemu.app.session.InputHost;
+import com.skynetemu.app.session.InputHostContext;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
 import com.skynetemu.app.session.SidebarInputHost;
@@ -271,6 +273,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     });
     private final HudState hudState = new HudState();
     private final SidebarHudPresenter sidebarHudPresenter = new SidebarHudPresenter(sidebarHost, hudState);
+    private final InputHost inputHost = new InputHost(new InputHostContext() {
+        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public XServer getXServer() { return xServer; }
+        @Override public XServerRendererView getXServerView() { return xServerView; }
+        @Override public WinHandler getWinHandler() { return winHandler; }
+        @Override public TouchpadView getTouchpadView() { return touchpadView; }
+        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
+        @Override public String getTouchInputMode() { return touchInputMode; }
+        @Override public boolean isPaused() { return pauseOverlay.isPaused(); }
+    });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
         @Override public XServerRendererView getXServerView() { return xServerView; }
@@ -329,7 +341,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private boolean directRendererWindow;
 
     private boolean cursorLock;
-    private final float[] xform = XForm.getInstance();
     private ContentsManager contentsManager;
     private boolean navigationFocused = false;
     private MidiHandler midiHandler;
@@ -357,7 +368,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private boolean isMouseDisabled = false;
     private boolean simulateTouchScreen = false;
     private String touchInputMode = "touchpad";
-    private boolean realMouseConnected;
 
     private SensorManager sensorManager;
 
@@ -1028,79 +1038,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         return false;
     }
 
-    private float capturedRemainderX, capturedRemainderY;
-
-    private void handleCapturedPointer(MotionEvent event) {
-        switch (event.getAction()) {
-            case MotionEvent.ACTION_BUTTON_PRESS: {
-                int button = event.getActionButton();
-                if (button == MotionEvent.BUTTON_PRIMARY) {
-                    if (xServer.isRelativeMouseMovement()) winHandler.mouseEvent(MouseEventFlags.LEFTDOWN, 0, 0, 0);
-                    else xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
-                } else if (button == MotionEvent.BUTTON_SECONDARY) {
-                    if (xServer.isRelativeMouseMovement()) winHandler.mouseEvent(MouseEventFlags.RIGHTDOWN, 0, 0, 0);
-                    else xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
-                } else if (button == MotionEvent.BUTTON_TERTIARY) {
-                    if (xServer.isRelativeMouseMovement()) winHandler.mouseEvent(MouseEventFlags.MIDDLEDOWN, 0, 0, 0);
-                    else xServer.injectPointerButtonPress(Pointer.Button.BUTTON_MIDDLE);
-                }
-                break;
-            }
-            case MotionEvent.ACTION_BUTTON_RELEASE: {
-                int button = event.getActionButton();
-                if (button == MotionEvent.BUTTON_PRIMARY) {
-                    if (xServer.isRelativeMouseMovement()) winHandler.mouseEvent(MouseEventFlags.LEFTUP, 0, 0, 0);
-                    else xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
-                } else if (button == MotionEvent.BUTTON_SECONDARY) {
-                    if (xServer.isRelativeMouseMovement()) winHandler.mouseEvent(MouseEventFlags.RIGHTUP, 0, 0, 0);
-                    else xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
-                } else if (button == MotionEvent.BUTTON_TERTIARY) {
-                    if (xServer.isRelativeMouseMovement()) winHandler.mouseEvent(MouseEventFlags.MIDDLEUP, 0, 0, 0);
-                    else xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_MIDDLE);
-                }
-                break;
-            }
-            case MotionEvent.ACTION_MOVE:
-            case MotionEvent.ACTION_HOVER_MOVE: {
-                // A fast mouse's samples arrive batched, and relative values are not accumulated in a batch: every sample counts.
-                float sumX = event.getX(), sumY = event.getY();
-                for (int h = event.getHistorySize() - 1; h >= 0; h--) {
-                    sumX += event.getHistoricalX(h);
-                    sumY += event.getHistoricalY(h);
-                }
-                float[] p = XForm.transformPoint(xform, sumX + capturedRemainderX, sumY + capturedRemainderY);
-                int dx = (int) p[0];
-                int dy = (int) p[1];
-                capturedRemainderX = p[0] - dx;
-                capturedRemainderY = p[1] - dy;
-                if (xServer.isRelativeMouseMovement())
-                    winHandler.mouseEvent(MouseEventFlags.MOVE, dx, dy, 0);
-                else
-                    xServer.injectPointerMoveDelta(dx, dy);
-                break;
-            }
-            case MotionEvent.ACTION_SCROLL: {
-                float scrollY = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
-                if (scrollY <= -1.0f) {
-                    if (xServer.isRelativeMouseMovement()) {
-                        winHandler.mouseEvent(MouseEventFlags.WHEEL, 0, 0, (int) scrollY * 270);
-                    } else {
-                        xServer.injectPointerButtonPress(Pointer.Button.BUTTON_SCROLL_DOWN);
-                        xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_SCROLL_DOWN);
-                    }
-                } else if (scrollY >= 1.0f) {
-                    if (xServer.isRelativeMouseMovement()) {
-                        winHandler.mouseEvent(MouseEventFlags.WHEEL, 0, 0, (int) scrollY * 270);
-                    } else {
-                        xServer.injectPointerButtonPress(Pointer.Button.BUTTON_SCROLL_UP);
-                        xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_SCROLL_UP);
-                    }
-                }
-                break;
-            }
-        }
-    }
-
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -1313,11 +1250,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if (touchpadView != null) touchpadView.cancelNativeTouches();
         com.winlator.cmod.linux.FramePipelineDiagnostics.stop();
         if (performanceSession != null) performanceSession.close();
-        if (realMouseListener != null) {
-            InputManager inputManager = (InputManager)getSystemService(Context.INPUT_SERVICE);
-            if (inputManager != null) inputManager.unregisterInputDeviceListener(realMouseListener);
-            realMouseListener = null;
-        }
+        inputHost.stopWatchingRealMouse();
         if (winlatorLogcatLogger != null) {
             ProcessHelper.removeDebugCallback(winlatorLogcatLogger);
             winlatorLogcatLogger.stop();
@@ -1373,66 +1306,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 .show();
     }
 
-    private InputManager.InputDeviceListener realMouseListener;
-
-    /**
-     * A mouse that is a device of its own. While the window holds the pointer captured Android reports a mouse as
-     * MOUSE_RELATIVE, and some mice carry a joystick interface too; the phone's own touchpad (sec_touchpad), a
-     * keyboard's trackpad, the touch screen and game pads are not mice.
-     */
-    private static boolean isRealMouse(InputDevice device) {
-        if (device == null || device.isVirtual()) return false;
-        int sources = device.getSources();
-        boolean pointer = (sources & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
-                || (sources & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE;
-        if (!pointer) return false;
-        return (sources & (InputDevice.SOURCE_TOUCHSCREEN | InputDevice.SOURCE_TOUCHPAD | InputDevice.SOURCE_GAMEPAD)) == 0;
-    }
-
-    /**
-     * Track physical mouse devices. Explicit touchpad mode still accepts fingers; cursor visibility follows the mode.
-     */
-    private void watchRealMouse() {
-        InputManager inputManager = (InputManager)getSystemService(Context.INPUT_SERVICE);
-        if (inputManager == null) return;
-        applyRealMouse();
-        realMouseListener = new InputManager.InputDeviceListener() {
-            @Override public void onInputDeviceAdded(int deviceId) { applyRealMouse(); }
-            @Override public void onInputDeviceRemoved(int deviceId) { applyRealMouse(); }
-            @Override public void onInputDeviceChanged(int deviceId) { applyRealMouse(); }
-        };
-        inputManager.registerInputDeviceListener(realMouseListener, null);
-    }
-
-    private void applyRealMouse() {
-        boolean connected = false;
-        for (int id : InputDevice.getDeviceIds()) {
-            if (isRealMouse(InputDevice.getDevice(id))) { connected = true; break; }
-        }
-        final boolean realMouse = connected;
-        runOnUiThread(() -> {
-            realMouseConnected = realMouse;
-            applyCursorVisibility();
-        });
-    }
-
     private void applyCursorVisibility() {
-        if (android.os.Looper.myLooper() != getMainLooper()) {
-            runOnUiThread(this::applyCursorVisibility);
-            return;
-        }
-        if (isDestroyed()) return;
-        boolean touchpad = "touchpad".equals(touchInputMode);
-        if (touchpadView != null) {
-            touchpadView.setTouchpadMode(touchpad);
-            touchpadView.setRealMouseConnected(realMouseConnected && !touchpad);
-        }
-        if (xServerView != null) {
-            // While a game confines the pointer (mouse look) its own cursor decides: the forced arrow would sit over the game.
-            boolean gameHoldsPointer = xServer != null && xServer.grabManager.getConfineWindow() != null;
-            xServerView.setForceCursor(touchpad || (realMouseConnected && !gameHoldsPointer));
-            xServerView.setCursorVisible(touchpad || realMouseConnected);
-        }
+        inputHost.applyCursorVisibility();
     }
 
     @Override
@@ -1758,7 +1633,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         touchpadView = new TouchpadView(this, xServer, timeoutHandler, hideControlsRunnable);
         touchpadView.setSensitivity(globalCursorSpeed);
         touchpadView.setMouseEnabled(!isMouseDisabled);
-        watchRealMouse();
+        inputHost.watchRealMouse();
         xServer.grabManager.onConfineChanged = this::applyCursorVisibility;
         touchpadView.setFourFingersTapCallback(() -> {
             if (steamClientSession) return;
@@ -1769,7 +1644,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             @Override
             public boolean onCapturedPointer(View view, MotionEvent event) {
                 if (pauseOverlay.isPaused()) return true;
-                handleCapturedPointer(event);
+                inputHost.handleCapturedPointer(event);
                 return true;
             }
         };
@@ -1865,7 +1740,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
         if (linuxSession) {
             touchpadView.setInputMode(touchInputMode, true);
-            applyRealMouse();
+            inputHost.applyRealMouse();
             setupLinuxKeyboard(rootView);
         }
         touchpadView.setInputMode(touchInputMode, linuxSession);
@@ -2192,57 +2067,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (pauseOverlay.isPaused()) return true;
-        boolean handledByWinHandler = false;
-        boolean handledByTouchpadView = false;
-
-        if (winHandler != null) {
-            handledByWinHandler = winHandler.onGenericMotionEvent(event);
-            if (handledByWinHandler) {
-
-            }
-        }
-
-        if (touchpadView != null) {
-            handledByTouchpadView = touchpadView.onExternalMouseEvent(event);
-            if (handledByTouchpadView) {
-
-            }
-        }
-
-        boolean handledBySuper = super.dispatchGenericMotionEvent(event);
-        if (!handledBySuper) {
-
-        }
-
-        return handledByWinHandler || handledByTouchpadView || handledBySuper;
+        return inputHost.dispatchGenericMotionEvent(event, super::dispatchGenericMotionEvent);
     }
 
     private static final int RECAPTURE_DELAY_MS = 10000;
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (pauseOverlay.isPaused() && event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
-            int key = event.getKeyCode();
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && (key == KeyEvent.KEYCODE_BUTTON_START
-                    || key == KeyEvent.KEYCODE_BUTTON_A || key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_SPACE))
-                pauseOverlay.setPaused(false);
-            return true;
-        }
-
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE || event.getKeyCode() == KeyEvent.KEYCODE_HOME
-                    || event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
-                boolean handled = inputControlsView.onKeyEvent(event)
-                        || (winHandler != null && winHandler.onKeyEvent(event))
-                                && (xServer != null && xServer.keyboard.onKeyEvent(event));
-                return true;
-            }
-        }
-
-        return (!inputControlsView.onKeyEvent(event) && !winHandler.onKeyEvent(event)
-                && xServer.keyboard.onKeyEvent(event)) ||
-                (!ExternalController.isGameController(event.getDevice()) && super.dispatchKeyEvent(event));
+        return inputHost.dispatchKeyEvent(event, pauseOverlay, super::dispatchKeyEvent);
     }
 
     public InputControlsView getInputControlsView() {
