@@ -8,6 +8,8 @@ import com.skynetemu.app.session.InputHost;
 import com.skynetemu.app.session.InputHostContext;
 import com.skynetemu.app.session.LinuxKeyboard;
 import com.skynetemu.app.session.LinuxKeyboardHost;
+import com.skynetemu.app.session.LinuxSessionStarter;
+import com.skynetemu.app.session.LinuxSessionStarterHost;
 import com.skynetemu.app.session.PauseOverlay;
 import com.skynetemu.app.session.SidebarHost;
 import com.skynetemu.app.session.SidebarMouseHost;
@@ -303,6 +305,34 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public String linuxSetting(String name) { return XServerDisplayActivity.this.linuxSetting(name); }
         @Override public void hideInputControls() { sidebarInputPresenter.hideInputControls(); }
         @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
+    });
+    private final LinuxSessionStarter linuxSessionStarter = new LinuxSessionStarter(new LinuxSessionStarterHost() {
+        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
+        @Override public Handler getHandler() { return handler; }
+        @Override public ImageFs getImageFs() { return imageFs; }
+        @Override public Container getContainer() { return container; }
+        @Override public Shortcut getShortcut() { return shortcut; }
+        @Override public XServer getXServer() { return xServer; }
+        @Override public boolean getDesktopSession() { return desktopSession; }
+        @Override public boolean getSteamClientSession() { return steamClientSession; }
+        @Override public LinuxRuntime.Installed getLinuxRuntime() { return linuxRuntime; }
+        @Override public boolean getLinuxSession() { return linuxSession; }
+        @Override public boolean getExiting() { return exiting.get(); }
+        @Override public com.winlator.cmod.perf.PerformanceSession getPerformanceSession() { return performanceSession; }
+        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
+        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
+        @Override public XEnvironment getEnvironment() { return environment; }
+        @Override public void setEnvironment(XEnvironment value) { environment = value; }
+        @Override public com.winlator.cmod.linux.SteamGameLaunchMonitor getSteamGameLaunchMonitor() { return steamGameLaunchMonitor; }
+        @Override public void setSteamGameLaunchMonitor(com.winlator.cmod.linux.SteamGameLaunchMonitor value) { steamGameLaunchMonitor = value; }
+        @Override public com.winlator.cmod.linux.SteamConsoleBridge getSteamConsoleBridge() { return steamConsoleBridge; }
+        @Override public void setSteamConsoleBridge(com.winlator.cmod.linux.SteamConsoleBridge value) { steamConsoleBridge = value; }
+        @Override public android.webkit.WebView getLiftedUi() { return liftedUi; }
+        @Override public void setLiftedUi(android.webkit.WebView value) { liftedUi = value; }
+        @Override public String selectedRendererDriverId() { return getSelectedRendererDriverId(); }
+        @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
+        @Override public void showProgramExitDialog(String message) { XServerDisplayActivity.this.showProgramExitDialog(message); }
+        @Override public void exit() { XServerDisplayActivity.this.exit(); }
     });
     private final SidebarMousePresenter sidebarMousePresenter = new SidebarMousePresenter(new SidebarMouseHost() {
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
@@ -1211,29 +1241,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         return value == null || value.isEmpty() ? null : value;
     }
 
-    /** The version download of a job: the downloader types into this session's Steam console, the overlay shows how far it is. */
-    private void startVersionDownload(String jobKey) {
-        com.winlator.cmod.linux.SteamPaths paths = new com.winlator.cmod.linux.SteamPaths(container.getLinuxHomeDir());
-        com.winlator.cmod.linux.SteamDownloadJob job = com.winlator.cmod.linux.SteamDownloadJob.load(paths.jobsDir(), jobKey);
-        if (job == null) {
-            Toast.makeText(this, "The download job is missing.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        downloadTitle = job.gameName + " " + job.versionLabel;
-        downloadOverlay = new com.winlator.cmod.ui.library.SteamDownloadOverlay(this, downloadTitle,
-                () -> { if (versionDownloader != null) versionDownloader.cancel(); }, this::exit);
-        // "steam_download_no_overlay" (debugging): the client's own window stays visible to watch its console.
-        if (!getIntent().getBooleanExtra("steam_download_no_overlay", false)) runOnUiThread(downloadOverlay::show);
-        versionDownloader = new com.winlator.cmod.linux.SteamVersionDownloader(job, container.getLinuxHomeDir(),
-                (finished, folder) -> com.winlator.cmod.linux.GameVersionShortcut.create(this, finished, folder, message -> { }),
-                status -> {
-                    downloadOverlay.update(status);
-                    com.winlator.cmod.linux.DownloadNotification.update(this, downloadTitle, status);
-                    if (status.state == com.winlator.cmod.linux.SteamDownloadJob.State.CANCELLED) exit();
-                });
-        versionDownloader.start();
-    }
-
     private void exit() {
         if (!exiting.compareAndSet(false, true)) return;
         if (xServerView != null) xServerView.setDisplayRateActive(false);
@@ -1412,29 +1419,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     private com.winlator.cmod.linux.SteamGameLaunchMonitor steamGameLaunchMonitor;
     private com.winlator.cmod.linux.SteamConsoleBridge steamConsoleBridge;
-    private com.winlator.cmod.linux.SteamVersionDownloader versionDownloader;
-    private com.winlator.cmod.ui.library.SteamDownloadOverlay downloadOverlay;
-    private String downloadTitle = "";
-
-    /** A Linux program ended: a failure is explained to the user before the session is closed. */
-    private void onLinuxProgramExit(LinuxProgramLauncherComponent launcher, int prootStatus) {
-        int status = launcher.guestStatus(prootStatus);
-        if (versionDownloader != null && !versionDownloader.over() && !exiting.get()) {
-            // The Steam client the download runs in has gone: the download fails (it can be resumed) and its screen says so.
-            versionDownloader.sessionEnded(ProgramExitDialog.steamEndedDuringDownloadMessage(status));
-            return;
-        }
-        if (status == 0 || exiting.get() || isFinishing() || isDestroyed()) {
-            exit();
-            return;
-        }
-        preloaderDialog.closeOnUiThread();
-        com.winlator.cmod.telemetry.ErrorReporter.linuxExit(status, launcher.secondsRunning(), launcher.setupDescription(), launcher.lastOutput(40));
-        // Exit reporting captured this session's suppliers; a dead launcher must not trigger later stall warnings.
-        com.winlator.cmod.telemetry.LinuxDiagnostics.stop();
-        showProgramExitDialog(ProgramExitDialog.linuxExitMessage(
-                status, launcher.secondsRunning(), launcher.venusProbe(), launcher.lastOutput(12)));
-    }
 
     private void showProgramExitDialog(String message) {
         programExitDialog.show(message);
@@ -1453,112 +1437,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     @Override
     public void startLinuxEnvironment() {
-        Log.i("LinuxStartup", "stage=environment_setup boot_ms=" + android.os.SystemClock.elapsedRealtime());
-        setupLinuxEnvironment();
+        linuxSessionStarter.start();
     }
 
     /** The Windows startup that used to be inline in the startup worker (moved, not changed). */
     @Override
     public void startWindowsEnvironment() {
         windowsEnvironmentSetup.start();
-    }
-
-    private void setupLinuxEnvironment() {
-        String rootPath = imageFs.getRootDir().getPath();
-        FileUtils.clear(imageFs.getTmpDir());
-
-        // A file named .xtrace in the container's home turns on logging of every X request (logcat tag XTrace).
-        XClientRequestHandler.trace = new File(container.getLinuxHomeDir(), ".xtrace").exists();
-        // A file named .xstats turns on a summary every few seconds of what the X server is asked to do and how long it takes (tag XStats).
-        XClientRequestHandler.stats = new File(container.getLinuxHomeDir(), ".xstats").exists();
-        XClientRequestHandler.keyTrace = new File(container.getLinuxHomeDir(), ".xkeys").exists();
-        // A file named .xdump logs the stack of every thread 15 seconds in (logcat tag XDump): for finding what a hung X client waits on.
-        if (new File(container.getLinuxHomeDir(), ".xdump").exists()) {
-            Thread dumper = new Thread(() -> {
-                try { Thread.sleep(15000); } catch (InterruptedException e) { return; }
-                for (java.util.Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
-                    StringBuilder text = new StringBuilder("== " + entry.getKey().getName() + " " + entry.getKey().getState());
-                    for (StackTraceElement frame : entry.getValue()) text.append("\n    ").append(frame);
-                    Log.w("XDump", text.toString());
-                }
-            }, "xdump");
-            dumper.setDaemon(true);
-            dumper.start();
-        }
-
-        environment = new XEnvironment(this, imageFs);
-        environment.addComponent(
-                new SysVSharedMemoryComponent(
-                        xServer,
-                        UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.SYSVSHM_SERVER_PATH)));
-        environment.addComponent(
-                com.skynetemu.app.display.DisplayServers.forSession(linuxSession).createConnector(
-                        xServer,
-                        UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.XSERVER_PATH)));
-        environment.addComponent(
-                new PulseAudioComponent(
-                        UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.PULSE_SERVER_PATH), false));
-
-        // The x86 emulator of the program: the container's, or the one its shortcut sets (the desktop has none: it is the container's).
-        Container linuxContainer = desktopSession ? container : com.winlator.cmod.linux.LinuxEmulatorSetup.of(container, shortcut);
-        if (desktopSession) com.winlator.cmod.linux.LinuxDesktop.prepareLaunchers(this, container);
-        String[] command = desktopSession ? com.winlator.cmod.linux.LinuxDesktop.command(this, com.winlator.cmod.linux.LinuxDesktop.scaleFor(xServer.screenInfo.width))
-                : LinuxSession.programCommand(this, linuxContainer, shortcut,
-                        // A version download: the same client, the desktop one, with the download's own screen over it.
-                        steamClientSession && getIntent().getStringExtra(com.winlator.cmod.ui.library.GameVersionDownloadDialog.EXTRA_JOB) != null);
-        boolean alternateUi = com.skynetemu.app.games.GameAdapters.usesAlternateRuntime(command);
-        if (alternateUi) linuxContainer = com.skynetemu.app.games.GameAdapters.alternateRuntime(command, linuxContainer);
-        LinuxProgramLauncherComponent launcher = new LinuxProgramLauncherComponent(linuxContainer, linuxRuntime, command);
-        steamGameLaunchMonitor = new com.winlator.cmod.linux.SteamGameLaunchMonitor(container.getLinuxHomeDir(), (appId, code, probe) -> {
-            if (!exiting.get() && !isFinishing() && !isDestroyed()) {
-                if (!probe.isEmpty())
-                    com.winlator.cmod.telemetry.Telemetry.event("skynet.error", "linux_steam_game_exit", "failure",
-                            "skynet.error.stage", "linux_steam_game_exit",
-                            "error.type", "exit_" + code,
-                            "error.message", probe,
-                            "skynet.linux.setup", launcher.setupDescription());
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle(R.string.steam_game_launch_failed_title)
-                        .setMessage(getString(R.string.steam_game_launch_failed, appId, code)
-                                + (probe.isEmpty() ? "" : "\n\n" + probe))
-                        .setPositiveButton(android.R.string.ok, null).show();
-            }
-        });
-        steamGameLaunchMonitor.start();
-        if (steamClientSession) {
-            steamConsoleBridge = new com.winlator.cmod.linux.SteamConsoleBridge(xServer, container.getLinuxHomeDir());
-            steamConsoleBridge.start();
-            String jobKey = getIntent().getStringExtra(com.winlator.cmod.ui.library.GameVersionDownloadDialog.EXTRA_JOB);
-            if (jobKey != null) startVersionDownload(jobKey);
-        }
-        // The output reader runs on its own thread: a moment is left for the last lines (which say how the
-        // program ended) to arrive before the result is read from them.
-        launcher.setTerminationCallback((status) -> runOnUiThread(
-                () -> handler.postDelayed(() -> onLinuxProgramExit(launcher, status), 500)));
-        environment.addComponent(launcher);
-
-        String rendererDriver = getSelectedRendererDriverId();
-        com.winlator.cmod.telemetry.LinuxDiagnostics.start(this, new File(container.getLinuxHomeDir(), ".local/share/Steam/logs"),
-                launcher::diagnosticOutput, () -> launcher.setupDescription()
-                        + " rendererRequested=" + rendererDriver
-                        + " rendererPresent=" + (shortcut != null ? shortcut.getRendererPresentMode() : container.getRendererPresentMode())
-                        + " resolution=" + xServer.screenInfo.width + "x" + xServer.screenInfo.height,
-                launcher::processSnapshot, launcher::crashEvidence);
-        environment.startEnvironmentComponents();
-        if (performanceSession != null) performanceSession.setGuestRoot(launcher.getPid());
-        if (!desktopSession && !alternateUi && com.winlator.cmod.linux.LinuxLiftedBionicSession.enabled(linuxContainer)) {   // a translated game's UI: its own page, served by the engine
-            runOnUiThread(() -> {   // this method runs on a worker thread; a WebView belongs to the main one
-                FrameLayout uiRoot = findViewById(R.id.FLXServerDisplay);
-                if (uiRoot != null && liftedUi == null && !isFinishing()) liftedUi = com.winlator.cmod.linux.LinuxLiftedUiOverlay.attach(this, uiRoot, inputControlsView);
-                if (inputControlsView != null) inputControlsView.setUiTouchTarget(liftedUi);   // the controls are above the page and took every touch: they hand it the ones that hit no control while a menu is shown
-                // the game takes a pad: the on-screen one is its controller (after the startup code that applies the saved profile choice)
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                    if (isFinishing()) return;
-                    if (inputControlsView != null && inputControlsView.getProfile() == null) sidebarInputPresenter.showDefaultVirtualGamepad();
-                    if (liftedUi != null) liftedUi.requestFocus();   // showing the controls took the focus; the page needs it for the pad's "ok"
-                }, 3000);
-            });
-        }
     }
 
     private void createWrapperScript(String path, String content) {
