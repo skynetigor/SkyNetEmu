@@ -753,7 +753,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         displayxConfig.put("backPressure", backPressure ? "1" : "0");
         displayxConfig.put("precisePresentation", precisePresentation ? "1" : "0");
         if ("native".equals(screenSize.trim())) screenSize = nativeScreenSize();
-        xServer = new XServer(new ScreenInfo(screenSize), useDisplayX ? "displayx" : "egl", displayxConfig);
+        xServer = com.skynetemu.app.display.DisplayServers.forSession(linuxSession)
+                .createServer(new ScreenInfo(screenSize), useDisplayX ? "displayx" : "egl", displayxConfig);
         xServer.setNativeMouseInput(linuxSession);
         if (linuxSession) {
             // A Linux program can list the container's resolution and the standard ones below it and pick one (RandR): the
@@ -1714,7 +1715,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                         xServer,
                         UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.SYSVSHM_SERVER_PATH)));
         environment.addComponent(
-                new XServerComponent(
+                com.skynetemu.app.display.DisplayServers.forSession(linuxSession).createConnector(
                         xServer,
                         UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.XSERVER_PATH)));
 
@@ -1907,7 +1908,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                         xServer,
                         UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.SYSVSHM_SERVER_PATH)));
         environment.addComponent(
-                new XServerComponent(
+                com.skynetemu.app.display.DisplayServers.forSession(linuxSession).createConnector(
                         xServer,
                         UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.XSERVER_PATH)));
         environment.addComponent(
@@ -2047,11 +2048,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         // The DRI3 decision can run before a failed probe is replaced by the real renderer name.
         if (linuxSession && !linuxNativeOutput) xServer.extensions.remove(DRI3Extension.MAJOR_OPCODE);
 
-        if (useDisplayX || useEGL) {
-            xServerView = new XServerView(this, xServer);
-        } else {
-            VulkanXServerView.loadNativeLibrary();
-            xServerView = new VulkanXServerView(this, xServer);
+        xServerView = com.skynetemu.app.display.DisplayServers.forSession(linuxSession)
+                .createRenderer(this, xServer, useDisplayX || useEGL);
+        if (xServerView instanceof VulkanXServerView) {
             ((VulkanXServerView) xServerView).setDisplayRefreshHz(Math.round(refreshRate));
         }
         final XServerRendererView renderer = xServerView;
