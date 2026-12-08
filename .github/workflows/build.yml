@@ -71,6 +71,9 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew :core-api:test :core:testDebugUnitTest :app:testDebugUnitTest -PskipAssetDownloads=true --console=plain
 
+      - name: Check the Steam bridge allowlists
+        run: python3 scripts/steam-allowlist-check.py
+
       - name: Build with Gradle
         run: ./gradlew assembleRelease
 

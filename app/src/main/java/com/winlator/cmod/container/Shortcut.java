@@ -349,6 +349,11 @@ public class Shortcut {
         return container.isLinux() && com.winlator.cmod.linux.LinuxSession.isSteamGame(path);
     }
 
+    /** Where the shortcut's program comes from, derived from its path and container (nothing stored). */
+    public com.skynetemu.app.platform.GameSource getSource() {
+        return com.skynetemu.app.platform.GameSource.of(container.isLinux(), path);
+    }
+
     public int getContainerId() {
         return container.id;
     }
