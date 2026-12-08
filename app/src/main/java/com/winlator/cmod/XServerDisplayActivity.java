@@ -544,8 +544,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
             shortcut = new Shortcut(container, new File(shortcutPath));
             if (linuxSession) com.winlator.cmod.linux.LinuxShortcutDefaults.snapshot(this, container, shortcut);
-            steamClientSession = linuxSession && LinuxSession.isSteam(shortcut.path);
-            steamSession = steamClientSession || (linuxSession && LinuxSession.isSteamGame(shortcut.path));
+            // Only the Steam flavor of the Linux platform knows the Steam program addresses.
+            com.skynetemu.core.api.GamePlatform sessionPlatform = com.skynetemu.app.platform.AppPlatforms.forProgram(container, shortcut.path);
+            if (sessionPlatform instanceof com.skynetemu.app.platform.SteamLinuxPlatform) {
+                com.skynetemu.app.platform.SteamLinuxPlatform steamPlatform = (com.skynetemu.app.platform.SteamLinuxPlatform) sessionPlatform;
+                steamClientSession = steamPlatform.isClient(shortcut.path);
+                steamSession = steamPlatform.owns(shortcut.path);
+            }
         }
         boolean legacyController = "legacy".equals(shortcut != null
                 ? shortcut.getExtra("controllerTransport") : container.getExtra("controllerTransport"))
@@ -993,7 +998,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 simulateConfirmInputControlsDialog();
             }
             // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
-            Executors.newSingleThreadExecutor().execute(() -> com.skynetemu.app.platform.AppPlatforms.forContainer(container).launcher().start(this));
+            Executors.newSingleThreadExecutor().execute(() -> com.skynetemu.app.platform.AppPlatforms.forProgram(container, shortcut != null ? shortcut.path : null).launcher().start(this));
         };
 
         Runnable begin = () -> {

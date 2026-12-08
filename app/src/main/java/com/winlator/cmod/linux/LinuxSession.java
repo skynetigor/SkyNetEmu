@@ -279,23 +279,23 @@ public final class LinuxSession {
     }
 
     /** The program of a container's Steam shortcut: not a file, the runtime's Steam client. */
-    public static final String STEAM_PROGRAM = "steam://client";
+    public static final String STEAM_PROGRAM = com.skynetemu.app.platform.SteamLinuxPlatform.CLIENT_PROGRAM;
 
     public static boolean isSteam(String path) {
-        return STEAM_PROGRAM.equals(path);
+        return com.skynetemu.app.platform.AppPlatforms.steam().isClient(path);
     }
 
     /** The program of a shortcut for a game installed in the container's Steam: started through the client. */
-    public static final String STEAM_GAME_PREFIX = "steam://rungameid/";
+    public static final String STEAM_GAME_PREFIX = com.skynetemu.app.platform.SteamLinuxPlatform.GAME_PREFIX;
     /** The word after the script of a Steam session's command: what tells {@link #build} that the session runs the Steam client. */
     static final String STEAM_MARKER = com.skynetemu.app.launch.linux.SteamClientPlanner.MARKER;
 
     public static boolean isSteamGame(String path) {
-        return path != null && path.startsWith(STEAM_GAME_PREFIX) && path.length() > STEAM_GAME_PREFIX.length();
+        return com.skynetemu.app.platform.AppPlatforms.steam().isGame(path);
     }
 
     public static String steamAppId(String path) {
-        return path.substring(STEAM_GAME_PREFIX.length());
+        return com.skynetemu.app.platform.AppPlatforms.steam().appId(path);
     }
 
     /** Selects this app's compatibility tool for an installed Steam game that ships a native x86 Linux program (listed by its profile). */
