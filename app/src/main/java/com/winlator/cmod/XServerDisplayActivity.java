@@ -1,5 +1,7 @@
 package com.winlator.cmod;
 
+import com.skynetemu.app.session.DesktopFileReader;
+import com.skynetemu.app.session.WineFileInspection;
 import com.skynetemu.app.features.HudFeature;
 import com.skynetemu.app.features.HudInputFeatures;
 import com.skynetemu.app.features.OverlayGamepadInput;
@@ -510,7 +512,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         if (containerId == 0 && shortcutPath != null && !shortcutPath.isEmpty()) {
             File shortcutFile = new File(shortcutPath);
-            containerId = parseContainerIdFromDesktopFile(shortcutFile);
+            containerId = DesktopFileReader.containerId(shortcutFile);
             Log.d("XServerDisplayActivity", "Parsed Container ID from .desktop file: " + containerId);
         }
 
@@ -519,7 +521,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
             if (shortcutName == null || shortcutName.isEmpty()) {
-                shortcutName = parseShortcutNameFromDesktopFile(new File(shortcutPath));
+                shortcutName = DesktopFileReader.shortcutName(new File(shortcutPath));
                 Log.d("XServerDisplayActivity", "Parsed Shortcut Name from .desktop file: " + shortcutName);
             }
         } else {
@@ -697,7 +699,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (!inputType.isEmpty())
                 winHandler.setInputType(Byte.parseByte(inputType));
             String xinputDisabledString = shortcut.getExtra("disableXinput", "false");
-            xinputDisabledFromShortcut = parseBoolean(xinputDisabledString);
+            xinputDisabledFromShortcut = DesktopFileReader.parseBoolean(xinputDisabledString);
 
             winHandler.setXInputDisabled(xinputDisabledFromShortcut);
             String sharpnessEffect = shortcut.getExtra("sharpnessEffect", "None");
@@ -1041,33 +1043,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (!ancestor.attributes.isMapped()) return false;
             if (isSessionApplicationWindow(ancestor)) return true;
         }
-        return false;
-    }
-
-    private int parseContainerIdFromDesktopFile(File desktopFile) {
-        int containerId = 0;
-        if (desktopFile.exists()) {
-            try (BufferedReader reader = new BufferedReader(new FileReader(desktopFile))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (line.startsWith("container_id:")) {
-                        containerId = Integer.parseInt(line.split(":")[1].trim());
-                        break;
-                    }
-                }
-            } catch (IOException | NumberFormatException e) {
-                Log.e("XServerDisplayActivity", "Error parsing container_id from .desktop file", e);
-            }
-        }
-        return containerId;
-    }
-
-    private boolean parseBoolean(String value) {
-
-        if ("true".equalsIgnoreCase(value) || "1".equals(value) || "yes".equalsIgnoreCase(value)) {
-            return true;
-        }
-
         return false;
     }
 
@@ -2250,24 +2225,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                     editInputControlsCallback = null;
                 }
             });
-
-    private String parseShortcutNameFromDesktopFile(File desktopFile) {
-        String shortcutName = "";
-        if (desktopFile.exists()) {
-            try (BufferedReader reader = new BufferedReader(new FileReader(desktopFile))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (line.startsWith("Name=")) {
-                        shortcutName = line.split("=")[1].trim();
-                        break;
-                    }
-                }
-            } catch (IOException e) {
-                Log.e("XServerDisplayActivity", "Error reading shortcut name from .desktop file", e);
-            }
-        }
-        return shortcutName;
-    }
 
     private void setTextColorForDialog(ViewGroup viewGroup, int color) {
         for (int i = 0; i < viewGroup.getChildCount(); i++) {
@@ -3843,7 +3800,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "dxwrapper/" + dxvkWrapper + ".tzst",
                         windowsDir, onExtractFileListener);
 
-                if (compareVersion(dxvkWrapper, "2.4") < 0) {
+                if (WineFileInspection.compareVersion(dxvkWrapper, "2.4") < 0) {
                     Log.d(TAG, "Extracting d8vk as part of DXVK version " + dxvkWrapper);
                     TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this,
                             "dxwrapper/d8vk-" + DefaultVersion.D8VK + ".tzst", windowsDir, onExtractFileListener);
@@ -3885,52 +3842,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         } else if (dxwrapper.contains("wined3d")) {
             Log.d(TAG, "Restoring original DLL files for wined3d.");
             restoreOriginalDllFiles(dlls);
-        }
-    }
-
-    private static int compareVersion(String varA, String varB) {
-        int[] a = parseSemverLoose(varA);
-        int[] b = parseSemverLoose(varB);
-
-        if (a[0] != b[0])
-            return a[0] - b[0];
-        if (a[1] != b[1])
-            return a[1] - b[1];
-        return a[2] - b[2];
-    }
-
-    private static final Pattern SEMVER_LOOSE = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
-
-    private static int[] parseSemverLoose(String s) {
-        if (s == null)
-            return new int[] { 0, 0, 0 };
-
-        Matcher m = SEMVER_LOOSE.matcher(s);
-
-        String g1 = null, g2 = null, g3 = null;
-        while (m.find()) {
-            g1 = m.group(1);
-            g2 = m.group(2);
-            g3 = m.group(3);
-        }
-
-        if (g1 == null || g2 == null) {
-            return new int[] { 0, 0, 0 };
-        }
-
-        int major = safeParseInt(g1);
-        int minor = safeParseInt(g2);
-        int patch = safeParseInt(g3);
-        return new int[] { major, minor, patch };
-    }
-
-    private static int safeParseInt(String s) {
-        if (s == null || s.isEmpty())
-            return 0;
-        try {
-            return Integer.parseInt(s);
-        } catch (NumberFormatException ignored) {
-            return 0;
         }
     }
 
@@ -4175,54 +4086,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
 
         boolean capable = winex11.isFile()
-                && fileContainsAny(winex11, "libXrandr.so", "RRQueryVersion")
-                && !fileContainsAny(winex11, "XRandR support not compiled in.");
+                && WineFileInspection.fileContainsAny(winex11, "libXrandr.so", "RRQueryVersion")
+                && !WineFileInspection.fileContainsAny(winex11, "XRandR support not compiled in.");
 
         synchronized (WINE_XRANDR_SUPPORT_CACHE) {
             WINE_XRANDR_SUPPORT_CACHE.put(cacheKey, capable);
         }
         return capable;
-    }
-
-    private static boolean fileContainsAny(File file, String... markers) {
-        byte[][] needles = new byte[markers.length][];
-        int maxNeedle = 0;
-        for (int i = 0; i < markers.length; i++) {
-            needles[i] = markers[i].getBytes(StandardCharsets.US_ASCII);
-            maxNeedle = Math.max(maxNeedle, needles[i].length);
-        }
-
-        final int chunkSize = 64 * 1024;
-        byte[] buffer = new byte[chunkSize + maxNeedle];
-        try (FileInputStream input = new FileInputStream(file)) {
-            int carry = 0;
-            int read;
-            while ((read = input.read(buffer, carry, chunkSize)) != -1) {
-                int length = carry + read;
-                for (byte[] needle : needles) {
-                    if (indexOfBytes(buffer, length, needle) >= 0) return true;
-                }
-
-                carry = Math.min(length, maxNeedle - 1);
-                System.arraycopy(buffer, length - carry, buffer, 0, carry);
-            }
-        } catch (IOException e) {
-            return false;
-        }
-        return false;
-    }
-
-    private static int indexOfBytes(byte[] haystack, int haystackLength, byte[] needle) {
-        if (needle.length == 0 || needle.length > haystackLength) return -1;
-
-        outer:
-        for (int i = 0; i <= haystackLength - needle.length; i++) {
-            for (int j = 0; j < needle.length; j++) {
-                if (haystack[i + j] != needle[j]) continue outer;
-            }
-            return i;
-        }
-        return -1;
     }
 
     private void applyGeneralPatches(Container container) {
