@@ -129,7 +129,6 @@ import com.winlator.cmod.core.WinlatorLogcatLogger;
 import com.winlator.cmod.inputcontrols.ControlsProfile;
 import com.winlator.cmod.inputcontrols.ExternalController;
 import com.winlator.cmod.inputcontrols.InputControlsManager;
-import com.winlator.cmod.math.Mathf;
 import com.winlator.cmod.math.XForm;
 import com.winlator.cmod.midi.MidiHandler;
 import com.winlator.cmod.midi.MidiManager;
@@ -137,7 +136,6 @@ import com.winlator.cmod.widget.SeekBar;
 import com.winlator.cmod.widget.WinlatorHUD;
 import com.winlator.cmod.widget.InputControlsView;
 import com.winlator.cmod.widget.LogView;
-import com.winlator.cmod.widget.MagnifierView;
 import com.winlator.cmod.widget.TouchpadView;
 import com.winlator.cmod.widget.XServerRendererView;
 import com.winlator.cmod.widget.XServerView;
@@ -322,6 +320,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     });
     private final SidebarScreenToolsPresenter sidebarScreenToolsPresenter = new SidebarScreenToolsPresenter(new SidebarScreenToolsHost() {
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public XServer getXServer() { return xServer; }
         @Override public XServerRendererView getXServerView() { return xServerView; }
         @Override public TouchpadView getTouchpadView() { return touchpadView; }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
@@ -368,7 +367,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private WineRequestHandler wineRequestHandler;
     private float globalCursorSpeed = 1.0f;
     private float refreshRate = 60.0f;
-    private MagnifierView magnifierView;
     private boolean softStretchEnabled = false;
     private DebugDialog debugDialog;
     private WinlatorLogcatLogger winlatorLogcatLogger;
@@ -1858,34 +1856,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarScreenToolsPresenter.setupFullscreen();
 
-        View btItemMagnifier = findViewById(R.id.BTItemMagnifier);
-        if (btItemMagnifier != null) {
-            btItemMagnifier.setOnClickListener(v -> {
-                if (xServer != null && xServer.isDisplayX()) {
-                    showToast(this, R.string.magnifier_not_available);
-                    drawerLayout.closeDrawers();
-                    return;
-                }
-                if (xServerView != null) {
-                    final XServerRendererView renderer = xServerView;
-                    if (magnifierView == null) {
-                        FrameLayout flContainer = findViewById(R.id.FLXServerDisplay);
-                        magnifierView = new MagnifierView(this);
-                        magnifierView.setZoomButtonCallback(value -> {
-                            renderer.setMagnifierZoom(Mathf.clamp(renderer.getMagnifierZoom() + value, 1.0f, 3.0f));
-                            magnifierView.setZoomValue(renderer.getMagnifierZoom());
-                        });
-                        magnifierView.setZoomValue(renderer.getMagnifierZoom());
-                        magnifierView.setHideButtonCallback(() -> {
-                            flContainer.removeView(magnifierView);
-                            magnifierView = null;
-                        });
-                        flContainer.addView(magnifierView);
-                    }
-                }
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarScreenToolsPresenter.setupMagnifier();
 
         View btItemSoftStretch = findViewById(R.id.BTItemSoftStretch);
         if (btItemSoftStretch != null) {
