@@ -8,6 +8,9 @@ enum class LaunchPhase { RESOLVE, PREPARE_FILES, ENVIRONMENT, PRELOAD_AND_LAYERS
 /** Read-only view of what a step may look at. Widened by the launch pipeline phase (container, shortcut, device facts). */
 interface LaunchContext {
     val settings: SettingsView
+
+    /** The game being launched, when the pipeline knows it (a game adapter reads it); null by default. */
+    val game: com.skynetemu.core.api.games.GameRef? get() = null
 }
 
 /** One small, testable unit of launch work. It writes only through the builder, so every write has an owner. */
