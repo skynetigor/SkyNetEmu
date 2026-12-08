@@ -95,4 +95,14 @@ class SidebarPanels(
             parent.setOnClickListener { open(parentId, subId) }
         }
     }
+
+    /** Makes the sidebar items open their panels when pressed and shows the FPS panel first. */
+    fun wireNavigation() {
+        openOnClick(R.id.BTItemInput, R.id.LLSubInput)
+        openOnClick(R.id.BTItemMouse, R.id.LLSubMouse)
+        openOnClick(R.id.BTItemFPS, R.id.LLSubFPS)
+        openOnClick(R.id.BTItemGraphics, R.id.LLSubGraphics)
+        openOnClick(R.id.BTItemScreen, R.id.LLSubScreen)
+        open(R.id.BTItemFPS, R.id.LLSubFPS)
+    }
 }
