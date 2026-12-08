@@ -423,40 +423,9 @@ public final class LinuxSession {
     /** Legacy container extra: only "1" disables proot; absent values use proot. */
     public static final String EXTRA_NO_PROOT = "linuxNoProot";
 
-    /**
-     * Whether the program is run by FEX: the container's emulator is FEX, or the program is a 32-bit x86 one (Box64 cannot run it, FEX does). FEX makes its
-     * system calls itself, without the libc functions libskypath hooks, so the paths the guest names (/tmp/.X11-unix, the home folder) are not translated: the
-     * game cannot find the X server. Such a session stays under proot until libskypath covers FEX.
-     */
-    /**
-     * The Steam client (what starts with STEAM_MARKER) stays under proot too: its links (~/.steam/steam and the others) point at guest paths
-     * (/root/.local/share/Steam), which proot translates and the kernel cannot follow, and its start script makes /storage/emulated/0 with
-     * mkdir -p, which the phone answers "permission denied" where proot answers "exists".
-     */
-    private static boolean runsOnFex(Context context, Container container, String programGuestPath) {
-        if (LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))) return true;
-        return programGuestPath != null && elfMachine(hostFile(context, container, programGuestPath)) == 3;
-    }
-
     /** Proot is enabled by default. Existing explicit direct-execution choices remain valid. */
     public static boolean prootEnabled(String noProotValue) {
         return !"1".equals(noProotValue);
-    }
-
-    private static boolean noProot(Container container) {
-        if (prootEnabled(container.getExtra(EXTRA_NO_PROOT))) return false;
-        return !new File(Environment.getExternalStorageDirectory(), "Winlator/linux-proot").exists();
-    }
-
-    /**
-     * The session without proot (inventory variant L3), as {@code NoProotPlanner} plans it; the direct FEX bridge starts its guest FEX session
-     * through the same function.
-     *
-     * @param proot the arguments the session would have given proot: its -b options are the path table
-     * @return null when libskypath cannot be had (the session then runs under proot)
-     */
-    static Launch noProotLaunch(Context context, File rt, File home, List<String> proot, List<String> guestEnv, String[] guestCommand) {
-        return LinuxNoProotDirect.build(context, rt, home, proot, guestEnv, guestCommand);
     }
 
     /**

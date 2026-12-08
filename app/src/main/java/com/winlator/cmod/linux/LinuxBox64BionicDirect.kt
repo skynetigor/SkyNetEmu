@@ -25,7 +25,7 @@ import java.io.IOException
  * The edge of the direct Box64-on-Android-libc launch (inventory variant L4): reads the device and the container once into
  * [Box64BionicInputs], asks [Box64BionicPlanner] for the plan (pure), lets `PlanExecutor` perform its file effects, applies the
  * frame-generation arming the plan declares, and returns the [LinuxSession.Launch] the plan describes. Replaces
- * `LinuxBionicSession.build` for `LinuxSession` (the Steam bridge still calls the old one until L7).
+ * `LinuxBionicSession.build` for `LinuxSession` and for the Steam bridge (L7).
  *
  * IMPURE STEPS KEPT AT THE EDGE, in the old order, because the old builder tolerates their failure and what it does next depends on the
  * result, or because they learn a fact by touching the device: staging the app's binaries out of the APK (and the debug Box64 override's
