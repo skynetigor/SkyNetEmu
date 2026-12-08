@@ -1,6 +1,7 @@
 package com.winlator.cmod;
 
 import com.skynetemu.app.session.DesktopFileReader;
+import com.skynetemu.app.session.ProgramExitDialog;
 import com.skynetemu.app.session.WineFileInspection;
 import com.skynetemu.app.features.HudFeature;
 import com.skynetemu.app.features.HudInputFeatures;
@@ -172,6 +173,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = true;
     private static final HashMap<String, Boolean> WINE_XRANDR_SUPPORT_CACHE = new HashMap<>();
     private final AtomicBoolean exiting = new AtomicBoolean(false);
+    private final ProgramExitDialog programExitDialog = new ProgramExitDialog(
+            this, exiting::get, () -> this.preloaderDialog.closeOnUiThread(), this::exit);
 
     public static String NOTIFICATION_CHANNEL_ID = "Winlator";
     public static int NOTIFICATION_ID = -1;
@@ -1761,8 +1764,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         int status = launcher.guestStatus(prootStatus);
         if (versionDownloader != null && !versionDownloader.over() && !exiting.get()) {
             // The Steam client the download runs in has gone: the download fails (it can be resumed) and its screen says so.
-            versionDownloader.sessionEnded(status == 0 ? "Steam was closed before the download finished."
-                    : "Steam stopped (" + (status > 128 ? "signal " + (status - 128) : "code " + status) + "). Start the download again.");
+            versionDownloader.sessionEnded(ProgramExitDialog.steamEndedDuringDownloadMessage(status));
             return;
         }
         if (status == 0 || exiting.get() || isFinishing() || isDestroyed()) {
@@ -1773,56 +1775,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         com.winlator.cmod.telemetry.ErrorReporter.linuxExit(status, launcher.secondsRunning(), launcher.setupDescription(), launcher.lastOutput(40));
         // Exit reporting captured this session's suppliers; a dead launcher must not trigger later stall warnings.
         com.winlator.cmod.telemetry.LinuxDiagnostics.stop();
-        String reason = status > 128
-                ? "was stopped by signal " + (status - 128) + (status == 139 ? " (a crash)" : "")
-                : "exited with code " + status;
-        String output = launcher.lastOutput(12);
-        String probe = launcher.venusProbe();
-        String message = "The program " + reason + " after " + launcher.secondsRunning() + " s."
-                + (probe.isEmpty() ? "" : "\n\n" + probe)
-                + (output.isEmpty() ? "" : "\n\n" + output);
-        showProgramExitDialog(message);
+        showProgramExitDialog(ProgramExitDialog.linuxExitMessage(
+                status, launcher.secondsRunning(), launcher.venusProbe(), launcher.lastOutput(12)));
     }
 
-    private boolean programExitDialogShown;
-
     private void showProgramExitDialog(String message) {
-        if (programExitDialogShown || exiting.get() || isFinishing() || isDestroyed()) return;
-        programExitDialogShown = true;
-        preloaderDialog.closeOnUiThread();
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.program_stopped)
-                .setMessage(message)
-                .setPositiveButton(android.R.string.ok, (d, w) -> exit())
-                .setNeutralButton(R.string.copy_error, null)
-                .setOnCancelListener(d -> exit())
-                .create();
-        dialog.setOnShowListener(d -> {
-            android.widget.TextView text = dialog.findViewById(android.R.id.message);
-            if (text != null) {
-                text.setTextIsSelectable(true);
-                // Selectable text otherwise takes initial focus and can scroll straight to the last
-                // diagnostic. Start at the exit explanation; long-press selection still works.
-                for (android.view.ViewParent parent = text.getParent(); parent instanceof View;
-                     parent = parent.getParent()) {
-                    if (parent instanceof android.widget.ScrollView) {
-                        android.widget.ScrollView scroll = (android.widget.ScrollView) parent;
-                        scroll.setFocusableInTouchMode(true);
-                        scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS);
-                        scroll.requestFocus();
-                        scroll.post(() -> scroll.scrollTo(0, 0));
-                        break;
-                    }
-                }
-            }
-            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
-                        getSystemService(CLIPBOARD_SERVICE);
-                if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
-                        getString(R.string.program_stopped), message));
-            });
-        });
-        dialog.show();
+        programExitDialog.show(message);
     }
 
     /** Starts the X server, audio and the Linux program (the desktop, or the shortcut's program) under proot. */
