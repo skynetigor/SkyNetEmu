@@ -27,6 +27,8 @@ import com.skynetemu.app.session.SidebarHudPresenter;
 import com.skynetemu.app.session.SidebarSpinners;
 import com.skynetemu.app.session.PlaytimeTracker;
 import com.skynetemu.app.session.ProgramExitDialog;
+import com.skynetemu.app.session.SessionHost;
+import com.skynetemu.app.session.SessionHostContext;
 import com.skynetemu.app.session.SessionSettings;
 import com.skynetemu.app.session.SidebarPanels;
 import com.skynetemu.app.session.WindowEvents;
@@ -465,6 +467,23 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private String vkbasaltConfig = "";
     PreloaderDialog preloaderDialog = null;
     private Runnable configChangedCallback = null;
+    private final SessionHost sessionHost = new SessionHost(new SessionHostContext() {
+        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
+        @Override public XServer getXServer() { return xServer; }
+        @Override public XServerRendererView getXServerView() { return xServerView; }
+        @Override public XEnvironment getEnvironment() { return environment; }
+        @Override public WinHandler getWinHandler() { return winHandler; }
+        @Override public TouchpadView getTouchpadView() { return touchpadView; }
+        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
+        @Override public TaskManagerSidebar getTaskManagerSidebar() { return taskManagerSidebar; }
+        @Override public com.winlator.cmod.perf.PerformanceSession getPerformanceSession() { return performanceSession; }
+        @Override public PlaytimeTracker getPlaytimeTracker() { return playtimeTracker; }
+        @Override public AtomicBoolean getExiting() { return exiting; }
+        @Override public boolean getPaused() { return pauseOverlay.isPaused(); }
+        @Override public boolean getLinuxSession() { return linuxSession; }
+        @Override public boolean getDesktopSession() { return desktopSession; }
+        @Override public boolean getCursorLock() { return cursorLock; }
+    });
     private final PauseOverlay pauseOverlay = new PauseOverlay(
             this,
             () -> {
@@ -472,14 +491,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (this.inputControlsView != null) this.inputControlsView.cancelNativeInput();
                 if (this.winHandler != null) this.winHandler.resetGamepadState();
             },
-            () -> {
-                if (this.linuxSession) { if (this.environment != null) this.environment.onPause(); }
-                else ProcessHelper.pauseAllWineProcesses();
-            },
-            () -> {
-                if (this.linuxSession) { if (this.environment != null) this.environment.onResume(); }
-                else ProcessHelper.resumeAllWineProcesses();
-            });
+            () -> sessionHost.freezeGuest(),
+            () -> sessionHost.thawGuest());
     private boolean isRelativeMouseMovement = false;
     private boolean isMouseDisabled = false;
     private boolean simulateTouchScreen = false;
@@ -1025,73 +1038,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     @Override
     public void onResume() {
         super.onResume();
-        if (!exiting.get()) com.winlator.cmod.perf.GameModeSignal.report(this, true);
-        if (xServerView != null) xServerView.setDisplayRateActive(!exiting.get());
-        if (performanceSession != null) performanceSession.resume();
-
-        if (environment != null) {
-            xServerView.onResume();
-            if (!pauseOverlay.isPaused()) environment.onResume();   // a game the user paused stays paused
-        }
-        playtimeTracker.resume();
-        if (!isInPictureInPictureMode() && !linuxSession && !pauseOverlay.isPaused())
-            ProcessHelper.resumeAllWineProcesses();
-        restoreLinuxGameFocus();
+        sessionHost.onResume();
     }
 
     @Override
     public void onPause() {
-        if (xServerView != null) xServerView.setDisplayRateActive(false);
-        if (winHandler != null) winHandler.resetGamepadState();
-        com.winlator.cmod.perf.GameModeSignal.report(this, false);
-        if (taskManagerSidebar != null) taskManagerSidebar.stop();
-        if (inputControlsView != null) inputControlsView.cancelNativeInput();
-        if (touchpadView != null) touchpadView.cancelNativeTouches();
+        sessionHost.beforePause();
         super.onPause();
-
-        if (!isInPictureInPictureMode()) {
-            if (performanceSession != null) performanceSession.suspend();
-            if (environment != null) {
-                environment.onPause();
-                xServerView.onPause();
-            }
-
-            if (!linuxSession) ProcessHelper.pauseAllWineProcesses();
-        }
-
-        playtimeTracker.saveAndStop();
+        sessionHost.afterPause();
     }
 
     private void enterPipMode() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        int w = xServer.screenInfo.width;
-        int h = xServer.screenInfo.height;
-        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
-                .setAspectRatio(new Rational(w, h));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && xServerView != null) {
-            int[] loc = new int[2];
-            xServerView.getLocationOnScreen(loc);
-            Rect hint = new Rect(loc[0], loc[1],
-                    loc[0] + xServerView.getWidth(), loc[1] + xServerView.getHeight());
-            builder.setSourceRectHint(hint);
-        }
-        enterPictureInPictureMode(builder.build());
+        sessionHost.enterPipMode();
     }
 
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode,
             Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
-        if (xServerView == null) return;
-        xServerView.setPipMode(isInPictureInPictureMode);
-        if (!isInPictureInPictureMode) {
-            xServerView.post(() -> {
-                if (xServerView == null) return;
-                int w = xServerView.getWidth();
-                int h = xServerView.getHeight();
-                if (w > 0 && h > 0) xServerView.onSurfaceChanged(w, h);
-            });
-        }
+        sessionHost.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
     }
 
     /** Hands what is known about the game that is about to start to the telemetry recorder (which does nothing when telemetry is off). */
@@ -1219,7 +1184,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     @Override
     protected void onStop() {
         super.onStop();
-        playtimeTracker.saveAndStop();
+        sessionHost.onStop();
     }
 
     @Override
@@ -1264,28 +1229,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (!hasFocus && inputControlsView != null) inputControlsView.cancelNativeInput();
-        if (!hasFocus && touchpadView != null) touchpadView.cancelNativeTouches();
-
-        if (touchpadView != null) {
-            if (hasFocus && cursorLock) {
-                // Captured pointer events (a physical mouse) go to the focused view only; the touchpad starts without focus.
-                if (!touchpadView.hasFocus()) touchpadView.requestFocus();
-                touchpadView.requestPointerCapture();
-            }
-            else if (!hasFocus)
-                touchpadView.releasePointerCapture();
-        }
-        if (hasFocus) restoreLinuxGameFocus();
-    }
-
-    private void restoreLinuxGameFocus() {
-        if (!linuxSession || desktopSession || xServer == null) return;
-        try (com.winlator.cmod.xserver.XLock lock = xServer.lock(
-                XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.INPUT_DEVICE)) {
-            xServer.windowManager.restoreGameFocus();
-            xServer.inputDeviceManager.refreshFocusedWindow();
-        }
+        sessionHost.onWindowFocusChanged(hasFocus);
     }
 
     private void onWineProgramExit(GuestProgramLauncherComponent launcher, int status) {
