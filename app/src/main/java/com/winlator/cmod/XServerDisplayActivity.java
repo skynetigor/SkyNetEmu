@@ -1,6 +1,7 @@
 package com.winlator.cmod;
 
 import com.skynetemu.app.session.DesktopFileReader;
+import com.skynetemu.app.session.PlaytimeTracker;
 import com.skynetemu.app.session.ProgramExitDialog;
 import com.skynetemu.app.session.SessionSettings;
 import com.skynetemu.app.session.SidebarPanels;
@@ -364,12 +365,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     private SensorManager sensorManager;
 
-    private long startTime;
-    private SharedPreferences playtimePrefs;
-    private String shortcutName;
     private Handler handler;
-    private Runnable savePlaytimeRunnable;
-    private static final long SAVE_INTERVAL_MS = 1000;
+    private PlaytimeTracker playtimeTracker;
 
     private Handler timeoutHandler = new Handler(Looper.getMainLooper());
     private Runnable hideControlsRunnable;
@@ -476,17 +473,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         boolean xinputDisabledFromShortcut = false;
 
-        startTime = System.currentTimeMillis();
-
         handler = new Handler(Looper.getMainLooper());
-        savePlaytimeRunnable = new Runnable() {
-            @Override
-            public void run() {
-                savePlaytimeData();
-                handler.postDelayed(this, SAVE_INTERVAL_MS);
-            }
-        };
-        handler.postDelayed(savePlaytimeRunnable, SAVE_INTERVAL_MS);
+        playtimeTracker = new PlaytimeTracker(handler);
+        playtimeTracker.start();
 
         hideControlsRunnable = () -> {
             if (DISABLE_TOUCHSCREEN_AUTO_HIDE) {
@@ -561,8 +550,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             Log.d("XServerDisplayActivity", "Parsed Container ID from .desktop file: " + containerId);
         }
 
-        playtimePrefs = getSharedPreferences("playtime_stats", MODE_PRIVATE);
-        shortcutName = getIntent().getStringExtra("shortcut_name");
+        playtimeTracker.open(getSharedPreferences("playtime_stats", MODE_PRIVATE));
+        String shortcutName = getIntent().getStringExtra("shortcut_name");
 
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
             if (shortcutName == null || shortcutName.isEmpty()) {
@@ -573,7 +562,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             Log.d("XServerDisplayActivity", "No shortcut path provided, skipping shortcut parsing.");
         }
 
-        incrementPlayCount();
+        playtimeTracker.setShortcutName(shortcutName);
+        playtimeTracker.incrementPlayCount();
 
         Log.d("XServerDisplayActivity", "Final Container ID: " + containerId);
 
@@ -1188,8 +1178,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             xServerView.onResume();
             if (!isPaused) environment.onResume();   // a game the user paused stays paused
         }
-        startTime = System.currentTimeMillis();
-        handler.postDelayed(savePlaytimeRunnable, SAVE_INTERVAL_MS);
+        playtimeTracker.resume();
         if (!isInPictureInPictureMode() && !linuxSession && !isPaused)
             ProcessHelper.resumeAllWineProcesses();
         restoreLinuxGameFocus();
@@ -1215,8 +1204,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (!linuxSession) ProcessHelper.pauseAllWineProcesses();
         }
 
-        savePlaytimeData();
-        handler.removeCallbacks(savePlaytimeRunnable);
+        playtimeTracker.saveAndStop();
     }
 
     private void enterPipMode() {
@@ -1249,32 +1237,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (w > 0 && h > 0) xServerView.onSurfaceChanged(w, h);
             });
         }
-    }
-
-    private void savePlaytimeData() {
-        long endTime = System.currentTimeMillis();
-        long playtime = endTime - startTime;
-
-        if (playtime < 0) {
-            playtime = 0;
-        }
-
-        SharedPreferences.Editor editor = playtimePrefs.edit();
-        String playtimeKey = shortcutName + "_playtime";
-
-        long totalPlaytime = playtimePrefs.getLong(playtimeKey, 0) + playtime;
-        editor.putLong(playtimeKey, totalPlaytime);
-        editor.apply();
-
-        startTime = System.currentTimeMillis();
-    }
-
-    private void incrementPlayCount() {
-        SharedPreferences.Editor editor = playtimePrefs.edit();
-        String playCountKey = shortcutName + "_play_count";
-        int playCount = playtimePrefs.getInt(playCountKey, 0) + 1;
-        editor.putInt(playCountKey, playCount);
-        editor.apply();
     }
 
     /** Hands what is known about the game that is about to start to the telemetry recorder (which does nothing when telemetry is off). */
@@ -1346,8 +1308,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             xServerView.forceCleanup();
         }
 
-        savePlaytimeData();
-        handler.removeCallbacks(savePlaytimeRunnable);
+        playtimeTracker.saveAndStop();
 
         if (midiHandler != null)
             midiHandler.stop();
@@ -1430,8 +1391,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     @Override
     protected void onStop() {
         super.onStop();
-        savePlaytimeData();
-        handler.removeCallbacks(savePlaytimeRunnable);
+        playtimeTracker.saveAndStop();
     }
 
     @Override
