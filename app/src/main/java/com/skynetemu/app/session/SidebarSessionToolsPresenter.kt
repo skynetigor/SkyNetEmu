@@ -3,11 +3,13 @@ package com.skynetemu.app.session
 import android.app.Activity
 import android.view.View
 import com.winlator.cmod.R
+import com.winlator.cmod.contentdialog.DebugDialog
 import com.winlator.cmod.winhandler.TaskManagerSidebar
 
 /** What [SidebarSessionToolsPresenter] reads and calls in the session. Values are read when needed. */
 interface SidebarSessionToolsHost {
     val activity: Activity
+    val debugDialog: DebugDialog?
 
     /** Kept by the session: its lifecycle callbacks and the sidebar panels stop the task manager. */
     var taskManagerSidebar: TaskManagerSidebar?
@@ -34,6 +36,16 @@ class SidebarSessionToolsPresenter(private val host: SidebarSessionToolsHost) {
                         host.taskManagerSidebar = host.createTaskManagerSidebar(taskPanel)
                     host.taskManagerSidebar!!.start()
                 }
+            }
+        }
+    }
+
+    fun setupLogs() {
+        val btItemLogs = host.activity.findViewById<View>(R.id.BTItemLogs)
+        if (btItemLogs != null) {
+            btItemLogs.setOnClickListener {
+                host.debugDialog?.show()
+                host.closeDrawers()
             }
         }
     }

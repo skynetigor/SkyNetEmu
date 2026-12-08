@@ -330,6 +330,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     });
     private final SidebarSessionToolsPresenter sidebarSessionToolsPresenter = new SidebarSessionToolsPresenter(new SidebarSessionToolsHost() {
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public DebugDialog getDebugDialog() { return debugDialog; }
         @Override public TaskManagerSidebar getTaskManagerSidebar() { return taskManagerSidebar; }
         @Override public void setTaskManagerSidebar(TaskManagerSidebar value) { taskManagerSidebar = value; }
         @Override public TaskManagerSidebar createTaskManagerSidebar(View panel) { return new TaskManagerSidebar(XServerDisplayActivity.this, panel); }
@@ -1871,13 +1872,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarSessionToolsPresenter.setupTaskManager();
 
-        if (btItemLogs != null) {
-            btItemLogs.setOnClickListener(v -> {
-                if (debugDialog != null)
-                    debugDialog.show();
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarSessionToolsPresenter.setupLogs();
 
         View btItemExit = findViewById(R.id.BTItemExit);
         if (btItemExit != null) {
