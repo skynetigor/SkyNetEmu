@@ -2,6 +2,7 @@ package com.winlator.cmod;
 
 import com.skynetemu.app.session.DesktopFileReader;
 import com.skynetemu.app.session.ProgramExitDialog;
+import com.skynetemu.app.session.SessionSettings;
 import com.skynetemu.app.session.SidebarPanels;
 import com.skynetemu.app.session.WineFileInspection;
 import com.skynetemu.app.features.HudFeature;
@@ -1789,8 +1790,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     /** Starts the X server, audio and the Linux program (the desktop, or the shortcut's program) under proot. */
     /** A Linux setting: the shortcut's own when it sets one, otherwise the container's. */
     private String linuxSetting(String name) {
-        String own = shortcut != null ? shortcut.getExtra(name) : "";
-        return !own.isEmpty() ? own : container.getExtra(name);
+        return SessionSettings.linuxSetting(shortcut, container, name);
+    }
+
+    /** A setting of this session: Linux sessions use [linuxSetting], others the container's value. */
+    private String sessionSetting(String name) {
+        return SessionSettings.sessionSetting(shortcut, container, linuxSession, name);
     }
 
     @Override
@@ -2086,7 +2091,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
 
         if (container != null) {
-            String hudModeExtra = linuxSession ? linuxSetting(HudFeature.EXTRA_MODE) : container.getExtra(HudFeature.EXTRA_MODE);
+            String hudModeExtra = sessionSetting(HudFeature.EXTRA_MODE);
             boolean hudOn = HudInputFeatures.hudOffered(linuxSession)
                     && HudInputFeatures.hudEnabled(hudModeExtra, container.isShowFPS());
 
@@ -2414,18 +2419,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         return com.skynetemu.app.features.UpscalerFeatures.filterModeAtPosition(position);
     }
 
-    /** Saves a setting of the in-game upscaler on the shortcut (or the container when there is no shortcut). */
-    private void saveUpscaleExtra(com.winlator.cmod.container.Shortcut shortcut, Container container, String key, String value) {
-        if (shortcut != null) {
-            shortcut.putExtra(key, value);
-            shortcut.saveData();
-        }
-        else if (container != null) {
-            container.putExtra(key, value);
-            container.saveData();
-        }
-    }
-
     /** A spinner of the in-game upscaler: shows [labels], stores the matching [values] entry under [key] when the user picks one. */
     private void bindUpscaleSpinner(Spinner spinner, String[] labels, String[] values, String key, String fallback,
                                     com.winlator.cmod.container.Shortcut shortcut, Container container, Runnable changed) {
@@ -2442,7 +2435,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 if (pos < 0 || pos >= values.length) return;
                 String now = LinuxUpscale.extra(shortcut, container, key, fallback);
                 if (values[pos].equalsIgnoreCase(now)) return;
-                saveUpscaleExtra(shortcut, container, key, values[pos]);
+                SessionSettings.saveUpscaleExtra(shortcut, container, key, values[pos]);
                 if (changed != null) changed.run();
             }
             @Override public void onNothingSelected(AdapterView<?> p) {}
@@ -2489,7 +2482,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         int currentMode = 0;
         if (modernHud != null) currentMode = 2;
         else if (container != null) {
-            String extra = linuxSession ? linuxSetting(HudFeature.EXTRA_MODE) : container.getExtra(HudFeature.EXTRA_MODE);
+            String extra = sessionSetting(HudFeature.EXTRA_MODE);
             currentMode = HudInputFeatures.hudMode(extra, container.isShowFPS());
         }
 
@@ -2653,7 +2646,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             ArrayAdapter<String> a = createSidebarSpinnerAdapter(fpsLabels);
             a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spNativeFPS.setAdapter(a);
-            String savedFps = container != null ? (linuxSession ? linuxSetting("graphicsFpsPreset") : container.getExtra("graphicsFpsPreset")) : "";
+            String savedFps = container != null ? (sessionSetting("graphicsFpsPreset")) : "";
             int savedFpsPos = savedFps.isEmpty() ? 0 : Integer.parseInt(savedFps);
             if (savedFpsPos < 0 || savedFpsPos >= fpsLabels.length) savedFpsPos = 0;
             spNativeFPS.setSelection(savedFpsPos);
@@ -2745,7 +2738,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             });
         }
 
-        String savedSharp = container != null ? (linuxSession ? linuxSetting("graphicsSharpness") : container.getExtra("graphicsSharpness")) : "";
+        String savedSharp = container != null ? (sessionSetting("graphicsSharpness")) : "";
         // The in-game temporal upscaler keeps its own sharpening strength.
         if (linuxSession && LinuxUpscale.selected(shortcut, container)) savedSharp = LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30");
         float  initSharp  = savedSharp.isEmpty() ? 50f : Float.parseFloat(savedSharp);
@@ -2755,7 +2748,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             sbSharpness.setOnValueChangeListener((sb, v, isFinal) -> {
                 if (spUpscalerMode != null && swEnableFSR != null && swEnableFSR.isChecked()
                         && upscalerMode(spUpscalerMode.getSelectedItemPosition()) == LinuxUpscale.MODE_SGSR2) {
-                    if (isFinal) saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, String.valueOf(Math.round(v)));
+                    if (isFinal) SessionSettings.saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, String.valueOf(Math.round(v)));
                     if (sgsr2Fallback) vkRenderer.setSharpness(v / 100f);   // the FSR-style fallback sharpens through the compositor
                 }
                 else vkRenderer.setSharpness(v / 100f);
@@ -2808,7 +2801,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spPostFXMode.setAdapter(a);
 
-            String savedPFX = container != null ? (linuxSession ? linuxSetting("graphicsPostFXMode") : container.getExtra("graphicsPostFXMode")) : "";
+            String savedPFX = container != null ? (sessionSetting("graphicsPostFXMode")) : "";
             int initPFX = savedPFX.isEmpty() ? 0 : Integer.parseInt(savedPFX);
             if (initPFX < 0 || initPFX >= pfxLabels.length) initPFX = 0;
 
@@ -2824,7 +2817,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             });
         }
 
-        String savedPFXInit = container != null ? (linuxSession ? linuxSetting("graphicsPostFXMode") : container.getExtra("graphicsPostFXMode")) : "";
+        String savedPFXInit = container != null ? (sessionSetting("graphicsPostFXMode")) : "";
         boolean dlsRestored = !savedPFXInit.isEmpty() && Integer.parseInt(savedPFXInit) == 1;
         int sharpVis = (fsrOn || dlsRestored) ? View.VISIBLE : View.GONE;
         if (lblSharpnessHeader != null) lblSharpnessHeader.setVisibility(sharpVis);
@@ -2865,7 +2858,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (swSgsr2Velocity != null) {
                 swSgsr2Velocity.setChecked(!"0".equals(LinuxUpscale.extra(shortcut, container, LinuxUpscale.VELOCITY, "1")));
                 swSgsr2Velocity.setOnCheckedChangeListener((b, checked) ->
-                    saveUpscaleExtra(shortcut, container, LinuxUpscale.VELOCITY, checked ? "1" : "0"));
+                    SessionSettings.saveUpscaleExtra(shortcut, container, LinuxUpscale.VELOCITY, checked ? "1" : "0"));
             }
         }
         sgsr2Ready[0] = true;
@@ -4001,7 +3994,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     public boolean isShowFPS() {
         if (container == null) return false;
-        String hudMode = linuxSession ? linuxSetting(HudFeature.EXTRA_MODE) : container.getExtra(HudFeature.EXTRA_MODE);
+        String hudMode = sessionSetting(HudFeature.EXTRA_MODE);
         return HudInputFeatures.hudEnabled(hudMode, container.isShowFPS());
     }
 
