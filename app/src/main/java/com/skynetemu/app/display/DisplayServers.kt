@@ -5,7 +5,10 @@ import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPlanBuilder
+import com.skynetemu.core.api.LaunchPhase
 import com.skynetemu.core.api.PlatformId
+import com.skynetemu.core.api.Writer
+import com.winlator.cmod.core.EnvVars
 import com.skynetemu.core.api.PluginId
 import com.skynetemu.core.api.PluginKind
 import com.skynetemu.core.api.display.Compositor
@@ -89,8 +92,16 @@ object LinuxDisplayServerIntegration : DisplayServerIntegration {
     }
 }
 
-/** The Windows path keeps its own code (decision D25); this only lists that it uses the X server. */
-object LegacyDisplayServerIntegration : DisplayServerIntegration
+/**
+ * The Windows path keeps its own launch code (decision D25); it asks here only for the display variable (`DISPLAY=:0`), which
+ * `GuestProgramLauncherComponent` writes at the place where it used to assign it.
+ */
+object LegacyDisplayServerIntegration : DisplayServerIntegration {
+    override fun contribute(context: LaunchContext, plan: LaunchPlanBuilder) {
+        val request = context as? GuestDisplayEnv ?: return
+        if (request.part == GuestDisplayEnv.Part.ENDPOINT) request.put(plan, "DISPLAY", ":" + request.displayNumber)
+    }
+}
 
 object DisplayServers {
     @JvmField
@@ -106,6 +117,17 @@ object DisplayServers {
     @JvmStatic
     fun linuxIntegration(): DisplayServerIntegration =
         checkNotNull(registry.find(ProgramRoutes.LINUX, ProgramRoutes.X11)?.integration) { "the Linux path declares no X server integration" }
+
+    /** Writes the Windows guest's display variables into [env] (a plain put per entry, in the order the integration produces them). */
+    @JvmStatic
+    fun contributeWindowsEnv(env: EnvVars) {
+        val integration = checkNotNull(registry.find(ProgramRoutes.WINDOWS, ProgramRoutes.X11)?.integration) { "the Windows path declares no X server integration" }
+        val plan = LaunchPlanBuilder()
+        plan.asWriter(Writer(PluginId("display-windows-env"), LaunchPhase.ENVIRONMENT, 0)) {
+            integration.contribute(GuestDisplayEnv(GuestDisplayEnv.Part.ENDPOINT, GuestDisplayEnv.Target.PROCESS), this)
+        }
+        for ((name, value) in plan.environmentSnapshot()) env.put(name, value)
+    }
 
     @JvmStatic
     fun forSession(linuxSession: Boolean): X11DisplayServer {
