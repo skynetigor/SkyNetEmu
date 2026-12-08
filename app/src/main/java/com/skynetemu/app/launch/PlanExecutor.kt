@@ -28,6 +28,14 @@ object PlanExecutor {
             is PlanEffect.WriteFile -> Files.write(File(effect.path).toPath(), effect.text.toByteArray(StandardCharsets.UTF_8))
             is PlanEffect.CopyFile ->
                 Files.copy(File(effect.source).toPath(), File(effect.target).toPath(), StandardCopyOption.REPLACE_EXISTING)
+            is PlanEffect.CreateSymlink -> Files.createSymbolicLink(File(effect.link).toPath(), Paths.get(effect.target))
+            is PlanEffect.DeleteTree -> deleteTree(File(effect.path))
+            is PlanEffect.BestEffort ->
+                try {
+                    apply(effect.effect)
+                } catch (ignored: Exception) {
+                    // tolerated by the plan: the old code logged (or not) and went on
+                }
             is PlanEffect.EnsureSymlink -> {
                 val link = File(effect.link).toPath()
                 val target = Paths.get(effect.target)
@@ -36,5 +44,14 @@ object PlanExecutor {
                 Files.createSymbolicLink(link, target)
             }
         }
+    }
+
+    /** Like the old `FileUtils.delete`: a link is removed, never followed; folders are emptied first. Missing paths are fine. */
+    private fun deleteTree(file: File) {
+        val path = file.toPath()
+        if (Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            file.listFiles()?.forEach { deleteTree(it) }
+        }
+        Files.deleteIfExists(path)
     }
 }

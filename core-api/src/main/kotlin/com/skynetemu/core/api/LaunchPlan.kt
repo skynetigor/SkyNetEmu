@@ -55,6 +55,15 @@ sealed interface PlanEffect {
 
     /** Makes [link] a symbolic link to [target], replacing a link or file that is there; nothing happens when it already points there. */
     data class EnsureSymlink(val link: String, val target: String) : PlanEffect
+
+    /** Creates [link] pointing at [target] (the text is stored as given, so it may be relative); fails when anything is at [link]. */
+    data class CreateSymlink(val link: String, val target: String) : PlanEffect
+
+    /** Deletes [path] and, when it is a folder (not a link to one), everything below it; nothing happens when it is missing. */
+    data class DeleteTree(val path: String) : PlanEffect
+
+    /** Performs [effect], but a failure is not an error: the launch goes on without it (the old code logged and went on). */
+    data class BestEffort(val effect: PlanEffect) : PlanEffect
 }
 
 /** An effect and the writer that asked for it. */
@@ -168,6 +177,9 @@ class LaunchPlanBuilder {
     fun addHook(name: String, detail: String) {
         hooks += PlannedHook(writer(), name, detail)
     }
+
+    /** The command words added so far, in order. */
+    fun argumentsSnapshot(): List<String> = arguments.map { it.second }
 
     /** The value now in the process environment, or null. Reading needs no writer. */
     fun env(name: String): String? = slots.getValue(PlanSlot.ENVIRONMENT)[name]?.last()?.value

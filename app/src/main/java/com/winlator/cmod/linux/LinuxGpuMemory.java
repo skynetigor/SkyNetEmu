@@ -3,8 +3,10 @@ package com.winlator.cmod.linux;
 import android.content.Context;
 import android.util.Log;
 import com.winlator.cmod.container.Container;
-import com.winlator.cmod.core.FileUtils;
-import org.json.JSONObject;
+import com.skynetemu.app.launch.PlanExecutor;
+import com.skynetemu.app.launch.linux.GpuMemoryLayer;
+import com.skynetemu.app.launch.linux.GpuMemoryLayerFacts;
+import com.skynetemu.core.api.PlanEffect;
 import java.io.File;
 import java.util.*;
 
@@ -28,39 +30,39 @@ public final class LinuxGpuMemory {
         prepare(context,container,env,bionic,activate,0);
     }
 
+    /**
+     * The edge of the GPU memory layer: reads the container and the device into {@link GpuMemoryLayerFacts} (staging the helper script and, with a
+     * budget, the layer libraries out of the APK), lets the pure {@link GpuMemoryLayer} say which manifests to write and how the environment
+     * changes, and applies both. Planning is in {@code com.skynetemu.app.launch.linux.GpuMemoryLayer}.
+     */
     public static void prepare(Context context, Container container, Map<String,String> env, boolean bionic, boolean activate, int elfMachine) {
-        String value=normalize(container.getExtra(EXTRA));
-        // Always write zero too: an already-running Steam client may carry another game's budget.
-        env.put(ENV,value);
-        File root=new File(context.getFilesDir(),"linux-gpu-memory");
-        env.put("SKY_GPU_MEMORY_LAYER_ROOT",root.getAbsolutePath());
-        File script=LinuxSession.stageAsset(context,"linux-shim","skynet-gpu-memory.sh");
-        if (script!=null) env.put("SKY_GPU_MEMORY_SCRIPT",script.getAbsolutePath());
-        String variant="aarch64";
-        LinuxEmulator.Installed emulator=LinuxEmulator.resolve(context,container);
-        if (bionic) variant="bionic";
-        else if (emulator!=null && LinuxEmulator.FEX.equals(emulator.emulator) && !LinuxFex.thunksEnabled(container,emulator)) variant="x86_64";
-        if (!bionic && elfMachine==183) variant="aarch64";
-        if (!bionic && elfMachine==3) variant="1".equals(env.get("SKY_FEX_GL32")) ? "aarch64" : "i686";
-        env.put("SKY_GPU_MEMORY_VARIANT",variant);
-        if (!"0".equals(value)) {
-            try {
-                for (String abi : new String[]{"aarch64","x86_64","i686","bionic"}) {
-                    if (activate && !abi.equals(variant)) continue;
-                    File library=LinuxSession.stageAsset(context,"linux-shim","libVkLayer_skynet_gpu_memory_"+abi+".so");
-                    if (library==null) throw new IllegalStateException("Missing GPU memory budget library: "+abi);
-                    File dir=new File(root,abi); if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("Cannot create "+dir);
-                    JSONObject layer=new JSONObject().put("name",LAYER).put("type","GLOBAL")
-                            .put("library_path",library.getAbsolutePath()).put("api_version","1.3.0")
-                            .put("implementation_version","1").put("description","SkyNet reported GPU memory budget");
-                    File manifest=new File(dir,"VkLayer_skynet_gpu_memory.json");
-                    if (!FileUtils.writeString(manifest,new JSONObject().put("file_format_version","1.2.0").put("layer",layer).toString()))
-                        throw new IllegalStateException("Cannot write "+manifest);
-                }
-            } catch (Exception e) { throw new IllegalStateException("Cannot prepare GPU memory budget",e); }
+        GpuMemoryLayerFacts facts=readFacts(context,container,env,bionic,activate,elfMachine);
+        for (PlanEffect effect:GpuMemoryLayer.effects(facts)) {
+            try { PlanExecutor.INSTANCE.apply(effect); }
+            catch (java.io.IOException e) { throw new IllegalStateException("Cannot prepare GPU memory budget",e); }
         }
-        apply(env,bionic,activate);
-        Log.i("LinuxGpuMemory","budget_mib="+value+" loader="+variant+" active="+activate+" (reported budget)");
+        GpuMemoryLayer.applyEnvironment(facts,env);
+        Log.i("LinuxGpuMemory","budget_mib="+facts.getMegabytes()+" loader="+facts.getVariant()+" active="+activate+" (reported budget)");
+    }
+
+    /** Reads what the plan needs (not pure: stages files out of the APK). {@code env} is read for SKY_FEX_GL32 only. */
+    public static GpuMemoryLayerFacts readFacts(Context context, Container container, Map<String,String> env, boolean bionic, boolean activate, int elfMachine) {
+        String value=normalize(container.getExtra(EXTRA));
+        File root=new File(context.getFilesDir(),"linux-gpu-memory");
+        File script=LinuxSession.stageAsset(context,"linux-shim","skynet-gpu-memory.sh");
+        LinuxEmulator.Installed emulator=LinuxEmulator.resolve(context,container);
+        boolean fexWithoutThunks=emulator!=null && LinuxEmulator.FEX.equals(emulator.emulator) && !LinuxFex.thunksEnabled(container,emulator);
+        String variant=GpuMemoryLayer.variant(bionic,!bionic && fexWithoutThunks,elfMachine,"1".equals(env.get("SKY_FEX_GL32")));
+        Map<String,String> libraries=new LinkedHashMap<>();
+        if (!"0".equals(value)) {
+            for (String abi : new String[]{"aarch64","x86_64","i686","bionic"}) {
+                if (activate && !abi.equals(variant)) continue;
+                File library=LinuxSession.stageAsset(context,"linux-shim","libVkLayer_skynet_gpu_memory_"+abi+".so");
+                if (library==null) throw new IllegalStateException("Cannot prepare GPU memory budget",new IllegalStateException("Missing GPU memory budget library: "+abi));
+                libraries.put(abi,library.getAbsolutePath());
+            }
+        }
+        return new GpuMemoryLayerFacts(value,root.getAbsolutePath(),script==null ? null : script.getAbsolutePath(),variant,bionic,activate,libraries);
     }
 
     /** Shared semantics with skynet-gpu-memory.sh; preserve every unrelated layer and search path. */

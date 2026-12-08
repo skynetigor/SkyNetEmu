@@ -1,6 +1,9 @@
 package com.winlator.cmod.lsfg;
 
 import android.content.Context;
+import com.skynetemu.app.launch.linux.LsfgHostFacts;
+import com.skynetemu.app.launch.linux.LsfgHostPlan;
+import com.skynetemu.app.launch.linux.LsfgHostRenderer;
 import android.net.Uri;
 import android.util.Log;
 import android.content.SharedPreferences;
@@ -419,18 +422,46 @@ public final class LsfgManager {
      * @return true if the layer will be loaded
      */
     private static boolean armHostRenderer(Context context, Container container) {
-        if (!isArmed(context, container)) {
-            logNotArmed(context, container);
+        return applyHostRenderer(context, container, LsfgHostRenderer.plan(hostRendererFacts(context, container)));
+    }
+
+    /**
+     * What arming the host compositor reads (the edge of {@link LsfgHostRenderer}). Reads only what the old code read in each case: with the layer
+     * switched off nothing but the switch, and the multiplier only when the layer is enabled (reading it may migrate an old container setting).
+     */
+    public static LsfgHostFacts hostRendererFacts(Context context, Container container) {
+        boolean armed = isArmed(context, container);
+        boolean enabled = armed || isLayerEnabled(container);
+        int multiplier = enabled ? getMultiplier(container) : 0;
+        File config = configFile(container);
+        if (!armed) return new LsfgHostFacts(false, enabled, multiplier, "", 0f, false, 0, "", PROCESS_ID, config.getPath());
+        return new LsfgHostFacts(true, true, multiplier, getDllFile(context).getAbsolutePath(), getFlowScale(context, container),
+                isPerformanceMode(context, container), baseFrameLimit(context, multiplier), getPresentMode(context, container), PROCESS_ID,
+                config.getPath());
+    }
+
+    /**
+     * Performs a {@link LsfgHostPlan} (the applier at the edge): log, then for an armed plan delete the stale vsync file, write the config
+     * atomically and publish the multiplier and flow scale to the compositor; a plan that is not armed switches the compositor's multiplier off.
+     */
+    public static boolean applyHostRenderer(Context context, Container container, LsfgHostPlan plan) {
+        if (!plan.getArmed()) {
+            if ("i".equals(plan.getLogLevel())) Log.i(TAG, plan.getLogLine());
+            else if ("w".equals(plan.getLogLevel())) Log.w(TAG, plan.getLogLine());
             activeMultiplier = MULTIPLIER_OFF;
             Runnable listener = presentCadenceListener;
             if (listener != null) listener.run();
             return false;
         }
-        activeFlow = getFlowScale(context, container);
-        Log.i(TAG, String.format(Locale.US,
-            "LSFG host compositor: multiplier=%d flowScale=%s",
-            getMultiplier(container), formatFlowScale(activeFlow)));
-        return writeConfig(context, container, getMultiplier(container));
+        activeFlow = plan.getFlowScale();
+        Log.i(TAG, plan.getLogLine());
+        vsyncFile(container).delete();
+        if (!writeAtomic(new File(plan.getConfigPath()), plan.getConfigToml())) return false;
+        activeFlow = plan.getFlowScale();
+        activeMultiplier = plan.getMultiplier();
+        Runnable listener = presentCadenceListener;
+        if (listener != null) listener.run();
+        return true;
     }
 
     public static boolean prepareLaunch(Context context, ImageFs imageFs, Container container, EnvVars envVars) {
@@ -633,23 +664,12 @@ public final class LsfgManager {
     /** The layer rereads conf.toml when its mtime changes, so it must never see a partial write. */
     /** @param multiplier written verbatim; 1 keeps the layer resident but passes frames through. */
     private static boolean writeConfig(Context context, Container container, int multiplier) {
-        StringBuilder toml = new StringBuilder();
-        toml.append("version = 1\n\n");
-        toml.append("[global]\n");
-        toml.append("dll = ").append(tomlString(getDllFile(context).getAbsolutePath())).append('\n');
-        toml.append("no_fp16 = false\n\n");
-        toml.append("[[game]]\n");
-        toml.append("exe = ").append(tomlString(PROCESS_ID)).append('\n');
-        toml.append("multiplier = ").append(Math.max(1, Math.min(4, multiplier))).append('\n');
-        toml.append("flow_scale = ").append(formatFlowScale(getFlowScale(context, container))).append('\n');
-        toml.append("performance_mode = ").append(isPerformanceMode(context, container)).append('\n');
-        toml.append("hdr_mode = false\n");
-        toml.append("fps_limit = ").append(baseFrameLimit(context, multiplier)).append('\n');
-        toml.append("experimental_present_mode = ").append(tomlString(getPresentMode(context, container))).append('\n');
+        String toml = LsfgHostRenderer.toml(getDllFile(context).getAbsolutePath(), PROCESS_ID, multiplier, getFlowScale(context, container),
+                isPerformanceMode(context, container), baseFrameLimit(context, multiplier), getPresentMode(context, container));
 
         // Left by earlier versions; the layer would read its stale phase.
         vsyncFile(container).delete();
-        if (!writeAtomic(configFile(container), toml.toString())) return false;
+        if (!writeAtomic(configFile(container), toml)) return false;
         activeFlow = getFlowScale(context, container);
         activeMultiplier = multiplier;
         Runnable listener = presentCadenceListener;

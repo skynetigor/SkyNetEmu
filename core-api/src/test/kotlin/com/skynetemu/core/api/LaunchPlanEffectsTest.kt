@@ -126,4 +126,27 @@ class LaunchPlanEffectsTest {
         assertEquals(PluginId("cmd"), plan.provenance.workingDirectory!!.plugin)
         assertEquals(listOf("server"), plan.hooks.map { it.name })
     }
+
+    @Test
+    fun theLinkDeleteAndBestEffortEffectsAreDataAndTheArgumentsCanBeRead() {
+        val plan = LaunchPlanBuilder().runContributions(
+            ctx,
+            listOf(
+                c("a", LaunchPhase.PREPARE_FILES, 0) {
+                    it.addEffect(PlanEffect.BestEffort(PlanEffect.CreateSymlink("/l", "t")))
+                    it.addEffect(PlanEffect.DeleteTree("/d"))
+                },
+                c("b", LaunchPhase.COMMAND, 0) {
+                    it.addArgument("x")
+                    it.addArgument("y")
+                    assertEquals(listOf("x", "y"), it.argumentsSnapshot())
+                },
+            ),
+        ).build()
+        assertEquals(
+            listOf<PlanEffect>(PlanEffect.BestEffort(PlanEffect.CreateSymlink("/l", "t")), PlanEffect.DeleteTree("/d")),
+            plan.effects.map { it.effect },
+        )
+        assertEquals(listOf("x", "y"), plan.arguments)
+    }
 }

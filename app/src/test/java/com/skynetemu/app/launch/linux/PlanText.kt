@@ -12,6 +12,16 @@ object PlanText {
     private fun conflict(c: PlanConflict): String =
         "${c.slot} ${c.name}: " + c.writes.joinToString(" -> ") { "${it.writer.plugin}${if (it.override) "(override)" else ""}=${it.value}" }
 
+    private fun effect(x: PlanEffect): String = when (x) {
+        is PlanEffect.CreateDirectory -> "mkdir " + x.path
+        is PlanEffect.WriteFile -> "write " + x.path + " (" + x.text.length + " chars)\n      " + x.text.replace("\n", "\n      ").trimEnd()
+        is PlanEffect.CopyFile -> "copy " + x.source + " -> " + x.target
+        is PlanEffect.EnsureSymlink -> "link " + x.link + " -> " + x.target
+        is PlanEffect.CreateSymlink -> "symlink-new " + x.link + " -> " + x.target
+        is PlanEffect.DeleteTree -> "delete-tree " + x.path
+        is PlanEffect.BestEffort -> "best-effort " + effect(x.effect)
+    }
+
     fun render(plan: LaunchPlan): String {
         val o = StringBuilder()
         o.append("mode: ").append(plan.mode).append("   [").append(w(plan.provenance.mode)).append("]\n")
@@ -29,12 +39,7 @@ object PlanText {
         o.append("effects (").append(plan.effects.size).append("):\n")
         for (e in plan.effects) {
             o.append("  [").append(w(e.writer)).append("] ")
-            when (val x = e.effect) {
-                is PlanEffect.CreateDirectory -> o.append("mkdir ").append(x.path)
-                is PlanEffect.WriteFile -> o.append("write ").append(x.path).append(" (").append(x.text.length).append(" chars)\n      ").append(x.text.replace("\n", "\n      ").trimEnd())
-                is PlanEffect.CopyFile -> o.append("copy ").append(x.source).append(" -> ").append(x.target)
-                is PlanEffect.EnsureSymlink -> o.append("link ").append(x.link).append(" -> ").append(x.target)
-            }
+            o.append(effect(e.effect))
             o.append('\n')
         }
         o.append("hooks (").append(plan.hooks.size).append("):\n")

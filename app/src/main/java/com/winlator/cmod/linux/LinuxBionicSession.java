@@ -271,57 +271,30 @@ public final class LinuxBionicSession {
         return out;
     }
 
-    private static String valueOr(String value, String fallback) {
-        return value == null || value.isEmpty() ? fallback : value;
+    /**
+     * IMPURE EDGE STEP (kept: the old builders tolerate its failure and go without the library path entry, so the result is a fact): the folder of
+     * links that point libcrypto/libssl back at the platform's, or null when they cannot be made.
+     */
+    static String platformTlsOrNull(Context context, String tag, boolean report) {
+        try {
+            File linuxBionic = new File(context.getFilesDir(), "linux-bionic");
+            return LinuxFexBionicSession.platformTlsDirectory(linuxBionic).getPath();
+        }
+        catch (java.io.IOException e) {
+            // the Box64 builder also reports the failure, the lifted one only logs it (as each did)
+            if (report) LinuxFail.w(tag, "Cannot link the platform's libcrypto: " + e.getMessage());
+            else Log.w(tag, "Cannot link the platform's libcrypto: " + e.getMessage());
+            return null;
+        }
     }
 
+    /** The Android-libc base environment: the edge (installs, reads) in {@link LinuxNativeEnvironment}, the entries in the pure {@code NativeEnvironment}. */
     static EnvVars nativeEnvironment(Context context, ImageFs imageFs, Container container, File home) {
-        ensureGraphicsRuntime(context, imageFs);
-        String root = imageFs.getRootDir().getPath();
-        EnvVars env = new EnvVars();
-        env.put("HOME", home.getPath());
-        env.put("USER", "xuser");
-        env.put("LANG", "C.UTF-8");
-        env.put("TMPDIR", root + "/usr/tmp");
-        env.put("XDG_RUNTIME_DIR", root + "/usr/tmp");
-        env.put("XDG_DATA_DIRS", root + "/usr/share");
-        env.put("XDG_CONFIG_DIRS", root + "/usr/etc/xdg");
-        env.put("PATH", root + "/usr/bin:/system/bin");
-        env.put("DISPLAY", ":" + LinuxSession.displayNumber());
-        env.put("LD_LIBRARY_PATH", imageFs.getLibDir().getPath() + ":/system/lib64");
-        env.put("FONTCONFIG_PATH", root + "/usr/etc/fonts");
-        env.put("ALSA_CONFIG_PATH", root + "/usr/share/alsa/alsa.conf:" + root + "/usr/etc/alsa/conf.d/android_aserver.conf");
-        env.put("ALSA_PLUGIN_DIR", root + "/usr/lib/alsa-lib");
-        env.put("SSL_CERT_FILE", root + "/usr/etc/tls/cert.pem");
-        env.put("SSL_CERT_DIR", root + "/usr/etc/tls/certs");
-        env.put("PULSE_SERVER", root + UnixSocketConfig.PULSE_SERVER_PATH);
-        env.put("ANDROID_SYSVSHM_SERVER", root + UnixSocketConfig.SYSVSHM_SERVER_PATH);
-        File sysvshm = new File(imageFs.getLibDir(), "libandroid-sysvshm.so");
-        if (sysvshm.exists()) env.put("LD_PRELOAD", sysvshm.getPath());
-        File icd = writeIcd(context, imageFs);
-        if (icd != null) env.put("VK_ICD_FILENAMES", icd.getPath());
-        env.put("VK_LAYER_PATH", root + "/usr/share/vulkan/implicit_layer.d:" + root + "/usr/share/vulkan/explicit_layer.d");
-        env.put("WRAPPER_LAYER_PATH", root + "/usr/lib");
-        env.put("WRAPPER_CACHE_PATH", root + "/usr/var/cache");
-        HashMap<String, String> graphics = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(container.getGraphicsDriverConfig());
-        String driverId = graphics.get("version");
-        // Turnip builds are for Adreno only: a GPU without one runs on the system driver.
-        if (com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM) driverId = "System";
-        AdrenotoolsManager drivers = new AdrenotoolsManager(context);
-        if (driverId != null && !driverId.isEmpty() && !"System".equals(driverId)) drivers.setDriverById(env, imageFs, driverId);
-        env.put("WRAPPER_VK_VERSION", "1.3.289");
-        env.put("WRAPPER_RESOURCE_TYPE", valueOr(graphics.get("resourceType"), "auto"));
-        env.put("WRAPPER_DISABLE_PRESENT_WAIT", valueOr(graphics.get("disablePresentWait"), "0"));
-        // The wrapper emulates BCn textures in software unless told otherwise; the Wine path maps the graphics config's choice the same way.
-        // Without a choice ("auto" or none) the Linux sessions keep emulating partially, as they always did.
-        String bcn = graphics.get("bcnEmulation");
-        env.put("WRAPPER_EMULATE_BCN", "none".equals(bcn) ? "0" : "partial".equals(bcn) ? "1" : "full".equals(bcn) ? "2" : "1");
-        env.put("MESA_VK_WSI_PRESENT_MODE", valueOr(graphics.get("presentMode"), "mailbox"));
-        return env;
+        return LinuxNativeEnvironment.build(context, imageFs, container, home);
     }
 
-    /** The wrapper library and layers Wine's first boot installs into the imagefs (the Linux sessions never needed them). */
-    private static void ensureGraphicsRuntime(Context context, ImageFs imageFs) {
+    /** IMPURE EDGE STEP: the wrapper library and layers Wine's first boot installs into the imagefs (extracts tarballs; whether the wrapper exists afterwards is a fact). */
+    static void ensureGraphicsRuntime(Context context, ImageFs imageFs) {
         File root = imageFs.getRootDir();
         if (new File(imageFs.getLibDir(), "libvulkan_wrapper.so").exists()) return;
         Log.i(TAG, "Installing the graphics runtime into the imagefs");
@@ -330,12 +303,12 @@ public final class LinuxBionicSession {
         TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "graphics_driver/extra_libs.tzst", root);
     }
 
-    /** The wrapper's ICD file names the library by an absolute path of the app that built it; this one names this app's. */
-    private static File writeIcd(Context context, ImageFs imageFs) {
+    /** IMPURE EDGE STEP (kept: the old code tolerates a failed write and then leaves VK_ICD_FILENAMES out, so the result is a fact). The text is the pure NativeEnvironment.wrapperIcdJson. */
+    static File writeIcd(Context context, ImageFs imageFs) {
         File wrapper = new File(imageFs.getLibDir(), "libvulkan_wrapper.so");
         if (!wrapper.exists()) return null;
         File out = new File(new File(context.getFilesDir(), "linux-bionic"), "wrapper_icd.json");
-        String json = "{\n  \"ICD\": {\n    \"api_version\": \"1.3.289\",\n    \"library_path\": \"" + wrapper.getPath() + "\"\n  },\n  \"file_format_version\": \"1.0.0\"\n}\n";
+        String json = com.skynetemu.app.launch.linux.NativeEnvironment.wrapperIcdJson(wrapper.getPath());
         out.getParentFile().mkdirs();
         return FileUtils.writeString(out, json) ? out : null;
     }
