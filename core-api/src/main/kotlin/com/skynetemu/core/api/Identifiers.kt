@@ -56,6 +56,24 @@ interface GamePlatform {
 
     /** Display protocols this platform declares explicitly (6f of the plan). Empty means none declared. */
     val displayProtocols: Set<DisplayProtocol> get() = emptySet()
+
+    /** Starts programs of this platform. The default refuses, so a platform that only declares identity still compiles. */
+    fun launcher(): GameLauncher = GameLauncher.UNSUPPORTED
+}
+
+/**
+ * What a launcher needs from its caller: the screen, the X server state and the lifecycle live in the app's activity, which
+ * implements the platform-specific sub-interface its platforms expect. Marker only; platform modules declare what they call.
+ */
+interface LaunchHost
+
+/** Starts the program of one platform in [LaunchHost]. Called off the main thread by the caller that owns the host. */
+fun interface GameLauncher {
+    fun start(host: LaunchHost)
+
+    companion object {
+        val UNSUPPORTED = GameLauncher { throw UnsupportedOperationException("this platform has no launcher") }
+    }
 }
 
 /** Category of a CPU emulator; the concrete emulator is an open set of ids (decision D15). */
