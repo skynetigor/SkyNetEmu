@@ -9,6 +9,7 @@ import com.winlator.cmod.core.Callback
 import com.winlator.cmod.math.Mathf
 import com.winlator.cmod.widget.MagnifierView
 import com.winlator.cmod.widget.TouchpadView
+import com.winlator.cmod.widget.VulkanXServerView
 import com.winlator.cmod.widget.XServerRendererView
 import com.winlator.cmod.xserver.XServer
 
@@ -29,6 +30,7 @@ interface SidebarScreenToolsHost {
  */
 class SidebarScreenToolsPresenter(private val host: SidebarScreenToolsHost) {
     private var magnifierView: MagnifierView? = null
+    private var softStretchEnabled = false
 
     fun setupPip() {
         val btItemPipMode = host.activity.findViewById<View>(R.id.BTItemPipMode)
@@ -82,6 +84,28 @@ class SidebarScreenToolsPresenter(private val host: SidebarScreenToolsHost) {
                         }
                         flContainer.addView(magnifier)
                     }
+                }
+                host.closeDrawers()
+            }
+        }
+    }
+
+    fun setupSoftStretch() {
+        val btItemSoftStretch = host.activity.findViewById<View>(R.id.BTItemSoftStretch)
+        if (btItemSoftStretch != null) {
+            btItemSoftStretch.setOnClickListener {
+                val rendererRef = host.xServerView
+                if (rendererRef != null) {
+                    softStretchEnabled = !softStretchEnabled
+
+                    if (softStretchEnabled && !rendererRef.isFullscreen) {
+                        rendererRef.toggleFullscreen()
+                        host.touchpadView?.toggleFullscreen()
+                    }
+                    if (rendererRef is VulkanXServerView) {
+                        rendererRef.setStretchMode(if (softStretchEnabled) 1 else 0)
+                    }
+                    btItemSoftStretch.isSelected = softStretchEnabled
                 }
                 host.closeDrawers()
             }

@@ -367,7 +367,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private WineRequestHandler wineRequestHandler;
     private float globalCursorSpeed = 1.0f;
     private float refreshRate = 60.0f;
-    private boolean softStretchEnabled = false;
     private DebugDialog debugDialog;
     private WinlatorLogcatLogger winlatorLogcatLogger;
     private String rendererLogPath;
@@ -1858,25 +1857,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarScreenToolsPresenter.setupMagnifier();
 
-        View btItemSoftStretch = findViewById(R.id.BTItemSoftStretch);
-        if (btItemSoftStretch != null) {
-            btItemSoftStretch.setOnClickListener(v -> {
-                if (xServerView != null) {
-                    softStretchEnabled = !softStretchEnabled;
-                    XServerRendererView rendererRef = xServerView;
-
-                    if (softStretchEnabled && !rendererRef.isFullscreen()) {
-                        rendererRef.toggleFullscreen();
-                        if (touchpadView != null) touchpadView.toggleFullscreen();
-                    }
-                    if (rendererRef instanceof VulkanXServerView) {
-                        ((VulkanXServerView) rendererRef).setStretchMode(softStretchEnabled ? 1 : 0);
-                    }
-                    btItemSoftStretch.setSelected(softStretchEnabled);
-                }
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarScreenToolsPresenter.setupSoftStretch();
 
         View btItemTaskManager = findViewById(R.id.BTItemTaskManager);
         if (btItemTaskManager != null) {
