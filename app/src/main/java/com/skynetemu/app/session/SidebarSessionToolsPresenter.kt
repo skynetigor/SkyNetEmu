@@ -17,6 +17,7 @@ interface SidebarSessionToolsHost {
     fun createTaskManagerSidebar(panel: View): TaskManagerSidebar
     fun openPanel(parentId: Int, subId: Int)
     fun closeDrawers()
+    fun exit()
 }
 
 /**
@@ -46,6 +47,16 @@ class SidebarSessionToolsPresenter(private val host: SidebarSessionToolsHost) {
             btItemLogs.setOnClickListener {
                 host.debugDialog?.show()
                 host.closeDrawers()
+            }
+        }
+    }
+
+    fun setupExit() {
+        val btItemExit = host.activity.findViewById<View>(R.id.BTItemExit)
+        if (btItemExit != null) {
+            btItemExit.setOnClickListener {
+                host.closeDrawers()
+                host.exit()
             }
         }
     }

@@ -336,6 +336,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public TaskManagerSidebar createTaskManagerSidebar(View panel) { return new TaskManagerSidebar(XServerDisplayActivity.this, panel); }
         @Override public void openPanel(int parentId, int subId) { sidebarPanels.open(parentId, subId); }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
+        @Override public void exit() { XServerDisplayActivity.this.exit(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
         @Override public XServer getXServer() { return xServer; }
@@ -1874,13 +1875,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarSessionToolsPresenter.setupLogs();
 
-        View btItemExit = findViewById(R.id.BTItemExit);
-        if (btItemExit != null) {
-            btItemExit.setOnClickListener(v -> {
-                drawerLayout.closeDrawers();
-                exit();
-            });
-        }
+        sidebarSessionToolsPresenter.setupExit();
     }
 
     /** The device's display in pixels, wide side first, as "WxH": what a container whose size is "native" renders at. */
