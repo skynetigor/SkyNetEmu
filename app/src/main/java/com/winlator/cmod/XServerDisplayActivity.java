@@ -343,6 +343,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private final SidebarQuickActionsPresenter sidebarQuickActionsPresenter = new SidebarQuickActionsPresenter(new SidebarQuickActionsHost() {
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
         @Override public void togglePause() { pauseOverlay.setPaused(!pauseOverlay.isPaused()); }
+        @Override public void showKeyboard() { AppUtils.showKeyboard(XServerDisplayActivity.this); }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
     });
     private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
@@ -1844,13 +1845,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarQuickActionsPresenter.setupPause();
 
-        View btSubKeyboard = findViewById(R.id.BTSubKeyboard);
-        if (btSubKeyboard != null) {
-            btSubKeyboard.setOnClickListener(v -> {
-                AppUtils.showKeyboard(this);
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarQuickActionsPresenter.setupKeyboard();
 
         sidebarInputPresenter.setupSidebarControls();
 
