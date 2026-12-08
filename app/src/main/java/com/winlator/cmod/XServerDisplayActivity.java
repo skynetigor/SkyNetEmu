@@ -322,6 +322,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     });
     private final SidebarScreenToolsPresenter sidebarScreenToolsPresenter = new SidebarScreenToolsPresenter(new SidebarScreenToolsHost() {
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
+        @Override public XServerRendererView getXServerView() { return xServerView; }
+        @Override public TouchpadView getTouchpadView() { return touchpadView; }
         @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
         @Override public void enterPipMode() { XServerDisplayActivity.this.enterPipMode(); }
     });
@@ -1854,17 +1856,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         sidebarScreenToolsPresenter.setupPip();
 
-        View btItemToggleFullscreen = findViewById(R.id.BTItemToggleFullscreen);
-        if (btItemToggleFullscreen != null) {
-            btItemToggleFullscreen.setOnClickListener(v -> {
-                if (xServerView != null) {
-                    xServerView.toggleFullscreen();
-                    if (touchpadView != null)
-                        touchpadView.toggleFullscreen();
-                }
-                drawerLayout.closeDrawers();
-            });
-        }
+        sidebarScreenToolsPresenter.setupFullscreen();
 
         View btItemMagnifier = findViewById(R.id.BTItemMagnifier);
         if (btItemMagnifier != null) {
