@@ -6,15 +6,17 @@ import com.skynetemu.core.PlatformRegistry
 import com.skynetemu.core.api.GamePlatform
 import com.skynetemu.core.api.PlatformKey
 import com.winlator.cmod.container.Container
+import com.winlator.cmod.SkyNetApplication
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 
 /**
- * Registers the platforms (Linux, its Steam specialisation, legacy Windows) in the `PlatformRegistry` multibinding (the Hilt graph
- * is not started yet, see [AppPlatforms]).
+ * Registers the platforms (Linux, its Steam specialisation, legacy Windows) in the `PlatformRegistry` multibinding.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -29,14 +31,27 @@ object PlatformModules {
     fun windows(): GamePlatform = LegacyWindowsPlatform()
 }
 
+/** The way into the application graph for code that cannot be injected (Java call sites). */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface PlatformEntryPoint {
+    fun platformRegistry(): PlatformRegistry
+}
+
 /**
- * The registry for code that cannot be injected. The application component is not generated yet (no `@HiltAndroidApp`, phase 1
- * decision), so this builds the same registry from the same module by hand; when the component exists, callers switch to the
- * injected `PlatformRegistry` and this object goes away.
+ * The registry for code that cannot be injected: it asks the application component through [PlatformEntryPoint], so the graph is
+ * only touched when something asks (the VR process builds its component too, but never creates a binding unless it gets here).
  */
 object AppPlatforms {
     @JvmStatic
-    val registry: PlatformRegistry by lazy {
+    val registry: PlatformRegistry
+        get() {
+            val app = SkyNetApplication.instance ?: return jvmTestRegistry
+            return EntryPointAccessors.fromApplication(app, PlatformEntryPoint::class.java).platformRegistry()
+        }
+
+    // Only for plain JVM unit tests, which run without an Application (so without the component): the same module, built directly.
+    private val jvmTestRegistry: PlatformRegistry by lazy {
         PlatformRegistry(
             mapOf(
                 "linux" to PlatformModules.linux(),
