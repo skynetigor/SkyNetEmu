@@ -41,6 +41,101 @@ object LinuxFexBionicDirect {
         )
     }
 
+    /**
+     * The Steam game form (the direct FEX bridge, inventory variant L7): the same plan, for a program started on behalf of Steam with its own
+     * library path, shims, configuration and home. Replaces `LinuxFexBionicSession.build`.
+     */
+    @JvmStatic
+    @Throws(IOException::class, JSONException::class)
+    fun buildSteam(
+        context: Context, imageFs: ImageFs, container: Container,
+        emulator: LinuxEmulator.Installed?, rootfs: LinuxRootfs.Installed, home: File, directHome: File, executable: File,
+        arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String,
+    ): LinuxSession.Launch {
+        val inputs = readSteamInputs(context, imageFs, container, emulator, rootfs, home, directHome, executable, arguments, guestEnv, libraries,
+            preloads, configJson, appId)
+        val plan = LinuxFexBionicPlanner.plan(inputs)
+        PlanExecutor.apply(plan)
+        val env = plan.environment.map { it.key + "=" + it.value }
+        return LinuxSession.Launch(
+            plan.arguments.toTypedArray(), env.toTypedArray(), plan.workingDirectory?.let { File(it) }, plan.mode!!,
+        )
+    }
+
+    /** Reads the device and the container for [buildSteam], in the order the old `LinuxFexBionicSession.build` read them. */
+    @JvmStatic
+    @Throws(IOException::class, JSONException::class)
+    fun readSteamInputs(
+        context: Context, imageFs: ImageFs, container: Container,
+        emulator: LinuxEmulator.Installed?, rootfs: LinuxRootfs.Installed, home: File, directHome: File, executable: File,
+        arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String,
+    ): FexBionicInputs {
+        // FEX 2611 uses the same guest Vulkan thunk as FEX 2610. The host binaries are selected separately.
+        val guestThunks = LinuxFexBionicSession.guestThunks(context, emulator)
+        if (emulator == null || !LinuxFexBionicSession.supportedBionicBuild(emulator.id) || guestThunks == null)
+            throw IOException("Android FEX requires installed FEX 2610 or FEX 2611 with the guest Vulkan thunk")
+        val fex = LinuxFexBionicSession.stageHost(context, emulator, "FEX")
+        LinuxFexBionicSession.stageHost(context, emulator, "FEXServer")
+        LinuxFexBionicSession.stageHost(context, emulator, "libvulkan-host.so")
+        val parent = LinuxSession.stageAsset(context, "linux-bionic", "bionic-launch-parent")
+            ?: throw IOException("Android FEX launch parent is unavailable")
+        val thunksDb = File(guestThunks.parentFile, "ThunksDB.json")
+        if (!thunksDb.isFile) throw IOException("Android FEX ThunksDB is unavailable")
+        JSONObject(configJson).getJSONObject("Config")
+        val nativeEnv = LinuxBionicSession.nativeEnvironment(context, imageFs, container, directHome)
+        // Frame generation (lsfg-vk): the game's Vulkan calls go through FEX's thunk to the host's loader, so the layer is
+        // an Android layer in the host process's environment, not the glibc one the guest session gets.
+        com.winlator.cmod.lsfg.LsfgManager.useHostRenderer(true)
+        com.winlator.cmod.lsfg.LsfgManager.prepareLaunch(context, imageFs, container, nativeEnv)
+        val audioPlugins = File(rootfs.dir, "usr/lib/x86_64-linux-gnu/alsa-lib")
+        for (name in arrayOf("libasound_module_pcm_pulse.so", "libasound_module_ctl_pulse.so"))
+            if (!File(audioPlugins, name).isFile) throw IOException("Android FEX guest PulseAudio plugin is unavailable: $name")
+        val sigsys = LinuxSession.stageAsset(context, "linux-shim", "libskysigsys.so")?.path
+        val externalStorage = Environment.getExternalStorageDirectory()
+        val devHostEnv = File(externalStorage, "Winlator/fex-host.env")
+            .takeIf { BuildConfig.LINUX_TEST_PROGRAMS && it.isFile }
+            ?.let { String(Files.readAllBytes(it.toPath()), StandardCharsets.UTF_8) }
+        // A Steam game's own thunk selection (its launch files), when it has one.
+        val steamThunks = File(home, ".skynet/steam-emulator/$appId.thunks64.json")
+        val steamThunksJson = if (steamThunks.isFile) String(Files.readAllBytes(steamThunks.toPath()), StandardCharsets.UTF_8) else null
+        val gpu = HashMap<String, String>()
+        LinuxGpuMemory.prepare(context, container, gpu, true, true)
+        val nativeBase = LinkedHashMap<String, String>()
+        for (entry in nativeEnv.toStringArray()) {
+            val separator = entry.indexOf('=')
+            nativeBase[entry.substring(0, separator)] = entry.substring(separator + 1)
+        }
+        return FexBionicInputs(
+            executable = executable.path,
+            arguments = arguments,
+            guestEnv = guestEnv,
+            home = home.path,
+            directHome = directHome.path,
+            appId = appId,
+            filesDir = context.filesDir.path,
+            imageFsRoot = imageFs.rootDir.path,
+            rootfsDir = rootfs.dir.path,
+            fexBinary = fex.path,
+            launchParent = parent.path,
+            guestThunksDir = guestThunks.path,
+            thunksDb = thunksDb.path,
+            configJson = configJson,
+            hostBaseEnv = nativeBase,
+            libraries = libraries,
+            guestShims = preloads,
+            upscaleShim = null,
+            sigsysLibrary = sigsys,
+            externalStorage = externalStorage.path,
+            steamThunksJson = steamThunksJson,
+            devHostEnv = devHostEnv,
+            gpuMemory = GpuMemoryFacts(gpu.getValue(LinuxGpuMemory.ENV), gpu.getValue("SKY_GPU_MEMORY_LAYER_ROOT"), gpu["SKY_GPU_MEMORY_SCRIPT"]),
+            cpuList = container.getCPUList(),
+            gameRoot = "",
+            resolvedGameRoot = null,
+            existingDirectories = emptySet(),
+        )
+    }
+
     /** Reads the device and the container into the planner's inputs (the edge; public so tests can build inputs the same way). */
     @JvmStatic
     @Throws(IOException::class, JSONException::class)
