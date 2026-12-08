@@ -49,7 +49,7 @@ data class SteamBridgeInputs(
     val game: SteamBridgeGame,
     /** The request: the entry point the client asked for, then the game's arguments. */
     val command: List<String>,
-    /** The variables the request overrides (already checked against [SteamBridgeGames.VARIABLES]). */
+    /** The variables the request overrides (already checked against [com.skynetemu.app.platform.SteamGameLauncher.BRIDGE_VARIABLES]). */
     val overrides: Map<String, String>,
     /** The environment of the Steam client's session. */
     val sessionEnv: Map<String, String>,

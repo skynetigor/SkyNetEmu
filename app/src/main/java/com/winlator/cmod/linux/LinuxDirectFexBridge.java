@@ -10,7 +10,7 @@ import com.skynetemu.app.launch.linux.SteamBridgeAttachInputs;
 import com.skynetemu.app.launch.linux.SteamBridgeAttachPlanner;
 import com.skynetemu.app.launch.linux.SteamBridgeFinishPlanner;
 import com.skynetemu.app.launch.linux.SteamBridgeGame;
-import com.skynetemu.app.launch.linux.SteamBridgeGames;
+import com.skynetemu.app.platform.SteamGameLauncher;
 import com.skynetemu.app.launch.linux.SteamBridgeInputs;
 import com.skynetemu.app.launch.linux.SteamBridgeLaunchFacts;
 import com.skynetemu.app.launch.linux.SteamBridgePlanner;
@@ -49,7 +49,7 @@ import org.json.JSONException;
  * staged libraries, the facts about links and the sniper runtime), carrying out the plans' file effects, and the supervisor: the local socket
  * the Steam client's launcher asks over, the game's process, the Android FEX server and their stop.
  *
- * <p>The games the bridge starts are the table {@link SteamBridgeGames} (TODO phase 3: game adapters).
+ * <p>The games the bridge starts are the table {@link SteamGameLauncher#bridgeGame} (TODO phase 3: game adapters).
  */
 public final class LinuxDirectFexBridge implements AutoCloseable {
     public static final String EXTRA = "linuxDirectFex";
@@ -141,7 +141,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 DataOutputStream result = new DataOutputStream(socket.getOutputStream());
                 try {
                     if (input.readInt() != 1) throw new IOException("Unsupported direct FEX request");
-                    SteamBridgeGame requested = SteamBridgeGames.get(readText(input));
+                    SteamBridgeGame requested = SteamGameLauncher.bridgeGame(readText(input));
                     if (requested == null) throw new IOException("Unsupported direct FEX game");
                     int count = input.readInt();
                     if (count < 1 || count > 64) throw new IOException("Direct FEX argument count exceeds limit");
@@ -154,12 +154,12 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                         command.add(word);
                     }
                     int variables = input.readInt();
-                    if (variables < 0 || variables > SteamBridgeGames.VARIABLES.size())
+                    if (variables < 0 || variables > SteamGameLauncher.BRIDGE_VARIABLES.size())
                         throw new IOException("Direct FEX environment count exceeds limit");
                     Map<String, String> overrides = new LinkedHashMap<>();
                     for (int index = 0; index < variables; ++index) {
                         String key = readText(input), value = readText(input);
-                        if (!SteamBridgeGames.VARIABLES.contains(key) || overrides.put(key, value) != null)
+                        if (!SteamGameLauncher.BRIDGE_VARIABLES.contains(key) || overrides.put(key, value) != null)
                             throw new IOException("Unsupported or repeated direct FEX variable");
                     }
                     Prepared prepared = prepare(requested, command, overrides);

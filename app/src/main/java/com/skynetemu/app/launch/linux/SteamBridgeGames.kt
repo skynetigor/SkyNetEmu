@@ -44,7 +44,7 @@ data class SteamBridgeGame(
 }
 
 /**
- * The games the bridge starts (Counter-Strike 2 is its adapter's, see Cs2Adapter; the other five are here), and the variables the Steam launcher may hand over. This table is where the bridge's game-specific rules
+ * The games the bridge starts (Counter-Strike 2 is its adapter's, see Cs2Adapter; the other five are here), and the variables the launcher may hand over live in `SteamGameLauncher.BRIDGE_VARIABLES`. This table is where the bridge's game-specific rules
  * live (library folders, scout and sniper libraries, per-game shims, CS2's TSO switches, the working directories).
  *
  * TODO(phase 3, game adapters): these rules belong to per-game adapters (a game's folder, entry point, libraries, environment and shims as
@@ -52,15 +52,6 @@ data class SteamBridgeGame(
  * file with new games, and do not add behaviour here.
  */
 object SteamBridgeGames {
-    /** The variables a launch request may override (everything else is refused). */
-    @JvmField
-    val VARIABLES: List<String> = listOf(
-        "FEX_TSOENABLED", "FEX_VECTORTSOENABLED", "FEX_MEMCPYSETTSOENABLED",
-        "FEX_HALFBARRIERTSOENABLED", "FEX_X87REDUCEDPRECISION", "FEX_MULTIBLOCK",
-        "FEX_DYNAMICL1CACHE", "FEX_SMCCHECKS", "FEX_DISABLEL2CACHE", "FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC", "FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC",
-        "TU_DEBUG", "MESA_VK_WSI_DEBUG", "MESA_SHADER_CACHE_DISABLE", "MESA_SHADER_CACHE_MAX_SIZE", "LD_LIBRARY_PATH",
-    )
-
     private val feral = listOf("lib", "bin")
 
     private val games: Map<String, SteamBridgeGame> = linkedMapOf(
