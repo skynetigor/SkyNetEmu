@@ -13,6 +13,16 @@ import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.core.PreloaderDialog
+import com.winlator.cmod.gameprofile.GameProfiles
+import com.winlator.cmod.lsfg.LsfgManager
+import com.winlator.cmod.xserver.WindowManager
+import com.winlator.cmod.xserver.extensions.DRI3Extension
+import com.winlator.cmod.xserver.extensions.MITSHMExtension
+import com.winlator.cmod.xserver.extensions.RandrExtension
+import com.winlator.cmod.xserver.extensions.XFixesExtension
+import com.winlator.cmod.xserver.extensions.XInput2Extension
+import com.winlator.cmod.xserver.extensions.XTestExtension
+import com.winlator.cmod.xserver.extensions.XkbExtension
 import com.winlator.cmod.linux.LinuxDesktop
 import com.winlator.cmod.linux.LinuxEmulatorSetup
 import com.winlator.cmod.linux.LinuxLiftedBionicSession
@@ -49,9 +59,10 @@ interface LinuxSessionStarterHost {
     val container: Container?
     val shortcut: Shortcut?
     val xServer: XServer?
-    val desktopSession: Boolean
+    var desktopSession: Boolean
     val steamClientSession: Boolean
-    val linuxRuntime: LinuxRuntime.Installed?
+    var linuxRuntime: LinuxRuntime.Installed?
+    val gameProfile: GameProfiles.Effective?
     val linuxSession: Boolean
     val exiting: Boolean
     val performanceSession: PerformanceSession?
@@ -64,6 +75,7 @@ interface LinuxSessionStarterHost {
     var liftedUi: android.webkit.WebView?
 
     fun selectedRendererDriverId(): String?
+    fun isLinuxNativeOutput(): Boolean
     fun showDefaultVirtualGamepad()
     fun showProgramExitDialog(message: String)
     fun exit()
@@ -242,6 +254,86 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             })
         versionDownloader = downloader
         downloader.start()
+    }
+
+    /**
+     * The onCreate step that finds the Linux runtime. Returns false when onCreate must return (the activity is finishing or
+     * restarting); true to go on. Sets the runtime and the desktop flag on the activity at the same moments as before.
+     */
+    fun resolveRuntime(shortcutPath: String?): Boolean {
+        val activity = host.activity
+        host.linuxRuntime = LinuxRuntime.resolve(activity, LinuxEmulatorSetup.of(host.container, host.shortcut))
+        if (host.linuxRuntime == null) {
+            android.widget.Toast.makeText(activity, "This container's Linux runtime is not installed. Download it in Components.",
+                android.widget.Toast.LENGTH_LONG).show()
+            activity.finish()
+            return false
+        }
+        if (shortcutPath == null || shortcutPath.isEmpty()) {
+            // No program asked for: the container's desktop, when it is switched on and installed.
+            if (!LinuxDesktop.enabled(host.container)) {
+                android.widget.Toast.makeText(activity, "Choose a program to start in this container.", android.widget.Toast.LENGTH_LONG).show()
+                activity.finish()
+                return false
+            }
+            if (!LinuxDesktop.isInstalled(activity, host.linuxRuntime)) {
+                // Offered once, then the screen starts again with the desktop in place.
+                LinuxDesktop.offerInstall(activity, { activity.recreate() }, { activity.finish() })
+                return false
+            }
+            host.desktopSession = true
+        }
+        return true
+    }
+
+    /** A Linux shortcut's own frame generation settings win over its container's for this session. */
+    fun beginFrameGenerationSession() {
+        val shortcut = host.shortcut
+        val gameProfile = host.gameProfile
+        val shortcutMultiplier = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_MULTIPLIER)
+        val shortcutFlow = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_FLOW_SCALE)
+        val shortcutLayer = shortcut!!.getExtra(LsfgManager.EXTRA_LAYER)
+        val shortcutPresent = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_PRESENT_MODE)
+        val shortcutPerformance = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_PERFORMANCE_MODE)
+        val layer: Boolean? = if (shortcutLayer.isEmpty()) null else "0" != shortcutLayer
+        var multiplier: Int? = null
+        var flow: Float? = null
+        val performance: Boolean? =
+            if (shortcutPerformance.isEmpty()) null else "1" == shortcutPerformance || "true".equals(shortcutPerformance, ignoreCase = true)
+        try { if (shortcutMultiplier.isNotEmpty()) multiplier = Integer.valueOf(shortcutMultiplier) } catch (ignored: NumberFormatException) {}
+        try { if (shortcutFlow.isNotEmpty()) flow = java.lang.Float.valueOf(shortcutFlow) } catch (ignored: NumberFormatException) {}
+        LsfgManager.beginSession(multiplier, flow, layer, if (shortcutPresent.isEmpty()) null else shortcutPresent, performance)
+    }
+
+    /**
+     * A Linux program can list the container's resolution and the standard ones below it and pick one (RandR): the
+     * screen takes its size, and the picture is scaled to the display as before.
+     */
+    fun configureRandr() {
+        val randr = host.xServer!!.getExtension<RandrExtension>(RandrExtension.MAJOR_OPCODE.toInt())
+        // (A file Winlator/no-randr-modes on shared storage turns the modes off: for finding out what a RandR 1.3 breaks.)
+        randr.setModesEnabled(!File(android.os.Environment.getExternalStorageDirectory(), "Winlator/no-randr-modes").exists())
+    }
+
+    /** The extensions a Linux session's X server has: the glibc clients cannot use some of the Wine ones. */
+    fun configureExtensions() {
+        val xServer = host.xServer!!
+        // glibc clients cannot use these: MIT-SHM needs the app's bionic SysV shim, and DRI3 only takes the
+        // Wine wrapper's AHardwareBuffer sockets. Without them clients send images over the socket. Present stays:
+        // Mesa sends Present requests unconditionally and libxcb drops the connection if the server lacks it.
+        xServer.extensions.put(XkbExtension.MAJOR_OPCODE.toInt(), XkbExtension())
+        xServer.extensions.put(XFixesExtension.MAJOR_OPCODE.toInt(), XFixesExtension())
+        xServer.extensions.put(XInput2Extension.MAJOR_OPCODE.toInt(), XInput2Extension(xServer))
+        // An on-screen keyboard of the desktop types through XTEST.
+        xServer.extensions.put(XTestExtension.MAJOR_OPCODE.toInt(), XTestExtension(xServer))
+        // Like a real X server, start with the focus on PointerRoot, not None.
+        xServer.windowManager.setFocus(xServer.windowManager.rootWindow, WindowManager.FocusRevertTo.POINTER_ROOT)
+        xServer.extensions.remove(MITSHMExtension.MAJOR_OPCODE.toInt())
+        // Only "native" output talks DRI3 (a client hands over dma-bufs); the default draws on the CPU, which Mesa
+        // picks by itself when the extension is missing.
+        if (!host.isLinuxNativeOutput()) {
+            xServer.extensions.remove(DRI3Extension.MAJOR_OPCODE.toInt())
+        }
     }
 
     companion object {

@@ -323,6 +323,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
         @Override public XEnvironment getEnvironment() { return environment; }
         @Override public void setEnvironment(XEnvironment value) { environment = value; }
+        @Override public void setLinuxRuntime(LinuxRuntime.Installed value) { linuxRuntime = value; }
+        @Override public void setDesktopSession(boolean value) { desktopSession = value; }
+        @Override public GameProfiles.Effective getGameProfile() { return gameProfile; }
         @Override public com.winlator.cmod.linux.SteamGameLaunchMonitor getSteamGameLaunchMonitor() { return steamGameLaunchMonitor; }
         @Override public void setSteamGameLaunchMonitor(com.winlator.cmod.linux.SteamGameLaunchMonitor value) { steamGameLaunchMonitor = value; }
         @Override public com.winlator.cmod.linux.SteamConsoleBridge getSteamConsoleBridge() { return steamConsoleBridge; }
@@ -330,6 +333,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public android.webkit.WebView getLiftedUi() { return liftedUi; }
         @Override public void setLiftedUi(android.webkit.WebView value) { liftedUi = value; }
         @Override public String selectedRendererDriverId() { return getSelectedRendererDriverId(); }
+        @Override public boolean isLinuxNativeOutput() { return XServerDisplayActivity.this.isLinuxNativeOutput(); }
         @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
         @Override public void showProgramExitDialog(String message) { XServerDisplayActivity.this.showProgramExitDialog(message); }
         @Override public void exit() { XServerDisplayActivity.this.exit(); }
@@ -674,7 +678,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
 
         linuxSession = container.isLinux();
-        if (linuxSession) Log.i("LinuxStartup", "stage=activity_setup boot_ms=" + android.os.SystemClock.elapsedRealtime());
+        if (linuxSession) LinuxSessionStarter.stage("activity_setup");
         com.winlator.cmod.linux.FramePipelineDiagnostics.configure(this);
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
             shortcut = new Shortcut(container, new File(shortcutPath));
@@ -701,27 +705,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
         performanceSession = new com.winlator.cmod.perf.PerformanceSession(this, shortcut);
         if (linuxSession) {
-            linuxRuntime = LinuxRuntime.resolve(this, com.winlator.cmod.linux.LinuxEmulatorSetup.of(container, shortcut));
-            if (linuxRuntime == null) {
-                Toast.makeText(this, "This container's Linux runtime is not installed. Download it in Components.",
-                        Toast.LENGTH_LONG).show();
-                finish();
-                return;
-            }
-            if (shortcutPath == null || shortcutPath.isEmpty()) {
-                // No program asked for: the container's desktop, when it is switched on and installed.
-                if (!com.winlator.cmod.linux.LinuxDesktop.enabled(container)) {
-                    Toast.makeText(this, "Choose a program to start in this container.", Toast.LENGTH_LONG).show();
-                    finish();
-                    return;
-                }
-                if (!com.winlator.cmod.linux.LinuxDesktop.isInstalled(this, linuxRuntime)) {
-                    // Offered once, then the screen starts again with the desktop in place.
-                    com.winlator.cmod.linux.LinuxDesktop.offerInstall(this, this::recreate, this::finish);
-                    return;
-                }
-                desktopSession = true;
-            }
+            if (!linuxSessionStarter.resolveRuntime(shortcutPath)) return;
         }
 
         containerManager.activateContainer(container);
@@ -731,18 +715,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         // A Linux shortcut's own frame generation settings win over its container's for this session.
         LsfgManager.endSession();
         if (shortcut != null && container.isLinux()) {
-            String shortcutMultiplier = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_MULTIPLIER);
-            String shortcutFlow = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_FLOW_SCALE);
-            String shortcutLayer = shortcut.getExtra(LsfgManager.EXTRA_LAYER);
-            String shortcutPresent = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_PRESENT_MODE);
-            String shortcutPerformance = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_PERFORMANCE_MODE);
-            Boolean layer = shortcutLayer.isEmpty() ? null : !"0".equals(shortcutLayer);
-            Integer multiplier = null;
-            Float flow = null;
-            Boolean performance = shortcutPerformance.isEmpty() ? null : "1".equals(shortcutPerformance) || "true".equalsIgnoreCase(shortcutPerformance);
-            try { if (!shortcutMultiplier.isEmpty()) multiplier = Integer.valueOf(shortcutMultiplier); } catch (NumberFormatException ignored) {}
-            try { if (!shortcutFlow.isEmpty()) flow = Float.valueOf(shortcutFlow); } catch (NumberFormatException ignored) {}
-            LsfgManager.beginSession(multiplier, flow, layer, shortcutPresent.isEmpty() ? null : shortcutPresent, performance);
+            linuxSessionStarter.beginFrameGenerationSession();
         }
 
         taskAffinityMask = (short) ProcessHelper.getAffinityMask(container.getCPUList(true));
@@ -897,37 +870,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 .createServer(new ScreenInfo(screenSize), useDisplayX ? "displayx" : "egl", displayxConfig);
         xServer.setNativeMouseInput(linuxSession);
         if (linuxSession) {
-            // A Linux program can list the container's resolution and the standard ones below it and pick one (RandR): the
-            // screen takes its size, and the picture is scaled to the display as before.
-            com.winlator.cmod.xserver.extensions.RandrExtension randr =
-                    xServer.getExtension(com.winlator.cmod.xserver.extensions.RandrExtension.MAJOR_OPCODE);
-            // (A file Winlator/no-randr-modes on shared storage turns the modes off: for finding out what a RandR 1.3 breaks.)
-            randr.setModesEnabled(!new File(android.os.Environment.getExternalStorageDirectory(), "Winlator/no-randr-modes").exists());
+            linuxSessionStarter.configureRandr();
         }
         xServer.setWinHandler(winHandler);
         xServer.desktopSession = desktopSession;
         xServer.windowManager.desktopSession = desktopSession;
         if (linuxSession) {
-            // glibc clients cannot use these: MIT-SHM needs the app's bionic SysV shim, and DRI3 only takes the
-            // Wine wrapper's AHardwareBuffer sockets. Without them clients send images over the socket. Present stays:
-            // Mesa sends Present requests unconditionally and libxcb drops the connection if the server lacks it.
-            xServer.extensions.put(com.winlator.cmod.xserver.extensions.XkbExtension.MAJOR_OPCODE,
-                    new com.winlator.cmod.xserver.extensions.XkbExtension());
-            xServer.extensions.put(com.winlator.cmod.xserver.extensions.XFixesExtension.MAJOR_OPCODE,
-                    new com.winlator.cmod.xserver.extensions.XFixesExtension());
-            xServer.extensions.put(com.winlator.cmod.xserver.extensions.XInput2Extension.MAJOR_OPCODE,
-                    new com.winlator.cmod.xserver.extensions.XInput2Extension(xServer));
-            // An on-screen keyboard of the desktop types through XTEST.
-            xServer.extensions.put(com.winlator.cmod.xserver.extensions.XTestExtension.MAJOR_OPCODE,
-                    new com.winlator.cmod.xserver.extensions.XTestExtension(xServer));
-            // Like a real X server, start with the focus on PointerRoot, not None.
-            xServer.windowManager.setFocus(xServer.windowManager.rootWindow, WindowManager.FocusRevertTo.POINTER_ROOT);
-            xServer.extensions.remove(MITSHMExtension.MAJOR_OPCODE);
-            // Only "native" output talks DRI3 (a client hands over dma-bufs); the default draws on the CPU, which Mesa
-            // picks by itself when the extension is missing.
-            if (!isLinuxNativeOutput()) {
-                xServer.extensions.remove(DRI3Extension.MAJOR_OPCODE);
-            }
+            linuxSessionStarter.configureExtensions();
         }
         xServer.setRelativeMouseMovement(isRelativeMouseMovement);
         advertisePanelRefreshRates();
@@ -958,7 +907,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                     }
                     preloaderDialog.closeOnUiThread();
                     winStarted[0] = true;
-                    if (linuxSession) Log.i("LinuxStartup", "stage=first_window_content boot_ms=" + android.os.SystemClock.elapsedRealtime());
+                    if (linuxSession) LinuxSessionStarter.stage("first_window_content");
                     GameSessionRecorder.onWindow();
                 }
             }
@@ -1097,12 +1046,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if ("auto".equalsIgnoreCase(getSelectedRendererDriverId()) && !isDisplayXEnabled() && !useEglRenderer()) {
             Thread prepareRenderer = new Thread(() -> {
                 try {
-                    if (linuxSession) Log.i("LinuxStartup", "stage=renderer_selection boot_ms=" + android.os.SystemClock.elapsedRealtime());
+                    if (linuxSession) LinuxSessionStarter.stage("renderer_selection");
                     preloaderDialog.setStatusText("Selecting Android renderer driver…");
                     resolvedRendererDriverId = com.winlator.cmod.contents.RendererDriverCatalog.resolve(
                             getApplicationContext(), "auto", isLinuxNativeOutput(), preloaderDialog::setStatusText);
                     Log.i("RendererDriver", "requested=auto selected=" + resolvedRendererDriverId);
-                    if (linuxSession) Log.i("LinuxStartup", "stage=renderer_selected boot_ms=" + android.os.SystemClock.elapsedRealtime());
+                    if (linuxSession) LinuxSessionStarter.stage("renderer_selected");
                     preloaderDialog.setStatusText(getString(R.string.starting_up));
                     runOnUiThread(begin);
                 } catch (Exception error) {
