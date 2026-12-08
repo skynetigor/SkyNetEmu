@@ -9,14 +9,13 @@ import com.skynetemu.app.launch.linux.Box64BionicInputs
 import com.skynetemu.app.launch.linux.Box64BionicPlanner
 import com.skynetemu.app.launch.linux.CefLinksStep
 import com.skynetemu.app.launch.linux.GpuMemoryLayerFacts
-import com.skynetemu.app.launch.linux.LsfgHostRenderer
+import com.skynetemu.app.features.Box64BionicFrameGenIntegration
 import com.skynetemu.app.launch.linux.NoOpenGlLinksStep
 import com.skynetemu.app.launch.linux.X86LibsFacts
 import com.skynetemu.core.api.LaunchPlan
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.core.AppUtils
 import com.winlator.cmod.core.FileUtils
-import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.xenvironment.ImageFs
 import java.io.File
 import java.io.IOException
@@ -45,7 +44,7 @@ object LinuxBox64BionicDirect {
         val plan = Box64BionicPlanner.plan(inputs)
         applyEffects(plan, inputs.gpuMemory)
         // The arming the plan declares as a hook (conf.toml, the compositor's multiplier), by the applier of LsfgManager.
-        LsfgManager.applyHostRenderer(context, container, LsfgHostRenderer.plan(inputs.lsfg))
+        Box64BionicFrameGenIntegration.apply(context, container, inputs.lsfg)
         Log.i(TAG, "Session on the Android Box64: " + inputs.hostProgram)
         return LinuxSession.Launch(
             plan.arguments.toTypedArray(), plan.environment.map { it.key + "=" + it.value }.toTypedArray(),
@@ -121,8 +120,7 @@ object LinuxBox64BionicDirect {
         }
         val native = LinuxNativeEnvironment.readFacts(context, imageFs, container, home)
         // Frame generation: the layer is the Android build, armed on the host compositor (the plan declares it, the applier performs it).
-        LsfgManager.useHostRenderer(true)
-        val lsfg = LsfgManager.hostRendererFacts(context, container)
+        val lsfg = Box64BionicFrameGenIntegration.readFacts(context, container)
         val platformTls = LinuxBionicSession.platformTlsOrNull(context, TAG, true)
         val gpu = LinuxGpuMemory.readFacts(context, container, HashMap(), true, true, 0)
 

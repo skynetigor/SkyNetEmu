@@ -7,11 +7,10 @@ import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.games.LiftedFacts
 import com.skynetemu.app.launch.linux.LiftedBionicInputs
 import com.skynetemu.app.launch.linux.LiftedBionicPlanner
-import com.skynetemu.app.launch.linux.LsfgHostRenderer
+import com.skynetemu.app.features.LiftedFrameGenIntegration
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.inputcontrols.NativeInputTransport
-import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.xenvironment.ImageFs
 import java.io.File
 import java.io.IOException
@@ -40,7 +39,7 @@ object LinuxLiftedBionicDirect {
         val inputs = readInputs(context, imageFs, container, guestCommand, guestEnv, home) ?: return null
         val plan = LiftedBionicPlanner.plan(inputs)
         LinuxBox64BionicDirect.applyEffects(plan, inputs.gpuMemory)
-        LsfgManager.applyHostRenderer(context, container, LsfgHostRenderer.plan(inputs.lsfg))
+        LiftedFrameGenIntegration.apply(context, container, inputs.lsfg)
         Log.i(TAG, "Session on Android's C library: " + inputs.program + " in " + plan.workingDirectory)
         LinuxLiftedBionicSession.markActive(true)
         return LinuxSession.Launch(
@@ -91,8 +90,7 @@ object LinuxLiftedBionicDirect {
         val debugFile = File(external, "Winlator/linux-bionic.env")
         val debugText = if (debugFile.isFile) FileUtils.readString(debugFile) else null
         // Frame generation: the Android layer, armed on the host compositor (the plan declares it, the applier performs it).
-        LsfgManager.useHostRenderer(true)
-        val lsfg = LsfgManager.hostRendererFacts(context, container)
+        val lsfg = LiftedFrameGenIntegration.readFacts(context, container)
         val shim = LinuxSession.stageAsset(context, "linux-bionic", "libskyshim_bionic.so")
         val shm = LinuxSession.sessionDirectory(context, "shm")
         val facts = adapter?.liftedFacts(program) ?: LiftedFacts.NONE

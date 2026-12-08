@@ -14,7 +14,7 @@ import com.skynetemu.app.launch.linux.FramePipelineFacts
 import com.skynetemu.app.launch.linux.GuestDriverFacts
 import com.skynetemu.app.launch.linux.GuestEnvFacts
 import com.skynetemu.app.launch.linux.GuestEnvironment
-import com.skynetemu.app.launch.linux.LsfgHostRenderer
+import com.skynetemu.app.features.ProotFrameGenIntegration
 import com.skynetemu.app.launch.linux.ProgramFolderFacts
 import com.skynetemu.app.launch.linux.VenusFacts
 import com.skynetemu.app.launch.linux.VenusProbeFacts
@@ -28,7 +28,6 @@ import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.core.GpuDriverType
 import com.winlator.cmod.fexcore.FEXCorePresetManager
 import com.winlator.cmod.inputcontrols.NativeInputTransport
-import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.xconnector.UnixSocketConfig
 import java.io.File
 import java.io.IOException
@@ -84,8 +83,7 @@ object LinuxGuestEnvironment {
         val vulkanPresent = GpuDriverType.linuxVulkanPresent(context, container.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT))
 
         // Frame generation (Lossless Scaling through lsfg-vk): the host compositor arms it, the plan only declares it.
-        LsfgManager.useHostRenderer(true)
-        val lsfg = LsfgManager.hostRendererFacts(context, container)
+        val lsfg = ProotFrameGenIntegration.readFacts(context, container)
 
         val emulator = LinuxEmulator.resolve(context, container)
         var box64: Box64GuestFacts? = null
@@ -163,7 +161,7 @@ object LinuxGuestEnvironment {
         val gpu = LinuxGpuMemory.readFacts(context, container, gpuEnv, false, directProgram && !bionicEnabled, elfMachine)
         facts = facts.copy(gpu = gpu)
         if (emulator != null && LinuxEmulator.BOX64 == emulator.emulator && !bionicEnabled) {
-            val generatesFrames = LsfgManager.isArmed(context, container) && LsfgManager.getMultiplier(container) >= 2
+            val generatesFrames = ProotFrameGenIntegration.generatesFrames(context, container)
             val scratch = LinkedHashMap<String, String>()
             FramePipelineDiagnostics.prepare(context, scratch, generatesFrames)
             val layerDir = scratch["VK_ADD_LAYER_PATH"]
@@ -280,7 +278,7 @@ object LinuxPlanEdge {
             }
         }
         // The arming of frame generation the plan declares as a hook (conf.toml, the compositor's multiplier), by the applier of LsfgManager.
-        LsfgManager.applyHostRenderer(context, container, LsfgHostRenderer.plan(lsfg))
+        ProotFrameGenIntegration.apply(context, container, lsfg)
         for (hook in plan.hooks) {
             if (hook.name == "gpu-memory-log") Log.i("LinuxGpuMemory", hook.detail)
         }

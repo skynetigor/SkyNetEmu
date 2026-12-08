@@ -3025,7 +3025,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         // Frame Generation (LSFG): a Vulkan layer inside the game, adjustable live because the
         // layer reloads conf.toml on change. Only reachable when armed at launch, since the layer
         // cannot be injected into an already-running Vulkan instance.
-        final boolean lsfgArmed = container != null && LsfgManager.isArmed(this, container);
+        final boolean lsfgArmed = container != null && com.skynetemu.app.features.FrameGenerationFeatures.offered(container.isLinux())
+                && LsfgManager.isArmed(this, container);
         if (llFrameGenOptions != null) llFrameGenOptions.setVisibility(View.VISIBLE);
         if (tvFrameGenHint  != null) {
             tvFrameGenHint.setVisibility(lsfgArmed ? View.GONE : View.VISIBLE);

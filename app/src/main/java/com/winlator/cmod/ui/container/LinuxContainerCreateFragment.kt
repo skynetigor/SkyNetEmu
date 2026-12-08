@@ -823,7 +823,7 @@ private fun LinuxContainerEditorBody(
                 ) { hudMode = it.toInt() }
             }
         },
-        EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
+        if (!com.skynetemu.app.features.FrameGenerationFeatures.offered(true)) null else EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
             // The multiplier and its overrides are saved on the container as they are changed, so there has to be one.
             editing?.let { ContainerLsfgCard(it) } ?: ContainerLsfgUnavailableCard()
             Text(

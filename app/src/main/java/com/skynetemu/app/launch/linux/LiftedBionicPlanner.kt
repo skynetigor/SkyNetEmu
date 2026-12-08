@@ -86,7 +86,7 @@ object LiftedBionicPlanner {
         step("lifted-session-env", LaunchPhase.ENVIRONMENT, 20, lifted { inputs, plan -> LiftedSessionEnvironmentStep.plan(inputs, plan) }),
         step("gpu-memory-layer", LaunchPhase.ENVIRONMENT, 40, GpuMemoryReconcileStep(i.gpuMemory)),
         step("debug-environment-file", LaunchPhase.ENVIRONMENT, 50, lifted { inputs, plan -> DebugEnvironmentStep.plan(inputs.debugEnvironment, plan) }),
-        step("lsfg-host-renderer", LaunchPhase.ENVIRONMENT, 60, LsfgHostRendererStep(i.lsfg)),
+        step("lsfg-host-renderer", LaunchPhase.ENVIRONMENT, 60, com.skynetemu.app.features.FrameGenerationFeatures.hostStep(com.skynetemu.app.features.LinuxFrameGenRuntime.LIFTED, i.lsfg)),
         step("gamepad-shim-env", LaunchPhase.ENVIRONMENT, 70, lifted { inputs, plan -> GamepadShimStep.plan(inputs, plan) }),
         step("lifted-paths-env", LaunchPhase.ENVIRONMENT, 80, lifted { inputs, plan -> LiftedPathsStep.plan(inputs, plan) }),
 

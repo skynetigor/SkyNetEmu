@@ -86,8 +86,7 @@ object LinuxFexBionicDirect {
         val nativeEnv = LinuxBionicSession.nativeEnvironment(context, imageFs, container, directHome)
         // Frame generation (lsfg-vk): the game's Vulkan calls go through FEX's thunk to the host's loader, so the layer is
         // an Android layer in the host process's environment, not the glibc one the guest session gets.
-        com.winlator.cmod.lsfg.LsfgManager.useHostRenderer(true)
-        com.winlator.cmod.lsfg.LsfgManager.prepareLaunch(context, imageFs, container, nativeEnv)
+        com.skynetemu.app.features.FexBionicFrameGenIntegration.armAtEdge(context, imageFs, container, nativeEnv)
         val audioPlugins = File(rootfs.dir, "usr/lib/x86_64-linux-gnu/alsa-lib")
         for (name in arrayOf("libasound_module_pcm_pulse.so", "libasound_module_ctl_pulse.so"))
             if (!File(audioPlugins, name).isFile) throw IOException("Android FEX guest PulseAudio plugin is unavailable: $name")
@@ -190,8 +189,7 @@ object LinuxFexBionicDirect {
         val nativeEnv = LinuxBionicSession.nativeEnvironment(context, imageFs, container, home)
         // Frame generation (lsfg-vk): the game's Vulkan calls go through FEX's thunk to the host's loader, so the layer is
         // an Android layer in the host process's environment, not the glibc one the guest session gets.
-        com.winlator.cmod.lsfg.LsfgManager.useHostRenderer(true)
-        com.winlator.cmod.lsfg.LsfgManager.prepareLaunch(context, imageFs, container, nativeEnv)
+        com.skynetemu.app.features.FexBionicFrameGenIntegration.armAtEdge(context, imageFs, container, nativeEnv)
         val audioPlugins = File(rootfs.dir, "usr/lib/x86_64-linux-gnu/alsa-lib")
         for (name in arrayOf("libasound_module_pcm_pulse.so", "libasound_module_ctl_pulse.so"))
             if (!File(audioPlugins, name).isFile) throw IOException("Android FEX guest PulseAudio plugin is unavailable: $name")

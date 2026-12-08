@@ -152,7 +152,7 @@ object GuestEnvironment {
         step("guest-vulkan-driver", 40) { plan -> vulkanDriver(f, plan) },
         step("guest-input-env", 50) { plan -> input(f, plan.childEnvironmentView()) },
         step("guest-vulkan-present", 60) { plan -> if ("native" != f.vulkanPresent) plan.childEnvironmentView()["MESA_VK_WSI_DEBUG"] = "sw" },
-        step("lsfg-host-renderer", 70) { plan -> LsfgHostRendererStep(f.lsfg).apply(NoSettingsContext, plan) },
+        step("lsfg-host-renderer", 70) { plan -> com.skynetemu.app.features.FrameGenerationFeatures.hostStep(com.skynetemu.app.features.LinuxFrameGenRuntime.PROOT, f.lsfg).apply(NoSettingsContext, plan) },
         step("guest-box64-env", 80) { plan -> f.box64?.let { box64(f, it, plan.childEnvironmentView()) } },
         step("guest-fex-env", 90) { plan -> f.fex?.let { fex(it, plan) } },
         step("guest-extra-libraries", 100) { plan -> extraLibraries(f, plan.childEnvironmentView()) },

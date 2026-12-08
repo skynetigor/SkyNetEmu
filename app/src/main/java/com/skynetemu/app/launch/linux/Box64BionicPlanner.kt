@@ -58,7 +58,7 @@ object Box64BionicPlanner {
         step("cef-resource-links", LaunchPhase.PREPARE_FILES, 30, boxed { inputs, plan -> CefLinksStep.plan(inputs, plan) }),
 
         step(NativeEnvironment.STEP_ID, LaunchPhase.ENVIRONMENT, 0, NativeEnvironmentStep(i.native)),
-        step("lsfg-host-renderer", LaunchPhase.ENVIRONMENT, 10, LsfgHostRendererStep(i.lsfg)),
+        step("lsfg-host-renderer", LaunchPhase.ENVIRONMENT, 10, com.skynetemu.app.features.FrameGenerationFeatures.hostStep(com.skynetemu.app.features.LinuxFrameGenRuntime.BOX64_BIONIC, i.lsfg)),
         step("platform-tls-library-path", LaunchPhase.ENVIRONMENT, 20, boxed { inputs, plan -> PlatformTlsLibraryPathStep.plan(inputs.platformTls, plan) }),
         step("box64-session-env", LaunchPhase.ENVIRONMENT, 30, boxed { inputs, plan -> SessionEnvironmentStep.plan(inputs, plan) }),
         step("gpu-memory-layer", LaunchPhase.ENVIRONMENT, 40, GpuMemoryReconcileStep(i.gpuMemory)),

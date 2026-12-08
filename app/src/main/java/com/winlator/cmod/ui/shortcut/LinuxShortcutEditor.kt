@@ -50,6 +50,8 @@ import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.linux.LinuxRootfs
 import com.winlator.cmod.linux.LinuxSession
 import com.winlator.cmod.linux.LinuxShortcutDefaults
+import com.skynetemu.app.features.FrameGenerationFeature
+import com.skynetemu.app.features.FrameGenerationFeatures
 import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.ui.settings.EditorCategory
 import com.winlator.cmod.ui.settings.EnvironmentVariablesEditor
@@ -116,13 +118,13 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val gameSettingsOnDevice = remember { GameAdapters.shortcutSettings().filter { GameAdapters.deviceSupports(it, context) } }
     var touch by remember { mutableStateOf(com.winlator.cmod.linux.LinuxTouchMode.resolve(container, shortcut, null)) }
     var steamClient by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL)) }
-    var multiplier by remember { mutableStateOf(shortcut.getExtra(LsfgManager.EXTRA_MULTIPLIER)) }
+    var multiplier by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_MULTIPLIER)) }
     var lsfgLayer by remember {
-        mutableStateOf(shortcut.getExtra(LsfgManager.EXTRA_LAYER).ifEmpty { if (LsfgManager.isContainerLayerEnabled(container)) "1" else "0" })
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_LAYER).ifEmpty { if (LsfgManager.isContainerLayerEnabled(container)) "1" else "0" })
     }
-    var lsfgPerformance by remember { mutableStateOf(shortcut.getExtra(LsfgManager.EXTRA_PERFORMANCE_MODE, "1")) }
-    var lsfgPresent by remember { mutableStateOf(shortcut.getExtra(LsfgManager.EXTRA_PRESENT_MODE, LsfgManager.PRESENT_MODE_MAILBOX)) }
-    var flowScale by remember { mutableStateOf(shortcut.getExtra(LsfgManager.EXTRA_FLOW_SCALE)) }
+    var lsfgPerformance by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, "1")) }
+    var lsfgPresent by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, FrameGenerationFeature.PRESENT_MODE_MAILBOX)) }
+    var flowScale by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE)) }
     // The game profile: "" follows the registry (a Steam game's own app), "none" turns it off, anything else is a game's id.
     var profileId by remember { mutableStateOf(shortcut.getExtra(GameProfiles.EXTRA_PROFILE)) }
     var profileVersion by remember { mutableStateOf(shortcut.getExtra(GameProfiles.EXTRA_VERSION)) }
@@ -216,9 +218,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 UPSCALER -> upscaler = value
                 "simTouchScreen" -> if (!shown.extras.containsKey("linuxTouchMode") && touch != "mouse") touch = if (value == "0") "touchpad" else "native"
                 "linuxTouchMode" -> touch = value
-                LsfgManager.EXTRA_MULTIPLIER -> multiplier = value
-                LsfgManager.EXTRA_FLOW_SCALE -> flowScale = value
-                LsfgManager.EXTRA_LAYER -> lsfgLayer = value
+                FrameGenerationFeature.EXTRA_MULTIPLIER -> multiplier = value
+                FrameGenerationFeature.EXTRA_FLOW_SCALE -> flowScale = value
+                FrameGenerationFeature.EXTRA_LAYER -> lsfgLayer = value
             }
         }
     }
@@ -251,11 +253,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[FIT]?.let { fit = it }
         values[UPSCALER]?.let { upscaler = it }
         values["linuxTouchMode"]?.let { touch = it }
-        values[LsfgManager.EXTRA_MULTIPLIER]?.let { multiplier = it }
-        values[LsfgManager.EXTRA_LAYER]?.let { lsfgLayer = it }
-        values[LsfgManager.EXTRA_PERFORMANCE_MODE]?.let { lsfgPerformance = it }
-        values[LsfgManager.EXTRA_PRESENT_MODE]?.let { lsfgPresent = it }
-        values[LsfgManager.EXTRA_FLOW_SCALE]?.let { flowScale = it }
+        values[FrameGenerationFeature.EXTRA_MULTIPLIER]?.let { multiplier = it }
+        values[FrameGenerationFeature.EXTRA_LAYER]?.let { lsfgLayer = it }
+        values[FrameGenerationFeature.EXTRA_PERFORMANCE_MODE]?.let { lsfgPerformance = it }
+        values[FrameGenerationFeature.EXTRA_PRESENT_MODE]?.let { lsfgPresent = it }
+        values[FrameGenerationFeature.EXTRA_FLOW_SCALE]?.let { flowScale = it }
         values[LinuxSession.EXTRA_KEYBOARD_BUTTON]?.let { keyboardButton = it }
         values[LinuxSession.EXTRA_AUTO_KEYBOARD]?.let { autoKeyboard = it }
         values[LinuxEmulator.EXTRA_EMULATOR]?.let { emulatorChoice = it }
@@ -317,11 +319,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL, steamClient.ifEmpty { null })
         shortcut.putExtra(UPSCALER, upscaler.ifEmpty { null })
         GameAdapters.shortcutSettings().forEach { setting -> shortcut.putExtra(setting.extra, gameSettings[setting.extra]?.takeIf { it in setting.stored }) }
-        shortcut.putExtra(LsfgManager.EXTRA_MULTIPLIER, multiplier.ifEmpty { null })
-        shortcut.putExtra(LsfgManager.EXTRA_LAYER, lsfgLayer)
-        shortcut.putExtra(LsfgManager.EXTRA_PERFORMANCE_MODE, lsfgPerformance)
-        shortcut.putExtra(LsfgManager.EXTRA_PRESENT_MODE, lsfgPresent)
-        shortcut.putExtra(LsfgManager.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_MULTIPLIER, multiplier.ifEmpty { null })
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_LAYER, lsfgLayer)
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, lsfgPerformance)
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, lsfgPresent)
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_PROFILE, profileId.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
@@ -653,7 +655,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 }
             }
         },
-        EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
+        if (!FrameGenerationFeatures.offered(true)) null else EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
             SettingsCard {
                 SettingMappedChoice("Load frame generation", lsfgLayer, linkedMapOf("1" to "On", "0" to "Off")) { lsfgLayer = it }
                 Text(
@@ -690,7 +692,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 SettingsDivider()
                 SettingMappedChoice("Performance mode", lsfgPerformance, linkedMapOf("1" to "On", "0" to "Off")) { lsfgPerformance = it }
                 SettingsDivider()
-                SettingMappedChoice("Present mode", lsfgPresent, linkedMapOf(LsfgManager.PRESENT_MODE_MAILBOX to "Mailbox", LsfgManager.PRESENT_MODE_FIFO to "FIFO")) { lsfgPresent = it }
+                SettingMappedChoice("Present mode", lsfgPresent, linkedMapOf(FrameGenerationFeature.PRESENT_MODE_MAILBOX to "Mailbox", FrameGenerationFeature.PRESENT_MODE_FIFO to "FIFO")) { lsfgPresent = it }
             }
             Text(
                 "Works with native output only (the container's \"Software Vulkan output\" off). Changes made in the " +

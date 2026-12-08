@@ -40,22 +40,22 @@ public final class LsfgManager {
 
     /** Legacy per-container switch, folded into the multiplier ("Off") by {@link #getMultiplier}. */
     private static final String EXTRA_ENABLED = "lsfgEnabled";
-    public static final String EXTRA_MULTIPLIER = "lsfgMultiplier";
-    public static final String EXTRA_FLOW_SCALE = "lsfgFlowScale";
-    public static final String EXTRA_PERFORMANCE_MODE = "lsfgPerformanceMode";
-    public static final String EXTRA_PRESENT_MODE = "lsfgPresentMode";
+    public static final String EXTRA_MULTIPLIER = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_MULTIPLIER;
+    public static final String EXTRA_FLOW_SCALE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_FLOW_SCALE;
+    public static final String EXTRA_PERFORMANCE_MODE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE;
+    public static final String EXTRA_PRESENT_MODE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE;
     /** "0" keeps the layer out of the game's Vulkan pipeline entirely; anything else loads it when Lossless.dll is imported. */
-    public static final String EXTRA_LAYER = "lsfgLayer";
+    public static final String EXTRA_LAYER = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_LAYER;
 
     /** Frame generation off: the layer is not loaded at all. */
     public static final int MULTIPLIER_OFF = 0;
     public static final int DEFAULT_MULTIPLIER = MULTIPLIER_OFF;
     public static final float DEFAULT_FLOW_SCALE = 0.80f;
-    private static final String PREF_FLOW_SCALE = "lsfg_flow_scale";
-    private static final String PREF_PERFORMANCE_MODE = "lsfg_performance_mode";
-    private static final String PREF_PRESENT_MODE = "lsfg_present_mode";
-    public static final String PRESENT_MODE_MAILBOX = "mailbox";
-    public static final String PRESENT_MODE_FIFO = "fifo";
+    private static final String PREF_FLOW_SCALE = com.skynetemu.app.features.FrameGenerationFeature.PREF_FLOW_SCALE;
+    private static final String PREF_PERFORMANCE_MODE = com.skynetemu.app.features.FrameGenerationFeature.PREF_PERFORMANCE_MODE;
+    private static final String PREF_PRESENT_MODE = com.skynetemu.app.features.FrameGenerationFeature.PREF_PRESENT_MODE;
+    public static final String PRESENT_MODE_MAILBOX = com.skynetemu.app.features.FrameGenerationFeature.PRESENT_MODE_MAILBOX;
+    public static final String PRESENT_MODE_FIFO = com.skynetemu.app.features.FrameGenerationFeature.PRESENT_MODE_FIFO;
 
     /** Bump whenever the bundled layer binary changes so existing installs are refreshed. */
     private static final String RUNTIME_VERSION = "lsfg-vk-android v1.0.4-android, display-clock present pacing";
