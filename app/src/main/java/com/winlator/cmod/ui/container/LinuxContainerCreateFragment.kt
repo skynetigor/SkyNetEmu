@@ -423,9 +423,8 @@ private fun LinuxContainerEditorBody(
     var fexThunks by remember { mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_FEX_THUNKS) != "0") }
     var tuSysmem by remember { mutableStateOf(editing?.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM) == "1") }
     var isolateGameGpu by remember { mutableStateOf(editing?.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU) == "1") }
-    var prootMode by remember { mutableStateOf(editing?.getExtra(com.winlator.cmod.linux.LinuxProot.EXTRA)?.ifEmpty { "runtime" } ?: "runtime") }
-    var prootEnabled by remember { mutableStateOf(!gpuSystem && LinuxSession.prootEnabled(editing?.getExtra(LinuxSession.EXTRA_NO_PROOT))) }
-    var bionic by remember { mutableStateOf(gpuSystem || (editing?.getExtra(LinuxBionicSession.EXTRA) == "1" && !prootEnabled)) }
+    // glibc or bionic for the games Steam starts (bionic needs no PRoot, so choosing it sets that too). Any other program is always run without PRoot, on bionic where it can.
+    var bionic by remember { mutableStateOf(gpuSystem || (editing != null && LinuxBionicSession.enabled(editing))) }
     var fexGl32 by remember { mutableStateOf(editing?.getExtra(LinuxFex.EXTRA_GL_32) != "0") }
     var glVendor by remember { mutableStateOf(editing?.getExtra(LinuxFex.EXTRA_GL_VENDOR)?.ifEmpty { null } ?: "nvidia") }
     var glDriver by remember {
@@ -538,8 +537,7 @@ private fun LinuxContainerEditorBody(
         container.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, if (fexThunks) "1" else "0")
         container.putExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, if (tuSysmem) "1" else "")
         container.putExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, if (isolateGameGpu) "1" else "0")
-        container.putExtra(com.winlator.cmod.linux.LinuxProot.EXTRA, prootMode)
-        container.putExtra(LinuxSession.EXTRA_NO_PROOT, if (prootEnabled) "0" else "1")
+        container.putExtra(LinuxSession.EXTRA_NO_PROOT, if (bionic) "1" else "0")
         container.putExtra(LinuxBionicSession.EXTRA, if (bionic) "1" else "0")
         container.putExtra(LinuxFex.EXTRA_GL_32, if (fexGl32) "1" else "0")
         container.putExtra(LinuxFex.EXTRA_GL_VENDOR, glVendor)
@@ -674,25 +672,14 @@ private fun LinuxContainerEditorBody(
                 }
                 if (gpuSystem) {
                     SettingGpuDriverType()
-                    Text("On this GPU Linux programs run on Android's own libraries (bionic), without PRoot, on the phone's Vulkan driver. " +
+                    Text("On this GPU Linux programs run on Android's own libraries (bionic) on the phone's Vulkan driver. " +
                         "The Steam client itself still runs on the glibc runtime.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                if (!gpuSystem) SettingToggle("Enable proot", prootEnabled) { prootEnabled = it; if (it) bionic = false }
-                if (prootEnabled) {
-                    SettingsDivider()
-                    SettingMappedChoice("PRoot runtime (experimental)", prootMode,
-                        linkedMapOf("runtime" to "Runtime default", "baseline" to "Source-matched rebuild",
-                            "filters" to "Selective syscall filters",
-                            "fastpath" to "Selective filters + filesystem fast path")) { prootMode = it }
-                    Text("Filesystem fast path supports direct Box64 PRoot games. Steam and FEX keep normal filesystem tracing; symlinks, relative paths and writes always fall back.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 if (!gpuSystem) {
                     SettingsDivider()
-                    SettingToggle("Use bionic (Android's own libraries) instead of glibc, without PRoot (experimental)", bionic) { bionic = it; if (it) prootEnabled = false }
+                    SettingToggle("Use bionic (Android's own libraries) instead of glibc for the games Steam starts (experimental)", bionic) { bionic = it }
                 }
             }
         },

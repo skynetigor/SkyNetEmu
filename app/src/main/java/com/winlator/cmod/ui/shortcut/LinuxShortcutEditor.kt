@@ -102,7 +102,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var runtimeId by remember { mutableStateOf(shortcut.getExtra(LinuxShortcutDefaults.RUNTIME)) }
     // A GPU without a Turnip driver (System type): programs run on bionic with the phone's own Vulkan driver, nothing else works there.
     val gpuSystem = remember { com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM }
-    var prootEnabled by remember { mutableStateOf(!gpuSystem && LinuxSession.prootEnabled(shortcut.getExtra(LinuxSession.EXTRA_NO_PROOT))) }
+    // A program of a shortcut always runs without PRoot and on bionic where it can (the session decides); only the Steam client and the games it starts keep their own settings.
+    val nonSteam = remember { !LinuxSession.isSteam(shortcut.path) && !LinuxSession.isSteamGame(shortcut.path) }
+    // The Steam shortcut's stored execution mode: carried along, set with the bionic choice (bionic needs no PRoot), never read for another program.
+    var noProot by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_NO_PROOT)) }
     var fps by remember { mutableStateOf(shortcut.getExtra("graphicsFpsPreset", "0")) }
     var hud by remember { mutableStateOf(if (shortcut.getExtra(HudFeature.EXTRA_MODE, "0") == "0") "0" else "2") }
     val cpuSelected = remember {
@@ -136,7 +139,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var presetId by remember { mutableStateOf(shortcut.getExtra("containerConfig")) }
     var directFex by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxDirectFexBridge.EXTRA)) }
     // The x86 emulator: empty follows the container. The names are the container's, so the session code is shared.
-    var bionic by remember { mutableStateOf(if (gpuSystem) "1" else if (prootEnabled) "0" else shortcut.getExtra(com.winlator.cmod.linux.LinuxBionicSession.EXTRA)) }
+    var bionic by remember { mutableStateOf(if (gpuSystem || nonSteam) "1" else if (LinuxSession.prootEnabled(noProot)) "0" else shortcut.getExtra(com.winlator.cmod.linux.LinuxBionicSession.EXTRA)) }
     var emulatorChoice by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_EMULATOR)) }
     var emulatorId by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_ID)) }
     var emulatorPreset by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_PRESET)) }
@@ -146,7 +149,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var fexGl32 by remember { mutableStateOf(shortcut.getExtra(LinuxFex.EXTRA_GL_32)) }
     var tuSysmem by remember { mutableStateOf(shortcut.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM)) }
     var isolateGameGpu by remember { mutableStateOf(shortcut.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, "0")) }
-    var prootMode by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxProot.EXTRA, "runtime").ifEmpty { "runtime" }) }
     var glVendor by remember { mutableStateOf(shortcut.getExtra(LinuxFex.EXTRA_GL_VENDOR)) }
     // The Android (adrenotools) driver of a bionic session: the "version" of the shortcut's graphics driver config, the setting
     // the Windows editor writes. Empty leaves the container's own config.
@@ -272,17 +274,16 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[LinuxFex.EXTRA_GL_VENDOR]?.let { glVendor = it }
         values[LinuxEmulatorSetup.EXTRA_TU_SYSMEM]?.let { tuSysmem = it }
         values[LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU]?.let { isolateGameGpu = it }
-        values[com.winlator.cmod.linux.LinuxProot.EXTRA]?.let { prootMode = it }
         values[LinuxDriverManager.EXTRA_DRIVER]?.let { driverId = it }
         values[LinuxSession.EXTRA_GL_DRIVER]?.let { glDriver = it }
         values[LinuxSession.EXTRA_VULKAN_PRESENT]?.let { vulkanPresent = it }
         values[LinuxGpuMemory.EXTRA]?.let { gpuMemory = LinuxGpuMemory.normalize(it) }
         values["rendererDriverId"]?.let { rendererDriverId = it }
-        // The execution mode: PRoot or not, glibc or bionic (bionic never runs under PRoot).
-        values[LinuxSession.EXTRA_NO_PROOT]?.let { prootEnabled = LinuxSession.prootEnabled(it) }
+        // glibc or bionic (a Steam game's; any other program is always on bionic where it can be).
+        values[LinuxSession.EXTRA_NO_PROOT]?.let { noProot = it }
         values[com.winlator.cmod.linux.LinuxBionicSession.EXTRA]?.let { bionic = it }
-        if (gpuSystem) bionic = "1"
-        if (bionic == "1") prootEnabled = false
+        if (gpuSystem || nonSteam) bionic = "1"
+        if (bionic == "1") noProot = "1"
         values[com.winlator.cmod.linux.LinuxDirectFexBridge.EXTRA]?.let { directFex = it }
         androidGraphicsConfig = values["graphicsDriverConfig"].orEmpty()
     }
@@ -310,7 +311,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(LinuxLaunchOptions.EXTRA, text.ifEmpty { null })
         shortcut.putExtra(LinuxLaunchOptions.EXTRA_ENV_VARS, envVars.trim().ifEmpty { null })
         shortcut.putExtra(LinuxShortcutDefaults.RUNTIME, runtimeId)
-        shortcut.putExtra(LinuxSession.EXTRA_NO_PROOT, if (prootEnabled) "0" else "1")
+        if (!nonSteam) shortcut.putExtra(LinuxSession.EXTRA_NO_PROOT, noProot.ifEmpty { null })
         shortcut.putExtra("cpuList", cpuSelected.indices.filter { cpuSelected[it] }.joinToString(","))
         shortcut.putExtra("graphicsFpsPreset", fps)
         shortcut.putExtra(HudFeature.EXTRA_MODE, hud)
@@ -330,7 +331,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_ROOT, gameRoot.trim().ifEmpty { null })
-        shortcut.putExtra(com.winlator.cmod.linux.LinuxBionicSession.EXTRA, bionic.ifEmpty { null })
+        if (!nonSteam) shortcut.putExtra(com.winlator.cmod.linux.LinuxBionicSession.EXTRA, bionic.ifEmpty { null })
         shortcut.putExtra(com.winlator.cmod.linux.LinuxDirectFexBridge.EXTRA, directFex.ifEmpty { null })
         shortcut.putExtra("containerConfig", presetId.ifEmpty { null })
         shortcut.putExtra(LinuxEmulator.EXTRA_EMULATOR, emulatorChoice.ifEmpty { null })
@@ -343,7 +344,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(LinuxFex.EXTRA_GL_VENDOR, glVendor.ifEmpty { null })
         shortcut.putExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, tuSysmem.ifEmpty { null })
         shortcut.putExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, isolateGameGpu)
-        shortcut.putExtra(com.winlator.cmod.linux.LinuxProot.EXTRA, prootMode)
         // On bionic the renderer uses the same Turnip driver as the game (a shortcut made earlier may still name two).
         val gameTurnip = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig)["version"].orEmpty()
         shortcut.setRendererDriverId(
@@ -583,7 +583,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     upscaler,
                     LinkedHashMap<String, String>().apply { UPSCALER_MODES.forEach { put(it.first, it.second) } }
                 ) { upscaler = it }
-                for (setting in gameSettingsOnDevice) if (GameAdapters.offers(setting, effective, prootEnabled, parsed.args)) {
+                for (setting in gameSettingsOnDevice) if (GameAdapters.offers(setting, effective, parsed.args)) {
                     SettingsDivider()
                     SettingMappedChoice(
                         setting.title,
@@ -778,18 +778,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     if (runtimeId.isNotEmpty() && runtimeId !in this) put(runtimeId, "$runtimeId (not installed)")
                 }) { runtimeId = it }
                 SettingsDivider()
-                if (!gpuSystem) SettingToggle("Enable proot", prootEnabled) { prootEnabled = it; if (it) bionic = "0" }
-                if (prootEnabled) {
-                    SettingsDivider()
-                    SettingMappedChoice("PRoot runtime (experimental)", prootMode,
-                        linkedMapOf("runtime" to "Runtime default", "baseline" to "Source-matched rebuild",
-                            "filters" to "Selective syscall filters",
-                            "fastpath" to "Selective filters + filesystem fast path")) { prootMode = it }
-                    Text("Opt-in matched tracer/loader. Filesystem fast path supports direct Box64 PRoot games: read-only regular files; symlinks, relative paths and writes use PRoot. Steam and FEX retain normal filesystem tracing.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                SettingsDivider()
                 SettingMappedChoice(
                     "x86 emulator",
                     effectiveChoice,
@@ -804,16 +792,16 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     emulatorId = ""
                     emulatorPreset = ""
                 }
-                if (!gpuSystem) {
+                if (!gpuSystem && !nonSteam) {
                     SettingsDivider()
                     SettingMappedChoice(
                         "Libraries: glibc or bionic",
                         bionic,
                         linkedMapOf(
-                            "0" to "glibc: the standard Linux libraries (with or without PRoot)",
-                            "1" to "bionic: Android's own libraries, no PRoot (experimental)"
+                            "0" to "glibc: the standard Linux libraries",
+                            "1" to "bionic: Android's own libraries (experimental)"
                         )
-                    ) { bionic = it; if (it == "1") prootEnabled = false }
+                    ) { bionic = it; noProot = if (it == "1") "1" else "0" }
                 }
                 if (effectiveChoice == LinuxEmulator.BOX64 || effectiveChoice == LinuxEmulator.FEX) {
                     val fex = effectiveChoice == LinuxEmulator.FEX

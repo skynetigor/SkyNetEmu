@@ -104,7 +104,7 @@ interface LinuxGameAdapter : GameAdapter {
     fun deviceSupports(setting: ShortcutSetting, context: Context): Boolean = true
 
     /** Whether the editor shows [setting] now: the game's [profile] (and version), whether PRoot is on, the launch [arguments]. */
-    fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, prootEnabled: Boolean, arguments: List<String>): Boolean = false
+    fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, arguments: List<String>): Boolean = false
 
     /** Extras of a created container that the preset keeps over the game's generic defaults; asked for any platform of the game. */
     fun presetExtrasKept(ref: GameRef): List<String> = emptyList()

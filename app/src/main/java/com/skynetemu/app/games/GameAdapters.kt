@@ -191,9 +191,9 @@ object GameAdapters {
 
     /** Whether the editor shows [setting] for the profile's game now. */
     @JvmStatic
-    fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, prootEnabled: Boolean, arguments: List<String>): Boolean {
+    fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, arguments: List<String>): Boolean {
         val adapter = findForProfile(profile) as? LinuxGameAdapter ?: return false
-        return setting in adapter.shortcutSettings() && adapter.offers(setting, profile, prootEnabled, arguments)
+        return setting in adapter.shortcutSettings() && adapter.offers(setting, profile, arguments)
     }
 
     /** The extras the preset of the registry game [gameId] on [platform] keeps over the game's generic defaults. */

@@ -232,8 +232,8 @@ object BeamNgAdapter : LinuxGameAdapter {
 
     override fun deviceSupports(setting: ShortcutSetting, context: Context): Boolean = BeamNgShaderResolver.supportedDevice(context)
 
-    override fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, prootEnabled: Boolean, arguments: List<String>): Boolean =
-        profile?.profile?.id == "beamng-drive-arm64" && profile.version?.id == "0.40" && !prootEnabled && "-userpath" !in arguments
+    override fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, arguments: List<String>): Boolean =
+        profile?.profile?.id == "beamng-drive-arm64" && profile.version?.id == "0.40" && "-userpath" !in arguments
 
     /** The native Windows ARM64 preset has an explicit cache choice; it is kept over the game's generic Windows default. */
     override fun presetExtrasKept(ref: GameRef): List<String> = if (ref.gameId == X86_PROFILE) listOf("fileCache") else emptyList()
