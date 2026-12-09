@@ -1,2 +1,0 @@
-# Known JNI mismatches that jni-check.py must tolerate. One symbol per line.
-# Remove an entry when the defect is fixed (the checker fails on stale entries).
