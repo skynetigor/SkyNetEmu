@@ -19,5 +19,6 @@
 #define SKY_JNI_CLASS_PIXMAP "com/winlator/cmod/xserver/Pixmap"
 #define SKY_JNI_CLASS_XCONNECTOR_EPOLL "com/winlator/cmod/xconnector/XConnectorEpoll"
 #define SKY_JNI_CLASS_CLIENT_SOCKET "com/winlator/cmod/xconnector/ClientSocket"
+#define SKY_JNI_CLASS_XSERVER_VIEW "com/winlator/cmod/widget/XServerView"
 
 #endif

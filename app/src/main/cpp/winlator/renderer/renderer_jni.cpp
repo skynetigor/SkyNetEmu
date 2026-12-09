@@ -3,6 +3,7 @@
 #include "displayx.hpp"
 #include <cstdint>
 #include "../jni_register.h"
+#include "../jni_names.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -37,12 +38,12 @@ extern "C" jint JNI_OnLoad(JavaVM* vm, void*) {
     if (skynet_register_pixmap(env) != JNI_OK) return JNI_ERR;
     if (skynet_register_xconnector_epoll(env) != JNI_OK) return JNI_ERR;
     if (skynet_register_client_socket(env) != JNI_OK) return JNI_ERR;
+    if (skynet_register_xserver_view(env) != JNI_OK) return JNI_ERR;
 
     return JNI_VERSION_1_6;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeInit(JNIEnv *env, jobject thiz, jobject context, jobject xServer) {
+static void xserverview_nativeInit(JNIEnv *env, jobject thiz, jobject context, jobject xServer) {
     jobject windowManagerObj = env->GetObjectField(xServer, cache.windowManager);
     jobject inputDeviceManagerObj = env->GetObjectField(xServer, cache.inputDeviceManager);
     jobject rootWindowObj = env->GetObjectField(windowManagerObj, cache.rootWindow);
@@ -206,8 +207,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeInit(JNIEnv *env, jobject thiz, 
         renderer.start();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeCreateWindow(JNIEnv *env, jobject thiz, jobject windowObj, jint parentId) {
+static void xserverview_nativeCreateWindow(JNIEnv *env, jobject thiz, jobject windowObj, jint parentId) {
     auto window = std::make_unique<struct Window>();
     window->id = env->GetIntField(windowObj, cache.windowID);
     window->width = env->CallShortMethod(windowObj, cache.windowGetWidth);
@@ -267,8 +267,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeCreateWindow(JNIEnv *env, jobjec
     windowManager.addWindow(window->id, std::move(window));
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeMapWindow(JNIEnv *env, jobject thiz, jint id) {
+static void xserverview_nativeMapWindow(JNIEnv *env, jobject thiz, jint id) {
     auto window = windowManager.getWindow(id);
     if (!window) return;
     
@@ -283,8 +282,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeMapWindow(JNIEnv *env, jobject t
     }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeUnmapWindow(JNIEnv *env, jobject thiz, jint id) {
+static void xserverview_nativeUnmapWindow(JNIEnv *env, jobject thiz, jint id) {
     auto window = windowManager.getWindow(id);
     if (!window) return;
     
@@ -298,8 +296,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeUnmapWindow(JNIEnv *env, jobject
     }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeDestroyWindow(JNIEnv *env, jobject thiz, jint id) {
+static void xserverview_nativeDestroyWindow(JNIEnv *env, jobject thiz, jint id) {
     auto window = windowManager.getWindow(id);
     if (!window) return;
     
@@ -323,8 +320,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeDestroyWindow(JNIEnv *env, jobje
     }    
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeCreateCursor(JNIEnv *env, jobject thiz, jobject cursorObj) {
+static void xserverview_nativeCreateCursor(JNIEnv *env, jobject thiz, jobject cursorObj) {
     auto drawable = std::make_unique<struct Drawable>();
     jobject drawableObj = env->GetObjectField(cursorObj, cache.cursorImage);
     drawable->id = env->GetIntField(drawableObj, cache.drawableID);
@@ -352,8 +348,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeCreateCursor(JNIEnv *env, jobjec
     cursorManager.addCursor(cursor->id, std::move(cursor));
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeFreeCursor(JNIEnv *env, jobject thiz, jint id) {
+static void xserverview_nativeFreeCursor(JNIEnv *env, jobject thiz, jint id) {
     auto cursor = cursorManager.getCursor(id);
     if (!cursor) return;
     
@@ -380,8 +375,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeFreeCursor(JNIEnv *env, jobject 
     }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeBindCursor(JNIEnv *env, jobject thiz, jint windowId, jint cursorId, jboolean visible) {
+static void xserverview_nativeBindCursor(JNIEnv *env, jobject thiz, jint windowId, jint cursorId, jboolean visible) {
     auto window = windowManager.getWindow(windowId);
     if (!window) return;
     auto cursor = cursorManager.getCursor(cursorId);
@@ -399,8 +393,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeBindCursor(JNIEnv *env, jobject 
         displayX.queueEvent([window] { displayX.updateCursor(window->cursor); });
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativePointerMove(JNIEnv *env, jobject thiz, jint posX, jint posY) {
+static void xserverview_nativePointerMove(JNIEnv *env, jobject thiz, jint posX, jint posY) {
     cursorManager.pointer.posX = posX;
     cursorManager.pointer.posY = posY;
     
@@ -411,8 +404,7 @@ Java_com_winlator_cmod_widget_XServerView_nativePointerMove(JNIEnv *env, jobject
 }    
 
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeChangeWindowZOrder(JNIEnv *env, jobject thiz, jint stackMode, jint id, jint siblingId) {
+static void xserverview_nativeChangeWindowZOrder(JNIEnv *env, jobject thiz, jint stackMode, jint id, jint siblingId) {
     auto window = windowManager.getWindow(id);
     auto sibling = windowManager.getWindow(siblingId);
     
@@ -429,8 +421,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeChangeWindowZOrder(JNIEnv *env, 
     }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowGeometry(JNIEnv *env, jobject thiz, jint id, jint width, jint height, jint x, jint y, jboolean resized) {
+static void xserverview_nativeUpdateWindowGeometry(JNIEnv *env, jobject thiz, jint id, jint width, jint height, jint x, jint y, jboolean resized) {
     auto window = windowManager.getWindow(id);
     if (!window) return;
     
@@ -466,8 +457,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowGeometry(JNIEnv *env
     }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowContent(JNIEnv *env, jobject thiz, jint id) {
+static void xserverview_nativeUpdateWindowContent(JNIEnv *env, jobject thiz, jint id) {
     auto window = windowManager.getWindow(id);
     if (!window) return;
     
@@ -480,8 +470,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowContent(JNIEnv *env,
         renderer.requestRenderer();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeReparentWindow(JNIEnv *env, jobject thiz, jint id, jint parentId, jshort x, jshort y) {
+static void xserverview_nativeReparentWindow(JNIEnv *env, jobject thiz, jint id, jint parentId, jshort x, jshort y) {
     auto window = windowManager.getWindow(id);
     auto parent = windowManager.getWindow(parentId);
     
@@ -503,8 +492,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeReparentWindow(JNIEnv *env, jobj
 }
 
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeToggleFullscreen(JNIEnv *env, jobject thiz) {
+static void xserverview_nativeToggleFullscreen(JNIEnv *env, jobject thiz) {
     renderer.toggleFullscreen = true;
     
     if (!xserver.isDisplayX())
@@ -513,8 +501,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeToggleFullscreen(JNIEnv *env, jo
         displayX.queueEvent([] { displayX.toggleFullscreen(); });
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetCursorVisible(JNIEnv *env, jobject thiz, jboolean visible) {
+static void xserverview_nativeSetCursorVisible(JNIEnv *env, jobject thiz, jboolean visible) {
     renderer.cursorVisible = visible;
     displayX.cursorVisible = visible;
     
@@ -524,35 +511,30 @@ Java_com_winlator_cmod_widget_XServerView_nativeSetCursorVisible(JNIEnv *env, jo
         displayX.queueEvent([] { displayX.showCursor(); });
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetShowFPS(JNIEnv *env, jobject thiz, jboolean showFPS) {
+static void xserverview_nativeSetShowFPS(JNIEnv *env, jobject thiz, jboolean showFPS) {
     xserver.isShowFPS.store(showFPS, std::memory_order_relaxed);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetScreenOffsetYRelativeToCursor(JNIEnv *env, jobject thiz, jboolean cond) {
+static void xserverview_nativeSetScreenOffsetYRelativeToCursor(JNIEnv *env, jobject thiz, jboolean cond) {
     renderer.screenOffsetYRelativeToCursor = cond;
     if (!xserver.isDisplayX())
         renderer.requestRenderer();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetMagnifierZoom(JNIEnv *env, jobject thiz, float magnifierZoom) {
+static void xserverview_nativeSetMagnifierZoom(JNIEnv *env, jobject thiz, float magnifierZoom) {
     renderer.magnifierZoom = magnifierZoom;
     if (!xserver.isDisplayX())
         renderer.requestRenderer();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetUnviewableWMClass(JNIEnv *env, jobject thiz, jstring unviewableWMName) {
+static void xserverview_nativeSetUnviewableWMClass(JNIEnv *env, jobject thiz, jstring unviewableWMName) {
     const char *chars = env->GetStringUTFChars(unviewableWMName, nullptr);
     std::string str(chars);
     env->ReleaseStringUTFChars(unviewableWMName, chars);
     windowManager.setUnviewableWMClass(str);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetWindowClassName(JNIEnv *env, jobject thiz, jint id, jstring className) {
+static void xserverview_nativeSetWindowClassName(JNIEnv *env, jobject thiz, jint id, jstring className) {
     auto window = windowManager.getWindow(id);
     if (!window) return;
     
@@ -562,8 +544,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeSetWindowClassName(JNIEnv *env, 
     window->className = str;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeCreateSurface(JNIEnv *env, jobject thiz, jobject surface) {
+static void xserverview_nativeCreateSurface(JNIEnv *env, jobject thiz, jobject surface) {
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
     if (xserver.isDisplayX())
         displayX.createSurface(window);
@@ -571,48 +552,42 @@ Java_com_winlator_cmod_widget_XServerView_nativeCreateSurface(JNIEnv *env, jobje
         renderer.createSurface(window);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeDestroySurface(JNIEnv *env, jobject thiz) {
+static void xserverview_nativeDestroySurface(JNIEnv *env, jobject thiz) {
     if (xserver.isDisplayX())
         displayX.destroySurface();
     else     
         renderer.destroySurface();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeChangeSurface(JNIEnv *env, jobject thiz, jint width, jint height) {
+static void xserverview_nativeChangeSurface(JNIEnv *env, jobject thiz, jint width, jint height) {
     if (xserver.isDisplayX())
         displayX.changeSurface(width, height);
     else    
         renderer.changeSurface(width, height);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativePause(JNIEnv *env, jobject thiz) {
+static void xserverview_nativePause(JNIEnv *env, jobject thiz) {
     if (!xserver.isDisplayX())
         renderer.pause();
     else
         displayX.pause();     
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeResume(JNIEnv *env, jobject thiz) {
+static void xserverview_nativeResume(JNIEnv *env, jobject thiz) {
     if (!xserver.isDisplayX())
         renderer.resume();
     else
         displayX.resume();       
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeStop(JNIEnv *env, jobject thiz) {
+static void xserverview_nativeStop(JNIEnv *env, jobject thiz) {
     if (!xserver.isDisplayX())
         renderer.stop();
     else    
         displayX.stop();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeAddDirectContent(JNIEnv *env, jobject thiz, jint windowId, jobject drawableObj) {
+static void xserverview_nativeAddDirectContent(JNIEnv *env, jobject thiz, jint windowId, jobject drawableObj) {
     auto window = windowManager.getWindow(windowId);
     if (!window) return;
     
@@ -634,8 +609,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeAddDirectContent(JNIEnv *env, jo
     window->directContents[drawable->id] = std::move(drawable);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeUpdateDirectContent(JNIEnv *env, jclass obj, jint windowId, jint drawableId) {
+static void xserverview_nativeUpdateDirectContent(JNIEnv *env, jclass obj, jint windowId, jint drawableId) {
     auto window = windowManager.getWindow(windowId);
     if (!window) return;
     
@@ -650,24 +624,21 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateDirectContent(JNIEnv *env,
         renderer.requestRenderer();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeRemoveDirectContent(JNIEnv *env, jclass obj, jint windowId, jint drawableId) {
+static void xserverview_nativeRemoveDirectContent(JNIEnv *env, jclass obj, jint windowId, jint drawableId) {
     auto window = windowManager.getWindow(windowId);
     if (!window) return;
     
     window->directContents.erase(drawableId);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetCompositeRedirected(JNIEnv *env, jclass obj, jint windowId, jboolean redirected) {
+static void xserverview_nativeSetCompositeRedirected(JNIEnv *env, jclass obj, jint windowId, jboolean redirected) {
     auto window = windowManager.getWindow(windowId);
     if (!window) return;
     
     window->compositeRedirected = redirected;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeCompositeRedirect(JNIEnv *env, jclass obj, jint srcDrawableId, jint dstDrawableId, jshort dstX, jshort dstY) {
+static void xserverview_nativeCompositeRedirect(JNIEnv *env, jclass obj, jint srcDrawableId, jint dstDrawableId, jshort dstX, jshort dstY) {
     auto srcWindow = windowManager.getWindow(srcDrawableId);
     if (!srcWindow) return;
     
@@ -708,10 +679,49 @@ Java_com_winlator_cmod_widget_XServerView_nativeCompositeRedirect(JNIEnv *env, j
     }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_XServerView_nativeSetForceCursor(JNIEnv *env, jobject thiz, jboolean force) {
+static void xserverview_nativeSetForceCursor(JNIEnv *env, jobject thiz, jboolean force) {
     renderer.forceCursor = force;
     displayX.forceCursor = force;
     if (!xserver.isDisplayX()) renderer.requestRenderer();
     else displayX.queueEvent([] { displayX.showCursor(); displayX.requestCursorUpdate(); });
+}
+
+static const JNINativeMethod xserver_view_methods[] = {
+    {"nativeInit", "(Landroid/content/Context;Lcom/winlator/cmod/xserver/XServer;)V", (void *)xserverview_nativeInit},
+    {"nativeCreateWindow", "(Lcom/winlator/cmod/xserver/Window;I)V", (void *)xserverview_nativeCreateWindow},
+    {"nativeMapWindow", "(I)V", (void *)xserverview_nativeMapWindow},
+    {"nativeUnmapWindow", "(I)V", (void *)xserverview_nativeUnmapWindow},
+    {"nativeDestroyWindow", "(I)V", (void *)xserverview_nativeDestroyWindow},
+    {"nativeCreateCursor", "(Lcom/winlator/cmod/xserver/Cursor;)V", (void *)xserverview_nativeCreateCursor},
+    {"nativeFreeCursor", "(I)V", (void *)xserverview_nativeFreeCursor},
+    {"nativeBindCursor", "(IIZ)V", (void *)xserverview_nativeBindCursor},
+    {"nativePointerMove", "(II)V", (void *)xserverview_nativePointerMove},
+    {"nativeChangeWindowZOrder", "(III)V", (void *)xserverview_nativeChangeWindowZOrder},
+    {"nativeUpdateWindowGeometry", "(IIIIIZ)V", (void *)xserverview_nativeUpdateWindowGeometry},
+    {"nativeUpdateWindowContent", "(I)V", (void *)xserverview_nativeUpdateWindowContent},
+    {"nativeReparentWindow", "(IISS)V", (void *)xserverview_nativeReparentWindow},
+    {"nativeToggleFullscreen", "()V", (void *)xserverview_nativeToggleFullscreen},
+    {"nativeSetCursorVisible", "(Z)V", (void *)xserverview_nativeSetCursorVisible},
+    {"nativeSetShowFPS", "(Z)V", (void *)xserverview_nativeSetShowFPS},
+    {"nativeSetScreenOffsetYRelativeToCursor", "(Z)V", (void *)xserverview_nativeSetScreenOffsetYRelativeToCursor},
+    {"nativeSetMagnifierZoom", "(F)V", (void *)xserverview_nativeSetMagnifierZoom},
+    {"nativeSetUnviewableWMClass", "(Ljava/lang/String;)V", (void *)xserverview_nativeSetUnviewableWMClass},
+    {"nativeSetWindowClassName", "(ILjava/lang/String;)V", (void *)xserverview_nativeSetWindowClassName},
+    {"nativeCreateSurface", "(Landroid/view/Surface;)V", (void *)xserverview_nativeCreateSurface},
+    {"nativeDestroySurface", "()V", (void *)xserverview_nativeDestroySurface},
+    {"nativeChangeSurface", "(II)V", (void *)xserverview_nativeChangeSurface},
+    {"nativePause", "()V", (void *)xserverview_nativePause},
+    {"nativeResume", "()V", (void *)xserverview_nativeResume},
+    {"nativeStop", "()V", (void *)xserverview_nativeStop},
+    {"nativeAddDirectContent", "(ILcom/winlator/cmod/xserver/Drawable;)V", (void *)xserverview_nativeAddDirectContent},
+    {"nativeUpdateDirectContent", "(II)V", (void *)xserverview_nativeUpdateDirectContent},
+    {"nativeRemoveDirectContent", "(II)V", (void *)xserverview_nativeRemoveDirectContent},
+    {"nativeSetCompositeRedirected", "(IZ)V", (void *)xserverview_nativeSetCompositeRedirected},
+    {"nativeCompositeRedirect", "(IISS)V", (void *)xserverview_nativeCompositeRedirect},
+    {"nativeSetForceCursor", "(Z)V", (void *)xserverview_nativeSetForceCursor},
+};
+
+extern "C" int skynet_register_xserver_view(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_XSERVER_VIEW, xserver_view_methods,
+                                     (jint)(sizeof(xserver_view_methods) / sizeof(xserver_view_methods[0])));
 }

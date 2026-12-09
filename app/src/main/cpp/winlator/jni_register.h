@@ -27,6 +27,7 @@ int skynet_register_drawable(JNIEnv *env);
 int skynet_register_pixmap(JNIEnv *env);
 int skynet_register_xconnector_epoll(JNIEnv *env);
 int skynet_register_client_socket(JNIEnv *env);
+int skynet_register_xserver_view(JNIEnv *env);
 
 #ifdef __cplusplus
 }
