@@ -10,6 +10,8 @@
 #include <fcntl.h>
 #include <android/api-level.h>
 #include "../adrenotools/include/adrenotools/driver.h"
+#include "jni_names.h"
+#include "jni_register.h"
 
 #define LOG_TAG "System.out"
 #define printf(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
@@ -221,8 +223,8 @@ static VkResult enumerate_physical_devices() {
     return VK_SUCCESS;
 }
 
-JNIEXPORT jstring JNICALL
-Java_com_winlator_cmod_core_GPUInformation_getVulkanVersion(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
+static jstring
+gpu_information_getVulkanVersion(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
     VkPhysicalDeviceProperties props = {};
     char *driverVersion;
 
@@ -250,8 +252,8 @@ Java_com_winlator_cmod_core_GPUInformation_getVulkanVersion(JNIEnv *env, jclass 
     return (*env)->NewStringUTF(env, driverVersion);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_core_GPUInformation_getVendorID(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
+static jint
+gpu_information_getVendorID(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
     VkPhysicalDeviceProperties props = {};
     uint32_t vendorID;
 
@@ -277,8 +279,8 @@ Java_com_winlator_cmod_core_GPUInformation_getVendorID(JNIEnv *env, jclass obj, 
 }
 
 
-JNIEXPORT jstring JNICALL
-Java_com_winlator_cmod_core_GPUInformation_getRenderer(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
+static jstring
+gpu_information_getRenderer(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
     VkPhysicalDeviceProperties props = {};
     char *renderer;
 
@@ -304,8 +306,8 @@ Java_com_winlator_cmod_core_GPUInformation_getRenderer(JNIEnv *env, jclass obj, 
     return (*env)->NewStringUTF(env, renderer);
 }
 
-JNIEXPORT jobjectArray JNICALL
-Java_com_winlator_cmod_core_GPUInformation_enumerateExtensions(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
+static jobjectArray
+gpu_information_enumerateExtensions(JNIEnv *env, jclass obj, jstring driverName, jobject context) {
     jobjectArray extensions;
     VkResult result;
     uint32_t extensionCount;
@@ -350,4 +352,16 @@ Java_com_winlator_cmod_core_GPUInformation_enumerateExtensions(JNIEnv *env, jcla
         dlclose(vulkan_handle);
 
     return extensions;
+}
+
+static const JNINativeMethod gpu_information_methods[] = {
+    {"getVulkanVersion", "(Ljava/lang/String;Landroid/content/Context;)Ljava/lang/String;", (void *)gpu_information_getVulkanVersion},
+    {"getVendorID", "(Ljava/lang/String;Landroid/content/Context;)I", (void *)gpu_information_getVendorID},
+    {"getRenderer", "(Ljava/lang/String;Landroid/content/Context;)Ljava/lang/String;", (void *)gpu_information_getRenderer},
+    {"enumerateExtensions", "(Ljava/lang/String;Landroid/content/Context;)[Ljava/lang/String;", (void *)gpu_information_enumerateExtensions},
+};
+
+int skynet_register_gpu_information(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_GPU_INFORMATION, gpu_information_methods,
+                                     (jint)(sizeof(gpu_information_methods) / sizeof(gpu_information_methods[0])));
 }

@@ -28,6 +28,10 @@ JAVA_DIRS = [MAIN / "java"]
 CPP_DIR = MAIN / "cpp"
 VENDORED = {"OpenXR-SDK", "virglrenderer", "proot", "adrenotools", "patchelf", "third_party", "linux-guest"}
 ALLOWLIST = ROOT / "scripts/jni-check-allowlist.txt"
+JAVA_LANG = {"String", "Object", "Class", "Throwable", "Integer", "Long", "Boolean", "Float", "Double",
+             "Short", "Byte", "Character", "CharSequence", "Number"}
+MODIFIERS = {"static", "final", "synchronized", "public", "private", "protected", "abstract", "strictfp"}
+TYPE_ERRORS = []
 PRIMS = {"int": "I", "long": "J", "short": "S", "byte": "B", "char": "C", "boolean": "Z",
          "float": "F", "double": "D", "void": "V"}
 
@@ -134,6 +138,7 @@ def class_index():
 
 def descriptor(t, imports, pkg):
     t = re.sub(r"<.*>", "", t).strip().replace("...", "[]")
+    t = " ".join(w for w in t.split() if w not in MODIFIERS)
     dims = 0
     while t.endswith("[]"):
         dims += 1
@@ -147,8 +152,12 @@ def descriptor(t, imports, pkg):
             fqn = imports[t]
         elif (pkg + "." + t) in class_index():
             fqn = pkg + "." + t
-        else:
+        elif t in JAVA_LANG:
             fqn = "java.lang." + t
+        else:
+            TYPE_ERRORS.append("Cannot map the Java type '%s' in a native signature (not primitive, not imported, "
+                               "not a class of package %s, not a known java.lang type)" % (t, pkg))
+            fqn = "?." + t
         base = "L" + fqn.replace(".", "/") + ";"
     return "[" * dims + base
 
@@ -238,6 +247,7 @@ def run():
         for n in defined:
             if n.startswith("Java_" + mangle(cls) + "_"):
                 errs.append("Registered class %s still exports %s (%s)" % (cls, n, defined[n].relative_to(ROOT)))
+    errs.extend(sorted(set(TYPE_ERRORS)))
     for n in sorted(set(declared) - set(defined) - allow):
         errs.append("Java native without C definition: %s  (%s)" % (n, declared[n].relative_to(ROOT)))
     for n in sorted(set(defined) - set(declared) - allow):

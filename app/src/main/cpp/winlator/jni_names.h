@@ -12,6 +12,7 @@
 #define SKY_JNI_CLASS_PERFORMANCE_SESSION "com/winlator/cmod/perf/PerformanceSession"
 #define SKY_JNI_CLASS_NATIVE_INPUT_TRANSPORT "com/winlator/cmod/inputcontrols/NativeInputTransport"
 #define SKY_JNI_CLASS_ALSA_CLIENT "com/winlator/cmod/alsaserver/ALSAClient"
+#define SKY_JNI_CLASS_GPU_INFORMATION "com/winlator/cmod/core/GPUInformation"
 #define SKY_JNI_CLASS_SYSV_SHARED_MEMORY "com/winlator/cmod/sysvshm/SysVSharedMemory"
 
 #endif
