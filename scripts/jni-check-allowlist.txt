@@ -1,16 +1,2 @@
 # Known JNI mismatches that jni-check.py must tolerate. One symbol per line.
 # Remove an entry when the defect is fixed (the checker fails on stale entries).
-#
-# XR path: Java class is com.winlator.cmod.XrActivity but the C entry points in
-# app/src/main/cpp/xr/main.c are named Java_com_winlator_XrActivity_* (wrong package).
-# Phase 0 deliberately leaves this alone: fixing the names would turn a dead path into a live
-# one on Meta/Oculus devices. See docs/phase0-jni-defects-2026-12-07.md in the tools repo.
-# Names C defines (no Java class of that name):
-Java_com_winlator_XrActivity_init
-Java_com_winlator_XrActivity_bindFramebuffer
-Java_com_winlator_XrActivity_getWidth
-Java_com_winlator_XrActivity_getHeight
-Java_com_winlator_XrActivity_beginFrame
-Java_com_winlator_XrActivity_endFrame
-Java_com_winlator_XrActivity_getAxes
-Java_com_winlator_XrActivity_getButtons

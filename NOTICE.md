@@ -24,7 +24,6 @@ These keep their own licenses, which are all compatible with GPL-3.0. Their lice
 | --- | --- | --- |
 | PRoot | `app/src/main/cpp/proot` | GPL-2.0-or-later |
 | virglrenderer | `app/src/main/cpp/virglrenderer` | MIT |
-| OpenXR SDK | `app/src/main/cpp/OpenXR-SDK` | Apache-2.0 (with its own `LICENSES/`) |
 | libadrenotools | `app/src/main/cpp/adrenotools` | BSD-style, see the submodule |
 | lsfg-vk and Android port, pe-parse, toml11, volk, dxbc | `app/src/main/assets/lsfg_vk` | MIT / zlib, see `THIRD_PARTY_NOTICES.md` |
 | FEX Vulkan compat | `app/src/main/assets/linux` | MIT |

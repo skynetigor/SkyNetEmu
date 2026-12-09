@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAIN = ROOT / "app/src/main"
 JAVA_DIRS = [MAIN / "java"]
 CPP_DIR = MAIN / "cpp"
-VENDORED = {"OpenXR-SDK", "virglrenderer", "proot", "adrenotools", "patchelf", "third_party", "linux-guest"}
+VENDORED = {"virglrenderer", "proot", "adrenotools", "patchelf", "third_party", "linux-guest"}
 ALLOWLIST = ROOT / "scripts/jni-check-allowlist.txt"
 JAVA_LANG = {"String", "Object", "Class", "Throwable", "Integer", "Long", "Boolean", "Float", "Double",
              "Short", "Byte", "Character", "CharSequence", "Number"}
