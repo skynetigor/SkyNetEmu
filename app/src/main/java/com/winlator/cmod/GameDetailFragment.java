@@ -176,17 +176,13 @@ public class GameDetailFragment extends Fragment {
         if (launching) return;
         launching = true;
         Activity activity = requireActivity();
-        if (!XrActivity.isEnabled(requireContext())) {
-            Intent intent = new Intent(activity, XServerDisplayActivity.class);
-            intent.putExtra("container_id", shortcut.container.id);
-            intent.putExtra("shortcut_path", shortcut.file.getPath());
-            intent.putExtra("shortcut_name", shortcut.name);
-            intent.putExtra("disableXinput", shortcut.getExtra("disableXinput", "0"));
-            intent.putExtra("native_rendering", shortcut.getRendererNative());
-            activity.startActivity(intent);
-        } else {
-            XrActivity.openIntent(activity, shortcut.container.id, shortcut.file.getPath());
-        }
+        Intent intent = new Intent(activity, XServerDisplayActivity.class);
+        intent.putExtra("container_id", shortcut.container.id);
+        intent.putExtra("shortcut_path", shortcut.file.getPath());
+        intent.putExtra("shortcut_name", shortcut.name);
+        intent.putExtra("disableXinput", shortcut.getExtra("disableXinput", "0"));
+        intent.putExtra("native_rendering", shortcut.getRendererNative());
+        activity.startActivity(intent);
     }
 
     private void runContainer() {
@@ -196,13 +192,9 @@ public class GameDetailFragment extends Fragment {
     }
 
     public static void launchContainer(Activity activity, Shortcut shortcut) {
-        if (!XrActivity.isEnabled(activity)) {
-            Intent intent = new Intent(activity, XServerDisplayActivity.class);
-            intent.putExtra("container_id", shortcut.container.id);
-            activity.startActivity(intent);
-        } else {
-            XrActivity.openIntent(activity, shortcut.container.id, null);
-        }
+        Intent intent = new Intent(activity, XServerDisplayActivity.class);
+        intent.putExtra("container_id", shortcut.container.id);
+        activity.startActivity(intent);
     }
 
     private boolean isLandscape() {

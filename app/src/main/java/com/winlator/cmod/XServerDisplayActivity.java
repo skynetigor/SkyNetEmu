@@ -619,12 +619,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         if (btItemLogs != null)
             btItemLogs.setVisibility(enableLogs ? View.VISIBLE : View.GONE);
 
-        if (XrActivity.isEnabled(this)) {
-            View btItemMagnifier = findViewById(R.id.BTItemMagnifier);
-            if (btItemMagnifier != null)
-                btItemMagnifier.setVisibility(View.GONE);
-        }
-
         sidebarPanels.wireNavigation();
 
         sidebarQuickActionsPresenter.setupPause();
