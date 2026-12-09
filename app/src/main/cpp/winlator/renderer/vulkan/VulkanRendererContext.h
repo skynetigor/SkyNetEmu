@@ -625,6 +625,7 @@ public:
     bool hostFgZero = false;
     bool hostFgZeroQuality = false;
     bool hostSync2 = false;
+    bool hostFgEngineLogged = false;
     VkRenderPass hostLsfgRenderPass = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> hostLsfgFramebuffer;
     VkImage hostLsfgSourceImage[MAX_FRAMES_IN_FLIGHT] = {};

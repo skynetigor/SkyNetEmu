@@ -21,7 +21,8 @@ constexpr const char* kLogTag = "Winlator_Renderer";
 
 // ZeroFG spike: the engine is chosen by the environment variable SKY_FG_ENGINE=zerofg of the app process or by the
 // file <directory of the Lossless.dll path>/zerofg-engine (its text "quality" picks ZeroFG's Quality mode).
-bool zeroFgSelected(const std::string& dllPath, bool& quality) {
+// The ONE place the engine is chosen. Production: replace the body by the engine id passed from Java.
+bool selectEngine(const std::string& dllPath, bool& quality) {
     quality = false;
     const char* env = getenv("SKY_FG_ENGINE");
     bool selected = env && std::string(env) == "zerofg";
@@ -55,12 +56,17 @@ void VulkanRendererContext::configureHostFrameGeneration(bool enabled, uint32_t 
     bool requested = enabled && multiplier >= 2 && !dllPath.empty() && !cachePath.empty();
     uint32_t selectedMultiplier = multiplier < 2 ? 2 : std::min(multiplier, 4u);
     bool zeroQuality = false;
-    bool zero = requested && zeroFgSelected(dllPath, zeroQuality);
+    bool zero = requested && selectEngine(dllPath, zeroQuality);
     bool rebuild = hostLsfgRequested != requested ||
         (requested && hostLsfgMultiplier != selectedMultiplier) ||
         (requested && (hostFgZero != zero || hostFgZeroQuality != zeroQuality));
     hostFgZero = zero;
     hostFgZeroQuality = zeroQuality;
+    if (requested && !hostFgEngineLogged) {
+        hostFgEngineLogged = true;
+        __android_log_print(ANDROID_LOG_INFO, "ZeroFG", "frame generation engine: %s%s", zero ? "zerofg" : "lsfg",
+            zero && zeroQuality ? " (quality)" : "");
+    }
     hostLsfgRequested = requested;
     hostLsfgMultiplier = selectedMultiplier;
     hostLsfgFlow = std::max(0.25f, std::min(flow, 1.0f));
