@@ -47,9 +47,10 @@ public final class LinuxEmulatorSetup {
 
     /**
      * A program started from a shortcut (not the Steam client, not a Steam game) never runs under PRoot: the session is built for a copy
-     * of the container that says no PRoot, bionic and the default PRoot pair, whatever the container or shortcut stored (an old
-     * {@code linuxNoProot=0}, a {@code linuxProotMode}, or nothing). The stored settings are left as they are; the copy is never saved.
-     * The routes after that (lifted, FEX bionic, Box64 bionic, the glibc loader as the hidden last one) are the selector's.
+     * of the container that says no PRoot and the default PRoot pair, whatever the container or shortcut stored (an old
+     * {@code linuxNoProot=0}, a {@code linuxProotMode}, or nothing), and bionic when the program is one the Android routes run (an x86-64 ELF,
+     * or an AArch64 one built for Android's linker); any other program is glibc's, for the hidden last route (the glibc loader).
+     * The stored settings are left as they are; the copy is never saved.
      */
     private static Container noProotProgram(Container effective, Shortcut shortcut) {
         if (effective == null || shortcut == null || !effective.isLinux()) return effective;
@@ -57,9 +58,21 @@ public final class LinuxEmulatorSetup {
         if (path == null || path.isEmpty() || LinuxSession.isSteam(path) || LinuxSession.isSteamGame(path)) return effective;
         Map<String, String> over = new LinkedHashMap<>();
         over.put(LinuxSession.EXTRA_NO_PROOT, "1");
-        over.put(LinuxBionicSession.EXTRA, "1");
+        over.put(LinuxBionicSession.EXTRA, androidProgram(effective, path) ? "1" : "0");
         over.put(LinuxProot.EXTRA, "runtime");
         return effective.copyWithExtras(over);
+    }
+
+    /** Whether the program is an x86-64 ELF or an AArch64 one built for Android (read from the file; the runtime's own programs are glibc's). */
+    private static boolean androidProgram(Container container, String guestPath) {
+        File file = null;
+        if (guestPath.startsWith("/root/")) file = new File(container.getLinuxHomeDir(), guestPath.substring(6));
+        else if (guestPath.startsWith("/storage/") || guestPath.startsWith("/sdcard/") || guestPath.startsWith("/data/")) file = new File(guestPath);
+        if (file == null) return false;
+        int machine = LinuxSession.elfMachine(file);
+        if (machine == 62) return true;
+        String interpreter = machine == 183 ? LinuxSession.elfInterpreter(file) : null;
+        return interpreter != null && interpreter.startsWith("/system/bin/linker");
     }
 
     /**

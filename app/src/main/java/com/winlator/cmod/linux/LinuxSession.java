@@ -399,11 +399,13 @@ public final class LinuxSession {
 
     /**
      * The facts of a program session without PRoot: no PRoot file on shared storage and no Venus skip (both only ever kept a session under
-     * PRoot), bionic on, the default pair, and a native AArch64 program does not count as FEX's because the container's emulator is FEX.
+     * PRoot), bionic for an x86-64 or Android-linker program (glibc's loader is for any other), the default pair, and a native AArch64 program
+     * does not count as FEX's because the container's emulator is FEX.
      */
     static LinuxRuntimeSelector.Input withoutProot(LinuxRuntimeSelector.Input facts) {
         LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
-                .venus(false).steamClient(false).bionicExtra("1").noProotExtra("1").prootMode("runtime").prootFilePresent(false)
+                .venus(false).steamClient(false)
+                .bionicExtra(facts.elfMachine == 62 || LinuxRuntimeSelector.bionicProgram(facts) ? "1" : "0").noProotExtra("1").prootMode("runtime").prootFilePresent(false)
                 .emulatorExtra(facts.programKnown && facts.elfMachine == 183 ? LinuxRuntimeSelector.CHOICE_NONE : facts.emulatorExtra);
         if (facts.programKnown) in.program(facts.elfMachine, facts.elfInterpreter);
         return in.build();
