@@ -358,4 +358,61 @@ object ActivitySessionHosts {
         override val notificationId: Int get() = XServerDisplayActivity.NOTIFICATION_ID
         override fun stopWatchingRealMouse() = a.inputHost.stopWatchingRealMouse()
     }
+
+    class SessionStarterAdapter(private val a: XServerDisplayActivity) : SessionStarterHost {
+        override val activity: XServerDisplayActivity get() = a
+        override var preloaderDialog: PreloaderDialog?
+            get() = a.preloaderDialog
+            set(value) { a.preloaderDialog = value }
+        override var preferences: SharedPreferences?
+            get() = a.preferences
+            set(value) { a.preferences = value }
+        override var cursorLock: Boolean
+            get() = a.cursorLock
+            set(value) { a.cursorLock = value }
+        override var isDarkMode: Boolean
+            get() = a.isDarkMode
+            set(value) { a.isDarkMode = value }
+        override var handler: Handler?
+            get() = a.handler
+            set(value) { a.handler = value }
+        override var playtimeTracker: PlaytimeTracker?
+            get() = a.playtimeTracker
+            set(value) { a.playtimeTracker = value }
+        override var hideControlsRunnable: Runnable?
+            get() = a.hideControlsRunnable
+            set(value) { a.hideControlsRunnable = value }
+        override var contentsManager: ContentsManager?
+            get() = a.contentsManager
+            set(value) { a.contentsManager = value }
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override var drawerLayout: DrawerLayout?
+            get() = a.drawerLayout
+            set(value) { a.drawerLayout = value }
+        override val sidebarPanels: SidebarPanels get() = a.sidebarPanels
+        override var imageFs: ImageFs?
+            get() = a.imageFs
+            set(value) { a.imageFs = value }
+        override var winHandler: WinHandler?
+            get() = a.winHandler
+            set(value) { a.winHandler = value }
+        override var wineRequestHandler: WineRequestHandler?
+            get() = a.wineRequestHandler
+            set(value) { a.wineRequestHandler = value }
+        override var container: Container?
+            get() = a.container
+            set(value) { a.container = value }
+        override var shortcut: Shortcut?
+            get() = a.shortcut
+            set(value) { a.shortcut = value }
+        override var linuxSession: Boolean
+            get() = a.linuxSession
+            set(value) { a.linuxSession = value }
+        override var steamClientSession: Boolean
+            get() = a.steamClientSession
+            set(value) { a.steamClientSession = value }
+        override var steamSession: Boolean
+            get() = a.steamSession
+            set(value) { a.steamSession = value }
+    }
 }
