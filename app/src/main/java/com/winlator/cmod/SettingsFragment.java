@@ -480,7 +480,10 @@ public class SettingsFragment extends Fragment {
                     ? "Ready to be set up" : "Components to download";
         }
         int games = com.winlator.cmod.steam.SteamContainer.gameCount(steam);
-        return "Ready · " + (games == 0 ? "no games installed" : games == 1 ? "1 game" : games + " games");
+        java.util.List<String> missing = com.skynetemu.app.platform.SteamRuntimeCheck.missingLabels(steam);
+        String count = games == 0 ? "no games installed" : games == 1 ? "1 game" : games + " games";
+        // A game that needs a Steam Linux Runtime Steam has not installed does not start: say so here too.
+        return (missing.isEmpty() ? "Ready" : "Runtime missing: " + String.join(", ", missing)) + " · " + count;
     }
 
     /** Where the registry's game profiles came from the last time they were looked up: the network, the saved copy or the app's own. */
