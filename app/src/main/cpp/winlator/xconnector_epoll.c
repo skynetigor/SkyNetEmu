@@ -1,3 +1,6 @@
+#include "jni_names.h"
+#include "jni_register.h"
+
 #include <jni.h>
 #include <sys/epoll.h>
 #include <sys/poll.h>
@@ -14,8 +17,7 @@
 #include "xconnector_send_packet.h"
 
 /* Linux X11 output is serialized on one cancellable worker per client. */
-JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_xconnector_ClientSocket_sendPacket(JNIEnv *env, jobject obj,
+static jboolean client_socket_sendPacket(JNIEnv *env, jobject obj,
                                                          jobject data, jint length, jint ancillaryFd) {
     jclass cls = (*env)->GetObjectClass(env, obj);
     int fd = (*env)->GetIntField(env, obj, (*env)->GetFieldID(env, cls, "fd", "I"));
@@ -23,8 +25,7 @@ Java_com_winlator_cmod_xconnector_ClientSocket_sendPacket(JNIEnv *env, jobject o
     return xconnector_send_packet(fd, bytes, length, ancillaryFd) ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xconnector_ClientSocket_abort(JNIEnv *env, jobject obj) {
+static void client_socket_abort(JNIEnv *env, jobject obj) {
     jclass cls = (*env)->GetObjectClass(env, obj);
     int fd = (*env)->GetIntField(env, obj, (*env)->GetFieldID(env, cls, "fd", "I"));
     shutdown(fd, SHUT_RDWR); /* The connector owns close(). */
@@ -36,8 +37,7 @@ Java_com_winlator_cmod_xconnector_ClientSocket_abort(JNIEnv *env, jobject obj) {
 
 struct epoll_event events[MAX_EVENTS];
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_createAFUnixSocket(JNIEnv *env, jobject obj,
+static jint xconnector_createAFUnixSocket(JNIEnv *env, jobject obj,
                                                                 jstring path) {
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) return -1;
@@ -63,18 +63,15 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_createAFUnixSocket(JNIEnv *env
     return -1;
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_createEpollFd(JNIEnv *env, jobject obj) {
+static jint xconnector_createEpollFd(JNIEnv *env, jobject obj) {
     return epoll_create(MAX_EVENTS);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_closeFd(JNIEnv *env, jobject obj, jint fd) {
+static void xconnector_closeFd(JNIEnv *env, jobject obj, jint fd) {
     close(fd);
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *env, jobject obj,
+static jboolean xconnector_doEpollIndefinitely(JNIEnv *env, jobject obj,
                                                                  jint epollFd, jint serverFd,
                                                                  jboolean addClientToEpoll) {
     jclass cls = (*env)->GetObjectClass(env, obj);
@@ -106,8 +103,7 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *en
     return numFds >= 0;
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_addFdToEpoll(JNIEnv *env, jobject obj,
+static jboolean xconnector_addFdToEpoll(JNIEnv *env, jobject obj,
                                                           jint epollFd,
                                                           jint fd) {
     struct epoll_event event;
@@ -117,33 +113,28 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_addFdToEpoll(JNIEnv *env, jobj
     return JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_removeFdFromEpoll(JNIEnv *env, jobject obj,
+static void xconnector_removeFdFromEpoll(JNIEnv *env, jobject obj,
                                                                jint epollFd, jint fd) {
     epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_ClientSocket_read(JNIEnv *env, jobject obj, jint fd, jobject data,
+static jint client_socket_read(JNIEnv *env, jobject obj, jint fd, jobject data,
                                                jint offset, jint length) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
     return read(fd, dataAddr + offset, length);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_ClientSocket_write(JNIEnv *env, jobject obj, jint fd, jobject data,
+static jint client_socket_write(JNIEnv *env, jobject obj, jint fd, jobject data,
                                                 jint length) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
     return write(fd, dataAddr, length);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_createEventFd(JNIEnv *env, jobject obj) {
+static jint xconnector_createEventFd(JNIEnv *env, jobject obj) {
     return eventfd(0, EFD_NONBLOCK);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd, jobject data,
+static jint client_socket_recvAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd, jobject data,
                                                            jint offset, jint length) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
 
@@ -185,8 +176,7 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
     return size;
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_xconnector_ClientSocket_sendAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd,
+static jint client_socket_sendAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd,
                                                            jobject data, jint length, jint ancillaryFd) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
 
@@ -215,8 +205,7 @@ Java_com_winlator_cmod_xconnector_ClientSocket_sendAncillaryMsg(JNIEnv *env, job
     return sendmsg(clientFd, &msg, 0);
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_xconnector_XConnectorEpoll_waitForSocketRead(JNIEnv *env, jobject obj, jint clientFd, jint shutdownFd) {
+static jboolean xconnector_waitForSocketRead(JNIEnv *env, jobject obj, jint clientFd, jint shutdownFd) {
     struct pollfd pfds[2];
     pfds[0].fd = clientFd;
     pfds[0].events = POLLIN;
@@ -233,4 +222,35 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_waitForSocketRead(JNIEnv *env,
         (*env)->CallVoidMethod(env, obj, handleExistingConnection, clientFd);
     }
     return JNI_TRUE;
+}
+
+
+static const JNINativeMethod xconnector_epoll_methods[] = {
+    {"closeFd", "(I)V", (void *)xconnector_closeFd},
+    {"createEpollFd", "()I", (void *)xconnector_createEpollFd},
+    {"createEventFd", "()I", (void *)xconnector_createEventFd},
+    {"doEpollIndefinitely", "(IIZ)Z", (void *)xconnector_doEpollIndefinitely},
+    {"addFdToEpoll", "(II)Z", (void *)xconnector_addFdToEpoll},
+    {"removeFdFromEpoll", "(II)V", (void *)xconnector_removeFdFromEpoll},
+    {"waitForSocketRead", "(II)Z", (void *)xconnector_waitForSocketRead},
+    {"createAFUnixSocket", "(Ljava/lang/String;)I", (void *)xconnector_createAFUnixSocket},
+};
+
+static const JNINativeMethod client_socket_methods[] = {
+    {"read", "(ILjava/nio/ByteBuffer;II)I", (void *)client_socket_read},
+    {"write", "(ILjava/nio/ByteBuffer;I)I", (void *)client_socket_write},
+    {"recvAncillaryMsg", "(ILjava/nio/ByteBuffer;II)I", (void *)client_socket_recvAncillaryMsg},
+    {"sendAncillaryMsg", "(ILjava/nio/ByteBuffer;II)I", (void *)client_socket_sendAncillaryMsg},
+    {"sendPacket", "(Ljava/nio/ByteBuffer;II)Z", (void *)client_socket_sendPacket},
+    {"abort", "()V", (void *)client_socket_abort},
+};
+
+int skynet_register_xconnector_epoll(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_XCONNECTOR_EPOLL, xconnector_epoll_methods,
+                                     (jint)(sizeof(xconnector_epoll_methods) / sizeof(xconnector_epoll_methods[0])));
+}
+
+int skynet_register_client_socket(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_CLIENT_SOCKET, client_socket_methods,
+                                     (jint)(sizeof(client_socket_methods) / sizeof(client_socket_methods[0])));
 }

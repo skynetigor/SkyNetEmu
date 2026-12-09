@@ -25,6 +25,8 @@ int skynet_register_gpu_information(JNIEnv *env);
 int skynet_register_gpu_image(JNIEnv *env);
 int skynet_register_drawable(JNIEnv *env);
 int skynet_register_pixmap(JNIEnv *env);
+int skynet_register_xconnector_epoll(JNIEnv *env);
+int skynet_register_client_socket(JNIEnv *env);
 
 #ifdef __cplusplus
 }

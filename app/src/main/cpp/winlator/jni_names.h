@@ -17,5 +17,7 @@
 #define SKY_JNI_CLASS_SYSV_SHARED_MEMORY "com/winlator/cmod/sysvshm/SysVSharedMemory"
 #define SKY_JNI_CLASS_DRAWABLE "com/winlator/cmod/xserver/Drawable"
 #define SKY_JNI_CLASS_PIXMAP "com/winlator/cmod/xserver/Pixmap"
+#define SKY_JNI_CLASS_XCONNECTOR_EPOLL "com/winlator/cmod/xconnector/XConnectorEpoll"
+#define SKY_JNI_CLASS_CLIENT_SOCKET "com/winlator/cmod/xconnector/ClientSocket"
 
 #endif
