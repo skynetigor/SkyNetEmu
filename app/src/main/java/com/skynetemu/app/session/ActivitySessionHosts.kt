@@ -176,6 +176,8 @@ object ActivitySessionHosts {
         override val hideControlsRunnable: Runnable? get() = a.hideControlsRunnable
         override val globalCursorSpeed: Float get() = a.globalCursorSpeed
         override val isDarkMode: Boolean get() = a.isDarkMode
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val container: Container? get() = a.container
         override fun launchControlsEditor(intent: Intent) = a.controlsEditorActivityResultLauncher.launch(intent)
     }
 
@@ -240,6 +242,7 @@ object ActivitySessionHosts {
         override fun selectedRendererDriverId(): String? = a.rendererChoice.selectedRendererDriverId()
         override fun isLinuxNativeOutput(): Boolean = a.isLinuxNativeOutput()
         override fun showDefaultVirtualGamepad() = a.sidebarInputPresenter.showDefaultVirtualGamepad()
+        override fun restoreStoredShowControls() = a.sidebarInputPresenter.restoreStoredShowControls()
         override fun showProgramExitDialog(message: String) = a.showProgramExitDialog(message)
         override fun exit() = a.exit()
     }

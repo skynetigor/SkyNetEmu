@@ -51,8 +51,8 @@ object LinuxHudIntegration : FeatureIntegration<HudFeature>
 object LegacyHudIntegration : FeatureIntegration<HudFeature>
 
 /**
- * The on-screen gamepad and controls (`InputControlsView`, controls profiles). Global app preferences only (not per game, and no
- * shortcut, container or game-profile editor carries them): the values stay where they are.
+ * The on-screen gamepad and controls (`InputControlsView`, controls profiles). Global app preferences; the one per-game value is the
+ * visibility of the controls ([EXTRA_SHOW_CONTROLS], a shortcut or container extra no editor shows or rewrites).
  */
 object OverlayGamepadInput : InputPlugin {
     const val PREF_OPACITY = "overlay_opacity"
@@ -60,6 +60,8 @@ object OverlayGamepadInput : InputPlugin {
     const val PREF_HAPTICS = "touchscreen_haptics_enabled"
     const val PREF_SHOW_CONTROLS = "show_touchscreen_controls_enabled"
     const val PREF_SELECTED_PROFILE = "selected_profile_index"
+    /** Additive per-game extra (shortcut, else container), "1" or "0", written only when the user toggles the sidebar switch; absent means today's behaviour. */
+    const val EXTRA_SHOW_CONTROLS = "showTouchscreenControls"
 
     override val id = PluginId("overlay-gamepad")
     override val inputKind get() = InputKind.OVERLAY

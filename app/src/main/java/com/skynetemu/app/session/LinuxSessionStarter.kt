@@ -77,6 +77,7 @@ interface LinuxSessionStarterHost {
     fun selectedRendererDriverId(): String?
     fun isLinuxNativeOutput(): Boolean
     fun showDefaultVirtualGamepad()
+    fun restoreStoredShowControls()
     fun showProgramExitDialog(message: String)
     fun exit()
 }
@@ -201,7 +202,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                 // the game takes a pad: the on-screen one is its controller (after the startup code that applies the saved profile choice)
                 Handler(Looper.getMainLooper()).postDelayed({
                     if (activity.isFinishing) return@postDelayed
-                    if (host.inputControlsView != null && host.inputControlsView!!.profile == null) host.showDefaultVirtualGamepad()
+                    if (host.inputControlsView != null && host.inputControlsView!!.profile == null) { host.showDefaultVirtualGamepad(); host.restoreStoredShowControls() }   // the per-game choice wins over the show-by-default
                     if (host.liftedUi != null) host.liftedUi!!.requestFocus()   // showing the controls took the focus; the page needs it for the pad's "ok"
                 }, 3000)
             }

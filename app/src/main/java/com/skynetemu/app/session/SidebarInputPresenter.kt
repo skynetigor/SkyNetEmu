@@ -18,6 +18,8 @@ import androidx.core.content.ContextCompat
 import com.skynetemu.app.features.OverlayGamepadInput
 import com.winlator.cmod.MainActivity
 import com.winlator.cmod.R
+import com.winlator.cmod.container.Container
+import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.contentdialog.ContentDialog
 import com.winlator.cmod.inputcontrols.ControlsProfile
 import com.winlator.cmod.inputcontrols.InputControlsManager
@@ -38,6 +40,9 @@ interface SidebarInputHost {
     val hideControlsRunnable: Runnable?
     val globalCursorSpeed: Float
     val isDarkMode: Boolean
+    /** Live reads (not copied at wire time): the game the session was started from, and its container. */
+    val shortcut: Shortcut?
+    val container: Container?
 
     /**
      * Starts the input-controls editor (MainActivity) for a result. The activity owns the result launcher: it has to be registered
@@ -61,6 +66,35 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
     private val preferences get() = host.preferences
     private val timeoutHandler get() = host.timeoutHandler
     private val hideControlsRunnable get() = host.hideControlsRunnable
+
+    /**
+     * The per-game choice for the touchscreen controls: the shortcut's extra when the session was started from one, otherwise the
+     * container's. Null when the user never toggled the switch for this game (then nothing here changes today's behaviour).
+     */
+    private fun storedShowControls(): Boolean? {
+        val shortcut = host.shortcut
+        val value = if (shortcut != null) shortcut.getExtra(OverlayGamepadInput.EXTRA_SHOW_CONTROLS, "")
+        else host.container?.getExtra(OverlayGamepadInput.EXTRA_SHOW_CONTROLS, "") ?: ""
+        return when (value) { "1" -> true; "0" -> false; else -> null }
+    }
+
+    private fun storeShowControls(show: Boolean) {
+        val value = if (show) "1" else "0"
+        val shortcut = host.shortcut
+        if (shortcut != null) {
+            shortcut.putExtra(OverlayGamepadInput.EXTRA_SHOW_CONTROLS, value)
+            shortcut.saveData()
+        } else host.container?.let {
+            it.putExtra(OverlayGamepadInput.EXTRA_SHOW_CONTROLS, value)
+            it.saveData()
+        }
+    }
+
+    /** Puts the stored per-game visibility on the view; does nothing for a game without a stored choice. Called at launch after each code path that sets the flag. */
+    fun restoreStoredShowControls() {
+        val stored = storedShowControls() ?: return
+        host.inputControlsView?.isShowTouchscreenControls = stored
+    }
 
     /** What to do when the controls editor returns OK; set when the editor is started. */
     private var editInputControlsCallback: Runnable? = null
@@ -115,6 +149,7 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         }
         loadProfileSpinner.run()
 
+        restoreStoredShowControls()
         swShowTouchscreenControls?.isChecked = inputControlsView.isShowTouchscreenControls
         swEnableTimeout?.isChecked = preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false)
         swEnableHaptics?.isChecked = preferences.getBoolean(OverlayGamepadInput.PREF_HAPTICS, false)
@@ -167,7 +202,10 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        swShowTouchscreenControls?.setOnCheckedChangeListener { _, _ -> applySidebarInputControls.run() }
+        swShowTouchscreenControls?.setOnCheckedChangeListener { _, checked ->
+            storeShowControls(checked)   // the user's choice, kept for this game
+            applySidebarInputControls.run()
+        }
         swEnableTimeout?.setOnCheckedChangeListener { _, _ -> applySidebarInputControls.run() }
         swEnableHaptics?.setOnCheckedChangeListener { _, _ -> applySidebarInputControls.run() }
 
@@ -324,6 +362,8 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         } else {
             host.touchpadView!!.setOnTouchListener(null)
         }
+
+        restoreStoredShowControls()   // the global flag read above must not override this game's choice
 
         Log.d("XServerDisplayActivity", "Input controls simulated confirmation executed.")
     }
