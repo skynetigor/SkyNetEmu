@@ -10,6 +10,8 @@
 #include <exception>
 #include "../../../adrenotools/include/adrenotools/driver.h"
 #include "VulkanRendererContext.h"
+#include "../../jni_names.h"
+#include "../../jni_register.h"
 
 static void* openAdrenotoolsDriver(const char* driverPath, const char* libraryName,
                                    const char* nativeLibDir) {
@@ -54,8 +56,7 @@ static void* openAdrenotoolsDriver(const char* driverPath, const char* libraryNa
     return handle;
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeInit(
+static jlong vulkanview_nativeInit(
     JNIEnv* env, jobject ,
     jobject surface, jint w, jint h,
     jstring jDriverPath, jstring jLibraryName, jstring jNativeLibDir,
@@ -126,23 +127,20 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeInit(
     return reinterpret_cast<jlong>(renderer);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeResize(
+static void vulkanview_nativeResize(
     JNIEnv*, jobject, jlong h, jint w, jint ht)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(h);
     if (r) r->onSurfaceResized(w, ht);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeDestroy(
+static void vulkanview_nativeDestroy(
     JNIEnv*, jobject, jlong h)
 {
     delete reinterpret_cast<VulkanRendererContext*>(h);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowContent(
+static void vulkanview_nativeUpdateWindowContent(
     JNIEnv* env, jobject, jlong handle, jlong id, jobject buf,
     jshort w, jshort h, jshort stride, jint x, jint y)
 {
@@ -153,8 +151,7 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowContent(
         r->updateWindowContent(id, px, w, h, stride, x, y);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowContentAHB(
+static void vulkanview_nativeUpdateWindowContentAHB(
     JNIEnv*, jobject, jlong handle, jlong id, jlong ahbPtr,
     jshort w, jshort h, jint x, jint y)
 {
@@ -163,8 +160,7 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowContentAHB(
         r->updateWindowContentAHB(id, reinterpret_cast<AHardwareBuffer*>(ahbPtr), w, h, x, y);
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowContentDmaBuf(
+static jboolean vulkanview_nativeUpdateWindowContentDmaBuf(
     JNIEnv*, jobject, jlong handle, jlong id, jlong key, jint fd,
     jint w, jint h, jint stride, jint offset)
 {
@@ -172,16 +168,14 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowContentDmaBuf(
     return r && r->updateWindowContentDmaBuf(id, key, fd, w, h, stride, offset) ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeReleaseDmaBuf(
+static void vulkanview_nativeReleaseDmaBuf(
     JNIEnv*, jobject, jlong handle, jlong key)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->releaseDmaBuf(key);
 }
 
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeRendererDiagnostics(
+static jstring vulkanview_nativeRendererDiagnostics(
     JNIEnv* env, jobject, jlong handle)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
@@ -194,23 +188,20 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeRendererDiagnostics(
 
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativePresentedFrameCount(
+static jlong vulkanview_nativePresentedFrameCount(
     JNIEnv*, jobject, jlong handle)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     return r ? static_cast<jlong>(r->presentedFrameCount()) : 0;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeRendererFailed(
+static jboolean vulkanview_nativeRendererFailed(
     JNIEnv*, jobject, jlong handle) {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     return r && r->rendererFailed.load();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetTransformAndScissor(
+static void vulkanview_nativeSetTransformAndScissor(
     JNIEnv*, jobject, jlong handle,
     jfloat ox, jfloat oy, jfloat sx, jfloat sy,
     jboolean hasScissor, jint scX, jint scY, jint scW, jint scH)
@@ -219,32 +210,28 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetTransformAndScissor(
     if (r) r->setTransformAndScissor(ox, oy, sx, sy, (bool)hasScissor, scX, scY, scW, scH);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetScreenSize(
+static void vulkanview_nativeSetScreenSize(
     JNIEnv*, jobject, jlong handle, jint w, jint h)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setScreenSize(w, h);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetPointerPos(
+static void vulkanview_nativeSetPointerPos(
     JNIEnv*, jobject, jlong handle, jshort x, jshort y)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->updatePointerPosition(x, y);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetCursorVisible(
+static void vulkanview_nativeSetCursorVisible(
     JNIEnv*, jobject, jlong handle, jboolean v)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setCursorVisible(v);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateCursorImage(
+static void vulkanview_nativeUpdateCursorImage(
     JNIEnv* env, jobject, jlong handle, jobject buf,
     jshort w, jshort h, jshort stride, jshort hotX, jshort hotY)
 {
@@ -256,24 +243,21 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateCursorImage(
         r->updateCursorImage(px, w, h, stride, hotX, hotY);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeRemoveWindow(
+static void vulkanview_nativeRemoveWindow(
     JNIEnv*, jobject, jlong handle, jlong id)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->removeWindow(id);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeInitRootWindow(
+static void vulkanview_nativeInitRootWindow(
     JNIEnv*, jobject, jlong handle, jlong rootId, jlong contentId, jint width, jint height)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->initRootWindow(rootId, contentId, width, height);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeCreateWindow(
+static void vulkanview_nativeCreateWindow(
     JNIEnv*, jobject, jlong handle, jlong id, jlong parentId, jlong contentId,
     jint x, jint y, jint width, jint height)
 {
@@ -281,40 +265,35 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeCreateWindow(
     if (r) r->createWindowNode(id, parentId, contentId, x, y, width, height);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeDestroyWindow(
+static void vulkanview_nativeDestroyWindow(
     JNIEnv*, jobject, jlong handle, jlong id)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->destroyWindowNode(id);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeMapWindow(
+static void vulkanview_nativeMapWindow(
     JNIEnv*, jobject, jlong handle, jlong id)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->mapWindowNode(id);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeUnmapWindow(
+static void vulkanview_nativeUnmapWindow(
     JNIEnv*, jobject, jlong handle, jlong id)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->unmapWindowNode(id);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeReparentWindow(
+static void vulkanview_nativeReparentWindow(
     JNIEnv*, jobject, jlong handle, jlong id, jlong newParentId)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->reparentWindowNode(id, newParentId);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowGeometry(
+static void vulkanview_nativeUpdateWindowGeometry(
     JNIEnv*, jobject, jlong handle, jlong id, jlong contentId,
     jint x, jint y, jint width, jint height)
 {
@@ -322,8 +301,7 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeUpdateWindowGeometry(
     if (r) r->updateWindowGeometryNode(id, contentId, x, y, width, height);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSyncChildOrder(
+static void vulkanview_nativeSyncChildOrder(
     JNIEnv* env, jobject, jlong handle, jlong parentId, jlongArray jorderedIds, jint count)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
@@ -333,112 +311,98 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeSyncChildOrder(
     env->ReleasePrimitiveArrayCritical(jorderedIds, ids, JNI_ABORT);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetWindowViewable(
+static void vulkanview_nativeSetWindowViewable(
     JNIEnv*, jobject, jlong handle, jlong id, jboolean viewable)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setWindowViewable(id, viewable);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetVerboseLog(
+static void vulkanview_nativeSetVerboseLog(
     JNIEnv*, jobject, jlong handle, jboolean v)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setVerboseLog((bool)v);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeDumpRendererInfo(
+static void vulkanview_nativeDumpRendererInfo(
     JNIEnv*, jobject, jlong handle)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->dumpRendererInfo();
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetFilterMode(
+static void vulkanview_nativeSetFilterMode(
     JNIEnv*, jobject, jlong handle, jint mode)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setFilterMode((int)mode);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetStretchMode(
+static void vulkanview_nativeSetStretchMode(
     JNIEnv*, jobject, jlong handle, jint mode)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setStretchMode((int)mode);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetPostFXMode(
+static void vulkanview_nativeSetPostFXMode(
     JNIEnv*, jobject, jlong handle, jint mode)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setPostFXMode((int)mode);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetSharpness(
+static void vulkanview_nativeSetSharpness(
     JNIEnv*, jobject, jlong handle, jfloat s)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setSharpness((float)s);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetSwapRB(
+static void vulkanview_nativeSetSwapRB(
     JNIEnv*, jobject, jlong handle, jboolean enabled)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setSwapRB(enabled == JNI_TRUE);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetPresentMode(
+static void vulkanview_nativeSetPresentMode(
     JNIEnv*, jobject, jlong handle, jint mode)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setPresentMode((VkPresentModeKHR)mode);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetFrameCoordination(
+static void vulkanview_nativeSetFrameCoordination(
     JNIEnv*, jobject, jlong handle, jint cap)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setFrameCoordination(cap);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetDisplayRefreshHz(
+static void vulkanview_nativeSetDisplayRefreshHz(
     JNIEnv*, jobject, jlong handle, jint hz)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setDisplayRefreshHz(hz);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetPresentCadence(
+static void vulkanview_nativeSetPresentCadence(
     JNIEnv*, jobject, jlong handle, jboolean enabled)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setPresentCadence(enabled == JNI_TRUE);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetGeneratedPresentPeriod(
+static void vulkanview_nativeSetGeneratedPresentPeriod(
     JNIEnv*, jobject, jlong handle, jlong periodNs)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->setGeneratedPresentPeriodNs(periodNs);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetHostFrameGeneration(
+static void vulkanview_nativeSetHostFrameGeneration(
     JNIEnv* env, jobject, jlong handle, jboolean enabled, jint multiplier, jfloat flow, jfloat refreshHz,
     jstring dllPath, jstring cachePath)
 {
@@ -452,8 +416,7 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetHostFrameGeneration(
     if (cachePath && cache) env->ReleaseStringUTFChars(cachePath, cache);
 }
 
-extern "C" JNIEXPORT jintArray JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeGetSupportedPresentModes(
+static jintArray vulkanview_nativeGetSupportedPresentModes(
     JNIEnv* env, jobject, jlong handle)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
@@ -465,8 +428,7 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeGetSupportedPresentModes(
     return arr;
 }
 
-extern "C" JNIEXPORT jintArray JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeGetSwapchainSize(
+static jintArray vulkanview_nativeGetSwapchainSize(
     JNIEnv* env, jobject, jlong handle)
 {
     jintArray arr = env->NewIntArray(2);
@@ -478,16 +440,14 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeGetSwapchainSize(
     return arr;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeDetachSurface(
+static void vulkanview_nativeDetachSurface(
     JNIEnv*, jobject, jlong handle)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (r) r->detachSurface();
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeReattachSurface(
+static jboolean vulkanview_nativeReattachSurface(
     JNIEnv* env, jobject, jlong handle, jobject surface)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
@@ -498,12 +458,67 @@ Java_com_winlator_cmod_widget_VulkanXServerView_nativeReattachSurface(
     return (jboolean)ok;
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativeSetPipelineTarget(JNIEnv*,jobject,jlong h,jlong id) {
+static void vulkanview_nativeSetPipelineTarget(JNIEnv*,jobject,jlong h,jlong id) {
     auto* r=reinterpret_cast<VulkanRendererContext*>(h);if(r)r->setPipelineTarget(id);
 }
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_winlator_cmod_widget_VulkanXServerView_nativePipelineDiagnostics(JNIEnv* env,jobject,jlong h) {
+static jstring vulkanview_nativePipelineDiagnostics(JNIEnv* env,jobject,jlong h) {
     auto* r=reinterpret_cast<VulkanRendererContext*>(h);
     return env->NewStringUTF(r?r->pipelineDiagnostics().c_str():"pipe_available=0");
+}
+
+static const JNINativeMethod vulkan_view_methods[] = {
+    {"nativeInit", "(Landroid/view/Surface;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZ)J", (void *)vulkanview_nativeInit},
+    {"nativeResize", "(JII)V", (void *)vulkanview_nativeResize},
+    {"nativeDestroy", "(J)V", (void *)vulkanview_nativeDestroy},
+    {"nativeDetachSurface", "(J)V", (void *)vulkanview_nativeDetachSurface},
+    {"nativeReattachSurface", "(JLandroid/view/Surface;)Z", (void *)vulkanview_nativeReattachSurface},
+    {"nativeGetSwapchainSize", "(J)[I", (void *)vulkanview_nativeGetSwapchainSize},
+    {"nativeUpdateWindowContent", "(JJLjava/nio/ByteBuffer;SSSII)V", (void *)vulkanview_nativeUpdateWindowContent},
+    {"nativeUpdateWindowContentDmaBuf", "(JJJIIIII)Z", (void *)vulkanview_nativeUpdateWindowContentDmaBuf},
+    {"nativeRendererDiagnostics", "(J)Ljava/lang/String;", (void *)vulkanview_nativeRendererDiagnostics},
+    {"nativePresentedFrameCount", "(J)J", (void *)vulkanview_nativePresentedFrameCount},
+    {"nativeRendererFailed", "(J)Z", (void *)vulkanview_nativeRendererFailed},
+    {"nativePipelineDiagnostics", "(J)Ljava/lang/String;", (void *)vulkanview_nativePipelineDiagnostics},
+    {"nativeSetPipelineTarget", "(JJ)V", (void *)vulkanview_nativeSetPipelineTarget},
+    {"nativeUpdateWindowContentAHB", "(JJJSSII)V", (void *)vulkanview_nativeUpdateWindowContentAHB},
+    {"nativeSetTransformAndScissor", "(JFFFFZIIII)V", (void *)vulkanview_nativeSetTransformAndScissor},
+    {"nativeSetPointerPos", "(JSS)V", (void *)vulkanview_nativeSetPointerPos},
+    {"nativeSetCursorVisible", "(JZ)V", (void *)vulkanview_nativeSetCursorVisible},
+    {"nativeSetScreenSize", "(JII)V", (void *)vulkanview_nativeSetScreenSize},
+    {"nativeUpdateCursorImage", "(JLjava/nio/ByteBuffer;SSSSS)V", (void *)vulkanview_nativeUpdateCursorImage},
+    {"nativeRemoveWindow", "(JJ)V", (void *)vulkanview_nativeRemoveWindow},
+    {"nativeReleaseDmaBuf", "(JJ)V", (void *)vulkanview_nativeReleaseDmaBuf},
+    {"nativeSetVerboseLog", "(JZ)V", (void *)vulkanview_nativeSetVerboseLog},
+    {"nativeSetSharpness", "(JF)V", (void *)vulkanview_nativeSetSharpness},
+    {"nativeDumpRendererInfo", "(J)V", (void *)vulkanview_nativeDumpRendererInfo},
+    {"nativeSetFilterMode", "(JI)V", (void *)vulkanview_nativeSetFilterMode},
+    {"nativeSetStretchMode", "(JI)V", (void *)vulkanview_nativeSetStretchMode},
+    {"nativeSetPostFXMode", "(JI)V", (void *)vulkanview_nativeSetPostFXMode},
+    {"nativeSetSwapRB", "(JZ)V", (void *)vulkanview_nativeSetSwapRB},
+    {"nativeSetPresentMode", "(JI)V", (void *)vulkanview_nativeSetPresentMode},
+    {"nativeSetFrameCoordination", "(JI)V", (void *)vulkanview_nativeSetFrameCoordination},
+    {"nativeSetDisplayRefreshHz", "(JI)V", (void *)vulkanview_nativeSetDisplayRefreshHz},
+    {"nativeSetPresentCadence", "(JZ)V", (void *)vulkanview_nativeSetPresentCadence},
+    {"nativeSetGeneratedPresentPeriod", "(JJ)V", (void *)vulkanview_nativeSetGeneratedPresentPeriod},
+    {"nativeSetHostFrameGeneration", "(JZIFFLjava/lang/String;Ljava/lang/String;)V", (void *)vulkanview_nativeSetHostFrameGeneration},
+    {"nativeGetSupportedPresentModes", "(J)[I", (void *)vulkanview_nativeGetSupportedPresentModes},
+    {"nativeInitRootWindow", "(JJJII)V", (void *)vulkanview_nativeInitRootWindow},
+    {"nativeCreateWindow", "(JJJJIIII)V", (void *)vulkanview_nativeCreateWindow},
+    {"nativeDestroyWindow", "(JJ)V", (void *)vulkanview_nativeDestroyWindow},
+    {"nativeMapWindow", "(JJ)V", (void *)vulkanview_nativeMapWindow},
+    {"nativeUnmapWindow", "(JJ)V", (void *)vulkanview_nativeUnmapWindow},
+    {"nativeReparentWindow", "(JJJ)V", (void *)vulkanview_nativeReparentWindow},
+    {"nativeUpdateWindowGeometry", "(JJJIIII)V", (void *)vulkanview_nativeUpdateWindowGeometry},
+    {"nativeSyncChildOrder", "(JJ[JI)V", (void *)vulkanview_nativeSyncChildOrder},
+    {"nativeSetWindowViewable", "(JJZ)V", (void *)vulkanview_nativeSetWindowViewable},
+};
+
+extern "C" jint JNI_OnLoad(JavaVM* vm, void*) {
+    JNIEnv* env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+    // A failed registration stops System.loadLibrary("vulkan_renderer") instead of surfacing at the first call.
+    if (skynet_jni_register_class(env, SKY_JNI_CLASS_VULKAN_XSERVER_VIEW, vulkan_view_methods,
+                                  (jint)(sizeof(vulkan_view_methods) / sizeof(vulkan_view_methods[0]))) != JNI_OK)
+        return JNI_ERR;
+    return JNI_VERSION_1_6;
 }

@@ -269,6 +269,7 @@ add_subdirectory(lsfg-import)
 
 add_library(vulkan_renderer SHARED
         winlator/renderer/vulkan/vulkan_jni.cpp
+        winlator/jni_register.c
         ${VULKAN_CONTEXT_LEGACY}
         winlator/renderer/vulkan/VulkanRendererFilters.cpp
         winlator/renderer/vulkan/VulkanRendererLsfg.cpp

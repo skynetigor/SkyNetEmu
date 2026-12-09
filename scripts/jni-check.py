@@ -182,8 +182,9 @@ def cpp_files():
 
 
 def registered_tables():
-    """Returns ({dotted class: [(method, sig, function)]}, [errors]) from skynet_jni_register_class calls."""
-    macros, tables, regs, errs = {}, {}, [], []
+    """Returns ({dotted class: [(method, sig, function)]}, [errors], {class: registering file}) from
+    skynet_jni_register_class calls."""
+    macros, tables, regs, errs, reg_files = {}, {}, [], [], {}
     for p in cpp_files():
         src = strip_comments(p.read_text(errors="replace"))
         for m in re.finditer(r'#define\s+(SKY_JNI_CLASS_\w+)\s+"([^"]+)"', src):
@@ -206,7 +207,40 @@ def registered_tables():
             if cls in out:
                 errs.append("Class %s registered twice" % cls)
             out[cls] = tables[table]
-    return out, errs
+            reg_files[cls] = p
+    return out, errs, reg_files
+
+
+def cmake_libraries():
+    """Returns {library target: set of source paths relative to the cpp dir} from add_library(... SHARED ...)."""
+    src = re.sub(r"#[^\n]*", "", (CPP_DIR / "CMakeLists.txt").read_text())
+    libs = {}
+    for m in re.finditer(r"add_library\(\s*(\w+)\s+SHARED\s+(.*?)\)", src, re.S):
+        libs[m.group(1)] = {t for t in m.group(2).split() if not t.startswith("$")}
+    return libs
+
+
+def check_libraries(registered, reg_files, errs):
+    """A class must be registered by a library that also is the one its Java code loads (a registration compiled
+    into the wrong library never runs, which only shows up on a device)."""
+    libs = cmake_libraries()
+    for cls, f in sorted(reg_files.items()):
+        rel = str(f.relative_to(CPP_DIR))
+        in_libs = {n for n, srcs in libs.items() if rel in srcs}
+        if not in_libs:
+            errs.append("%s: registered in %s, which is in no CMake SHARED library" % (cls, rel))
+            continue
+        top = cls.split("$")[0]
+        jf = next((p for d in JAVA_DIRS for p in [d / (top.replace(".", "/") + ".java"),
+                                                    d / (top.replace(".", "/") + ".kt")] if p.exists()), None)
+        loaded = set(re.findall(r'loadLibrary\(\s*"(\w+)"\s*\)', jf.read_text(errors="replace"))) if jf else set()
+        if loaded and not (loaded & in_libs):
+            errs.append("%s: Java loads %s but the registration (%s) is compiled into %s" % (
+                cls, sorted(loaded), rel, sorted(in_libs)))
+        LIB_OF[cls] = sorted(in_libs)[0]
+
+
+LIB_OF = {}
 
 
 def load_allow():
@@ -222,7 +256,8 @@ def load_allow():
 def run():
     allow = load_allow()
     declared, defined = {}, {}
-    registered, errs = registered_tables()
+    registered, errs, reg_files = registered_tables()
+    check_libraries(registered, reg_files, errs)
     decls = {}
     for d in JAVA_DIRS:
         for p in sorted(list(d.rglob("*.java")) + list(d.rglob("*.kt"))):
@@ -256,6 +291,10 @@ def run():
         errs.append("C definition without Java native: %s  (%s)" % (n, defined[n].relative_to(ROOT)))
     for n in sorted(allow - set(declared) - set(defined)):
         errs.append("Stale allowlist entry (matches nothing): %s" % n)
+    per_lib = {}
+    for c, lib in LIB_OF.items():
+        per_lib[lib] = per_lib.get(lib, 0) + len(registered[c])
+    print("jni-check: registered per library: " + ", ".join("%s %d" % kv for kv in sorted(per_lib.items())))
     print("jni-check: %d exported-symbol natives, %d C definitions, %d allowlisted, %d registered classes (%d methods)" % (
         len(declared), len(defined), len(allow), len(registered), sum(len(v) for v in registered.values())))
     return errs

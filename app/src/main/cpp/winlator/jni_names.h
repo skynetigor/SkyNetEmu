@@ -1,6 +1,6 @@
 /*
- * Java class names (JNI form, '/' separated) of the classes whose native methods the winlator library registers
- * itself in JNI_OnLoad (RegisterNatives). This is the only place a moved or renamed class has to be edited on the C
+ * Java class names (JNI form, '/' separated) of the classes whose native methods the winlator and vulkan_renderer libraries
+ * register themselves in JNI_OnLoad (RegisterNatives). This is the only place a moved or renamed class has to be edited on the C
  * side. The method names and signatures live in the table next to each implementation; scripts/jni-check.py checks
  * every table against the Java declarations.
  */
@@ -20,5 +20,7 @@
 #define SKY_JNI_CLASS_XCONNECTOR_EPOLL "com/winlator/cmod/xconnector/XConnectorEpoll"
 #define SKY_JNI_CLASS_CLIENT_SOCKET "com/winlator/cmod/xconnector/ClientSocket"
 #define SKY_JNI_CLASS_XSERVER_VIEW "com/winlator/cmod/widget/XServerView"
+/* Registered by the vulkan_renderer library (its own JNI_OnLoad in renderer/vulkan/vulkan_jni.cpp). */
+#define SKY_JNI_CLASS_VULKAN_XSERVER_VIEW "com/winlator/cmod/widget/VulkanXServerView"
 
 #endif
