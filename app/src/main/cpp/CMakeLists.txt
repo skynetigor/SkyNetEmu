@@ -259,6 +259,11 @@ include_directories(
 
 add_subdirectory(lsfg-import)
 
+# ZeroFG spike (Apache-2.0 OR GPL-2.0-or-later): alternative host frame generation engine, prebuilt shaders.
+set(ZEROFG_PREBUILT_SHADERS ON CACHE STRING "" FORCE)
+set(ZEROFG_VULKAN_HEADERS_DIR "${CMAKE_SYSROOT}/usr/include" CACHE PATH "" FORCE)
+add_subdirectory(zerofg)
+
 add_library(vulkan_renderer SHARED
         winlator/renderer/vulkan/vulkan_jni.cpp
         winlator/jni_register.c
@@ -279,6 +284,7 @@ add_library(vulkan_renderer SHARED
         winlator/renderer/vulkan/lsfg/lsfg_pacer.cpp
         winlator/renderer/vulkan/lsfg/lsfg_shaders.cpp
         winlator/renderer/vulkan/lsfg/vkr_lsfg.cpp
+        winlator/renderer/vulkan/lsfg/vkr_zerofg.cpp
 
         winlator/renderer/vulkan/view_transformation.cpp
         winlator/renderer/vulkan/xform.cpp
@@ -312,4 +318,5 @@ target_link_libraries(vulkan_renderer
         dl
         atomic
         lsfg_dxbc
+        zerofg
 )

@@ -2,6 +2,7 @@
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #include "VulkanRendererContext.h"
 #include "lsfg/vkr_lsfg.h"
+#include "lsfg/vkr_zerofg.h"
 #include <stdexcept>
 #include <cstdlib>
 #include <cstring>
@@ -63,6 +64,10 @@ VulkanRendererContext::~VulkanRendererContext() {
     if (hostLsfg) {
         vkr_lsfg_destroy(hostLsfg);
         hostLsfg = nullptr;
+    }
+    if (hostZeroFg) {
+        vkr_zerofg_destroy(hostZeroFg);
+        hostZeroFg = nullptr;
     }
 
     for (auto& retired : deleteQueue) destroyTexNow(retired);
@@ -391,6 +396,9 @@ void VulkanRendererContext::createLogicalDevice() {
     VkPhysicalDeviceVulkanMemoryModelFeatures memoryModelProbe{};
     memoryModelProbe.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES;
     memoryModelProbe.pNext = &float16Probe;
+    VkPhysicalDeviceSynchronization2Features sync2Probe{};
+    sync2Probe.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES;
+    float16Probe.pNext = &sync2Probe;
     VkPhysicalDeviceFeatures2 featureProbe{};
     featureProbe.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     featureProbe.pNext = deviceProps.apiVersion >= VK_API_VERSION_1_3 ? &memoryModelProbe : nullptr;
@@ -417,6 +425,10 @@ void VulkanRendererContext::createLogicalDevice() {
         }
     }
     hostLsfgFloat16 = float16Probe.shaderFloat16 == VK_TRUE;
+    hostSync2 = sync2Probe.synchronization2 == VK_TRUE;
+    __android_log_print(ANDROID_LOG_INFO, "ZeroFG", "device probe: api %u.%u.%u, synchronization2 %d, extendedFormats %d, float16 %d, compute queue %d",
+        VK_VERSION_MAJOR(deviceProps.apiVersion), VK_VERSION_MINOR(deviceProps.apiVersion), VK_VERSION_PATCH(deviceProps.apiVersion),
+        (int)hostSync2, (int)featureProbe.features.shaderStorageImageExtendedFormats, (int)hostLsfgFloat16, (int)hostLsfgQueueCompute);
     hostLsfgDeviceReady = deviceProps.apiVersion >= VK_API_VERSION_1_3 && hostLsfgQueueCompute &&
         formatsSupported && memoryModelProbe.vulkanMemoryModel == VK_TRUE &&
         featureProbe.features.shaderStorageImageWriteWithoutFormat == VK_TRUE &&
@@ -427,12 +439,19 @@ void VulkanRendererContext::createLogicalDevice() {
     memoryModelEnable.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES;
     VkPhysicalDeviceShaderFloat16Int8Features float16Enable{};
     float16Enable.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
+    VkPhysicalDeviceSynchronization2Features sync2Enable{};
+    sync2Enable.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES;
     void* featureChain = nullptr;
     if (hostLsfgDeviceReady) {
         enabledFeatures.shaderStorageImageWriteWithoutFormat = VK_TRUE;
         enabledFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
         memoryModelEnable.vulkanMemoryModel = VK_TRUE;
         featureChain = &memoryModelEnable;
+        if (hostSync2) {
+            sync2Enable.synchronization2 = VK_TRUE;
+            sync2Enable.pNext = featureChain;
+            featureChain = &sync2Enable;
+        }
         if (hostLsfgFloat16) {
             float16Enable.shaderFloat16 = VK_TRUE;
             float16Enable.pNext = featureChain;

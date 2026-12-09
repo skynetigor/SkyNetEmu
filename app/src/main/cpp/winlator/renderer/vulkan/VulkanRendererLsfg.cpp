@@ -1,6 +1,11 @@
 #include "VulkanRendererContext.h"
 #include "lsfg/vkr_lsfg.h"
 #include "lsfg/lsfg_dll.h"
+#include "lsfg/vkr_zerofg.h"
+
+#include <cstdlib>
+#include <fstream>
+#include <unistd.h>
 
 #include <android/log.h>
 #include <algorithm>
@@ -13,6 +18,26 @@
 
 namespace {
 constexpr const char* kLogTag = "Winlator_Renderer";
+
+// ZeroFG spike: the engine is chosen by the environment variable SKY_FG_ENGINE=zerofg of the app process or by the
+// file <directory of the Lossless.dll path>/zerofg-engine (its text "quality" picks ZeroFG's Quality mode).
+bool zeroFgSelected(const std::string& dllPath, bool& quality) {
+    quality = false;
+    const char* env = getenv("SKY_FG_ENGINE");
+    bool selected = env && std::string(env) == "zerofg";
+    auto slash = dllPath.find_last_of('/');
+    if (slash != std::string::npos) {
+        std::string marker = dllPath.substr(0, slash + 1) + "zerofg-engine";
+        if (access(marker.c_str(), R_OK) == 0) {
+            selected = true;
+            std::ifstream in(marker);
+            std::string text;
+            in >> text;
+            quality = text == "quality";
+        }
+    }
+    return selected;
+}
 
 void destroyImage(VkTable& vk, VkDevice device, VkImage& image, VkDeviceMemory& memory, VkImageView& view) {
     if (view != VK_NULL_HANDLE) vk.DestroyImageView(device, view, nullptr);
@@ -29,8 +54,13 @@ void VulkanRendererContext::configureHostFrameGeneration(bool enabled, uint32_t 
     std::lock_guard<std::mutex> lk(renderMutex);
     bool requested = enabled && multiplier >= 2 && !dllPath.empty() && !cachePath.empty();
     uint32_t selectedMultiplier = multiplier < 2 ? 2 : std::min(multiplier, 4u);
+    bool zeroQuality = false;
+    bool zero = requested && zeroFgSelected(dllPath, zeroQuality);
     bool rebuild = hostLsfgRequested != requested ||
-        (requested && hostLsfgMultiplier != selectedMultiplier);
+        (requested && hostLsfgMultiplier != selectedMultiplier) ||
+        (requested && (hostFgZero != zero || hostFgZeroQuality != zeroQuality));
+    hostFgZero = zero;
+    hostFgZeroQuality = zeroQuality;
     hostLsfgRequested = requested;
     hostLsfgMultiplier = selectedMultiplier;
     hostLsfgFlow = std::max(0.25f, std::min(flow, 1.0f));
@@ -56,6 +86,10 @@ void VulkanRendererContext::destroyHostFrameGenerationResources() {
     if (hostLsfg) {
         vkr_lsfg_reset(hostLsfg);
         vkr_lsfg_forget_targets(hostLsfg);
+    }
+    if (hostZeroFg) {
+        vkr_zerofg_reset(hostZeroFg);
+        vkr_zerofg_forget_targets(hostZeroFg);
     }
     for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
         destroyImage(vk_, device, hostLsfgSourceImage[i], hostLsfgSourceMemory[i], hostLsfgSourceView[i]);
@@ -163,7 +197,33 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
         if (!vkd_init_from_gipa(gipa) || !vkd_load_instance(instance)) return false;
         hostLsfgDispatchReady = true;
     }
-    if (!hostLsfg) {
+    bool zero = false;
+    bool zeroQuality = false;
+    {
+        std::lock_guard<std::mutex> lk(renderMutex);
+        zero = hostFgZero;
+        zeroQuality = hostFgZeroQuality;
+    }
+    if (zero && !hostZeroFg) {
+        if (!hostSync2) {
+            __android_log_print(ANDROID_LOG_ERROR, "ZeroFG", "synchronization2 is not enabled on this device: ZeroFG cannot run");
+            std::lock_guard<std::mutex> lk(renderMutex);
+            hostLsfgRequested = false;
+            return false;
+        }
+        hostZeroFg = vkr_zerofg_create(instance, physicalDevice, device, gipa, hostSync2, hostLsfgFloat16, zeroQuality);
+        if (!hostZeroFg) {
+            __android_log_print(ANDROID_LOG_ERROR, "ZeroFG", "engine create failed: real frames only");
+            std::lock_guard<std::mutex> lk(renderMutex);
+            hostLsfgRequested = false;
+            return false;
+        }
+    }
+    if (zero) {
+        vkr_zerofg_configure(hostZeroFg, multiplier, 0, refresh);
+        vkr_zerofg_set_refresh_rate(hostZeroFg, refresh);
+    }
+    if (!zero && !hostLsfg) {
         LsfgStatus built = lsfg_build_cache(dll.c_str(), cache.c_str(), hostLsfgFloat16);
         if (built != LSFG_OK) {
             __android_log_print(ANDROID_LOG_ERROR, kLogTag, "host LSFG cache build failed: %d", (int)built);
@@ -179,8 +239,10 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
             return false;
         }
     }
-    vkr_lsfg_configure(hostLsfg, multiplier, 0, flow, refresh);
-    vkr_lsfg_set_refresh_rate(hostLsfg, refresh);
+    if (!zero) {
+        vkr_lsfg_configure(hostLsfg, multiplier, 0, flow, refresh);
+        vkr_lsfg_set_refresh_rate(hostLsfg, refresh);
+    }
 
     if (hostLsfgExtent.width != extent.width || hostLsfgExtent.height != extent.height ||
         hostLsfgSceneExtent.width != sceneExtent.width || hostLsfgSceneExtent.height != sceneExtent.height ||
@@ -243,7 +305,8 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
         }
     }
 
-    if (!vkr_lsfg_prepare(hostLsfg, extent.width, extent.height, swapchainFmt)) return false;
+    if (zero ? !vkr_zerofg_prepare(hostZeroFg, extent.width, extent.height, swapchainFmt)
+             : !vkr_lsfg_prepare(hostLsfg, extent.width, extent.height, swapchainFmt)) return false;
 
     VkSemaphoreCreateInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -256,7 +319,9 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
     uint32_t capacity = swapchainImages.size() > 1
         ? std::min(static_cast<uint32_t>(swapchainImages.size() - 1), HOST_LSFG_MAX_GENERATIONS)
         : 0;
-    hostLsfgGenerations = vkr_lsfg_plan(hostLsfg, capacity, hostLsfgSourceFrames.load(std::memory_order_relaxed));
+    hostLsfgGenerations = zero
+        ? vkr_zerofg_plan(hostZeroFg, capacity, hostLsfgSourceFrames.load(std::memory_order_relaxed))
+        : vkr_lsfg_plan(hostLsfg, capacity, hostLsfgSourceFrames.load(std::memory_order_relaxed));
     if (hostLsfgGenerations > HOST_LSFG_MAX_GENERATIONS) hostLsfgGenerations = HOST_LSFG_MAX_GENERATIONS;
     hostLsfgFrameReady = true;
     return true;
@@ -306,11 +371,20 @@ void VulkanRendererContext::copyHostFrameToSwapchain(VkCommandBuffer cb, VkImage
 
 void VulkanRendererContext::recordHostFrameGeneration(VkCommandBuffer cb, uint32_t imgIdx) {
     if (!hostLsfgFrameReady || currentFrame >= hostLsfgFramebuffer.size()) return;
-    vkr_lsfg_process(hostLsfg, cb, hostLsfgSourceImage[currentFrame], hostLsfgSceneExtent, hostLsfgExtent,
-        hostLsfgGenerations);
-    for (uint32_t generation = 0; generation < hostLsfgGenerations; generation++) {
-        vkr_lsfg_generate_into(hostLsfg, cb, generation, generation, hostLsfgGenImage[generation],
-            hostLsfgGenView[generation], hostLsfgExtent.width, hostLsfgExtent.height);
+    if (hostFgZero && hostZeroFg) {
+        vkr_zerofg_process(hostZeroFg, cb, hostLsfgSourceImage[currentFrame], hostLsfgSceneExtent, hostLsfgExtent,
+            hostLsfgGenerations);
+        for (uint32_t generation = 0; generation < hostLsfgGenerations; generation++) {
+            vkr_zerofg_generate_into(hostZeroFg, cb, generation, generation, hostLsfgGenImage[generation],
+                hostLsfgGenView[generation], hostLsfgExtent.width, hostLsfgExtent.height);
+        }
+    } else {
+        vkr_lsfg_process(hostLsfg, cb, hostLsfgSourceImage[currentFrame], hostLsfgSceneExtent, hostLsfgExtent,
+            hostLsfgGenerations);
+        for (uint32_t generation = 0; generation < hostLsfgGenerations; generation++) {
+            vkr_lsfg_generate_into(hostLsfg, cb, generation, generation, hostLsfgGenImage[generation],
+                hostLsfgGenView[generation], hostLsfgExtent.width, hostLsfgExtent.height);
+        }
     }
     for (uint32_t slot = 0; slot <= hostLsfgExtraCount; ++slot) {
         bool generated = slot < hostLsfgGenerations;

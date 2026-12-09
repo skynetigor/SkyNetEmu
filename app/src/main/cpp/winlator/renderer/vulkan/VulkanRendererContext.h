@@ -162,6 +162,7 @@ static_assert(sizeof(WindowPushConstantsFSR1) == sizeof(WindowPushConstantsSGSR)
 static_assert(offsetof(WindowPushConstantsPostFX, cosR) == 48, "cosR offset must match window_vert.txt layout(offset=48)");
 
 struct VkrLsfg;
+struct VkrZeroFg;
 
 class VulkanRendererContext {
 public:
@@ -619,6 +620,11 @@ public:
     uint32_t hostLsfgGenerations = 0;
     uint32_t hostLsfgExtraCount = 0;
     VkrLsfg* hostLsfg = nullptr;
+    // ZeroFG spike: second engine behind the same seam, picked by SKY_FG_ENGINE or <dll dir>/zerofg-engine.
+    VkrZeroFg* hostZeroFg = nullptr;
+    bool hostFgZero = false;
+    bool hostFgZeroQuality = false;
+    bool hostSync2 = false;
     VkRenderPass hostLsfgRenderPass = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> hostLsfgFramebuffer;
     VkImage hostLsfgSourceImage[MAX_FRAMES_IN_FLIGHT] = {};

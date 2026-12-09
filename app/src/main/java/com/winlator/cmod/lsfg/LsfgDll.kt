@@ -26,6 +26,8 @@ internal object LsfgDll {
 
     fun has(context: Context): Boolean {
         val dll = file(context)
+        // ZeroFG spike: the marker file makes the host path start without a Lossless.dll.
+        if (File(dll.parentFile, "zerofg-engine").isFile) return true
         return dll.isFile && dll.length() > 0
     }
 
