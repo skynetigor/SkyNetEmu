@@ -17,9 +17,9 @@ public final class LinuxProot {
 
     public static String mode(Container container) {
         String value = container.getExtra(EXTRA);
-        if (value.isEmpty() || "runtime".equals(value)) return "runtime";
         if ("baseline".equals(value) || "filters".equals(value) || "fastpath".equals(value)) return value;
-        throw new IllegalStateException("Unsupported experimental PRoot mode: " + value);
+        // An unknown or removed value (a container or shortcut from another version) is the default pair, never an error.
+        return "runtime";
     }
 
     public static synchronized File hostDir(Context context, Container container, File runtimeHost) {
