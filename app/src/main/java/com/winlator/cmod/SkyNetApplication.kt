@@ -5,8 +5,7 @@ import com.winlator.cmod.telemetry.Telemetry
 import dagger.hilt.android.HiltAndroidApp
 
 /**
- * The application class. `@HiltAndroidApp` generates the application component, which Hilt creates per process (the VR process
- * runs this class too). The component is built lazily: nothing is injected here, so no binding is created until code asks for it
+ * The application class. `@HiltAndroidApp` generates the application component, which Hilt creates per process. The component is built lazily: nothing is injected here, so no binding is created until code asks for it
  * (see `AppPlatforms`, which goes through an entry point). Nothing in this `onCreate` touches the graph.
  */
 @HiltAndroidApp
@@ -15,7 +14,7 @@ class SkyNetApplication : Application() {
         super.onCreate()
         instance = this
         com.winlator.cmod.linux.LinuxRuntimeCatalog.init(this)
-        // The VR process runs this too and has nothing to report.
+        // Only the main process reports; any other process has nothing to report.
         val process = getProcessName()
         if (process == null || process == packageName) {
             com.winlator.cmod.perf.PerformanceSession.recoverGpu(this)

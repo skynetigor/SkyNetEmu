@@ -5,9 +5,8 @@ Two binding styles are understood.
 
 1. Exported symbols. Fails (exit 1) when a Java `native` method (or Kotlin `external fun`) has no
    matching Java_<pkg>_<Class>_<method> definition, when a first-party C/C++ Java_ definition has no
-   Java declaration, or when an allowlist entry matches nothing. Known exceptions go in
-   scripts/jni-check-allowlist.txt, one symbol per line (the name expected from Java, or the name
-   defined in C), '#' starts a comment.
+   Java declaration. There are no exceptions: every native is bound by a RegisterNatives table, so
+   the expected number of exported Java_ symbols is 0.
 
 2. RegisterNatives tables (see app/src/main/cpp/winlator/jni_names.h): a class registered through
    skynet_jni_register_class(env, SKY_JNI_CLASS_X, table, n). The table must list EVERY native
@@ -26,8 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAIN = ROOT / "app/src/main"
 JAVA_DIRS = [MAIN / "java"]
 CPP_DIR = MAIN / "cpp"
-VENDORED = {"OpenXR-SDK", "virglrenderer", "proot", "adrenotools", "patchelf", "third_party", "linux-guest"}
-ALLOWLIST = ROOT / "scripts/jni-check-allowlist.txt"
+VENDORED = {"virglrenderer", "proot", "adrenotools", "patchelf", "third_party", "linux-guest"}
 JAVA_LANG = {"String", "Object", "Class", "Throwable", "Integer", "Long", "Boolean", "Float", "Double",
              "Short", "Byte", "Character", "CharSequence", "Number"}
 MODIFIERS = {"static", "final", "synchronized", "public", "private", "protected", "abstract", "strictfp"}
@@ -243,18 +241,7 @@ def check_libraries(registered, reg_files, errs):
 LIB_OF = {}
 
 
-def load_allow():
-    allow = set()
-    if ALLOWLIST.exists():
-        for line in ALLOWLIST.read_text().splitlines():
-            line = line.split("#", 1)[0].strip()
-            if line:
-                allow.add(line)
-    return allow
-
-
 def run():
-    allow = load_allow()
     declared, defined = {}, {}
     registered, errs, reg_files = registered_tables()
     check_libraries(registered, reg_files, errs)
@@ -283,20 +270,18 @@ def run():
             if n.startswith("Java_" + mangle(cls) + "_"):
                 errs.append("Registered class %s still exports %s (%s)" % (cls, n, defined[n].relative_to(ROOT)))
     errs.extend(sorted(set(TYPE_ERRORS)))
-    for n in sorted(set(declared) - set(defined) - allow):
+    for n in sorted(set(declared) - set(defined)):
         errs.append("Java native without C definition: %s  (%s)" % (n, declared[n].relative_to(ROOT)))
-    for n in sorted(set(defined) - set(declared) - allow):
+    for n in sorted(set(defined) - set(declared)):
         if any(n.startswith("Java_" + mangle(c) + "_") for c in registered):
             continue
         errs.append("C definition without Java native: %s  (%s)" % (n, defined[n].relative_to(ROOT)))
-    for n in sorted(allow - set(declared) - set(defined)):
-        errs.append("Stale allowlist entry (matches nothing): %s" % n)
     per_lib = {}
     for c, lib in LIB_OF.items():
         per_lib[lib] = per_lib.get(lib, 0) + len(registered[c])
     print("jni-check: registered per library: " + ", ".join("%s %d" % kv for kv in sorted(per_lib.items())))
-    print("jni-check: %d exported-symbol natives, %d C definitions, %d allowlisted, %d registered classes (%d methods)" % (
-        len(declared), len(defined), len(allow), len(registered), sum(len(v) for v in registered.values())))
+    print("jni-check: %d exported-symbol natives, %d C definitions, %d registered classes (%d methods)" % (
+        len(declared), len(defined), len(registered), sum(len(v) for v in registered.values())))
     return errs
 
 

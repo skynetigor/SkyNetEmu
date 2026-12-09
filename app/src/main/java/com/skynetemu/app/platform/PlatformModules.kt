@@ -52,7 +52,7 @@ interface PlatformEntryPoint {
 
 /**
  * The registry for code that cannot be injected: it asks the application component through [PlatformEntryPoint], so the graph is
- * only touched when something asks (the VR process builds its component too, but never creates a binding unless it gets here).
+ * only touched when something asks (a process other than the main one builds its component too, but never creates a binding unless it gets here).
  */
 object AppPlatforms {
     @JvmStatic
