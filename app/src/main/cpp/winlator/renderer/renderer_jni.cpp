@@ -30,6 +30,7 @@ extern "C" jint JNI_OnLoad(JavaVM* vm, void*) {
     if (skynet_register_process_helper(env) != JNI_OK) return JNI_ERR;
     if (skynet_register_performance_session(env) != JNI_OK) return JNI_ERR;
     if (skynet_register_native_input_transport(env) != JNI_OK) return JNI_ERR;
+    if (skynet_register_alsa_client(env) != JNI_OK) return JNI_ERR;
 
     return JNI_VERSION_1_6;
 }

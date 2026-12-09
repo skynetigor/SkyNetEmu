@@ -1,6 +1,9 @@
 #include <aaudio/AAudio.h>
 #include <jni.h>
 
+#include "jni_names.h"
+#include "jni_register.h"
+
 #define WAIT_COMPLETION_TIMEOUT 100 * 1000000L
 
 enum Format {U8, S16LE, S16BE, FLOATLE, FLOATBE};
@@ -71,15 +74,15 @@ static void aaudioFlush(AAudioStream *aaudioStream) {
     AAudioStream_waitForStateChange(aaudioStream, AAUDIO_STREAM_STATE_FLUSHING, NULL, WAIT_COMPLETION_TIMEOUT);
 }
 
-JNIEXPORT jlong JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_create(JNIEnv *env, jobject obj, jint format,
-                                               jbyte channelCount, jint sampleRate, jint bufferSize) {
+static jlong
+alsa_client_create(JNIEnv *env, jobject obj, jint format,
+                   jbyte channelCount, jint sampleRate, jint bufferSize) {
     return (jlong)aaudioCreate(format, channelCount, sampleRate, bufferSize);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_write(JNIEnv *env, jobject obj, jlong streamPtr, jobject buffer,
-                                              jint numFrames) {
+static jint
+alsa_client_write(JNIEnv *env, jobject obj, jlong streamPtr, jobject buffer,
+                  jint numFrames) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
     if (aaudioStream) {
         return aaudioWrite(aaudioStream, (*env)->GetDirectBufferAddress(env, buffer), numFrames);
@@ -87,32 +90,47 @@ Java_com_winlator_cmod_alsaserver_ALSAClient_write(JNIEnv *env, jobject obj, jlo
     else return -1;
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_start(JNIEnv *env, jobject obj, jlong streamPtr) {
+static void
+alsa_client_start(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
     if (aaudioStream) aaudioStart(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_stop(JNIEnv *env, jobject obj, jlong streamPtr) {
+static void
+alsa_client_stop(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
     if (aaudioStream) aaudioStop(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_pause(JNIEnv *env, jobject obj, jlong streamPtr) {
+static void
+alsa_client_pause(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
     if (aaudioStream) aaudioPause(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_flush(JNIEnv *env, jobject obj, jlong streamPtr) {
+static void
+alsa_client_flush(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
     if (aaudioStream) aaudioFlush(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_alsaserver_ALSAClient_close(JNIEnv *env, jobject obj, jlong streamPtr) {
+static void
+alsa_client_close(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
     if (aaudioStream) AAudioStream_close(aaudioStream);
+}
+
+static const JNINativeMethod alsa_client_methods[] = {
+    {"create", "(IBII)J", (void *)alsa_client_create},
+    {"write", "(JLjava/nio/ByteBuffer;I)I", (void *)alsa_client_write},
+    {"start", "(J)V", (void *)alsa_client_start},
+    {"stop", "(J)V", (void *)alsa_client_stop},
+    {"pause", "(J)V", (void *)alsa_client_pause},
+    {"flush", "(J)V", (void *)alsa_client_flush},
+    {"close", "(J)V", (void *)alsa_client_close},
+};
+
+int skynet_register_alsa_client(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_ALSA_CLIENT, alsa_client_methods,
+                                     (jint)(sizeof(alsa_client_methods) / sizeof(alsa_client_methods[0])));
 }

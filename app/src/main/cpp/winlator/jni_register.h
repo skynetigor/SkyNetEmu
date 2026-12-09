@@ -20,6 +20,7 @@ int skynet_register_process_helper(JNIEnv *env);
 int skynet_register_performance_session(JNIEnv *env);
 int skynet_register_native_input_transport(JNIEnv *env);
 int skynet_register_sysv_shared_memory(JNIEnv *env);
+int skynet_register_alsa_client(JNIEnv *env);
 
 #ifdef __cplusplus
 }
