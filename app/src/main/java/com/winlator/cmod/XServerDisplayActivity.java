@@ -611,6 +611,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         simulateTouchScreen = "native".equals(touchInputMode) || "touchscreen".equals(touchInputMode);
 
         if (!simulateTouchScreen) isMouseDisabled = false;
+        // The Mouse panel was wired before the session flag and the touch mode were known: rebuild its label, modes and switches.
+        sidebarMousePresenter.refreshForSession();
         this.graphicsDriverConfig = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(graphicsDriverConfig);
         this.dxwrapperConfig = DXVKConfigDialog.parseConfig(dxwrapperConfig);
 

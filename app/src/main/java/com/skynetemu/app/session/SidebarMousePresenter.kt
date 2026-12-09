@@ -2,6 +2,7 @@ package com.skynetemu.app.session
 
 import android.app.Activity
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.Switch
 import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
@@ -35,6 +36,41 @@ interface SidebarMouseHost {
  * disable-mouse switches. Moved out of XServerDisplayActivity.wireSidebarListeners as it was; the call stays at the same place.
  */
 class SidebarMousePresenter(private val host: SidebarMouseHost) {
+    // The modes and labels of the input mode dialog; [setup] builds them at wire time, [refreshForSession] rebuilds them once the
+    // session flag and the touch mode are known. The click handler reads these fields when the button is pressed.
+    private var modes: Array<String> = emptyArray()
+    private var labels: Array<String> = emptyArray()
+    private var inputModeButton: Button? = null
+    private var swRelativeMouse: Switch? = null
+    private var swDisableMouse: Switch? = null
+    private var relativeMouseListener: CompoundButton.OnCheckedChangeListener? = null
+    private var disableMouseListener: CompoundButton.OnCheckedChangeListener? = null
+
+    /**
+     * Rebuilds what [setup] built at wire time with the session flag and the touch mode still unresolved: the input mode button
+     * label, the modes and labels of the dialog (Linux: "native" instead of "touchscreen"), and the state of the relative-mouse
+     * (disabled on Linux) and disable-mouse switches. The switches are set with their listeners detached, so nothing is written.
+     * Called by the activity once `linuxSession`, `touchInputMode` and the shortcut's mouse options are resolved.
+     */
+    fun refreshForSession() {
+        val activity = host.activity
+        val linuxSession = host.linuxSession
+        modes = arrayOf(if (linuxSession) "native" else "touchscreen", "touchpad", "mouse")
+        labels = activity.resources.getStringArray(if (linuxSession) R.array.linux_input_modes else R.array.input_modes)
+        val index = listOf(*modes).indexOf(host.touchInputMode)
+        if (index >= 0) inputModeButton?.text = labels[index]
+        swRelativeMouse?.let {
+            it.setOnCheckedChangeListener(null)
+            it.isEnabled = !linuxSession
+            it.isChecked = !linuxSession && host.isRelativeMouseMovement
+            it.setOnCheckedChangeListener(relativeMouseListener)
+        }
+        swDisableMouse?.let {
+            it.setOnCheckedChangeListener(null)
+            it.isChecked = host.isMouseDisabled
+            it.setOnCheckedChangeListener(disableMouseListener)
+        }
+    }
 
     fun setup() {
         val activity = host.activity
@@ -44,8 +80,9 @@ class SidebarMousePresenter(private val host: SidebarMouseHost) {
 
         val inputMode = activity.findViewById<Button>(R.id.SInputMode)
         if (inputMode != null) {
-            val modes = arrayOf(if (linuxSession) "native" else "touchscreen", "touchpad", "mouse")
-            val labels = activity.resources.getStringArray(if (linuxSession) R.array.linux_input_modes else R.array.input_modes)
+            inputModeButton = inputMode
+            modes = arrayOf(if (linuxSession) "native" else "touchscreen", "touchpad", "mouse")
+            labels = activity.resources.getStringArray(if (linuxSession) R.array.linux_input_modes else R.array.input_modes)
             inputMode.text = labels[listOf(*modes).indexOf(host.touchInputMode)]
             inputMode.setOnClickListener {
                 TouchInputModeDialog.show(activity, activity.getString(R.string.input_mode), labels, modes, host.touchInputMode,
@@ -82,23 +119,27 @@ class SidebarMousePresenter(private val host: SidebarMouseHost) {
 
         host.applyCursorVisibility()
         val swRelativeMouse = activity.findViewById<Switch>(R.id.SWRelativeMouse)
+        this.swRelativeMouse = swRelativeMouse
         if (swRelativeMouse != null) {
             swRelativeMouse.isEnabled = !linuxSession
             swRelativeMouse.isChecked = !linuxSession && host.isRelativeMouseMovement
-            swRelativeMouse.setOnCheckedChangeListener { _, checked ->
+            relativeMouseListener = CompoundButton.OnCheckedChangeListener { _, checked ->
                 host.isRelativeMouseMovement = checked
                 host.xServer?.setRelativeMouseMovement(host.isRelativeMouseMovement)
             }
+            swRelativeMouse.setOnCheckedChangeListener(relativeMouseListener)
         }
 
         val swDisableMouse = activity.findViewById<Switch>(R.id.SWDisableMouse)
+        this.swDisableMouse = swDisableMouse
         if (swDisableMouse != null) {
             swDisableMouse.isChecked = host.isMouseDisabled
-            swDisableMouse.setOnCheckedChangeListener { _, checked ->
+            disableMouseListener = CompoundButton.OnCheckedChangeListener { _, checked ->
                 host.isMouseDisabled = checked
                 host.touchpadView?.setMouseEnabled(!host.isMouseDisabled)
                 host.applyCursorVisibility()
             }
+            swDisableMouse.setOnCheckedChangeListener(disableMouseListener)
         }
     }
 }
