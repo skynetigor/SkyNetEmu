@@ -44,7 +44,8 @@ object LinuxProotSession {
     ): Session {
         val steam = guestCommand.contains(LinuxSession.STEAM_MARKER)
         val rt = LinuxRuntime.rootDir(context, runtime.id)
-        val hostDir = LinuxProot.hostDir(context, container, File(rt, HOST_DIR))
+        // The matched proot pairs are for the Steam client's session; a program of a shortcut that gets here (the container desktop has none) uses the runtime's.
+        val hostDir = if (programGuestPath != null && !steam) File(rt, HOST_DIR) else LinuxProot.hostDir(context, container, File(rt, HOST_DIR))
         FileUtils.chmod(File(hostDir, "proot"), 493)
         FileUtils.chmod(File(hostDir, "loader"), 493)
 

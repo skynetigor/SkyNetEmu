@@ -42,7 +42,24 @@ public final class LinuxEmulatorSetup {
      * shortcut's settings. Choosing another emulator drops the container's build and preset (they name builds of the other one).
      */
     public static Container of(Container container, Shortcut shortcut) {
-        return sharedStorageBeamNG(settings(container, shortcut), shortcut);
+        return noProotProgram(sharedStorageBeamNG(settings(container, shortcut), shortcut), shortcut);
+    }
+
+    /**
+     * A program started from a shortcut (not the Steam client, not a Steam game) never runs under PRoot: the session is built for a copy
+     * of the container that says no PRoot, bionic and the default PRoot pair, whatever the container or shortcut stored (an old
+     * {@code linuxNoProot=0}, a {@code linuxProotMode}, or nothing). The stored settings are left as they are; the copy is never saved.
+     * The routes after that (lifted, FEX bionic, Box64 bionic, the glibc loader as the hidden last one) are the selector's.
+     */
+    private static Container noProotProgram(Container effective, Shortcut shortcut) {
+        if (effective == null || shortcut == null || !effective.isLinux()) return effective;
+        String path = shortcut.path;
+        if (path == null || path.isEmpty() || LinuxSession.isSteam(path) || LinuxSession.isSteamGame(path)) return effective;
+        Map<String, String> over = new LinkedHashMap<>();
+        over.put(LinuxSession.EXTRA_NO_PROOT, "1");
+        over.put(LinuxBionicSession.EXTRA, "1");
+        over.put(LinuxProot.EXTRA, "runtime");
+        return effective.copyWithExtras(over);
     }
 
     /**

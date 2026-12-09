@@ -356,8 +356,14 @@ public final class LinuxSession {
         File rt = LinuxRuntime.rootDir(context, runtime.id);
         String programGuestPath = programGuestPath(guestCommand);
         // The session choice is made by LinuxRuntimeSelector from the facts read here (once, before anything is built).
-        LinuxRuntimeSelector.RuntimeChoice choice = LinuxRuntimeSelector.select(selectorInput(context, container, guestCommand, programGuestPath));
+        LinuxRuntimeSelector.Input facts = selectorInput(context, container, guestCommand, programGuestPath);
+        // A program of a shortcut never runs under PRoot (only the Steam client does); the container desktop has no program and keeps its session.
+        boolean program = programGuestPath != null && !steam;
+        if (program) facts = withoutProot(facts);
+        LinuxRuntimeSelector.RuntimeChoice choice = LinuxRuntimeSelector.select(facts);
         File home = container.getLinuxHomeDir();
+        if (program && (choice.predictedToThrow || choice.variant == LinuxRuntimeSelector.Variant.L1 || choice.variant == LinuxRuntimeSelector.Variant.L2))
+            return noRoute(home, facts);
         // A Steam session writes the launch files of the container's other games first (they need the guest environment of their containers).
         if (steam) prepareSteamGames(context, rt, imageFs.getRootDir(), container);
         LinuxProotSession.Session session = LinuxProotSession.prepare(context, imageFs, container, runtime, guestCommand, programGuestPath, choice.fastpath);
@@ -387,7 +393,31 @@ public final class LinuxSession {
             }
             if (launch != null) return launch;
         }
+        if (program) return noRoute(home, facts);
         return session.getLaunch();
+    }
+
+    /**
+     * The facts of a program session without PRoot: no PRoot file on shared storage and no Venus skip (both only ever kept a session under
+     * PRoot), bionic on, the default pair, and a native AArch64 program does not count as FEX's because the container's emulator is FEX.
+     */
+    static LinuxRuntimeSelector.Input withoutProot(LinuxRuntimeSelector.Input facts) {
+        LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
+                .venus(false).steamClient(false).bionicExtra("1").noProotExtra("1").prootMode("runtime").prootFilePresent(false)
+                .emulatorExtra(facts.programKnown && facts.elfMachine == 183 ? LinuxRuntimeSelector.CHOICE_NONE : facts.emulatorExtra);
+        if (facts.programKnown) in.program(facts.elfMachine, facts.elfInterpreter);
+        return in.build();
+    }
+
+    /** A program that no route without PRoot can run: a command that says why and exits, so the usual program-stopped dialog explains it. */
+    private static Launch noRoute(File home, LinuxRuntimeSelector.Input facts) {
+        String why = facts.elfMachine == 3
+                ? "This is a 32-bit x86 program. It would need PRoot, which only the Steam client uses now, so it cannot start from a shortcut. Use a 64-bit build of the program."
+                : "This program has no way to run without PRoot (x86-64 programs run on the Android Box64 or FEX, AArch64 programs on the Android or glibc loader), "
+                        + "and PRoot is used only for the Steam client now. Check that it is an x86-64 or AArch64 Linux program and that the x86 emulator and root filesystem are installed.";
+        android.util.Log.w(TAG, "No route without PRoot: " + why);
+        return new Launch(new String[]{"/system/bin/sh", "-c", "echo \"$1\" >&2; exit 127", "bannerlator-run", why},
+                new String[0], home, "no_route");
     }
 
 
