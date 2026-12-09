@@ -44,7 +44,17 @@ import com.winlator.cmod.linux.LinuxDesktop
 import com.winlator.cmod.linux.LinuxTouchMode
 import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.widget.LogView
+import cn.sherlock.com.sun.media.sound.SF2Soundbank
+import com.skynetemu.app.display.DisplayServers
+import com.winlator.cmod.inputcontrols.InputControlsManager
+import com.winlator.cmod.midi.MidiHandler
+import com.winlator.cmod.midi.MidiManager
+import com.winlator.cmod.xserver.ScreenInfo
+import com.winlator.cmod.xserver.XServer
+import android.content.pm.ActivityInfo
 import java.io.File
+import java.io.InputStream
+import java.util.concurrent.Executors
 import java.util.HashMap
 import java.util.Locale
 import java.io.IOException
@@ -95,6 +105,18 @@ interface SessionStarterHost {
     var isMouseDisabled: Boolean
     var touchInputMode: String
     var onExtractFileListener: OnExtractFileListener?
+    var inputControlsManager: InputControlsManager?
+    var xServer: XServer?
+    var performanceMode: Boolean
+    var presentRR: Boolean
+    var backPressure: Boolean
+    var precisePresentation: Boolean
+    var textureFilter: Int
+    var midiHandler: MidiHandler?
+    val exiting: Boolean
+    fun isDisplayXEnabled(): Boolean
+    fun applyCursorVisibility()
+    fun setConfigChangedCallback(callback: Runnable)
 }
 
 /**
@@ -106,6 +128,11 @@ class SessionStarter(
     private val displayRefresh: DisplayRefresh,
     private val linuxSessionStarter: LinuxSessionStarter,
     private val sidebarMousePresenter: SidebarMousePresenter,
+    private val windowEvents: WindowEvents,
+    private val sessionNotification: SessionNotification,
+    private val rendererChoice: RendererChoice,
+    private val uiSetup: UiSetup,
+    private val sidebarInputPresenter: SidebarInputPresenter,
 ) {
     /** The identity of the session the intent asks for. */
     class SessionTarget(val shortcutPath: String?)
@@ -464,5 +491,129 @@ class SessionStarter(
         val removeLoadingBarWhenBootingGames = PreferenceManager.getDefaultSharedPreferences(activity)
             .getBoolean("remove_loading_bar_when_booting_games", false)
         if (!removeLoadingBarWhenBootingGames) host.preloaderDialog!!.show(R.string.starting_up)
+    }
+
+    /** The input controls manager, the display settings and the X server, then the window listeners. */
+    fun createXServer(screenSizeIn: String) {
+        var screenSize = screenSizeIn
+        host.inputControlsManager = InputControlsManager(activity)
+        val shortcut = host.shortcut
+        val container = host.container!!
+        val useDisplayX = host.isDisplayXEnabled()
+        host.performanceMode = if (shortcut != null) shortcut.getDisplayXPerformanceMode() else container.getDisplayXPerformanceMode()
+        host.presentRR = if (shortcut != null) shortcut.getDisplayXPresentAtRefreshRate() else container.getDisplayXPresentAtRefreshRate()
+        host.backPressure = if (shortcut != null) shortcut.getDisplayXBackPressure() else container.getDisplayXBackPressure()
+        host.precisePresentation = if (shortcut != null) shortcut.getDisplayXPrecisePresentation() else container.getDisplayXPrecisePresentation()
+        host.textureFilter = if (shortcut != null) shortcut.getRendererFilterMode() else container.getRendererFilterMode()
+        if (host.textureFilter != 1) host.textureFilter = 0
+        val displayxConfig = KeyValueSet()
+        displayxConfig.put("trueDisplayX", if (if (shortcut != null) shortcut.getTrueDisplayX() else container.getTrueDisplayX()) "1" else "0")
+        displayxConfig.put("performanceMode", if (host.performanceMode) "1" else "0")
+        displayxConfig.put("surfaceFormat", selectedSurfaceFormat())
+        displayxConfig.put("presentRR", if (host.presentRR) "1" else "0")
+        displayxConfig.put("backPressure", if (host.backPressure) "1" else "0")
+        displayxConfig.put("precisePresentation", if (host.precisePresentation) "1" else "0")
+        if ("native" == screenSize.trim { it <= ' ' }) screenSize = nativeScreenSize()
+        val server = DisplayServers.forSession(host.linuxSession)
+            .createServer(ScreenInfo(screenSize), if (useDisplayX) "displayx" else "egl", displayxConfig)
+        host.xServer = server
+        server.setNativeMouseInput(host.linuxSession)
+        if (host.linuxSession) {
+            linuxSessionStarter.configureRandr()
+        }
+        server.setWinHandler(host.winHandler)
+        server.desktopSession = host.desktopSession
+        server.windowManager.desktopSession = host.desktopSession
+        if (host.linuxSession) {
+            linuxSessionStarter.configureExtensions()
+        }
+        server.setRelativeMouseMovement(host.isRelativeMouseMovement)
+        displayRefresh.advertisePanelRefreshRates()
+
+        // The "no window after a minute" watchdog (Linux) and the X server's window listeners: see WindowEvents.
+        if (host.linuxSession) windowEvents.startNoWindowWatchdog()
+        windowEvents.registerWindowListener()
+    }
+
+    private fun selectedSurfaceFormat(): String {
+        val shortcut = host.shortcut
+        if (shortcut != null) return shortcut.getSurfaceFormat()
+        val container = host.container
+        return if (container != null) container.getSurfaceFormat() else "rgba8"
+    }
+
+    /** The device's display in pixels, wide side first, as "WxH": what a container whose size is "native" renders at. */
+    private fun nativeScreenSize(): String {
+        val bounds = activity.windowManager.maximumWindowMetrics.bounds
+        val width = maxOf(bounds.width(), bounds.height())
+        val height = minOf(bounds.width(), bounds.height())
+        return "${width}x$height"
+    }
+
+    /** Loads the container's MIDI sound font in the background; a failure is ignored, as before. */
+    fun loadMidi(midiSoundFont: String) {
+        if (midiSoundFont != "") {
+            try {
+                val stream: InputStream? = if (midiSoundFont == MidiManager.DEFAULT_SF2_FILE) {
+                    activity.assets.open(MidiManager.SF2_ASSETS_DIR + "/" + midiSoundFont)
+                } else {
+                    null
+                }
+                val callback = object : MidiManager.OnMidiLoadedCallback {
+                    override fun onSuccess(soundbank: SF2Soundbank) {
+                        val midiHandler = MidiHandler()
+                        host.midiHandler = midiHandler
+                        midiHandler.setSoundBank(soundbank)
+                        midiHandler.start()
+                    }
+
+                    override fun onFailed(e: Exception) {
+                        if (stream != null) {
+                            try {
+                                stream.close()
+                            } catch (e2: Exception) {
+                            }
+                        }
+                    }
+                }
+                if (midiSoundFont == MidiManager.DEFAULT_SF2_FILE) {
+                    MidiManager.load(stream, callback)
+                } else {
+                    MidiManager.load(File(MidiManager.getSoundFontDir(activity), midiSoundFont), callback)
+                }
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** The notification, the UI setup on the UI thread (after a portrait rotation when the screen is tall), then the program on a worker. */
+    fun launch() {
+        val controlsProfile = host.shortcut?.getExtra("controlsProfile", "") ?: ""
+
+        sessionNotification.post()
+
+        val runnable = Runnable {
+            uiSetup.setup()
+            host.applyCursorVisibility()
+            sidebarInputPresenter.setupSidebarControls()
+            if (controlsProfile.isEmpty()) {
+
+                sidebarInputPresenter.simulateConfirmInputControlsDialog()
+            }
+            // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
+            Executors.newSingleThreadExecutor().execute {
+                AppPlatforms.forProgram(host.container!!, host.shortcut?.path).launcher().start(activity)
+            }
+        }
+
+        val begin = Runnable {
+            if (activity.isFinishing || activity.isDestroyed || host.exiting) return@Runnable
+            val screen = host.xServer!!.screenInfo
+            if (screen.height > screen.width) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                host.setConfigChangedCallback(runnable)
+            } else runnable.run()
+        }
+        rendererChoice.resolveThenBegin(begin)
     }
 }

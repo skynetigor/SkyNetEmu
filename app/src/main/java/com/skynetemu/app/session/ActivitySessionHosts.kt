@@ -475,5 +475,33 @@ object ActivitySessionHosts {
         override var onExtractFileListener: OnExtractFileListener?
             get() = a.onExtractFileListener
             set(value) { a.onExtractFileListener = value }
+        override var inputControlsManager: InputControlsManager?
+            get() = a.inputControlsManager
+            set(value) { a.inputControlsManager = value }
+        override var xServer: XServer?
+            get() = a.xServer
+            set(value) { a.xServer = value }
+        override var performanceMode: Boolean
+            get() = a.performanceMode
+            set(value) { a.performanceMode = value }
+        override var presentRR: Boolean
+            get() = a.presentRR
+            set(value) { a.presentRR = value }
+        override var backPressure: Boolean
+            get() = a.backPressure
+            set(value) { a.backPressure = value }
+        override var precisePresentation: Boolean
+            get() = a.precisePresentation
+            set(value) { a.precisePresentation = value }
+        override var textureFilter: Int
+            get() = a.textureFilter
+            set(value) { a.textureFilter = value }
+        override var midiHandler: MidiHandler?
+            get() = a.midiHandler
+            set(value) { a.midiHandler = value }
+        override val exiting: Boolean get() = a.exiting.get()
+        override fun isDisplayXEnabled(): Boolean = a.isDisplayXEnabled()
+        override fun applyCursorVisibility() = a.applyCursorVisibility()
+        override fun setConfigChangedCallback(callback: Runnable) = a.setConfigChangedCallback(callback)
     }
 }

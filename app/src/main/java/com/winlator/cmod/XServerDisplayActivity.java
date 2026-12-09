@@ -246,7 +246,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private final UiSetup uiSetup = new UiSetup(new ActivitySessionHosts.UiSetupAdapter(this), rendererChoice, displayRefresh, hudState,
             inputHost, linuxKeyboard, sidebarInputPresenter, sidebarHudPresenter, sidebarGraphicsPresenter);
     public Shortcut shortcut;
-    private final SessionStarter sessionStarter = new SessionStarter(new ActivitySessionHosts.SessionStarterAdapter(this), displayRefresh, linuxSessionStarter, sidebarMousePresenter);
+    private final SessionStarter sessionStarter = new SessionStarter(new ActivitySessionHosts.SessionStarterAdapter(this), displayRefresh, linuxSessionStarter, sidebarMousePresenter,
+            windowEvents, sessionNotification, rendererChoice, uiSetup, sidebarInputPresenter);
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
     public boolean steamClientSession;
     /** The session runs the Steam client or a game started through it. */
@@ -277,7 +278,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public DebugDialog debugDialog;
     public WinlatorLogcatLogger winlatorLogcatLogger;
     private String rendererLogPath;
-    private KeyValueSet displayxConfig;
     public boolean performanceMode;
     public boolean presentRR;
     public boolean backPressure;
@@ -296,6 +296,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public String vkbasaltConfig = "";
     public PreloaderDialog preloaderDialog = null;
     private Runnable configChangedCallback = null;
+
+    public void setConfigChangedCallback(Runnable callback) {
+        configChangedCallback = callback;
+    }
     private final SessionHost sessionHost = new SessionHost(new ActivitySessionHosts.SessionHostAdapter(this));
     public final PauseOverlay pauseOverlay = new PauseOverlay(
             this,
@@ -394,106 +398,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         sessionStarter.installExtractListener();
         sessionStarter.showPreloader();
 
-        inputControlsManager = new InputControlsManager(this);
-        boolean useDisplayX = isDisplayXEnabled();
-        performanceMode = shortcut != null
-                ? shortcut.getDisplayXPerformanceMode() : container.getDisplayXPerformanceMode();
-        presentRR = shortcut != null
-                ? shortcut.getDisplayXPresentAtRefreshRate() : container.getDisplayXPresentAtRefreshRate();
-        backPressure = shortcut != null
-                ? shortcut.getDisplayXBackPressure() : container.getDisplayXBackPressure();
-        precisePresentation = shortcut != null
-                ? shortcut.getDisplayXPrecisePresentation() : container.getDisplayXPrecisePresentation();
-        textureFilter = shortcut != null
-                ? shortcut.getRendererFilterMode() : container.getRendererFilterMode();
-        if (textureFilter != 1) textureFilter = 0;
-        displayxConfig = new KeyValueSet();
-        displayxConfig.put("trueDisplayX", (shortcut != null
-                ? shortcut.getTrueDisplayX() : container.getTrueDisplayX()) ? "1" : "0");
-        displayxConfig.put("performanceMode", performanceMode ? "1" : "0");
-        displayxConfig.put("surfaceFormat", getSelectedSurfaceFormat());
-        displayxConfig.put("presentRR", presentRR ? "1" : "0");
-        displayxConfig.put("backPressure", backPressure ? "1" : "0");
-        displayxConfig.put("precisePresentation", precisePresentation ? "1" : "0");
-        if ("native".equals(screenSize.trim())) screenSize = nativeScreenSize();
-        xServer = com.skynetemu.app.display.DisplayServers.forSession(linuxSession)
-                .createServer(new ScreenInfo(screenSize), useDisplayX ? "displayx" : "egl", displayxConfig);
-        xServer.setNativeMouseInput(linuxSession);
-        if (linuxSession) {
-            linuxSessionStarter.configureRandr();
-        }
-        xServer.setWinHandler(winHandler);
-        xServer.desktopSession = desktopSession;
-        xServer.windowManager.desktopSession = desktopSession;
-        if (linuxSession) {
-            linuxSessionStarter.configureExtensions();
-        }
-        xServer.setRelativeMouseMovement(isRelativeMouseMovement);
-        displayRefresh.advertisePanelRefreshRates();
+        sessionStarter.createXServer(screenSize);
 
-        // The "no window after a minute" watchdog (Linux) and the X server's window listeners: see WindowEvents.
-        if (linuxSession) windowEvents.startNoWindowWatchdog();
-        windowEvents.registerWindowListener();
+        sessionStarter.loadMidi(midiSoundFont);
 
-        if (!midiSoundFont.equals("")) {
-            try {
-                final InputStream in;
-                if (midiSoundFont.equals(MidiManager.DEFAULT_SF2_FILE)) {
-                    in = getAssets().open(MidiManager.SF2_ASSETS_DIR + "/" + midiSoundFont);
-                } else {
-                    in = null;
-                }
-                MidiManager.OnMidiLoadedCallback callback = new MidiManager.OnMidiLoadedCallback() {
-                    @Override
-                    public void onSuccess(SF2Soundbank soundbank) {
-                        midiHandler = new MidiHandler();
-                        midiHandler.setSoundBank(soundbank);
-                        midiHandler.start();
-                    }
-
-                    @Override
-                    public void onFailed(Exception e) {
-                        if (in != null) {
-                            try {
-                                in.close();
-                            } catch (Exception e2) {
-                            }
-                        }
-                    }
-                };
-                if (midiSoundFont.equals(MidiManager.DEFAULT_SF2_FILE)) {
-                    MidiManager.load(in, callback);
-                } else {
-                    MidiManager.load(new File(MidiManager.getSoundFontDir(this), midiSoundFont), callback);
-                }
-            } catch (Exception e) {
-            }
-        }
-
-        String controlsProfile = shortcut != null ? shortcut.getExtra("controlsProfile", "") : "";
-
-        sessionNotification.post();
-
-        Runnable runnable = () -> {
-            uiSetup.setup();
-            applyCursorVisibility();
-        sidebarInputPresenter.setupSidebarControls();
-            if (controlsProfile.isEmpty()) {
-
-                sidebarInputPresenter.simulateConfirmInputControlsDialog();
-            }
-            // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
-            Executors.newSingleThreadExecutor().execute(() -> com.skynetemu.app.platform.AppPlatforms.forProgram(container, shortcut != null ? shortcut.path : null).launcher().start(this));
-        };
-
-        Runnable begin = () -> {
-            if (isFinishing() || isDestroyed() || exiting.get()) return;
-            if (xServer.screenInfo.height > xServer.screenInfo.width) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-                configChangedCallback = runnable;
-            } else runnable.run();
-        };
-        rendererChoice.resolveThenBegin(begin);
+        sessionStarter.launch();
     }
 
     /** The window that means the program has started: Wine's marked main window, or a native program's top-level window. */
