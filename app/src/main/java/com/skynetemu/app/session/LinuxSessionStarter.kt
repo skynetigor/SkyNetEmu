@@ -10,6 +10,7 @@ import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameAdapters
 import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
+import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.core.PreloaderDialog
@@ -29,6 +30,9 @@ import com.winlator.cmod.linux.LinuxLiftedBionicSession
 import com.winlator.cmod.linux.LinuxLiftedUiOverlay
 import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.linux.LinuxSession
+import com.winlator.cmod.linux.LinuxSteamGames
+import com.skynetemu.app.platform.SteamRuntimeCheck
+import com.skynetemu.app.platform.SteamShortcutService
 import com.winlator.cmod.linux.SteamConsoleBridge
 import com.winlator.cmod.linux.SteamDownloadJob
 import com.winlator.cmod.linux.SteamGameLaunchMonitor
@@ -156,9 +160,12 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                         "error.type", "exit_$code",
                         "error.message", probe,
                         "skynet.linux.setup", launcher.setupDescription())
+                // The launcher's own explanation (its "SkyNetEmu: ..." line before the exit line), not only a line in the log.
+                val reason = SteamRuntimeCheck.launcherMessage(appId)
                 androidx.appcompat.app.AlertDialog.Builder(activity)
                     .setTitle(R.string.steam_game_launch_failed_title)
                     .setMessage(activity.getString(R.string.steam_game_launch_failed, appId, code)
+                        + (if (reason == null) "" else "\n\n$reason")
                         + (if (probe.isEmpty()) "" else "\n\n$probe"))
                     .setPositiveButton(android.R.string.ok, null).show()
             }
@@ -270,6 +277,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             activity.finish()
             return false
         }
+        if (!runtimesPresent()) return false
         if (shortcutPath == null || shortcutPath.isEmpty()) {
             // No program asked for: the container's desktop, when it is switched on and installed.
             if (!LinuxDesktop.enabled(host.container)) {
@@ -285,6 +293,46 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             host.desktopSession = true
         }
         return true
+    }
+
+    /**
+     * A Steam game that needs a Steam Linux Runtime which is not installed (or stuck half installed) does not start: one dialog names
+     * what is missing. Returns false when it was shown (the session closes when the dialog does). Reads files only; never touches
+     * Steam's online or offline state.
+     */
+    private fun runtimesPresent(): Boolean {
+        val activity = host.activity
+        val container = host.container
+        val shortcut = host.shortcut
+        if (container == null || shortcut == null || host.desktopSession || !LinuxSession.isSteamGame(shortcut.path)) return true
+        val appId = LinuxSession.steamAppId(shortcut.path)
+        if (!appId.matches(Regex("\\d+"))) return true
+        if (GameProfiles.resolve(activity, container, shortcut)?.runsWithoutSteam() == true) return true
+        val game = LinuxSteamGames.game(container, appId) ?: return true
+        val problems = SteamRuntimeCheck.problems(container, game)
+        if (problems.isEmpty()) return true
+        val list = problems.joinToString("\n") {
+            activity.getString(
+                if (it.unfinished) R.string.steam_runtime_item_unfinished else R.string.steam_runtime_item_missing,
+                it.runtime.label, it.runtime.appId)
+        }
+        val client = ContainerManager.linuxShortcutFile(container, SteamShortcutService.CLIENT_SHORTCUT)
+        val builder = androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle(R.string.steam_runtime_missing_title)
+            .setMessage(activity.getString(R.string.steam_runtime_missing, game.name, list))
+            .setPositiveButton(android.R.string.ok) { _, _ -> activity.finish() }
+            .setOnCancelListener { activity.finish() }
+        if (client.isFile) {
+            builder.setNeutralButton(R.string.steam_runtime_open_steam) { _, _ ->
+                // The Steam client's own session; the user decides there whether Steam goes online.
+                activity.startActivity(android.content.Intent().setClassName(activity.packageName, "com.winlator.cmod.XServerDisplayActivity")
+                    .putExtra("container_id", container.id)
+                    .putExtra("shortcut_path", client.path))
+                activity.finish()
+            }
+        }
+        builder.show()
+        return false
     }
 
     /** A Linux shortcut's own frame generation settings win over its container's for this session. */

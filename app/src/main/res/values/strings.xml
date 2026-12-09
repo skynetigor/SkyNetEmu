@@ -5,6 +5,11 @@
     ]>
 <resources>
     <string name="steam_game_launch_failed_title">Steam game exited with an error</string>
+    <string name="steam_runtime_missing_title">Steam runtime missing</string>
+    <string name="steam_runtime_missing">%1$s needs a Steam Linux Runtime that is not installed:\n\n%2$s\n\nSteam must be online to install it. Open Steam, let it finish the download, then start the game again.</string>
+    <string name="steam_runtime_item_missing">Steam Linux Runtime (%1$s), Steam app %2$s: not installed</string>
+    <string name="steam_runtime_item_unfinished">Steam Linux Runtime (%1$s), Steam app %2$s: installation not finished</string>
+    <string name="steam_runtime_open_steam">Open Steam</string>
     <string name="steam_game_launch_failed">Steam game %1$s exited with code %2$s. See steam-game-launch.log for the launch error.</string>
     <string name="app_name">SkyNetEmu</string>
     <string name="library_filter_all">All</string>
