@@ -22,6 +22,7 @@ int skynet_register_native_input_transport(JNIEnv *env);
 int skynet_register_sysv_shared_memory(JNIEnv *env);
 int skynet_register_alsa_client(JNIEnv *env);
 int skynet_register_gpu_information(JNIEnv *env);
+int skynet_register_gpu_image(JNIEnv *env);
 
 #ifdef __cplusplus
 }

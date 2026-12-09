@@ -14,6 +14,8 @@
 #include <string.h>
 #include <sys/socket.h>
 #include "buffer_geometry.h"
+#include "jni_names.h"
+#include "jni_register.h"
 
 #define LOG_TAG "System.out"
 #define printf(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
@@ -40,8 +42,8 @@ AHardwareBuffer* createHardwareBuffer(int width, int height) {
     return hardwareBuffer;
 }
 
-JNIEXPORT jlong JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_createHardwareBuffer(JNIEnv *env, jclass obj, jshort width, jshort height) {
+static jlong
+gpu_image_createHardwareBuffer(JNIEnv *env, jclass obj, jshort width, jshort height) {
     AHardwareBuffer *buffer = createHardwareBuffer(width, height);
     if (!buffer) {
         printf("Failed to create hardware buffer\n");
@@ -50,13 +52,13 @@ Java_com_winlator_cmod_renderer_GPUImage_createHardwareBuffer(JNIEnv *env, jclas
     return (jlong)buffer;
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_releaseHardwareBuffer(JNIEnv *env, jclass obj, jlong ptr) {
+static void
+gpu_image_releaseHardwareBuffer(JNIEnv *env, jclass obj, jlong ptr) {
     if (ptr) AHardwareBuffer_release((AHardwareBuffer*)ptr);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_destroyHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {
+static void
+gpu_image_destroyHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {
     AHardwareBuffer* hardwareBuffer = (AHardwareBuffer*)hardwareBufferPtr;
     if (hardwareBuffer) {
         AHardwareBuffer_unlock(hardwareBuffer, NULL);
@@ -64,8 +66,8 @@ Java_com_winlator_cmod_renderer_GPUImage_destroyHardwareBuffer(JNIEnv *env, jcla
     }
 }
 
-JNIEXPORT jobject JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {
+static jobject
+gpu_image_lockHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) {
     AHardwareBuffer* hardwareBuffer = (AHardwareBuffer*)hardwareBufferPtr;
     if (!hardwareBuffer) {
         printf("Invalid AHardwareBuffer pointer\n");
@@ -112,8 +114,8 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jclass 
     return buffer;
 }
 
-JNIEXPORT jlong JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_nativeHardwareBufferFromSocket(JNIEnv *env, jclass obj, jint fd) {
+static jlong
+gpu_image_nativeHardwareBufferFromSocket(JNIEnv *env, jobject obj, jint fd) {
     AHardwareBuffer *ahb = NULL;
     uint8_t buf = 1;
     
@@ -167,4 +169,18 @@ Java_com_winlator_cmod_renderer_GPUImage_nativeHardwareBufferFromSocket(JNIEnv *
     }
     
     return (jlong)ahb;
+}
+
+
+static const JNINativeMethod gpu_image_methods[] = {
+    {"nativeHardwareBufferFromSocket", "(I)J", (void *)gpu_image_nativeHardwareBufferFromSocket},
+    {"createHardwareBuffer", "(SS)J", (void *)gpu_image_createHardwareBuffer},
+    {"destroyHardwareBuffer", "(J)V", (void *)gpu_image_destroyHardwareBuffer},
+    {"releaseHardwareBuffer", "(J)V", (void *)gpu_image_releaseHardwareBuffer},
+    {"lockHardwareBuffer", "(J)Ljava/nio/ByteBuffer;", (void *)gpu_image_lockHardwareBuffer},
+};
+
+int skynet_register_gpu_image(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_GPU_IMAGE, gpu_image_methods,
+                                     (jint)(sizeof(gpu_image_methods) / sizeof(gpu_image_methods[0])));
 }
