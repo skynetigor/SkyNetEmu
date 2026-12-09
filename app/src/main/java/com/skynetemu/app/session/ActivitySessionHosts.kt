@@ -39,6 +39,7 @@ import com.winlator.cmod.xenvironment.XEnvironment
 import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent
 import com.winlator.cmod.xserver.Window
 import com.winlator.cmod.xserver.XServer
+import java.util.HashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -414,5 +415,65 @@ object ActivitySessionHosts {
         override var steamSession: Boolean
             get() = a.steamSession
             set(value) { a.steamSession = value }
+        override var desktopSession: Boolean
+            get() = a.desktopSession
+            set(value) { a.desktopSession = value }
+        override var gameProfile: GameProfiles.Effective?
+            get() = a.gameProfile
+            set(value) { a.gameProfile = value }
+        override var wineCpuTopologyValue: String
+            get() = a.wineCpuTopologyValue
+            set(value) { a.wineCpuTopologyValue = value }
+        override var firstTimeBoot: Boolean
+            get() = a.firstTimeBoot
+            set(value) { a.firstTimeBoot = value }
+        override var wineInfo: WineInfo?
+            get() = a.wineInfo
+            set(value) { a.wineInfo = value }
+        override var windowsLaunchPlan: WindowsLaunchPlan?
+            get() = a.windowsLaunchPlan
+            set(value) { a.windowsLaunchPlan = value }
+        override var debugDialog: DebugDialog?
+            get() = a.debugDialog
+            set(value) { a.debugDialog = value }
+        override var winlatorLogcatLogger: WinlatorLogcatLogger?
+            get() = a.winlatorLogcatLogger
+            set(value) { a.winlatorLogcatLogger = value }
+        override var graphicsDriver: String
+            get() = a.graphicsDriver
+            set(value) { a.graphicsDriver = value }
+        override var graphicsDriverConfig: HashMap<String, String>?
+            get() = a.graphicsDriverConfig
+            set(value) { a.graphicsDriverConfig = value }
+        override var audioDriver: String
+            get() = a.audioDriver
+            set(value) { a.audioDriver = value }
+        override var dxwrapper: String
+            get() = a.dxwrapper
+            set(value) { a.dxwrapper = value }
+        override var dxwrapperConfig: KeyValueSet?
+            get() = a.dxwrapperConfig
+            set(value) { a.dxwrapperConfig = value }
+        override var lc_all: String
+            get() = a.lc_all
+            set(value) { a.lc_all = value }
+        override var vkbasaltConfig: String
+            get() = a.vkbasaltConfig
+            set(value) { a.vkbasaltConfig = value }
+        override var simulateTouchScreen: Boolean
+            get() = a.simulateTouchScreen
+            set(value) { a.simulateTouchScreen = value }
+        override var isRelativeMouseMovement: Boolean
+            get() = a.isRelativeMouseMovement
+            set(value) { a.isRelativeMouseMovement = value }
+        override var isMouseDisabled: Boolean
+            get() = a.isMouseDisabled
+            set(value) { a.isMouseDisabled = value }
+        override var touchInputMode: String
+            get() = a.touchInputMode
+            set(value) { a.touchInputMode = value }
+        override var onExtractFileListener: OnExtractFileListener?
+            get() = a.onExtractFileListener
+            set(value) { a.onExtractFileListener = value }
     }
 }

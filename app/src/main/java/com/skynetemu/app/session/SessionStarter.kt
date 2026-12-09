@@ -30,7 +30,23 @@ import com.winlator.cmod.widget.InputControlsView
 import com.winlator.cmod.winhandler.WinHandler
 import com.winlator.cmod.core.WineRequestHandler
 import com.winlator.cmod.xenvironment.ImageFs
+import com.winlator.cmod.contentdialog.DXVKConfigDialog
+import com.winlator.cmod.contentdialog.DebugDialog
+import com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog
+import com.winlator.cmod.core.KeyValueSet
+import com.winlator.cmod.core.OnExtractFileListener
+import com.winlator.cmod.core.ProcessHelper
+import com.winlator.cmod.core.WindowsLaunchPlan
+import com.winlator.cmod.core.WineInfo
+import com.winlator.cmod.core.WinlatorLogcatLogger
+import com.winlator.cmod.input.TouchInputMode
+import com.winlator.cmod.linux.LinuxDesktop
+import com.winlator.cmod.linux.LinuxTouchMode
+import com.winlator.cmod.lsfg.LsfgManager
+import com.winlator.cmod.widget.LogView
 import java.io.File
+import java.util.HashMap
+import java.util.Locale
 import java.io.IOException
 
 /**
@@ -59,6 +75,26 @@ interface SessionStarterHost {
     var linuxSession: Boolean
     var steamClientSession: Boolean
     var steamSession: Boolean
+    var desktopSession: Boolean
+    var gameProfile: GameProfiles.Effective?
+    var wineCpuTopologyValue: String
+    var firstTimeBoot: Boolean
+    var wineInfo: WineInfo?
+    var windowsLaunchPlan: WindowsLaunchPlan?
+    var debugDialog: DebugDialog?
+    var winlatorLogcatLogger: WinlatorLogcatLogger?
+    var graphicsDriver: String
+    var graphicsDriverConfig: HashMap<String, String>?
+    var audioDriver: String
+    var dxwrapper: String
+    var dxwrapperConfig: KeyValueSet?
+    var lc_all: String
+    var vkbasaltConfig: String
+    var simulateTouchScreen: Boolean
+    var isRelativeMouseMovement: Boolean
+    var isMouseDisabled: Boolean
+    var touchInputMode: String
+    var onExtractFileListener: OnExtractFileListener?
 }
 
 /**
@@ -68,6 +104,8 @@ interface SessionStarterHost {
 class SessionStarter(
     private val host: SessionStarterHost,
     private val displayRefresh: DisplayRefresh,
+    private val linuxSessionStarter: LinuxSessionStarter,
+    private val sidebarMousePresenter: SidebarMousePresenter,
 ) {
     /** The identity of the session the intent asks for. */
     class SessionTarget(val shortcutPath: String?)
@@ -245,5 +283,186 @@ class SessionStarter(
     /** The container becomes the active one. */
     fun activateContainer() {
         containerManager!!.activateContainer(host.container)
+    }
+    /** The task affinity masks the session assigns. */
+    class CpuAffinity(val mask: Short, val maskWoW64: Short)
+
+    /** What the game's registry profile says (a Linux shortcut only) and the Linux frame generation session. */
+    fun beginProfileAndFrameGeneration() {
+        val shortcut = host.shortcut
+        val container = host.container!!
+        // What the game's registry profile says about this shortcut (a Linux one only); the shortcut's own choices win over it.
+        host.gameProfile = if (shortcut != null && container.isLinux) GameProfiles.resolve(activity, container, shortcut) else null
+        // A Linux shortcut's own frame generation settings win over its container's for this session.
+        LsfgManager.endSession()
+        if (shortcut != null && container.isLinux) {
+            linuxSessionStarter.beginFrameGenerationSession()
+        }
+    }
+
+    /** CPU affinity, the synced CPU topology value, the first-boot flag. Returns the masks; the activity keeps them. */
+    fun resolveAffinityAndBoot(): CpuAffinity {
+        val shortcut = host.shortcut
+        val container = host.container!!
+        var taskAffinityMask = ProcessHelper.getAffinityMask(container.getCPUList(true)).toShort()
+        var taskAffinityMaskWoW64 = ProcessHelper.getAffinityMask(container.getCPUListWoW64(true)).toShort()
+
+        var affinityCpuList = container.getCPUList(true)
+
+        if (shortcut != null) {
+            affinityCpuList = shortcut.getExtra("cpuList", container.getCPUList(true))
+            taskAffinityMask = ProcessHelper.getAffinityMask(affinityCpuList).toShort()
+            taskAffinityMaskWoW64 = taskAffinityMask
+        }
+
+        val syncCpuTopology = if (shortcut != null)
+            shortcut.getExtra("syncCpuTopology", if (container.isSyncCpuTopology) "1" else "") == "1"
+        else container.isSyncCpuTopology
+
+        host.wineCpuTopologyValue = ""
+        if (syncCpuTopology && affinityCpuList != null && affinityCpuList.isNotEmpty()) {
+            val coreCount = java.util.regex.Pattern.compile(",").split(affinityCpuList).size
+            host.wineCpuTopologyValue = "$coreCount:$affinityCpuList"
+        }
+
+        val wmClass = if (shortcut != null) shortcut.getExtra("wmClass", "") else ""
+        Log.d("XServerDisplayActivity", "Startup wmClass: $wmClass")
+
+        host.firstTimeBoot = container.getExtra("imgVersion").isEmpty()
+        return CpuAffinity(taskAffinityMask, taskAffinityMaskWoW64)
+    }
+
+    /** The Wine to run and its launch plan (Windows sessions only). Returns false when the plan is invalid (a toast was shown): the activity then finishes. */
+    fun resolveWindowsLaunch(): Boolean {
+        if (!host.linuxSession) {
+            val container = host.container!!
+            val wineVersion = container.wineVersion
+            host.wineInfo = WineInfo.fromIdentifier(activity, host.contentsManager, wineVersion)
+
+            host.imageFs!!.setWinePath(host.wineInfo!!.path)
+            try {
+                host.windowsLaunchPlan = WindowsLaunchPlan.resolve(host.imageFs, container, host.shortcut, host.wineInfo)
+            } catch (error: IllegalArgumentException) {
+                Toast.makeText(activity, error.message, Toast.LENGTH_LONG).show()
+                return false
+            }
+        }
+        return true
+    }
+
+    /** The debug callbacks: Wine/Box64 log dialog and the Winlator logcat logger. */
+    fun startLogging(logs: LogSettings) {
+        ProcessHelper.removeAllDebugCallbacks()
+        if (logs.enableLogs || logs.enableWinlatorLogs) LogView.setFilename(executableName())
+        if (logs.enableLogs) {
+            val dialog = DebugDialog(activity)
+            host.debugDialog = dialog
+            ProcessHelper.addDebugCallback(dialog)
+        }
+        if (logs.enableWinlatorLogs) {
+            val logger = WinlatorLogcatLogger(LogView.getWinlatorLogFile(activity))
+            host.winlatorLogcatLogger = logger
+            logger.start()
+            ProcessHelper.addDebugCallback(logger)
+        }
+    }
+
+    private fun executableName(): String {
+        var filename = "wfm.exe"
+        val shortcut = host.shortcut
+        if (shortcut != null && shortcut.path != null) {
+            val cleanPath = shortcut.path.replace("\"", "")
+            val lastSlash = cleanPath.lastIndexOf('/')
+            val lastBackslash = cleanPath.lastIndexOf('\\')
+            val lastSeparator = maxOf(lastSlash, lastBackslash)
+            filename = if (lastSeparator != -1) cleanPath.substring(lastSeparator + 1) else cleanPath
+        }
+        return filename
+    }
+
+    /** What the container and the shortcut say about the session: drivers, wrapper, screen size, input, touch mode. */
+    class SessionConfig(val screenSize: String, val midiSoundFont: String)
+
+    /** Reads the container, then the shortcut over it. Fills the session's fields; returns what the activity keeps in locals. */
+    fun readSessionConfig(): SessionConfig {
+        val container = host.container!!
+        host.graphicsDriver = container.getGraphicsDriver()
+        var graphicsDriverConfig = container.getGraphicsDriverConfig()
+        host.audioDriver = Container.normalizeAudioDriver(container.getAudioDriver())
+        val midiSoundFont = container.getMIDISoundFont()
+        host.dxwrapper = container.getDXWrapper()
+        var dxwrapperConfig = container.getDXWrapperConfig()
+        var screenSize = container.getScreenSize()
+        if (host.desktopSession) {
+            // A desktop uses the display's own size (and is drawn at 2x on it, see LinuxDesktop); the container may name another.
+            val own = container.getExtra(LinuxDesktop.EXTRA_SCREEN)
+            screenSize = if (own.isEmpty()) "native" else own
+        }
+        host.winHandler!!.setInputType(container.getInputType().toByte())
+        host.lc_all = container.getLC_ALL()
+
+        val intent = activity.intent
+        Log.d("XServerDisplayActivity", "Intent Extras: " + intent.extras)
+
+        val shortcut = host.shortcut
+        if (shortcut != null) {
+            shortcut.putExtra("lastRunAt", System.currentTimeMillis().toString())
+            shortcut.saveData()
+
+            host.graphicsDriver = shortcut.getExtra("graphicsDriver", container.getGraphicsDriver())
+            graphicsDriverConfig = shortcut.getExtra("graphicsDriverConfig", container.getGraphicsDriverConfig())
+            host.audioDriver = Container.normalizeAudioDriver(shortcut.getExtra("audioDriver", container.getAudioDriver()))
+            host.dxwrapper = shortcut.getExtra("dxwrapper", container.getDXWrapper())
+            dxwrapperConfig = shortcut.getExtra("dxwrapperConfig", container.getDXWrapperConfig())
+            screenSize = if (host.linuxSession) GameProfiles.screenSize(activity, container, shortcut, host.gameProfile)
+            else shortcut.getExtra("screenSize", container.getScreenSize())
+            host.lc_all = shortcut.getExtra("lc_all", container.getLC_ALL())
+            val inputType = shortcut.getExtra("inputType")
+            if (!inputType.isEmpty())
+                host.winHandler!!.setInputType(inputType.toByte())
+            val xinputDisabledString = shortcut.getExtra("disableXinput", "false")
+            val xinputDisabledFromShortcut = DesktopFileReader.parseBoolean(xinputDisabledString)
+
+            host.winHandler!!.setXInputDisabled(xinputDisabledFromShortcut)
+            val sharpnessEffect = shortcut.getExtra("sharpnessEffect", "None")
+            if (sharpnessEffect != "None") {
+                val sharpnessLevel = shortcut.getExtra("sharpnessLevel", "100").toDouble()
+                val sharpnessDenoise = shortcut.getExtra("sharpnessDenoise", "100").toDouble()
+                host.vkbasaltConfig = "effects=" + sharpnessEffect.lowercase(Locale.getDefault()) + ";" + "casSharpness=" +
+                    sharpnessLevel / 100 + ";" + "dlsSharpness=" + sharpnessLevel / 100 + ";" + "dlsDenoise=" +
+                    sharpnessDenoise / 100 + ";" + "enableOnLaunch=True"
+            }
+            Log.d("XServerDisplayActivity", "XInput Disabled from Shortcut: $xinputDisabledFromShortcut")
+
+            host.simulateTouchScreen = shortcut.getExtra("simTouchScreen") == "1"
+            host.isRelativeMouseMovement = shortcut.getExtra("enableRelativeMouse") == "1"
+            host.isMouseDisabled = shortcut.getExtra("disableMouse") == "1"
+        }
+        host.touchInputMode = if (host.linuxSession) LinuxTouchMode.resolve(container, shortcut, host.gameProfile)
+        else TouchInputMode.resolve(container, shortcut, host.gameProfile)
+        host.simulateTouchScreen = "native" == host.touchInputMode || "touchscreen" == host.touchInputMode
+
+        if (!host.simulateTouchScreen) host.isMouseDisabled = false
+        // The Mouse panel was wired before the session flag and the touch mode were known: rebuild its label, modes and switches.
+        sidebarMousePresenter.refreshForSession()
+        host.graphicsDriverConfig = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(graphicsDriverConfig)
+        host.dxwrapperConfig = DXVKConfigDialog.parseConfig(dxwrapperConfig)
+        return SessionConfig(screenSize, midiSoundFont)
+    }
+
+    /** A 32-bit Wine extracts syswow64 files into system32 (Windows only). */
+    fun installExtractListener() {
+        if (!host.linuxSession && !host.wineInfo!!.isWin64) {
+            host.onExtractFileListener = OnExtractFileListener { file, _ ->
+                val path = file.path
+                if (path.contains("system32/")) null else File(path.replace("syswow64/", "system32/"))
+            }
+        }
+    }
+
+    fun showPreloader() {
+        val removeLoadingBarWhenBootingGames = PreferenceManager.getDefaultSharedPreferences(activity)
+            .getBoolean("remove_loading_bar_when_booting_games", false)
+        if (!removeLoadingBarWhenBootingGames) host.preloaderDialog!!.show(R.string.starting_up)
     }
 }
