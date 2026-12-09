@@ -25,6 +25,7 @@ add_library(winlator SHARED
         xr/renderer.c
         winlator/drawable.c
         winlator/gpu_image.c
+        winlator/jni_register.c
         winlator/process_helper.c
         winlator/input_transport_writer.c
         winlator/input_transport_jni.c

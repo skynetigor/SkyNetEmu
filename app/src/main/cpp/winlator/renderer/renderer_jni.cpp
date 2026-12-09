@@ -2,6 +2,7 @@
 #include "effect_composer.hpp"
 #include "displayx.hpp"
 #include <cstdint>
+#include "../jni_register.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -22,7 +23,10 @@ extern "C" jint JNI_OnLoad(JavaVM* vm, void*) {
     jint result = vm->GetEnv((void**)&env, JNI_VERSION_1_6);
     
     cache.init(vm, env);
-    
+
+    // Natives the library binds itself (see jni_names.h). A failure must stop the load, not wait for a first call.
+    if (skynet_register_shm_fence(env) != JNI_OK) return JNI_ERR;
+
     return JNI_VERSION_1_6;
 }
 

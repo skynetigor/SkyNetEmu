@@ -1,0 +1,12 @@
+/*
+ * Java class names (JNI form, '/' separated) of the classes whose native methods the winlator library registers
+ * itself in JNI_OnLoad (RegisterNatives). This is the only place a moved or renamed class has to be edited on the C
+ * side. The method names and signatures live in the table next to each implementation; scripts/jni-check.py checks
+ * every table against the Java declarations.
+ */
+#ifndef SKYNET_JNI_NAMES_H
+#define SKYNET_JNI_NAMES_H
+
+#define SKY_JNI_CLASS_SHM_FENCE "com/winlator/cmod/xserver/ShmFence"
+
+#endif

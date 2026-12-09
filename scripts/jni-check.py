@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Compare Java/Kotlin native declarations with Java_ definitions in first-party C/C++.
+"""Compare Java/Kotlin native declarations with their C/C++ bindings in first-party code.
 
-Fails (exit 1) when a Java `native` method (or Kotlin `external fun`) has no matching
-Java_<pkg>_<Class>_<method> definition, when a first-party C/C++ Java_ definition has no
-Java declaration, or when an allowlist entry matches nothing. Known exceptions go in
-scripts/jni-check-allowlist.txt, one symbol per line (the name expected from Java, or the
-name defined in C), '#' starts a comment.
+Two binding styles are understood.
+
+1. Exported symbols. Fails (exit 1) when a Java `native` method (or Kotlin `external fun`) has no
+   matching Java_<pkg>_<Class>_<method> definition, when a first-party C/C++ Java_ definition has no
+   Java declaration, or when an allowlist entry matches nothing. Known exceptions go in
+   scripts/jni-check-allowlist.txt, one symbol per line (the name expected from Java, or the name
+   defined in C), '#' starts a comment.
+
+2. RegisterNatives tables (see app/src/main/cpp/winlator/jni_names.h): a class registered through
+   skynet_jni_register_class(env, SKY_JNI_CLASS_X, table, n). The table must list EVERY native
+   method the class declares in Java with its exact JNI signature (derived from the Java
+   declaration), and no extra entry; the class must not also keep exported Java_ symbols. A wrong
+   class name, method name or signature only shows up as an UnsatisfiedLinkError or a failed
+   JNI_OnLoad on a device, which no unit test here catches; this checker is that test.
 
 Usage: python3 scripts/jni-check.py
 """
@@ -19,6 +28,8 @@ JAVA_DIRS = [MAIN / "java"]
 CPP_DIR = MAIN / "cpp"
 VENDORED = {"OpenXR-SDK", "virglrenderer", "proot", "adrenotools", "patchelf", "third_party", "linux-guest"}
 ALLOWLIST = ROOT / "scripts/jni-check-allowlist.txt"
+PRIMS = {"int": "I", "long": "J", "short": "S", "byte": "B", "char": "C", "boolean": "Z",
+         "float": "F", "double": "D", "void": "V"}
 
 
 def mangle(s):
@@ -44,17 +55,43 @@ def strip(src):
     return src
 
 
+def strip_comments(src):
+    """Drops comments but keeps string literals (the registration tables hold names and signatures)."""
+    return re.sub(r'("(?:\\.|[^"\\\n])*")|/\*.*?\*/|//[^\n]*',
+                  lambda m: m.group(1) if m.group(1) else " ", src, flags=re.S)
+
+
 JAVA_TOKENS = re.compile(
     r"\b(?P<kw>class|interface|enum|object)\s+(?P<cls>\w+)|(?P<brace>[{}])|"
-    r"\bnative\s+[\w<>\[\],.? ]+?\s+(?P<jm>\w+)\s*\(|"
+    r"\bnative\s+(?P<jret>[\w<>\[\],.? ]+?)\s+(?P<jm>\w+)\s*\((?P<jparams>[^)]*)\)|"
     r"\bexternal\s+fun\s+(?:<[^>]*>\s*)?(?P<km>\w+)")
 
 
-def java_natives(path):
+def split_params(text):
+    parts, cur, depth = [], "", 0
+    for ch in text:
+        if ch == "<":
+            depth += 1
+        elif ch == ">":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return [p for p in parts if p.strip()]
+
+
+def java_decls(path):
+    """Returns [(dotted class with $, method, return type, [param types], imports, package)]."""
     src = strip(path.read_text(errors="replace"))
     pkg = re.search(r"^\s*package\s+([\w.]+)", src, re.M)
     pkg = pkg.group(1) if pkg else ""
-    stack, depth, names, pending = [], 0, [], None
+    imports = {}
+    for im in re.finditer(r"^\s*import\s+([\w.]+)\s*;", src, re.M):
+        imports[im.group(1).rsplit(".", 1)[1]] = im.group(1)
+    stack, depth, out, pending = [], 0, [], None
     for m in JAVA_TOKENS.finditer(src):
         if m.group("kw"):
             pending = m.group("cls")
@@ -69,15 +106,98 @@ def java_natives(path):
             depth -= 1
         else:
             meth = m.group("jm") or m.group("km")
-            if stack:
-                cls = "$".join(c for c, _ in stack)
-                names.append("Java_" + mangle(pkg + "." + cls) + "_" + mangle(meth))
-    return names
+            if not stack:
+                continue
+            cls = "$".join(c for c, _ in stack)
+            params = []
+            for part in split_params(m.group("jparams") or ""):
+                part = re.sub(r"@\w+", "", part)
+                toks = part.replace("final ", " ").split()
+                params.append(" ".join(toks[:-1]))
+            out.append((pkg + "." + cls if pkg else cls, meth, (m.group("jret") or "").strip(),
+                        params, imports, pkg))
+    return out
+
+
+_CLASS_INDEX = None
+
+
+def class_index():
+    global _CLASS_INDEX
+    if _CLASS_INDEX is None:
+        _CLASS_INDEX = set()
+        for d in JAVA_DIRS:
+            for p in list(d.rglob("*.java")) + list(d.rglob("*.kt")):
+                _CLASS_INDEX.add(".".join(p.relative_to(d).with_suffix("").parts))
+    return _CLASS_INDEX
+
+
+def descriptor(t, imports, pkg):
+    t = re.sub(r"<.*>", "", t).strip().replace("...", "[]")
+    dims = 0
+    while t.endswith("[]"):
+        dims += 1
+        t = t[:-2].strip()
+    if t in PRIMS:
+        base = PRIMS[t]
+    else:
+        if "." in t:
+            fqn = t
+        elif t in imports:
+            fqn = imports[t]
+        elif (pkg + "." + t) in class_index():
+            fqn = pkg + "." + t
+        else:
+            fqn = "java.lang." + t
+        base = "L" + fqn.replace(".", "/") + ";"
+    return "[" * dims + base
+
+
+def java_signature(decl):
+    _cls, _m, ret, params, imports, pkg = decl
+    return "(" + "".join(descriptor(p, imports, pkg) for p in params) + ")" + descriptor(ret, imports, pkg)
 
 
 def c_defs(path):
     src = strip(path.read_text(errors="replace"))
     return set(re.findall(r"\b(Java_\w+)\s*\(", src))
+
+
+def cpp_files():
+    for p in sorted(CPP_DIR.rglob("*")):
+        if p.suffix not in {".c", ".cc", ".cpp", ".h", ".hpp"}:
+            continue
+        if VENDORED & set(p.relative_to(CPP_DIR).parts):
+            continue
+        yield p
+
+
+def registered_tables():
+    """Returns ({dotted class: [(method, sig, function)]}, [errors]) from skynet_jni_register_class calls."""
+    macros, tables, regs, errs = {}, {}, [], []
+    for p in cpp_files():
+        src = strip_comments(p.read_text(errors="replace"))
+        for m in re.finditer(r'#define\s+(SKY_JNI_CLASS_\w+)\s+"([^"]+)"', src):
+            macros[m.group(1)] = m.group(2)
+        for m in re.finditer(r"JNINativeMethod\s+(\w+)\s*\[\s*\]\s*=\s*\{(.*?)\n\};", src, re.S):
+            ents = re.findall(r'\{\s*"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*\(void\s*\*\)\s*(\w+)\s*\}', m.group(2))
+            if m.group(2).count("{") != len(ents):
+                errs.append("Unparsable RegisterNatives table %s (%s)" % (m.group(1), p.relative_to(ROOT)))
+            tables[m.group(1)] = ents
+        for m in re.finditer(r"skynet_jni_register_class\(\s*env\s*,\s*(\w+)\s*,\s*(\w+)\s*,", src):
+            regs.append((m.group(1), m.group(2), p))
+    out = {}
+    for macro, table, p in regs:
+        if macro not in macros:
+            errs.append("Registration uses unknown class macro %s (%s)" % (macro, p.relative_to(ROOT)))
+        elif table not in tables:
+            errs.append("Registration uses unknown table %s (%s)" % (table, p.relative_to(ROOT)))
+        else:
+            cls = macros[macro].replace("/", ".")
+            if cls in out:
+                errs.append("Class %s registered twice" % cls)
+            out[cls] = tables[table]
+    return out, errs
 
 
 def load_allow():
@@ -93,25 +213,41 @@ def load_allow():
 def run():
     allow = load_allow()
     declared, defined = {}, {}
+    registered, errs = registered_tables()
+    decls = {}
     for d in JAVA_DIRS:
         for p in sorted(list(d.rglob("*.java")) + list(d.rglob("*.kt"))):
-            for n in java_natives(p):
-                declared[n] = p
-    for p in sorted(CPP_DIR.rglob("*")):
-        if p.suffix not in {".c", ".cc", ".cpp", ".h", ".hpp"}:
-            continue
-        if VENDORED & set(p.relative_to(CPP_DIR).parts):
-            continue
+            for decl in java_decls(p):
+                decls.setdefault(decl[0], []).append((decl, p))
+                if decl[0] not in registered:
+                    declared["Java_" + mangle(decl[0]) + "_" + mangle(decl[1])] = p
+    for p in cpp_files():
         for n in c_defs(p):
             defined[n] = p
-    errs = []
+    for cls, entries in sorted(registered.items()):
+        want = sorted((d[1], java_signature(d)) for d, _p in decls.get(cls, []))
+        have = sorted((n, sg) for n, sg, _f in entries)
+        if not want:
+            errs.append("Registered class %s has no native declaration in Java (class missing or moved?)" % cls)
+        for e in sorted(set(want) - set(have)):
+            errs.append("%s: Java native %s%s is missing from the RegisterNatives table" % (cls, e[0], e[1]))
+        for e in sorted(set(have) - set(want)):
+            errs.append("%s: table entry %s%s matches no Java native declaration (name or signature)" % (cls, e[0], e[1]))
+        if len(have) != len(set(have)) or len(want) != len(set(want)):
+            errs.append("%s: duplicate declarations or table entries" % cls)
+        for n in defined:
+            if n.startswith("Java_" + mangle(cls) + "_"):
+                errs.append("Registered class %s still exports %s (%s)" % (cls, n, defined[n].relative_to(ROOT)))
     for n in sorted(set(declared) - set(defined) - allow):
         errs.append("Java native without C definition: %s  (%s)" % (n, declared[n].relative_to(ROOT)))
     for n in sorted(set(defined) - set(declared) - allow):
+        if any(n.startswith("Java_" + mangle(c) + "_") for c in registered):
+            continue
         errs.append("C definition without Java native: %s  (%s)" % (n, defined[n].relative_to(ROOT)))
     for n in sorted(allow - set(declared) - set(defined)):
         errs.append("Stale allowlist entry (matches nothing): %s" % n)
-    print("jni-check: %d Java natives, %d C definitions, %d allowlisted" % (len(declared), len(defined), len(allow)))
+    print("jni-check: %d exported-symbol natives, %d C definitions, %d allowlisted, %d registered classes (%d methods)" % (
+        len(declared), len(defined), len(allow), len(registered), sum(len(v) for v in registered.values())))
     return errs
 
 
