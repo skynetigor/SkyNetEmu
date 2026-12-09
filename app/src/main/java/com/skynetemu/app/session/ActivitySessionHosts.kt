@@ -39,6 +39,7 @@ import com.winlator.cmod.xenvironment.XEnvironment
 import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent
 import com.winlator.cmod.xserver.Window
 import com.winlator.cmod.xserver.XServer
+import java.util.HashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -357,5 +358,150 @@ object ActivitySessionHosts {
             set(value) { a.winlatorLogcatLogger = value }
         override val notificationId: Int get() = XServerDisplayActivity.NOTIFICATION_ID
         override fun stopWatchingRealMouse() = a.inputHost.stopWatchingRealMouse()
+    }
+
+    class SessionStarterAdapter(private val a: XServerDisplayActivity) : SessionStarterHost {
+        override val activity: XServerDisplayActivity get() = a
+        override var preloaderDialog: PreloaderDialog?
+            get() = a.preloaderDialog
+            set(value) { a.preloaderDialog = value }
+        override var preferences: SharedPreferences?
+            get() = a.preferences
+            set(value) { a.preferences = value }
+        override var cursorLock: Boolean
+            get() = a.cursorLock
+            set(value) { a.cursorLock = value }
+        override var isDarkMode: Boolean
+            get() = a.isDarkMode
+            set(value) { a.isDarkMode = value }
+        override var handler: Handler?
+            get() = a.handler
+            set(value) { a.handler = value }
+        override var playtimeTracker: PlaytimeTracker?
+            get() = a.playtimeTracker
+            set(value) { a.playtimeTracker = value }
+        override var hideControlsRunnable: Runnable?
+            get() = a.hideControlsRunnable
+            set(value) { a.hideControlsRunnable = value }
+        override var contentsManager: ContentsManager?
+            get() = a.contentsManager
+            set(value) { a.contentsManager = value }
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override var drawerLayout: DrawerLayout?
+            get() = a.drawerLayout
+            set(value) { a.drawerLayout = value }
+        override val sidebarPanels: SidebarPanels get() = a.sidebarPanels
+        override var imageFs: ImageFs?
+            get() = a.imageFs
+            set(value) { a.imageFs = value }
+        override var winHandler: WinHandler?
+            get() = a.winHandler
+            set(value) { a.winHandler = value }
+        override var wineRequestHandler: WineRequestHandler?
+            get() = a.wineRequestHandler
+            set(value) { a.wineRequestHandler = value }
+        override var container: Container?
+            get() = a.container
+            set(value) { a.container = value }
+        override var shortcut: Shortcut?
+            get() = a.shortcut
+            set(value) { a.shortcut = value }
+        override var linuxSession: Boolean
+            get() = a.linuxSession
+            set(value) { a.linuxSession = value }
+        override var steamClientSession: Boolean
+            get() = a.steamClientSession
+            set(value) { a.steamClientSession = value }
+        override var steamSession: Boolean
+            get() = a.steamSession
+            set(value) { a.steamSession = value }
+        override var desktopSession: Boolean
+            get() = a.desktopSession
+            set(value) { a.desktopSession = value }
+        override var gameProfile: GameProfiles.Effective?
+            get() = a.gameProfile
+            set(value) { a.gameProfile = value }
+        override var wineCpuTopologyValue: String
+            get() = a.wineCpuTopologyValue
+            set(value) { a.wineCpuTopologyValue = value }
+        override var firstTimeBoot: Boolean
+            get() = a.firstTimeBoot
+            set(value) { a.firstTimeBoot = value }
+        override var wineInfo: WineInfo?
+            get() = a.wineInfo
+            set(value) { a.wineInfo = value }
+        override var windowsLaunchPlan: WindowsLaunchPlan?
+            get() = a.windowsLaunchPlan
+            set(value) { a.windowsLaunchPlan = value }
+        override var debugDialog: DebugDialog?
+            get() = a.debugDialog
+            set(value) { a.debugDialog = value }
+        override var winlatorLogcatLogger: WinlatorLogcatLogger?
+            get() = a.winlatorLogcatLogger
+            set(value) { a.winlatorLogcatLogger = value }
+        override var graphicsDriver: String
+            get() = a.graphicsDriver
+            set(value) { a.graphicsDriver = value }
+        override var graphicsDriverConfig: HashMap<String, String>?
+            get() = a.graphicsDriverConfig
+            set(value) { a.graphicsDriverConfig = value }
+        override var audioDriver: String
+            get() = a.audioDriver
+            set(value) { a.audioDriver = value }
+        override var dxwrapper: String
+            get() = a.dxwrapper
+            set(value) { a.dxwrapper = value }
+        override var dxwrapperConfig: KeyValueSet?
+            get() = a.dxwrapperConfig
+            set(value) { a.dxwrapperConfig = value }
+        override var lc_all: String
+            get() = a.lc_all
+            set(value) { a.lc_all = value }
+        override var vkbasaltConfig: String
+            get() = a.vkbasaltConfig
+            set(value) { a.vkbasaltConfig = value }
+        override var simulateTouchScreen: Boolean
+            get() = a.simulateTouchScreen
+            set(value) { a.simulateTouchScreen = value }
+        override var isRelativeMouseMovement: Boolean
+            get() = a.isRelativeMouseMovement
+            set(value) { a.isRelativeMouseMovement = value }
+        override var isMouseDisabled: Boolean
+            get() = a.isMouseDisabled
+            set(value) { a.isMouseDisabled = value }
+        override var touchInputMode: String
+            get() = a.touchInputMode
+            set(value) { a.touchInputMode = value }
+        override var onExtractFileListener: OnExtractFileListener?
+            get() = a.onExtractFileListener
+            set(value) { a.onExtractFileListener = value }
+        override var inputControlsManager: InputControlsManager?
+            get() = a.inputControlsManager
+            set(value) { a.inputControlsManager = value }
+        override var xServer: XServer?
+            get() = a.xServer
+            set(value) { a.xServer = value }
+        override var performanceMode: Boolean
+            get() = a.performanceMode
+            set(value) { a.performanceMode = value }
+        override var presentRR: Boolean
+            get() = a.presentRR
+            set(value) { a.presentRR = value }
+        override var backPressure: Boolean
+            get() = a.backPressure
+            set(value) { a.backPressure = value }
+        override var precisePresentation: Boolean
+            get() = a.precisePresentation
+            set(value) { a.precisePresentation = value }
+        override var textureFilter: Int
+            get() = a.textureFilter
+            set(value) { a.textureFilter = value }
+        override var midiHandler: MidiHandler?
+            get() = a.midiHandler
+            set(value) { a.midiHandler = value }
+        override val exiting: Boolean get() = a.exiting.get()
+        override fun isDisplayXEnabled(): Boolean = a.isDisplayXEnabled()
+        override fun applyCursorVisibility() = a.applyCursorVisibility()
+        override fun setConfigChangedCallback(callback: Runnable) = a.setConfigChangedCallback(callback)
     }
 }

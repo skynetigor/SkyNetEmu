@@ -35,6 +35,7 @@ import com.skynetemu.app.session.ProgramExitDialog;
 import com.skynetemu.app.session.SessionHost;
 import com.skynetemu.app.session.SessionHostContext;
 import com.skynetemu.app.session.SessionSettings;
+import com.skynetemu.app.session.SessionStarter;
 import com.skynetemu.app.session.SidebarPanels;
 import com.skynetemu.app.session.WindowEvents;
 import com.skynetemu.app.session.WindowEventsHost;
@@ -221,8 +222,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public TouchpadView touchpadView;
     public XEnvironment environment;
     public DrawerLayout drawerLayout;
-    private ContainerManager containerManager;
-    protected Container container;
+    public Container container;
     public XServer xServer;
     public InputControlsManager inputControlsManager;
     public ImageFs imageFs;
@@ -246,6 +246,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private final UiSetup uiSetup = new UiSetup(new ActivitySessionHosts.UiSetupAdapter(this), rendererChoice, displayRefresh, hudState,
             inputHost, linuxKeyboard, sidebarInputPresenter, sidebarHudPresenter, sidebarGraphicsPresenter);
     public Shortcut shortcut;
+    private final SessionStarter sessionStarter = new SessionStarter(new ActivitySessionHosts.SessionStarterAdapter(this), displayRefresh, linuxSessionStarter, sidebarMousePresenter,
+            windowEvents, sessionNotification, rendererChoice, uiSetup, sidebarInputPresenter);
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
     public boolean steamClientSession;
     /** The session runs the Steam client or a game started through it. */
@@ -253,7 +255,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public String graphicsDriver = Container.DEFAULT_GRAPHICS_DRIVER;
     public HashMap<String, String> graphicsDriverConfig;
     public String audioDriver = Container.DEFAULT_AUDIO_DRIVER;
-    private String emulator = Container.DEFAULT_EMULATOR;
     public String dxwrapper = Container.DEFAULT_DXWRAPPER;
     public KeyValueSet dxwrapperConfig;
     public WineInfo wineInfo;
@@ -277,7 +278,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public DebugDialog debugDialog;
     public WinlatorLogcatLogger winlatorLogcatLogger;
     private String rendererLogPath;
-    private KeyValueSet displayxConfig;
     public boolean performanceMode;
     public boolean presentRR;
     public boolean backPressure;
@@ -292,11 +292,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public ContentsManager contentsManager;
     private boolean navigationFocused = false;
     public MidiHandler midiHandler;
-    private String midiSoundFont = "";
     public String lc_all = "";
     public String vkbasaltConfig = "";
     public PreloaderDialog preloaderDialog = null;
     private Runnable configChangedCallback = null;
+
+    public void setConfigChangedCallback(Runnable callback) {
+        configChangedCallback = callback;
+    }
     private final SessionHost sessionHost = new SessionHost(new ActivitySessionHosts.SessionHostAdapter(this));
     public final PauseOverlay pauseOverlay = new PauseOverlay(
             this,
@@ -344,145 +347,27 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         setContentView(R.layout.xserver_display_activity);
 
-        preloaderDialog = new PreloaderDialog(this);
-        preferences = PreferenceManager.getDefaultSharedPreferences(this);
+        sessionStarter.initServices();
 
-        displayRefresh.chooseInitialRate(preferences);
+        sessionStarter.setupDrawer();
 
-        cursorLock = preferences.getBoolean("cursor_lock", true);
-
-        isDarkMode = preferences.getBoolean("dark_mode", false);
-
-        boolean isOpenWithAndroidBrowser = preferences.getBoolean("open_with_android_browser", false);
-        boolean isShareAndroidClipboard = preferences.getBoolean("share_android_clipboard", false);
-
-        boolean xinputDisabledFromShortcut = false;
-
-        handler = new Handler(Looper.getMainLooper());
-        playtimeTracker = new PlaytimeTracker(handler);
-        playtimeTracker.start();
-
-        hideControlsRunnable = () -> {
-            if (DISABLE_TOUCHSCREEN_AUTO_HIDE) {
-                return;
-            }
-
-            if (preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false)
-                    && inputControlsView != null
-                    && inputControlsView.getProfile() != null) {
-                inputControlsView.setVisibility(View.GONE);
-                Log.d("XServerDisplayActivity", "Touchscreen controls hidden after timeout.");
-            }
-        };
-
-        contentsManager = new ContentsManager(this);
-        contentsManager.syncContents();
-
-        drawerLayout = findViewById(R.id.DrawerLayout);
-        drawerLayout.setOnApplyWindowInsetsListener(
-                (view, windowInsets) -> windowInsets.replaceSystemWindowInsets(0, 0, 0, 0));
-        drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
-        drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
-            @Override
-            public void onDrawerOpened(View drawerView) {
-                sidebarPanels.reopenActive();
-            }
-
-            @Override
-            public void onDrawerClosed(View drawerView) {
-                sidebarPanels.hideAll();
-            }
-        });
-
-        boolean enableLogs = preferences.getBoolean("enable_wine_debug", AppUtils.isDebugBuild(this))
-                || preferences.getBoolean("enable_box64_logs", AppUtils.isDebugBuild(this));
-        boolean enableWinlatorLogs = preferences.getBoolean("enable_winlator_logs", AppUtils.isDebugBuild(this));
+        SessionStarter.LogSettings logSettings = sessionStarter.readLogSettings();
+        boolean enableLogs = logSettings.getEnableLogs();
+        boolean enableWinlatorLogs = logSettings.getEnableWinlatorLogs();
 
         wireSidebarListeners(enableLogs);
 
-        imageFs = ImageFs.find(this);
+        File devInputDir = sessionStarter.prepareImageFs();
 
-        File devInputDir = new File(imageFs.getRootDir(), "dev/input");
-        if (devInputDir.exists() || devInputDir.mkdirs()) {
-            for (int i = 0; i < 4; i++) {
-                File eventFile = new File(devInputDir, "event" + i);
-                if (eventFile.exists())
-                    eventFile.delete();
-            }
-        }
-
-        winHandler = new WinHandler(this);
-        wineRequestHandler = new WineRequestHandler(this);
-        winHandler.setFakeInputPath(devInputDir.getAbsolutePath());
-
-        String screenSize = Container.DEFAULT_SCREEN_SIZE;
-        containerManager = new ContainerManager(this);
-        container = containerManager.getContainerById(getIntent().getIntExtra("container_id", 0));
-
-        String shortcutPath = getIntent().getStringExtra("shortcut_path");
-        Log.d("XServerDisplayActivity", "Shortcut Path: " + shortcutPath);
-
-        int containerId = getIntent().getIntExtra("container_id", 0);
-        Log.d("XServerDisplayActivity", "Container ID from Intent: " + containerId);
-        if (containerId == 0) {
-            Log.d("XServerDisplayActivity", "Container ID is 0, attempting to parse from .desktop file");
-
-        }
-
-        if (containerId == 0 && shortcutPath != null && !shortcutPath.isEmpty()) {
-            File shortcutFile = new File(shortcutPath);
-            containerId = DesktopFileReader.containerId(shortcutFile);
-            Log.d("XServerDisplayActivity", "Parsed Container ID from .desktop file: " + containerId);
-        }
-
-        playtimeTracker.open(getSharedPreferences("playtime_stats", MODE_PRIVATE));
-        String shortcutName = getIntent().getStringExtra("shortcut_name");
-
-        if (shortcutPath != null && !shortcutPath.isEmpty()) {
-            if (shortcutName == null || shortcutName.isEmpty()) {
-                shortcutName = DesktopFileReader.shortcutName(new File(shortcutPath));
-                Log.d("XServerDisplayActivity", "Parsed Shortcut Name from .desktop file: " + shortcutName);
-            }
-        } else {
-            Log.d("XServerDisplayActivity", "No shortcut path provided, skipping shortcut parsing.");
-        }
-
-        playtimeTracker.setShortcutName(shortcutName);
-        playtimeTracker.incrementPlayCount();
-
-        Log.d("XServerDisplayActivity", "Final Container ID: " + containerId);
-
-        container = containerManager.getContainerById(containerId);
-
-        if (container == null) {
-            Log.e("XServerDisplayActivity", "Failed to retrieve container with ID: " + containerId);
+        SessionStarter.SessionTarget target = sessionStarter.resolveContainer();
+        if (target == null) {
             finish();
             return;
         }
+        String shortcutPath = target.getShortcutPath();
 
-        linuxSession = container.isLinux();
-        if (linuxSession) LinuxSessionStarter.stage("activity_setup");
-        com.winlator.cmod.linux.FramePipelineDiagnostics.configure(this);
-        if (shortcutPath != null && !shortcutPath.isEmpty()) {
-            shortcut = new Shortcut(container, new File(shortcutPath));
-            if (linuxSession) com.winlator.cmod.linux.LinuxShortcutDefaults.snapshot(this, container, shortcut);
-            // Only the Steam flavor of the Linux platform knows the Steam program addresses.
-            com.skynetemu.core.api.GamePlatform sessionPlatform = com.skynetemu.app.platform.AppPlatforms.forProgram(container, shortcut.path);
-            if (sessionPlatform instanceof com.skynetemu.app.platform.SteamLinuxPlatform) {
-                com.skynetemu.app.platform.SteamLinuxPlatform steamPlatform = (com.skynetemu.app.platform.SteamLinuxPlatform) sessionPlatform;
-                steamClientSession = steamPlatform.isClient(shortcut.path);
-                steamSession = steamPlatform.owns(shortcut.path);
-            }
-        }
-        boolean legacyController = "legacy".equals(shortcut != null
-                ? shortcut.getExtra("controllerTransport") : container.getExtra("controllerTransport"))
-                || (linuxSession && com.winlator.cmod.linux.LinuxBionicSession.enabled(
-                        com.winlator.cmod.linux.LinuxEmulatorSetup.of(container, shortcut)));
-        try {
-            com.winlator.cmod.inputcontrols.NativeInputTransport.start(devInputDir.getAbsolutePath(), legacyController);
-        } catch (java.io.IOException e) {
-            Log.e("SkyInput", "Controller transport could not start", e);
-            Toast.makeText(this, "Controller transport could not start: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        sessionStarter.createSessionState(shortcutPath);
+        if (!sessionStarter.startControllerTransport(devInputDir)) {
             finish();
             return;
         }
@@ -491,244 +376,33 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             if (!linuxSessionStarter.resolveRuntime(shortcutPath)) return;
         }
 
-        containerManager.activateContainer(container);
+        sessionStarter.activateContainer();
 
-        // What the game's registry profile says about this shortcut (a Linux one only); the shortcut's own choices win over it.
-        gameProfile = shortcut != null && container.isLinux() ? GameProfiles.resolve(this, container, shortcut) : null;
-        // A Linux shortcut's own frame generation settings win over its container's for this session.
-        LsfgManager.endSession();
-        if (shortcut != null && container.isLinux()) {
-            linuxSessionStarter.beginFrameGenerationSession();
+        sessionStarter.beginProfileAndFrameGeneration();
+
+        SessionStarter.CpuAffinity affinity = sessionStarter.resolveAffinityAndBoot();
+        taskAffinityMask = affinity.getMask();
+        taskAffinityMaskWoW64 = affinity.getMaskWoW64();
+
+        if (!sessionStarter.resolveWindowsLaunch()) {
+            finish();
+            return;
         }
 
-        taskAffinityMask = (short) ProcessHelper.getAffinityMask(container.getCPUList(true));
-        taskAffinityMaskWoW64 = (short) ProcessHelper.getAffinityMask(container.getCPUListWoW64(true));
+        sessionStarter.startLogging(logSettings);
 
-        String affinityCpuList = container.getCPUList(true);
+        SessionStarter.SessionConfig sessionConfig = sessionStarter.readSessionConfig();
+        String screenSize = sessionConfig.getScreenSize();
+        String midiSoundFont = sessionConfig.getMidiSoundFont();
 
-        if (shortcut != null) {
-            affinityCpuList = shortcut.getExtra("cpuList", container.getCPUList(true));
-            taskAffinityMask = (short) ProcessHelper.getAffinityMask(affinityCpuList);
-            taskAffinityMaskWoW64 = taskAffinityMask;
-        }
+        sessionStarter.installExtractListener();
+        sessionStarter.showPreloader();
 
-        boolean syncCpuTopology = shortcut != null
-                ? shortcut.getExtra("syncCpuTopology", container.isSyncCpuTopology() ? "1" : "").equals("1")
-                : container.isSyncCpuTopology();
+        sessionStarter.createXServer(screenSize);
 
-        wineCpuTopologyValue = "";
-        if (syncCpuTopology && affinityCpuList != null && !affinityCpuList.isEmpty()) {
-            int coreCount = affinityCpuList.split(",").length;
-            wineCpuTopologyValue = coreCount + ":" + affinityCpuList;
-        }
+        sessionStarter.loadMidi(midiSoundFont);
 
-        String wmClass = shortcut != null ? shortcut.getExtra("wmClass", "") : "";
-        Log.d("XServerDisplayActivity", "Startup wmClass: " + wmClass);
-
-        firstTimeBoot = container.getExtra("imgVersion").isEmpty();
-
-        if (!linuxSession) {
-            String wineVersion = container.getWineVersion();
-            wineInfo = WineInfo.fromIdentifier(this, contentsManager, wineVersion);
-
-            imageFs.setWinePath(wineInfo.path);
-            try {
-                windowsLaunchPlan = WindowsLaunchPlan.resolve(imageFs, container, shortcut, wineInfo);
-            } catch (IllegalArgumentException error) {
-                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
-                finish();
-                return;
-            }
-        }
-
-        ProcessHelper.removeAllDebugCallbacks();
-        if (enableLogs || enableWinlatorLogs) LogView.setFilename(getExecutable());
-        if (enableLogs) {
-            ProcessHelper.addDebugCallback(debugDialog = new DebugDialog(this));
-        }
-        if (enableWinlatorLogs) {
-            winlatorLogcatLogger = new WinlatorLogcatLogger(LogView.getWinlatorLogFile(this));
-            winlatorLogcatLogger.start();
-            ProcessHelper.addDebugCallback(winlatorLogcatLogger);
-        }
-
-        graphicsDriver = container.getGraphicsDriver();
-        String graphicsDriverConfig = container.getGraphicsDriverConfig();
-        audioDriver = Container.normalizeAudioDriver(container.getAudioDriver());
-        emulator = container.getEmulator();
-        midiSoundFont = container.getMIDISoundFont();
-        dxwrapper = container.getDXWrapper();
-        String dxwrapperConfig = container.getDXWrapperConfig();
-        screenSize = container.getScreenSize();
-        if (desktopSession) {
-            // A desktop uses the display's own size (and is drawn at 2x on it, see LinuxDesktop); the container may name another.
-            String own = container.getExtra(com.winlator.cmod.linux.LinuxDesktop.EXTRA_SCREEN);
-            screenSize = own.isEmpty() ? "native" : own;
-        }
-        winHandler.setInputType((byte) container.getInputType());
-        lc_all = container.getLC_ALL();
-
-        Intent intent = getIntent();
-        Log.d("XServerDisplayActivity", "Intent Extras: " + intent.getExtras());
-
-        if (shortcut != null) {
-            shortcut.putExtra("lastRunAt", String.valueOf(System.currentTimeMillis()));
-            shortcut.saveData();
-
-            graphicsDriver = shortcut.getExtra("graphicsDriver", container.getGraphicsDriver());
-            graphicsDriverConfig = shortcut.getExtra("graphicsDriverConfig", container.getGraphicsDriverConfig());
-            audioDriver = Container.normalizeAudioDriver(shortcut.getExtra("audioDriver", container.getAudioDriver()));
-            emulator = shortcut.getExtra("emulator", container.getEmulator());
-            dxwrapper = shortcut.getExtra("dxwrapper", container.getDXWrapper());
-            dxwrapperConfig = shortcut.getExtra("dxwrapperConfig", container.getDXWrapperConfig());
-            screenSize = linuxSession ? GameProfiles.screenSize(this, container, shortcut, gameProfile)
-                    : shortcut.getExtra("screenSize", container.getScreenSize());
-            lc_all = shortcut.getExtra("lc_all", container.getLC_ALL());
-            String inputType = shortcut.getExtra("inputType");
-            if (!inputType.isEmpty())
-                winHandler.setInputType(Byte.parseByte(inputType));
-            String xinputDisabledString = shortcut.getExtra("disableXinput", "false");
-            xinputDisabledFromShortcut = DesktopFileReader.parseBoolean(xinputDisabledString);
-
-            winHandler.setXInputDisabled(xinputDisabledFromShortcut);
-            String sharpnessEffect = shortcut.getExtra("sharpnessEffect", "None");
-            if (!sharpnessEffect.equals("None")) {
-                double sharpnessLevel = Double.parseDouble(shortcut.getExtra("sharpnessLevel", "100"));
-                double sharpnessDenoise = Double.parseDouble(shortcut.getExtra("sharpnessDenoise", "100"));
-                vkbasaltConfig = "effects=" + sharpnessEffect.toLowerCase() + ";" + "casSharpness="
-                        + sharpnessLevel / 100 + ";" + "dlsSharpness=" + sharpnessLevel / 100 + ";" + "dlsDenoise="
-                        + sharpnessDenoise / 100 + ";" + "enableOnLaunch=True";
-            }
-            Log.d("XServerDisplayActivity", "XInput Disabled from Shortcut: " + xinputDisabledFromShortcut);
-
-            simulateTouchScreen = shortcut.getExtra("simTouchScreen").equals("1");
-            isRelativeMouseMovement = shortcut.getExtra("enableRelativeMouse").equals("1");
-            isMouseDisabled = shortcut.getExtra("disableMouse").equals("1");
-        }
-        touchInputMode = linuxSession
-                ? com.winlator.cmod.linux.LinuxTouchMode.resolve(container, shortcut, gameProfile)
-                : com.winlator.cmod.input.TouchInputMode.resolve(container, shortcut, gameProfile);
-        simulateTouchScreen = "native".equals(touchInputMode) || "touchscreen".equals(touchInputMode);
-
-        if (!simulateTouchScreen) isMouseDisabled = false;
-        // The Mouse panel was wired before the session flag and the touch mode were known: rebuild its label, modes and switches.
-        sidebarMousePresenter.refreshForSession();
-        this.graphicsDriverConfig = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(graphicsDriverConfig);
-        this.dxwrapperConfig = DXVKConfigDialog.parseConfig(dxwrapperConfig);
-
-        if (!linuxSession && !wineInfo.isWin64()) {
-            onExtractFileListener = (file, size) -> {
-                String path = file.getPath();
-                if (path.contains("system32/"))
-                    return null;
-                return new File(path.replace("syswow64/", "system32/"));
-            };
-        }
-
-        boolean removeLoadingBarWhenBootingGames = PreferenceManager.getDefaultSharedPreferences(this)
-                .getBoolean("remove_loading_bar_when_booting_games", false);
-        if (!removeLoadingBarWhenBootingGames) preloaderDialog.show(R.string.starting_up);
-
-        inputControlsManager = new InputControlsManager(this);
-        boolean useDisplayX = isDisplayXEnabled();
-        performanceMode = shortcut != null
-                ? shortcut.getDisplayXPerformanceMode() : container.getDisplayXPerformanceMode();
-        presentRR = shortcut != null
-                ? shortcut.getDisplayXPresentAtRefreshRate() : container.getDisplayXPresentAtRefreshRate();
-        backPressure = shortcut != null
-                ? shortcut.getDisplayXBackPressure() : container.getDisplayXBackPressure();
-        precisePresentation = shortcut != null
-                ? shortcut.getDisplayXPrecisePresentation() : container.getDisplayXPrecisePresentation();
-        textureFilter = shortcut != null
-                ? shortcut.getRendererFilterMode() : container.getRendererFilterMode();
-        if (textureFilter != 1) textureFilter = 0;
-        displayxConfig = new KeyValueSet();
-        displayxConfig.put("trueDisplayX", (shortcut != null
-                ? shortcut.getTrueDisplayX() : container.getTrueDisplayX()) ? "1" : "0");
-        displayxConfig.put("performanceMode", performanceMode ? "1" : "0");
-        displayxConfig.put("surfaceFormat", getSelectedSurfaceFormat());
-        displayxConfig.put("presentRR", presentRR ? "1" : "0");
-        displayxConfig.put("backPressure", backPressure ? "1" : "0");
-        displayxConfig.put("precisePresentation", precisePresentation ? "1" : "0");
-        if ("native".equals(screenSize.trim())) screenSize = nativeScreenSize();
-        xServer = com.skynetemu.app.display.DisplayServers.forSession(linuxSession)
-                .createServer(new ScreenInfo(screenSize), useDisplayX ? "displayx" : "egl", displayxConfig);
-        xServer.setNativeMouseInput(linuxSession);
-        if (linuxSession) {
-            linuxSessionStarter.configureRandr();
-        }
-        xServer.setWinHandler(winHandler);
-        xServer.desktopSession = desktopSession;
-        xServer.windowManager.desktopSession = desktopSession;
-        if (linuxSession) {
-            linuxSessionStarter.configureExtensions();
-        }
-        xServer.setRelativeMouseMovement(isRelativeMouseMovement);
-        displayRefresh.advertisePanelRefreshRates();
-
-        // The "no window after a minute" watchdog (Linux) and the X server's window listeners: see WindowEvents.
-        if (linuxSession) windowEvents.startNoWindowWatchdog();
-        windowEvents.registerWindowListener();
-
-        if (!midiSoundFont.equals("")) {
-            try {
-                final InputStream in;
-                if (midiSoundFont.equals(MidiManager.DEFAULT_SF2_FILE)) {
-                    in = getAssets().open(MidiManager.SF2_ASSETS_DIR + "/" + midiSoundFont);
-                } else {
-                    in = null;
-                }
-                MidiManager.OnMidiLoadedCallback callback = new MidiManager.OnMidiLoadedCallback() {
-                    @Override
-                    public void onSuccess(SF2Soundbank soundbank) {
-                        midiHandler = new MidiHandler();
-                        midiHandler.setSoundBank(soundbank);
-                        midiHandler.start();
-                    }
-
-                    @Override
-                    public void onFailed(Exception e) {
-                        if (in != null) {
-                            try {
-                                in.close();
-                            } catch (Exception e2) {
-                            }
-                        }
-                    }
-                };
-                if (midiSoundFont.equals(MidiManager.DEFAULT_SF2_FILE)) {
-                    MidiManager.load(in, callback);
-                } else {
-                    MidiManager.load(new File(MidiManager.getSoundFontDir(this), midiSoundFont), callback);
-                }
-            } catch (Exception e) {
-            }
-        }
-
-        String controlsProfile = shortcut != null ? shortcut.getExtra("controlsProfile", "") : "";
-
-        sessionNotification.post();
-
-        Runnable runnable = () -> {
-            uiSetup.setup();
-            applyCursorVisibility();
-        sidebarInputPresenter.setupSidebarControls();
-            if (controlsProfile.isEmpty()) {
-
-                sidebarInputPresenter.simulateConfirmInputControlsDialog();
-            }
-            // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
-            Executors.newSingleThreadExecutor().execute(() -> com.skynetemu.app.platform.AppPlatforms.forProgram(container, shortcut != null ? shortcut.path : null).launcher().start(this));
-        };
-
-        Runnable begin = () -> {
-            if (isFinishing() || isDestroyed() || exiting.get()) return;
-            if (xServer.screenInfo.height > xServer.screenInfo.width) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-                configChangedCallback = runnable;
-            } else runnable.run();
-        };
-        rendererChoice.resolveThenBegin(begin);
+        sessionStarter.launch();
     }
 
     /** The window that means the program has started: Wine's marked main window, or a native program's top-level window. */
@@ -1005,22 +679,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     public InputControlsView getInputControlsView() {
         return inputControlsView;
-    }
-
-    private String getExecutable() {
-        String filename = "wfm.exe";
-        if (shortcut != null && shortcut.path != null) {
-            String cleanPath = shortcut.path.replace("\"", "");
-            int lastSlash = cleanPath.lastIndexOf('/');
-            int lastBackslash = cleanPath.lastIndexOf('\\');
-            int lastSeparator = Math.max(lastSlash, lastBackslash);
-            if (lastSeparator != -1) {
-                filename = cleanPath.substring(lastSeparator + 1);
-            } else {
-                filename = cleanPath;
-            }
-        }
-        return filename;
     }
 
     public XServer getXServer() {
