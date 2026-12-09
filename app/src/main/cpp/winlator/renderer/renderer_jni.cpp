@@ -26,6 +26,7 @@ extern "C" jint JNI_OnLoad(JavaVM* vm, void*) {
 
     // Natives the library binds itself (see jni_names.h). A failure must stop the load, not wait for a first call.
     if (skynet_register_shm_fence(env) != JNI_OK) return JNI_ERR;
+    if (skynet_register_sysv_shared_memory(env) != JNI_OK) return JNI_ERR;
 
     return JNI_VERSION_1_6;
 }

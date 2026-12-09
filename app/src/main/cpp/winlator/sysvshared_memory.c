@@ -11,6 +11,8 @@
 #include <sys/ipc.h>
 #include <sys/syscall.h>
 #include <jni.h>
+#include "jni_names.h"
+#include "jni_register.h"
 #include <android/log.h>
 
 #define __u32 uint32_t
@@ -46,30 +48,30 @@ static int memfd_create(const char *name, unsigned int flags) {
 #endif
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_sysvshm_SysVSharedMemory_ashmemCreateRegion(JNIEnv *env, jobject obj, jint index,
+static jint
+sysv_shm_ashmemCreateRegion(JNIEnv *env, jobject obj, jint index,
                                                               jlong size) {
     char name[32];
     sprintf(name, "sysvshm-%d", index);
     return ashmemCreateRegion(name, size);
 }
 
-JNIEXPORT jobject JNICALL
-Java_com_winlator_cmod_sysvshm_SysVSharedMemory_mapSHMSegment(JNIEnv *env, jobject obj, jint fd, jlong size, jint offset, jboolean readonly) {
+static jobject
+sysv_shm_mapSHMSegment(JNIEnv *env, jobject obj, jint fd, jlong size, jint offset, jboolean readonly) {
     char *data = mmap(NULL, size, readonly ? PROT_READ : PROT_WRITE | PROT_READ, MAP_SHARED, fd, offset);
     if (data == MAP_FAILED) return NULL;
     return (*env)->NewDirectByteBuffer(env, data, size);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_sysvshm_SysVSharedMemory_unmapSHMSegment(JNIEnv *env, jobject obj, jobject data,
+static void
+sysv_shm_unmapSHMSegment(JNIEnv *env, jobject obj, jobject data,
                                                            jlong size) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
     munmap(dataAddr, size);
 }
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_sysvshm_SysVSharedMemory_createMemoryFd(JNIEnv *env, jclass obj, jstring name,
+static jint
+sysv_shm_createMemoryFd(JNIEnv *env, jclass obj, jstring name,
                                                           jint size) {
     const char *namePtr = (*env)->GetStringUTFChars(env, name, 0);
 
@@ -85,4 +87,16 @@ Java_com_winlator_cmod_sysvshm_SysVSharedMemory_createMemoryFd(JNIEnv *env, jcla
     }
 
     return fd;
+}
+
+static const JNINativeMethod sysv_shm_methods[] = {
+    {"createMemoryFd", "(Ljava/lang/String;I)I", (void *)sysv_shm_createMemoryFd},
+    {"ashmemCreateRegion", "(IJ)I", (void *)sysv_shm_ashmemCreateRegion},
+    {"mapSHMSegment", "(IJIZ)Ljava/nio/ByteBuffer;", (void *)sysv_shm_mapSHMSegment},
+    {"unmapSHMSegment", "(Ljava/nio/ByteBuffer;J)V", (void *)sysv_shm_unmapSHMSegment},
+};
+
+int skynet_register_sysv_shared_memory(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_SYSV_SHARED_MEMORY, sysv_shm_methods,
+                                     (jint)(sizeof(sysv_shm_methods) / sizeof(sysv_shm_methods[0])));
 }

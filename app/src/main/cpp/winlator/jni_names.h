@@ -8,5 +8,6 @@
 #define SKYNET_JNI_NAMES_H
 
 #define SKY_JNI_CLASS_SHM_FENCE "com/winlator/cmod/xserver/ShmFence"
+#define SKY_JNI_CLASS_SYSV_SHARED_MEMORY "com/winlator/cmod/sysvshm/SysVSharedMemory"
 
 #endif
