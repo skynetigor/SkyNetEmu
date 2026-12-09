@@ -96,7 +96,7 @@ static jlong vulkanview_nativeInit(
             (!adrenotoolsHandle || !dlsym(adrenotoolsHandle, "vkGetInstanceProcAddr"))) {
         ANativeWindow_release(win);
         if (adrenotoolsHandle) dlclose(adrenotoolsHandle);
-        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),
+        env->ThrowNew(env->FindClass(SKY_JNI_CLASS_JAVA_ILLEGAL_STATE_EXCEPTION),
                       "The selected renderer driver could not be loaded. No system-driver fallback was used.");
         return 0;
     }
@@ -107,12 +107,12 @@ static jlong vulkanview_nativeInit(
     } catch (const std::exception& error) {
         ANativeWindow_release(win);
         if (adrenotoolsHandle) dlclose(adrenotoolsHandle);
-        if (strictDriver) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), error.what());
+        if (strictDriver) env->ThrowNew(env->FindClass(SKY_JNI_CLASS_JAVA_ILLEGAL_STATE_EXCEPTION), error.what());
         return 0;
     } catch (...) {
         ANativeWindow_release(win);
         if (adrenotoolsHandle) dlclose(adrenotoolsHandle);
-        if (strictDriver) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Vulkan renderer initialization failed.");
+        if (strictDriver) env->ThrowNew(env->FindClass(SKY_JNI_CLASS_JAVA_ILLEGAL_STATE_EXCEPTION), "Vulkan renderer initialization failed.");
         return 0;
     }
     if (strict && !renderer->supportsDmaBufImport()) {
@@ -120,7 +120,7 @@ static jlong vulkanview_nativeInit(
                            renderer->rendererDiagnostics().c_str());
         delete renderer;
         ANativeWindow_release(win);
-        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),
+        env->ThrowNew(env->FindClass(SKY_JNI_CLASS_JAVA_ILLEGAL_STATE_EXCEPTION),
                       "The selected renderer driver does not support DMA-BUF import required for native Vulkan output.");
         return 0;
     }

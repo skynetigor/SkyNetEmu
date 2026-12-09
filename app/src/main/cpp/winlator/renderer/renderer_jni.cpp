@@ -100,7 +100,7 @@ static void xserverview_nativeInit(JNIEnv *env, jobject thiz, jobject context, j
     windowManager.addWindow(rootWindow->id, std::move(rootWindow));
     
     jclass contextClass = env->GetObjectClass(context);
-    jmethodID getAssets = env->GetMethodID(contextClass, "getAssets", "()Landroid/content/res/AssetManager;");
+    jmethodID getAssets = env->GetMethodID(contextClass, SKY_JNI_METHOD_ANDROID_CONTEXT__GET_ASSETS);
     jobject assetManagerObject = env->CallObjectMethod(context, getAssets);
     AAssetManager *assetManager = AAssetManager_fromJava(env, assetManagerObject);
     
@@ -687,12 +687,12 @@ static void xserverview_nativeSetForceCursor(JNIEnv *env, jobject thiz, jboolean
 }
 
 static const JNINativeMethod xserver_view_methods[] = {
-    {"nativeInit", "(Landroid/content/Context;Lcom/winlator/cmod/xserver/XServer;)V", (void *)xserverview_nativeInit},
-    {"nativeCreateWindow", "(Lcom/winlator/cmod/xserver/Window;I)V", (void *)xserverview_nativeCreateWindow},
+    {"nativeInit", "(Landroid/content/Context;" SKY_JNI_L(SKY_JNI_CLASS_XSERVER) ")V", (void *)xserverview_nativeInit},
+    {"nativeCreateWindow", "(" SKY_JNI_L(SKY_JNI_CLASS_WINDOW) "I)V", (void *)xserverview_nativeCreateWindow},
     {"nativeMapWindow", "(I)V", (void *)xserverview_nativeMapWindow},
     {"nativeUnmapWindow", "(I)V", (void *)xserverview_nativeUnmapWindow},
     {"nativeDestroyWindow", "(I)V", (void *)xserverview_nativeDestroyWindow},
-    {"nativeCreateCursor", "(Lcom/winlator/cmod/xserver/Cursor;)V", (void *)xserverview_nativeCreateCursor},
+    {"nativeCreateCursor", "(" SKY_JNI_L(SKY_JNI_CLASS_CURSOR) ")V", (void *)xserverview_nativeCreateCursor},
     {"nativeFreeCursor", "(I)V", (void *)xserverview_nativeFreeCursor},
     {"nativeBindCursor", "(IIZ)V", (void *)xserverview_nativeBindCursor},
     {"nativePointerMove", "(II)V", (void *)xserverview_nativePointerMove},
@@ -713,7 +713,7 @@ static const JNINativeMethod xserver_view_methods[] = {
     {"nativePause", "()V", (void *)xserverview_nativePause},
     {"nativeResume", "()V", (void *)xserverview_nativeResume},
     {"nativeStop", "()V", (void *)xserverview_nativeStop},
-    {"nativeAddDirectContent", "(ILcom/winlator/cmod/xserver/Drawable;)V", (void *)xserverview_nativeAddDirectContent},
+    {"nativeAddDirectContent", "(I" SKY_JNI_L(SKY_JNI_CLASS_DRAWABLE) ")V", (void *)xserverview_nativeAddDirectContent},
     {"nativeUpdateDirectContent", "(II)V", (void *)xserverview_nativeUpdateDirectContent},
     {"nativeRemoveDirectContent", "(II)V", (void *)xserverview_nativeRemoveDirectContent},
     {"nativeSetCompositeRedirected", "(IZ)V", (void *)xserverview_nativeSetCompositeRedirected},

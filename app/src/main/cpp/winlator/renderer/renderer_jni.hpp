@@ -7,6 +7,8 @@
 #include <android/log.h>
 #include <android/surface_control.h>
 
+#include "../jni_names.h"
+
 #define EGL_EGLEXT_PROTOTYPES
 #define GL_GLEXT_PROTOTYPES
 
@@ -20,11 +22,11 @@
 
 #define HAL_PIXEL_FORMAT_BGRA_8888 5
 
-#define LOAD_METHOD_ID(method, env, cls, name, sig) \
-    (method) = (env)->GetMethodID((cls), (name), (sig));
+#define LOAD_METHOD_ID(method, env, cls, member) \
+    (method) = (env)->GetMethodID((cls), member);
     
-#define LOAD_FIELD_ID(field, env, cls, name, sig) \
-    (field) = (env)->GetFieldID((cls), (name), (sig));
+#define LOAD_FIELD_ID(field, env, cls, member) \
+    (field) = (env)->GetFieldID((cls), member);
     
 class JNIXServer {
     public:
@@ -122,60 +124,60 @@ class JNICache {
         void init (JavaVM *vm, JNIEnv *env) {
             this->vm = vm;
             
-            jclass xServerClass = env->FindClass("com/winlator/cmod/xserver/XServer");
-            jclass windowClass = env->FindClass("com/winlator/cmod/xserver/Window");
-            jclass windowAttributesClass = env->FindClass("com/winlator/cmod/xserver/WindowAttributes");
-            jclass windowManagerClass = env->FindClass("com/winlator/cmod/xserver/WindowManager");
-            jclass inputDeviceManagerClass = env->FindClass("com/winlator/cmod/xserver/InputDeviceManager");
-            jclass drawableClass = env->FindClass("com/winlator/cmod/xserver/Drawable");
-            jclass cursorClass = env->FindClass("com/winlator/cmod/xserver/Cursor");
-            jclass gpuImageClass = env->FindClass("com/winlator/cmod/renderer/GPUImage");
-            jclass xserverDisplayActivityClass = env->FindClass("com/winlator/cmod/XServerDisplayActivity");
+            jclass xServerClass = env->FindClass(SKY_JNI_CLASS_XSERVER);
+            jclass windowClass = env->FindClass(SKY_JNI_CLASS_WINDOW);
+            jclass windowAttributesClass = env->FindClass(SKY_JNI_CLASS_WINDOW_ATTRIBUTES);
+            jclass windowManagerClass = env->FindClass(SKY_JNI_CLASS_WINDOW_MANAGER);
+            jclass inputDeviceManagerClass = env->FindClass(SKY_JNI_CLASS_INPUT_DEVICE_MANAGER);
+            jclass drawableClass = env->FindClass(SKY_JNI_CLASS_DRAWABLE);
+            jclass cursorClass = env->FindClass(SKY_JNI_CLASS_CURSOR);
+            jclass gpuImageClass = env->FindClass(SKY_JNI_CLASS_GPU_IMAGE);
+            jclass xserverDisplayActivityClass = env->FindClass(SKY_JNI_CLASS_XSERVER_DISPLAY_ACTIVITY);
             
-            LOAD_METHOD_ID(getDisplayDriver, env, xServerClass, "getDisplayDriver", "()Ljava/lang/String;");
+            LOAD_METHOD_ID(getDisplayDriver, env, xServerClass, SKY_JNI_METHOD_XSERVER__GET_DISPLAY_DRIVER);
             
-            LOAD_FIELD_ID(inputDeviceManager, env, xServerClass, "inputDeviceManager", "Lcom/winlator/cmod/xserver/InputDeviceManager;");
-            LOAD_METHOD_ID(getPointWindow, env, inputDeviceManagerClass, "getPointWindow", "()Lcom/winlator/cmod/xserver/Window;");
+            LOAD_FIELD_ID(inputDeviceManager, env, xServerClass, SKY_JNI_FIELD_XSERVER__INPUT_DEVICE_MANAGER);
+            LOAD_METHOD_ID(getPointWindow, env, inputDeviceManagerClass, SKY_JNI_METHOD_INPUT_DEVICE_MANAGER__GET_POINT_WINDOW);
             
-            LOAD_FIELD_ID(windowManager, env, xServerClass, "windowManager", "Lcom/winlator/cmod/xserver/WindowManager;");
-            LOAD_FIELD_ID(rootWindow, env, windowManagerClass, "rootWindow", "Lcom/winlator/cmod/xserver/Window;");
+            LOAD_FIELD_ID(windowManager, env, xServerClass, SKY_JNI_FIELD_XSERVER__WINDOW_MANAGER);
+            LOAD_FIELD_ID(rootWindow, env, windowManagerClass, SKY_JNI_FIELD_WINDOW_MANAGER__ROOT_WINDOW);
             
-            LOAD_METHOD_ID(windowGetHeight, env, windowClass, "getHeight", "()S");
-            LOAD_METHOD_ID(windowGetWidth, env, windowClass, "getWidth", "()S");
-            LOAD_METHOD_ID(windowGetX, env, windowClass, "getX", "()S");
-            LOAD_METHOD_ID(windowGetY, env, windowClass, "getY", "()S");
-            LOAD_METHOD_ID(windowGetClassName, env, windowClass, "getClassName", "()Ljava/lang/String;");
-            LOAD_METHOD_ID(windowIsInputOutput, env, windowClass, "isInputOutput", "()Z");
-            LOAD_METHOD_ID(windowAttributesIsEnabled, env, windowAttributesClass, "isEnabled", "()Z");
-            LOAD_METHOD_ID(windowGetContent, env, windowClass, "getContent", "()Lcom/winlator/cmod/xserver/Drawable;");
-            LOAD_FIELD_ID(windowID, env, windowClass, "id", "I");
-            LOAD_FIELD_ID(windowAttributes, env, windowClass, "attributes", "Lcom/winlator/cmod/xserver/WindowAttributes;");
+            LOAD_METHOD_ID(windowGetHeight, env, windowClass, SKY_JNI_METHOD_WINDOW__GET_HEIGHT);
+            LOAD_METHOD_ID(windowGetWidth, env, windowClass, SKY_JNI_METHOD_WINDOW__GET_WIDTH);
+            LOAD_METHOD_ID(windowGetX, env, windowClass, SKY_JNI_METHOD_WINDOW__GET_X);
+            LOAD_METHOD_ID(windowGetY, env, windowClass, SKY_JNI_METHOD_WINDOW__GET_Y);
+            LOAD_METHOD_ID(windowGetClassName, env, windowClass, SKY_JNI_METHOD_WINDOW__GET_CLASS_NAME);
+            LOAD_METHOD_ID(windowIsInputOutput, env, windowClass, SKY_JNI_METHOD_WINDOW__IS_INPUT_OUTPUT);
+            LOAD_METHOD_ID(windowAttributesIsEnabled, env, windowAttributesClass, SKY_JNI_METHOD_WINDOW_ATTRIBUTES__IS_ENABLED);
+            LOAD_METHOD_ID(windowGetContent, env, windowClass, SKY_JNI_METHOD_WINDOW__GET_CONTENT);
+            LOAD_FIELD_ID(windowID, env, windowClass, SKY_JNI_FIELD_WINDOW__ID);
+            LOAD_FIELD_ID(windowAttributes, env, windowClass, SKY_JNI_FIELD_WINDOW__ATTRIBUTES);
             
-            LOAD_FIELD_ID(drawableID, env, drawableClass, "id", "I");
-            LOAD_FIELD_ID(drawableWidth, env, drawableClass, "width", "S");
-            LOAD_FIELD_ID(drawableHeight, env, drawableClass, "height", "S");
-            LOAD_FIELD_ID(drawableAHB, env, drawableClass, "backingAHB", "J");
-            LOAD_FIELD_ID(drawableStride, env, drawableClass, "stride", "S");
-            LOAD_FIELD_ID(drawableFormat, env, drawableClass, "format", "I");
+            LOAD_FIELD_ID(drawableID, env, drawableClass, SKY_JNI_FIELD_DRAWABLE__ID);
+            LOAD_FIELD_ID(drawableWidth, env, drawableClass, SKY_JNI_FIELD_DRAWABLE__WIDTH);
+            LOAD_FIELD_ID(drawableHeight, env, drawableClass, SKY_JNI_FIELD_DRAWABLE__HEIGHT);
+            LOAD_FIELD_ID(drawableAHB, env, drawableClass, SKY_JNI_FIELD_DRAWABLE__BACKING_AHB);
+            LOAD_FIELD_ID(drawableStride, env, drawableClass, SKY_JNI_FIELD_DRAWABLE__STRIDE);
+            LOAD_FIELD_ID(drawableFormat, env, drawableClass, SKY_JNI_FIELD_DRAWABLE__FORMAT);
             
-            LOAD_METHOD_ID(cursorIsVisible, env, cursorClass, "isVisible", "()Z");
-            LOAD_FIELD_ID(cursorID, env, cursorClass, "id", "I");
-            LOAD_FIELD_ID(cursorHotspotX, env, cursorClass, "hotSpotX", "I");
-            LOAD_FIELD_ID(cursorHotspotY, env, cursorClass, "hotSpotY", "I");
-            LOAD_FIELD_ID(cursorImage, env, cursorClass, "cursorImage", "Lcom/winlator/cmod/xserver/Drawable;");
+            LOAD_METHOD_ID(cursorIsVisible, env, cursorClass, SKY_JNI_METHOD_CURSOR__IS_VISIBLE);
+            LOAD_FIELD_ID(cursorID, env, cursorClass, SKY_JNI_FIELD_CURSOR__ID);
+            LOAD_FIELD_ID(cursorHotspotX, env, cursorClass, SKY_JNI_FIELD_CURSOR__HOT_SPOT_X);
+            LOAD_FIELD_ID(cursorHotspotY, env, cursorClass, SKY_JNI_FIELD_CURSOR__HOT_SPOT_Y);
+            LOAD_FIELD_ID(cursorImage, env, cursorClass, SKY_JNI_FIELD_CURSOR__CURSOR_IMAGE);
             
-            LOAD_METHOD_ID(gpuImageGetStride, env, gpuImageClass, "getStride", "()S");
-            LOAD_FIELD_ID(gpuImageHardwareBufferPtr, env, gpuImageClass, "hardwareBufferPtr", "J");
-            LOAD_FIELD_ID(gpuImageFormat, env, gpuImageClass, "format", "I");
+            LOAD_METHOD_ID(gpuImageGetStride, env, gpuImageClass, SKY_JNI_METHOD_GPU_IMAGE__GET_STRIDE);
+            LOAD_FIELD_ID(gpuImageHardwareBufferPtr, env, gpuImageClass, SKY_JNI_FIELD_GPU_IMAGE__HARDWARE_BUFFER_PTR);
+            LOAD_FIELD_ID(gpuImageFormat, env, gpuImageClass, SKY_JNI_FIELD_GPU_IMAGE__FORMAT);
             
-            LOAD_METHOD_ID(updateFrameRating, env, xserverDisplayActivityClass, "updateFrameRating", "(Lcom/winlator/cmod/xserver/Window;)V");
-            LOAD_METHOD_ID(isShowFPS, env, xserverDisplayActivityClass, "isShowFPS", "()Z");
-            LOAD_METHOD_ID(getRefreshRate, env, xserverDisplayActivityClass, "getRefreshRate", "()F");
-            LOAD_FIELD_ID(performanceMode, env, xserverDisplayActivityClass, "performanceMode", "Z");
-            LOAD_FIELD_ID(presentRR, env, xserverDisplayActivityClass, "presentRR", "Z");
-            LOAD_FIELD_ID(backPressure, env, xserverDisplayActivityClass, "backPressure", "Z");
-            LOAD_FIELD_ID(precisePresentation, env, xserverDisplayActivityClass, "precisePresentation", "Z");
-            LOAD_FIELD_ID(textureFilter, env, xserverDisplayActivityClass, "textureFilter", "I");
+            LOAD_METHOD_ID(updateFrameRating, env, xserverDisplayActivityClass, SKY_JNI_METHOD_XSERVER_DISPLAY_ACTIVITY__UPDATE_FRAME_RATING);
+            LOAD_METHOD_ID(isShowFPS, env, xserverDisplayActivityClass, SKY_JNI_METHOD_XSERVER_DISPLAY_ACTIVITY__IS_SHOW_FPS);
+            LOAD_METHOD_ID(getRefreshRate, env, xserverDisplayActivityClass, SKY_JNI_METHOD_XSERVER_DISPLAY_ACTIVITY__GET_REFRESH_RATE);
+            LOAD_FIELD_ID(performanceMode, env, xserverDisplayActivityClass, SKY_JNI_FIELD_XSERVER_DISPLAY_ACTIVITY__PERFORMANCE_MODE);
+            LOAD_FIELD_ID(presentRR, env, xserverDisplayActivityClass, SKY_JNI_FIELD_XSERVER_DISPLAY_ACTIVITY__PRESENT_RR);
+            LOAD_FIELD_ID(backPressure, env, xserverDisplayActivityClass, SKY_JNI_FIELD_XSERVER_DISPLAY_ACTIVITY__BACK_PRESSURE);
+            LOAD_FIELD_ID(precisePresentation, env, xserverDisplayActivityClass, SKY_JNI_FIELD_XSERVER_DISPLAY_ACTIVITY__PRECISE_PRESENTATION);
+            LOAD_FIELD_ID(textureFilter, env, xserverDisplayActivityClass, SKY_JNI_FIELD_XSERVER_DISPLAY_ACTIVITY__TEXTURE_FILTER);
             
             this->xserverClass = (jclass)env->NewGlobalRef(xServerClass);
             this->windowClass = (jclass)env->NewGlobalRef(windowClass);
