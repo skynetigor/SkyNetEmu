@@ -15,5 +15,7 @@
 #define SKY_JNI_CLASS_GPU_INFORMATION "com/winlator/cmod/core/GPUInformation"
 #define SKY_JNI_CLASS_GPU_IMAGE "com/winlator/cmod/renderer/GPUImage"
 #define SKY_JNI_CLASS_SYSV_SHARED_MEMORY "com/winlator/cmod/sysvshm/SysVSharedMemory"
+#define SKY_JNI_CLASS_DRAWABLE "com/winlator/cmod/xserver/Drawable"
+#define SKY_JNI_CLASS_PIXMAP "com/winlator/cmod/xserver/Pixmap"
 
 #endif

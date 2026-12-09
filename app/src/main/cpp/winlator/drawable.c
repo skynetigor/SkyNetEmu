@@ -1,3 +1,6 @@
+#include "jni_names.h"
+#include "jni_register.h"
+
 #include <jni.h>
 #include <string.h>
 #include <malloc.h>
@@ -75,8 +78,7 @@ static int setPixelOp(int srcColor, int dstColor, enum GCFunction gcFunction) {
     }
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_drawBitmap(JNIEnv *env, jclass obj,
+static void drawable_drawBitmap(JNIEnv *env, jclass obj,
                                               jshort width, jshort height, 
                                               jobject srcData, jshort dstStride,
                                               jlong dstData) {
@@ -108,8 +110,7 @@ Java_com_winlator_cmod_xserver_Drawable_drawBitmap(JNIEnv *env, jclass obj,
     AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_copyArea1(JNIEnv *env, jclass obj, jshort srcX,
+static void drawable_copyArea1(JNIEnv *env, jclass obj, jshort srcX,
                                             jshort srcY, jshort dstX, jshort dstY,
                                             jshort width, jshort height, 
                                             jshort srcStride, jshort dstStride, 
@@ -138,8 +139,7 @@ Java_com_winlator_cmod_xserver_Drawable_copyArea1(JNIEnv *env, jclass obj, jshor
     AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_copyArea2(JNIEnv *env, jclass obj, jshort srcX,
+static void drawable_copyArea2(JNIEnv *env, jclass obj, jshort srcX,
                                             jshort srcY, jshort dstX, jshort dstY,
                                             jshort width, jshort height, jshort srcStride,
                                             jshort dstStride, jlong srcData,
@@ -168,8 +168,7 @@ Java_com_winlator_cmod_xserver_Drawable_copyArea2(JNIEnv *env, jclass obj, jshor
     AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_copyArea3(JNIEnv *env, jclass obj, jshort srcX,
+static void drawable_copyArea3(JNIEnv *env, jclass obj, jshort srcX,
                                             jshort srcY, jshort dstX, jshort dstY,
                                             jshort width, jshort height, jshort srcStride,
                                             jshort dstStride, jlong srcData,
@@ -204,8 +203,7 @@ Java_com_winlator_cmod_xserver_Drawable_copyArea3(JNIEnv *env, jclass obj, jshor
     AHardwareBuffer_unlock(srcHardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_copyAreaOp(JNIEnv *env, jclass obj, jshort srcX,
+static void drawable_copyAreaOp(JNIEnv *env, jclass obj, jshort srcX,
                                               jshort srcY, jshort dstX, jshort dstY,
                                               jshort width, jshort height, jshort srcStride,
                                               jshort dstStride, jlong srcData,
@@ -250,8 +248,7 @@ Java_com_winlator_cmod_xserver_Drawable_copyAreaOp(JNIEnv *env, jclass obj, jsho
     AHardwareBuffer_unlock(srcHardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_fillRect(JNIEnv *env, jclass obj, jshort x, jshort y,
+static void drawable_fillRect(JNIEnv *env, jclass obj, jshort x, jshort y,
                                             jshort width, jshort height, jint color, jshort stride,
                                             jlong data) {
     int ret;                                            
@@ -289,8 +286,7 @@ Java_com_winlator_cmod_xserver_Drawable_fillRect(JNIEnv *env, jclass obj, jshort
     AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_drawLine(JNIEnv *env, jclass obj, jshort x0, jshort y0,
+static void drawable_drawLine(JNIEnv *env, jclass obj, jshort x0, jshort y0,
                                             jshort x1, jshort y1, jint color, jshort lineWidth,
                                             jshort stride, jlong data) {
     int ret;                                            
@@ -349,8 +345,7 @@ Java_com_winlator_cmod_xserver_Drawable_drawLine(JNIEnv *env, jclass obj, jshort
     AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_drawAlphaMaskedBitmap(JNIEnv *env, jclass obj,
+static void drawable_drawAlphaMaskedBitmap(JNIEnv *env, jclass obj,
                                                          jbyte foreRed, jbyte foreGreen,
                                                          jbyte foreBlue, jbyte backRed,
                                                          jbyte backGreen, jbyte backBlue,
@@ -406,8 +401,7 @@ Java_com_winlator_cmod_xserver_Drawable_drawAlphaMaskedBitmap(JNIEnv *env, jclas
     AHardwareBuffer_unlock(srcHardwareBuffer, NULL);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Pixmap_toBitmap(JNIEnv *env, jclass obj, 
+static void pixmap_toBitmap(JNIEnv *env, jclass obj, 
                                                jshort colorStride, long colorData,
                                                jshort maskStride, long maskData, 
                                                jobject bitmap) {
@@ -469,8 +463,7 @@ Java_com_winlator_cmod_xserver_Pixmap_toBitmap(JNIEnv *env, jclass obj,
         AHardwareBuffer_unlock(maskHardwareBuffer, NULL);
 }
 
-JNIEXPORT jlong JNICALL
-Java_com_winlator_cmod_xserver_Drawable_allocate(JNIEnv *env, jclass obj, jint width, jint height, jint format) {
+static jlong drawable_allocate(JNIEnv *env, jclass obj, jint width, jint height, jint format) {
     int ret;
     AHardwareBuffer *hardwareBuffer;
     
@@ -511,8 +504,7 @@ Java_com_winlator_cmod_xserver_Drawable_allocate(JNIEnv *env, jclass obj, jint w
     return (jlong)hardwareBuffer;
 }
 
-JNIEXPORT jobject JNICALL
-Java_com_winlator_cmod_xserver_Drawable_lockBuffer(JNIEnv *env, jclass obj, jlong ahb) {
+static jobject drawable_lockBuffer(JNIEnv *env, jclass obj, jlong ahb) {
     int ret;
     void *addr;
     
@@ -534,13 +526,11 @@ Java_com_winlator_cmod_xserver_Drawable_lockBuffer(JNIEnv *env, jclass obj, jlon
     return buffer;
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_releaseBuffer(JNIEnv *env, jclass obj, jlong ahb) {
+static void drawable_releaseBuffer(JNIEnv *env, jclass obj, jlong ahb) {
     if (ahb) AHardwareBuffer_release((AHardwareBuffer *)ahb);
 }
 
-JNIEXPORT void JNICALL
-Java_com_winlator_cmod_xserver_Drawable_unlockBuffer(JNIEnv *env, jclass obj, jlong ahb) {
+static void drawable_unlockBuffer(JNIEnv *env, jclass obj, jlong ahb) {
     int ret;
     void *addr;
     
@@ -549,4 +539,32 @@ Java_com_winlator_cmod_xserver_Drawable_unlockBuffer(JNIEnv *env, jclass obj, jl
         return;
     
     AHardwareBuffer_unlock(hardwareBuffer, NULL);
+}
+static const JNINativeMethod drawable_methods[] = {
+    {"drawBitmap", "(SSLjava/nio/ByteBuffer;SJ)V", (void *)drawable_drawBitmap},
+    {"drawAlphaMaskedBitmap", "(BBBBBBJSJSSSSJ)V", (void *)drawable_drawAlphaMaskedBitmap},
+    {"copyArea1", "(SSSSSSSSLjava/nio/ByteBuffer;J)V", (void *)drawable_copyArea1},
+    {"copyArea2", "(SSSSSSSSJLjava/nio/ByteBuffer;)V", (void *)drawable_copyArea2},
+    {"copyArea3", "(SSSSSSSSJJ)V", (void *)drawable_copyArea3},
+    {"copyAreaOp", "(SSSSSSSSJJI)V", (void *)drawable_copyAreaOp},
+    {"fillRect", "(SSSSISJ)V", (void *)drawable_fillRect},
+    {"drawLine", "(SSSSISSJ)V", (void *)drawable_drawLine},
+    {"allocate", "(III)J", (void *)drawable_allocate},
+    {"releaseBuffer", "(J)V", (void *)drawable_releaseBuffer},
+    {"lockBuffer", "(J)Ljava/nio/ByteBuffer;", (void *)drawable_lockBuffer},
+    {"unlockBuffer", "(J)V", (void *)drawable_unlockBuffer},
+};
+
+static const JNINativeMethod pixmap_methods[] = {
+    {"toBitmap", "(SJSJLandroid/graphics/Bitmap;)V", (void *)pixmap_toBitmap},
+};
+
+int skynet_register_drawable(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_DRAWABLE, drawable_methods,
+                                     (jint)(sizeof(drawable_methods) / sizeof(drawable_methods[0])));
+}
+
+int skynet_register_pixmap(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_PIXMAP, pixmap_methods,
+                                     (jint)(sizeof(pixmap_methods) / sizeof(pixmap_methods[0])));
 }
