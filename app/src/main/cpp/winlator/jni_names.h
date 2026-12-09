@@ -10,6 +10,7 @@
 #define SKY_JNI_CLASS_SHM_FENCE "com/winlator/cmod/xserver/ShmFence"
 #define SKY_JNI_CLASS_PROCESS_HELPER "com/winlator/cmod/core/ProcessHelper"
 #define SKY_JNI_CLASS_PERFORMANCE_SESSION "com/winlator/cmod/perf/PerformanceSession"
+#define SKY_JNI_CLASS_NATIVE_INPUT_TRANSPORT "com/winlator/cmod/inputcontrols/NativeInputTransport"
 #define SKY_JNI_CLASS_SYSV_SHARED_MEMORY "com/winlator/cmod/sysvshm/SysVSharedMemory"
 
 #endif
