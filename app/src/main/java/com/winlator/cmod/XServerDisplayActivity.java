@@ -1,6 +1,11 @@
 package com.winlator.cmod;
 
+import com.skynetemu.app.session.ActivitySessionHosts;
 import com.skynetemu.app.session.DesktopFileReader;
+import com.skynetemu.app.session.DisplayRefresh;
+import com.skynetemu.app.session.RendererChoice;
+import com.skynetemu.app.session.SessionNotification;
+import com.skynetemu.app.session.UiSetup;
 import com.skynetemu.app.session.FrameRatingHost;
 import com.skynetemu.app.session.FrameRatingTracker;
 import com.skynetemu.app.session.HudState;
@@ -201,7 +206,7 @@ import cn.sherlock.com.sun.media.sound.SF2Soundbank;
 public class XServerDisplayActivity extends AppCompatActivity implements com.skynetemu.app.platform.PlatformLaunchHost {
 
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = SidebarInputPresenter.DISABLE_TOUCHSCREEN_AUTO_HIDE;
-    private final AtomicBoolean exiting = new AtomicBoolean(false);
+    public final AtomicBoolean exiting = new AtomicBoolean(false);
     private final SidebarPanels sidebarPanels = new SidebarPanels(
             this, () -> { if (this.taskManagerSidebar != null) this.taskManagerSidebar.stop(); });
     private final ProgramExitDialog programExitDialog = new ProgramExitDialog(
@@ -249,16 +254,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     public static String NOTIFICATION_CHANNEL_ID = "Winlator";
     public static int NOTIFICATION_ID = -1;
-    private XServerRendererView xServerView;
+    public XServerRendererView xServerView;
     private android.webkit.WebView liftedUi;
-    private InputControlsView inputControlsView;
-    private TouchpadView touchpadView;
+    public InputControlsView inputControlsView;
+    public TouchpadView touchpadView;
     private XEnvironment environment;
-    private DrawerLayout drawerLayout;
+    public DrawerLayout drawerLayout;
     private ContainerManager containerManager;
     protected Container container;
-    private XServer xServer;
-    private InputControlsManager inputControlsManager;
+    public XServer xServer;
+    public InputControlsManager inputControlsManager;
     private ImageFs imageFs;
     private final SidebarHost sidebarHost = new SidebarHost() {
         @Override public Activity getActivity() { return XServerDisplayActivity.this; }
@@ -336,7 +341,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public void setSteamConsoleBridge(com.winlator.cmod.linux.SteamConsoleBridge value) { steamConsoleBridge = value; }
         @Override public android.webkit.WebView getLiftedUi() { return liftedUi; }
         @Override public void setLiftedUi(android.webkit.WebView value) { liftedUi = value; }
-        @Override public String selectedRendererDriverId() { return getSelectedRendererDriverId(); }
+        @Override public String selectedRendererDriverId() { return rendererChoice.selectedRendererDriverId(); }
         @Override public boolean isLinuxNativeOutput() { return XServerDisplayActivity.this.isLinuxNativeOutput(); }
         @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
         @Override public void showProgramExitDialog(String message) { XServerDisplayActivity.this.showProgramExitDialog(message); }
@@ -414,36 +419,40 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public void applyCursorVisibility() { XServerDisplayActivity.this.applyCursorVisibility(); }
         @Override public void assignTaskAffinity(Window window) { XServerDisplayActivity.this.assignTaskAffinity(window); }
     }, frameRatingTracker);
-    private Shortcut shortcut;
+    private final DisplayRefresh displayRefresh = new DisplayRefresh(new ActivitySessionHosts.DisplayRefreshAdapter(this));
+    private final SessionNotification sessionNotification = new SessionNotification(new ActivitySessionHosts.SessionNotificationAdapter(this));
+    private final RendererChoice rendererChoice = new RendererChoice(new ActivitySessionHosts.RendererChoiceAdapter(this));
+    private final UiSetup uiSetup = new UiSetup(new ActivitySessionHosts.UiSetupAdapter(this), rendererChoice, displayRefresh, hudState,
+            inputHost, linuxKeyboard, sidebarInputPresenter, sidebarHudPresenter, sidebarGraphicsPresenter);
+    public Shortcut shortcut;
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
-    private boolean steamClientSession;
+    public boolean steamClientSession;
     /** The session runs the Steam client or a game started through it. */
     private boolean steamSession;
     private String graphicsDriver = Container.DEFAULT_GRAPHICS_DRIVER;
-    private HashMap<String, String> graphicsDriverConfig;
+    public HashMap<String, String> graphicsDriverConfig;
     private String audioDriver = Container.DEFAULT_AUDIO_DRIVER;
     private String emulator = Container.DEFAULT_EMULATOR;
     private String dxwrapper = Container.DEFAULT_DXWRAPPER;
     private KeyValueSet dxwrapperConfig;
     private WineInfo wineInfo;
     /** True when the container is a Linux container: the session runs under proot instead of Wine. */
-    private boolean linuxSession;
+    public boolean linuxSession;
     /** The shortcut or container asks for the game window to be scaled up whatever the upscaler (Scaling: game window). */
-    private boolean gameWindowZoomConfigured;
+    public boolean gameWindowZoomConfigured;
     /** A Linux container started without a shortcut: its XFCE desktop (see {@link com.winlator.cmod.linux.LinuxDesktop}). */
     private boolean desktopSession;
     /** What the game's registry profile says about the Linux shortcut being run; null when there is none. */
-    private GameProfiles.Effective gameProfile;
+    public GameProfiles.Effective gameProfile;
     private LinuxRuntime.Installed linuxRuntime;
     private final EnvVars envVars = new EnvVars();
     private boolean firstTimeBoot = false;
-    private SharedPreferences preferences;
+    public SharedPreferences preferences;
     private OnExtractFileListener onExtractFileListener;
     private WinHandler winHandler;
     private TaskManagerSidebar taskManagerSidebar;
     private WineRequestHandler wineRequestHandler;
-    private float globalCursorSpeed = 1.0f;
-    private float refreshRate = 60.0f;
+    public float globalCursorSpeed = 1.0f;
     private DebugDialog debugDialog;
     private WinlatorLogcatLogger winlatorLogcatLogger;
     private String rendererLogPath;
@@ -458,14 +467,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private String wineCpuTopologyValue = "";
     private boolean directRendererWindow;
 
-    private boolean cursorLock;
+    public boolean cursorLock;
     private ContentsManager contentsManager;
     private boolean navigationFocused = false;
     private MidiHandler midiHandler;
     private String midiSoundFont = "";
     private String lc_all = "";
     private String vkbasaltConfig = "";
-    PreloaderDialog preloaderDialog = null;
+    public PreloaderDialog preloaderDialog = null;
     private Runnable configChangedCallback = null;
     private final SessionHost sessionHost = new SessionHost(new SessionHostContext() {
         @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
@@ -496,7 +505,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         @Override public int getNotificationId() { return NOTIFICATION_ID; }
         @Override public void stopWatchingRealMouse() { inputHost.stopWatchingRealMouse(); }
     });
-    private final PauseOverlay pauseOverlay = new PauseOverlay(
+    public final PauseOverlay pauseOverlay = new PauseOverlay(
             this,
             () -> {
                 if (this.touchpadView != null) this.touchpadView.cancelNativeTouches();
@@ -506,35 +515,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             () -> sessionHost.freezeGuest(),
             () -> sessionHost.thawGuest());
     private boolean isRelativeMouseMovement = false;
-    private boolean isMouseDisabled = false;
-    private boolean simulateTouchScreen = false;
-    private String touchInputMode = "touchpad";
+    public boolean isMouseDisabled = false;
+    public boolean simulateTouchScreen = false;
+    public String touchInputMode = "touchpad";
 
     private SensorManager sensorManager;
 
     private Handler handler;
     private PlaytimeTracker playtimeTracker;
 
-    private Handler timeoutHandler = new Handler(Looper.getMainLooper());
-    private Runnable hideControlsRunnable;
+    public Handler timeoutHandler = new Handler(Looper.getMainLooper());
+    public Runnable hideControlsRunnable;
 
     private boolean isDarkMode;
 
     private String screenEffectProfile;
 
     private WindowsLaunchPlan windowsLaunchPlan;
-    private String resolvedRendererDriverId;
     private EnvVars overrideEnvVars;
-
-    private void createNotifcationChannel() {
-        String name = "Winlator";
-        String description = "Winlator XServer Messages";
-        int importance = NotificationManager.IMPORTANCE_HIGH;
-        NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID, name, importance);
-        channel.setDescription(description);
-        NotificationManager notificationManager = getSystemService(NotificationManager.class);
-        notificationManager.createNotificationChannel(channel);
-    }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
@@ -543,48 +541,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             configChangedCallback.run();
             configChangedCallback = null;
         }
-    }
-
-    private void advertisePanelRefreshRates() {
-        RandrExtension randr = xServer.getExtension(RandrExtension.MAJOR_OPCODE);
-        if (randr == null) return;
-
-        android.view.Display display = getWindowManager().getDefaultDisplay();
-        android.view.Display.Mode[] modes = display.getSupportedModes();
-        if (modes == null || modes.length == 0) return;
-
-        java.util.TreeSet<Short> distinct =
-                new java.util.TreeSet<>(java.util.Collections.reverseOrder());
-        for (android.view.Display.Mode mode : modes) {
-            short hz = (short)Math.round(mode.getRefreshRate());
-            if (hz > 0) distinct.add(hz);
-        }
-        if (distinct.isEmpty()) return;
-
-        short[] rates = new short[distinct.size()];
-        int index = 0;
-        for (short hz : distinct) rates[index++] = hz;
-
-        short activeRate = (short)Math.round(display.getRefreshRate());
-        randr.setRefreshRates(rates, activeRate);
-        Log.d("XServerDisplayActivity", "RandR advertising refresh rates "
-                + java.util.Arrays.toString(rates) + ", active=" + activeRate);
-    }
-
-    private float pickHighestRefreshRate() {
-        android.view.Display display = getWindowManager().getDefaultDisplay();
-        android.view.Display.Mode[] modes = display.getSupportedModes();
-
-        float maxRefresh = 0f;
-
-        for (android.view.Display.Mode mode : modes) {
-            if (mode.getRefreshRate() > maxRefresh)
-                maxRefresh = mode.getRefreshRate();
-        }
-
-        Log.d("XServerDisplayActivity", "Picking refresh rate " + maxRefresh);
-
-        return maxRefresh;
     }
 
     @Override
@@ -598,18 +554,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         preloaderDialog = new PreloaderDialog(this);
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
 
-        if (preferences.getBoolean("high_refresh_rate_mode", false)) {
-            android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
-            params.preferredRefreshRate = pickHighestRefreshRate();
-            refreshRate = params.preferredRefreshRate;
-            getWindow().setAttributes(params);
-        } else {
-            android.view.Display display = getWindowManager().getDefaultDisplay();
-            // getRefreshRate() can report the window's 60 Hz preference while the panel
-            // is still at 120. The present slot has to follow the mode actually scanning out.
-            refreshRate = display.getMode().getRefreshRate();
-            if (refreshRate < 30f) refreshRate = display.getRefreshRate();
-        }
+        displayRefresh.chooseInitialRate(preferences);
 
         cursorLock = preferences.getBoolean("cursor_lock", true);
 
@@ -924,7 +869,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             linuxSessionStarter.configureExtensions();
         }
         xServer.setRelativeMouseMovement(isRelativeMouseMovement);
-        advertisePanelRefreshRates();
+        displayRefresh.advertisePanelRefreshRates();
 
         // The "no window after a minute" watchdog (Linux) and the X server's window listeners: see WindowEvents.
         if (linuxSession) windowEvents.startNoWindowWatchdog();
@@ -967,23 +912,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
         String controlsProfile = shortcut != null ? shortcut.getExtra("controlsProfile", "") : "";
 
-        createNotifcationChannel();
-
-        Intent notificationIntent = new Intent(this, XServerDisplayActivity.class);
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, notificationIntent,
-                PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_ab_gear_0011)
-                .setContentTitle("Winlator")
-                .setContentText("Winlator is running, do not kill or swipe this notification")
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(false);
-
-        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, builder.build());
+        sessionNotification.post();
 
         Runnable runnable = () -> {
-            setupUI();
+            uiSetup.setup();
             applyCursorVisibility();
         sidebarInputPresenter.setupSidebarControls();
             if (controlsProfile.isEmpty()) {
@@ -1001,24 +933,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 configChangedCallback = runnable;
             } else runnable.run();
         };
-        if ("auto".equalsIgnoreCase(getSelectedRendererDriverId()) && !isDisplayXEnabled() && !useEglRenderer()) {
-            Thread prepareRenderer = new Thread(() -> {
-                try {
-                    if (linuxSession) LinuxSessionStarter.stage("renderer_selection");
-                    preloaderDialog.setStatusText("Selecting Android renderer driver…");
-                    resolvedRendererDriverId = com.winlator.cmod.contents.RendererDriverCatalog.resolve(
-                            getApplicationContext(), "auto", isLinuxNativeOutput(), preloaderDialog::setStatusText);
-                    Log.i("RendererDriver", "requested=auto selected=" + resolvedRendererDriverId);
-                    if (linuxSession) LinuxSessionStarter.stage("renderer_selected");
-                    preloaderDialog.setStatusText(getString(R.string.starting_up));
-                    runOnUiThread(begin);
-                } catch (Exception error) {
-                    runOnUiThread(() -> showRendererDriverFailure(error.getMessage()));
-                }
-            }, "RendererDriverSelection");
-            prepareRenderer.setDaemon(true);
-            prepareRenderer.start();
-        } else begin.run();
+        rendererChoice.resolveThenBegin(begin);
     }
 
     /** The window that means the program has started: Wine's marked main window, or a native program's top-level window. */
@@ -1100,7 +1015,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private void exit() {
+    public void exit() {
         sessionHost.exit();
     }
 
@@ -1151,7 +1066,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                 .show();
     }
 
-    private void applyCursorVisibility() {
+    public void applyCursorVisibility() {
         inputHost.applyCursorVisibility();
     }
 
@@ -1186,7 +1101,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     /** A setting of this session: Linux sessions use [linuxSetting], others the container's value. */
-    private String sessionSetting(String name) {
+    public String sessionSetting(String name) {
         return SessionSettings.sessionSetting(shortcut, container, linuxSession, name);
     }
 
@@ -1207,7 +1122,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         scriptFile.setExecutable(true);
     }
 
-    private boolean isDisplayXEnabled() {
+    public boolean isDisplayXEnabled() {
         if (shortcut != null) return shortcut.getUseDisplayX();
         return container != null && container.getUseDisplayX();
     }
@@ -1217,241 +1132,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         return container != null ? container.getSurfaceFormat() : "rgba8";
     }
 
-    private String getSelectedRendererDriverId() {
-        if (resolvedRendererDriverId != null) return resolvedRendererDriverId;
-        String id = shortcut != null ? shortcut.getRendererDriverId()
-                : (container != null ? container.getRendererDriverId() : "");
-        if (id == null || id.isEmpty()) id = graphicsDriverConfig != null ? graphicsDriverConfig.get("version") : null;
-        return id;
-    }
-
-    private boolean isLinuxNativeOutput() {
+    public boolean isLinuxNativeOutput() {
         return windowEvents.isLinuxNativeOutput();
     }
 
-    private boolean useEglRenderer() {
+    public boolean useEglRenderer() {
         return windowEvents.useEglRenderer();
-    }
-
-    private void showRendererDriverFailure(String message) {
-        if (isFinishing() || isDestroyed() || exiting.get()) return;
-        String selected = getSelectedRendererDriverId();
-        String diagnostics = "rendererRequested=" + (resolvedRendererDriverId == null ? selected : "auto")
-                + " rendererSelected=" + selected;
-        Log.e("RendererDriver", diagnostics + " error=" + message);
-        boolean frameFailure = message.startsWith("The renderer ");
-        boolean stalled = message.startsWith("The renderer stopped");
-        com.winlator.cmod.telemetry.Telemetry.event("skynet.error", "launch", "failure",
-                "error.type", stalled ? "renderer_stalled" : frameFailure ? "renderer_frame_import_failed" : "renderer_initialization_failed", "error.message", message,
-                "skynet.renderer.diagnostics", diagnostics);
-        preloaderDialog.closeOnUiThread();
-        new android.app.AlertDialog.Builder(this).setTitle(frameFailure ? "Rendering failed" : "Renderer driver unavailable")
-                .setMessage(message + "\n\nRenderer driver: " + selected
-                        + (frameFailure ? "\nThe game session must close. This error does not mean the controller disconnected."
-                        : "\nChoose Auto or a compatible Android Turnip driver in the shortcut's Renderer driver setting."))
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> exit())
-                .setOnCancelListener(dialog -> exit()).show();
-    }
-
-    private void setupUI() {
-        FrameLayout rootView = findViewById(R.id.FLXServerDisplay);
-
-        boolean useDisplayX = isDisplayXEnabled();
-
-        // The Vulkan renderer loads a bionic driver prepared for Wine containers, so Linux sessions use EGL.
-        // "Native" Vulkan output hands frames over as dma-bufs, which only the Vulkan renderer can import.
-        boolean linuxNativeOutput = isLinuxNativeOutput();
-        boolean useEGL = useEglRenderer();
-        // The DRI3 decision can run before a failed probe is replaced by the real renderer name.
-        if (linuxSession && !linuxNativeOutput) xServer.extensions.remove(DRI3Extension.MAJOR_OPCODE);
-
-        xServerView = com.skynetemu.app.display.DisplayServers.forSession(linuxSession)
-                .createRenderer(this, xServer, useDisplayX || useEGL);
-        if (xServerView instanceof VulkanXServerView) {
-            ((VulkanXServerView) xServerView).setDisplayRefreshHz(Math.round(refreshRate));
-        }
-        final XServerRendererView renderer = xServerView;
-        renderer.setCursorVisible(false);
-
-        if (renderer instanceof VulkanXServerView) {
-            VulkanXServerView vkRenderer = (VulkanXServerView) renderer;
-            if (linuxNativeOutput) {
-                vkRenderer.requireDmaBufImport(this::showRendererDriverFailure);
-            } else if (resolvedRendererDriverId != null && !"system".equalsIgnoreCase(resolvedRendererDriverId)) {
-                vkRenderer.requireSelectedDriver(this::showRendererDriverFailure);
-            }
-
-            EnvVars vulkanStartupVars = new EnvVars();
-            if (container != null) vulkanStartupVars.putAll(container.getEnvVars());
-            if (shortcut != null) vulkanStartupVars.putAll(shortcut.getExtra("envVars"));
-            String validationValue = vulkanStartupVars.get("WINLATOR_VULKAN_VALIDATION");
-            boolean validationEnabled = "1".equals(validationValue)
-                    || "true".equalsIgnoreCase(validationValue)
-                    || "yes".equalsIgnoreCase(validationValue);
-            vkRenderer.setValidationEnabled(validationEnabled, AppUtils.getNativeLibDir(this));
-
-            String rendererDriverId = getSelectedRendererDriverId();
-            if (rendererDriverId != null && !rendererDriverId.isEmpty() && !rendererDriverId.equalsIgnoreCase("system")) {
-                try {
-                    String driverPath = getFilesDir().getAbsolutePath() + "/contents/adrenotools/" + rendererDriverId + "/";
-                    AdrenotoolsManager adrenotoolsManager = new AdrenotoolsManager(this);
-                    if (adrenotoolsManager.isFromResources(rendererDriverId) &&
-                            !new File(driverPath).isDirectory()) {
-                        adrenotoolsManager.extractDriverFromResources(rendererDriverId);
-                    }
-                    String libraryName = adrenotoolsManager.getLibraryName(rendererDriverId);
-                    String nativeLibDir = AppUtils.getNativeLibDir(this);
-                    if (linuxNativeOutput || resolvedRendererDriverId != null || !libraryName.isEmpty())
-                        vkRenderer.setDriverInfo(driverPath, libraryName, nativeLibDir);
-                } catch (Exception error) {
-                    if (linuxNativeOutput || resolvedRendererDriverId != null) {
-                        vkRenderer.setDriverInfo(getFilesDir().getAbsolutePath() + "/contents/adrenotools/" + rendererDriverId + "/", "", AppUtils.getNativeLibDir(this));
-                    }
-                    android.util.Log.e("XServerDisplayActivity", "Unable to prepare renderer driver " + rendererDriverId, error);
-                }
-            }
-
-            String presentMode = shortcut != null ? shortcut.getRendererPresentMode()
-                    : (container != null ? container.getRendererPresentMode() : "fifo");
-            vkRenderer.setVkPresentMode(com.winlator.cmod.contentdialog.RendererOptionsDialog.toVkPresentMode(presentMode));
-            vkRenderer.setFilterMode(shortcut != null ? shortcut.getRendererFilterMode()
-                    : (container != null ? container.getRendererFilterMode() : 0));
-        }
-
-        if (shortcut != null && !linuxSession) {
-            renderer.setUnviewableWMClasses("explorer.exe");
-        }
-
-        rootView.addView(xServerView);
-
-        globalCursorSpeed = preferences.getFloat("cursor_speed", 1.0f);
-        touchpadView = new TouchpadView(this, xServer, timeoutHandler, hideControlsRunnable);
-        touchpadView.setSensitivity(globalCursorSpeed);
-        touchpadView.setMouseEnabled(!isMouseDisabled);
-        inputHost.watchRealMouse();
-        xServer.grabManager.onConfineChanged = this::applyCursorVisibility;
-        touchpadView.setFourFingersTapCallback(() -> {
-            if (steamClientSession) return;
-            if (!drawerLayout.isDrawerOpen(GravityCompat.START))
-                drawerLayout.openDrawer(GravityCompat.START);
-        });
-        View.OnCapturedPointerListener capturedPointerListener = new View.OnCapturedPointerListener() {
-            @Override
-            public boolean onCapturedPointer(View view, MotionEvent event) {
-                if (pauseOverlay.isPaused()) return true;
-                inputHost.handleCapturedPointer(event);
-                return true;
-            }
-        };
-        touchpadView.setOnCapturedPointerListener(cursorLock ? capturedPointerListener : null);
-        touchpadView.setFocusable(true);
-        touchpadView.setFocusableInTouchMode(true);
-        rootView.addView(touchpadView);
-
-        inputControlsView = new InputControlsView(this, timeoutHandler, hideControlsRunnable);
-        inputControlsView
-                .setOverlayOpacity(preferences.getFloat(OverlayGamepadInput.PREF_OPACITY, InputControlsView.DEFAULT_OVERLAY_OPACITY));
-        inputControlsView.setTouchpadView(touchpadView);
-        inputControlsView.setXServer(xServer);
-        inputControlsView.setVisibility(View.GONE);
-        rootView.addView(inputControlsView);
-
-        boolean isTimeoutEnabled = preferences.getBoolean(OverlayGamepadInput.PREF_TIMEOUT, false);
-        if (isTimeoutEnabled) {
-            sidebarInputPresenter.startTouchscreenTimeout();
-        }
-
-        if (container != null) {
-            String hudModeExtra = sessionSetting(HudFeature.EXTRA_MODE);
-            boolean hudOn = HudInputFeatures.hudOffered(linuxSession)
-                    && HudInputFeatures.hudEnabled(hudModeExtra, container.isShowFPS());
-
-            if (hudOn) {
-                // Any stored on-mode, including the removed classic and strip styles, uses the one Modern HUD.
-                hudState.modernHud = new WinlatorHUD(this);
-                hudState.modernHud.setVisibility(View.GONE);
-                rootView.addView(hudState.modernHud);
-                hudState.modernHud.enableByUser();
-                renderer.setFrameRating(hudState.modernHud);
-            }
-        }
-
-        String shortcutFullscreenStretched = shortcut != null ? shortcut.getExtra("fullscreenStretched") : null;
-        // getExtra gives "" for a value that is not there, never null: a Linux shortcut that says nothing follows its profile and then
-        // the container's "Fit to screen".
-        if (shortcut != null && linuxSession && shortcutFullscreenStretched.isEmpty()) {
-            shortcutFullscreenStretched = GameProfiles.extra(shortcut, gameProfile, "fullscreenStretched");
-            if (shortcutFullscreenStretched.isEmpty()) shortcutFullscreenStretched = null;
-        }
-
-        boolean shouldStretch = false;
-        // The Steam container is always native size, so the window of nearly every game is smaller than its screen: it is scaled to the
-        // screen unless the container says otherwise ("scaleGameWindow" = 0). A container made before this was a default has no value.
-        boolean steamWindowDefault = linuxSession && container != null && com.skynetemu.app.platform.AppPlatforms.steam().containers().isManaged(container)
-                && container.getExtra("scaleGameWindow").isEmpty();
-        // "2": scale the game's own window to the screen (a game smaller than a native-size container), with the upscaler.
-        boolean zoomGameWindow = false;
-
-        if (shortcut != null && shortcutFullscreenStretched != null) {
-
-            zoomGameWindow = shortcutFullscreenStretched.equals("2");
-            shouldStretch = shortcutFullscreenStretched.equals("1") || zoomGameWindow;
-        } else if (container != null && (container.isFullscreenStretched() || steamWindowDefault)) {
-
-            shouldStretch = true;
-            zoomGameWindow = linuxSession && ("1".equals(container.getExtra("scaleGameWindow")) || steamWindowDefault);
-        }
-
-        gameWindowZoomConfigured = zoomGameWindow;
-        renderer.setOnGameZoomChanged(() -> touchpadView.post(touchpadView::onScreenResized));
-        if (zoomGameWindow) renderer.setGameWindowZoom(true);
-
-        // Linux "Fit to screen" uses the renderer's aspect-preserving default.
-        // Fullscreen is the legacy stretch-to-fill transform, not a fit operation.
-        if (shouldStretch && !linuxSession) {
-
-            renderer.toggleFullscreen();
-            touchpadView.toggleFullscreen();
-        }
-
-        if (shortcut != null) {
-            String controlsProfile = shortcut.getExtra("controlsProfile");
-            if (!controlsProfile.isEmpty()) {
-                ControlsProfile profile = inputControlsManager.getProfile(Integer.parseInt(controlsProfile));
-                if (profile != null)
-                    sidebarInputPresenter.showInputControls(profile);
-            }
-
-            String simTouchScreen = shortcut.getExtra("simTouchScreen");
-            touchpadView.setInputMode(touchInputMode, linuxSession);
-            if (simulateTouchScreen) {
-                renderer.setCursorVisible(false);
-            }
-        }
-        else if (linuxSession && simulateTouchScreen) {
-            // A container started without a shortcut (its desktop).
-            touchpadView.setLinuxTouchMode(true);
-            renderer.setCursorVisible(false);
-        }
-        if (linuxSession) {
-            touchpadView.setInputMode(touchInputMode, true);
-            inputHost.applyRealMouse();
-            linuxKeyboard.setup(rootView);
-        }
-        touchpadView.setInputMode(touchInputMode, linuxSession);
-        xServer.addOnScreenResizeListener((w, h) -> runOnUiThread(() -> touchpadView.onScreenResized()));
-
-        AppUtils.observeSoftKeyboardVisibility(drawerLayout, renderer::setScreenOffsetYRelativeToCursor);
-
-        sidebarHudPresenter.setup();
-        sidebarGraphicsPresenter.setup();
-        if (com.winlator.cmod.linux.FramePipelineDiagnostics.enabled()) {
-            FrameLayout.LayoutParams probeLayout=new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
-            probeLayout.topMargin=Math.round(32*getResources().getDisplayMetrics().density);
-            rootView.addView(new com.winlator.cmod.widget.FramePipelineOverlay(this),probeLayout);
-        }
     }
 
     private ActivityResultLauncher<Intent> controlsEditorActivityResultLauncher = registerForActivityResult(
@@ -1570,13 +1256,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     public void setRefreshRate(float refreshRate) {
-        this.refreshRate = refreshRate;
-        if (xServerView instanceof VulkanXServerView)
-            ((VulkanXServerView) xServerView).setDisplayRefreshHz(Math.round(refreshRate));
+        displayRefresh.setRefreshRate(refreshRate);
     }
 
     public float getRefreshRate() {
-        return refreshRate;
+        return displayRefresh.getRefreshRate();
     }
 
     public boolean isShowFPS() {
