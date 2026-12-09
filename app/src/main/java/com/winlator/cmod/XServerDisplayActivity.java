@@ -207,254 +207,75 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = SidebarInputPresenter.DISABLE_TOUCHSCREEN_AUTO_HIDE;
     public final AtomicBoolean exiting = new AtomicBoolean(false);
-    private final SidebarPanels sidebarPanels = new SidebarPanels(
+    public final SidebarPanels sidebarPanels = new SidebarPanels(
             this, () -> { if (this.taskManagerSidebar != null) this.taskManagerSidebar.stop(); });
     private final ProgramExitDialog programExitDialog = new ProgramExitDialog(
             this, exiting::get, () -> this.preloaderDialog.closeOnUiThread(), this::exit);
-    private final WindowsEnvironmentSetup windowsEnvironmentSetup = new WindowsEnvironmentSetup(new WindowsEnvironmentSetup.Host() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public Container getContainer() { return container; }
-        @Override public Shortcut getShortcut() { return shortcut; }
-        @Override public ImageFs getImageFs() { return imageFs; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public WinHandler getWinHandler() { return winHandler; }
-        @Override public ContentsManager getContentsManager() { return contentsManager; }
-        @Override public SharedPreferences getPreferences() { return preferences; }
-        @Override public WineInfo getWineInfo() { return wineInfo; }
-        @Override public WindowsLaunchPlan getWindowsLaunchPlan() { return windowsLaunchPlan; }
-        @Override public String getDxwrapper() { return dxwrapper; }
-        @Override public KeyValueSet getDxwrapperConfig() { return dxwrapperConfig; }
-        @Override public HashMap<String, String> getGraphicsDriverConfig() { return graphicsDriverConfig; }
-        @Override public String getGraphicsDriver() { return graphicsDriver; }
-        @Override public String getAudioDriver() { return audioDriver; }
-        @Override public String getLcAll() { return lc_all; }
-        @Override public String getVkbasaltConfig() { return vkbasaltConfig; }
-        @Override public boolean getFirstTimeBoot() { return firstTimeBoot; }
-        @Override public OnExtractFileListener getOnExtractFileListener() { return onExtractFileListener; }
-        @Override public String getWineCpuTopologyValue() { return wineCpuTopologyValue; }
-        @Override public EnvVars getEnvVars() { return envVars; }
-        @Override public EnvVars getOverrideEnvVars() { return XServerDisplayActivity.this.getOverrideEnvVars(); }
-        @Override public EnvVars getRawOverrideEnvVars() { return overrideEnvVars; }
-        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
-        @Override public WineRequestHandler getWineRequestHandler() { return wineRequestHandler; }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public void setEnvironment(XEnvironment value) { environment = value; }
-        @Override public void clearDxwrapperConfig() { dxwrapperConfig = null; }
-        @Override public void startGameSessionRecording() { XServerDisplayActivity.this.startGameSessionRecording(); }
-        @Override public void setPerformanceGuestRoot(int pid) {
-            if (performanceSession != null) performanceSession.setGuestRoot(pid);
-        }
-        @Override public void onWineProgramExit(GuestProgramLauncherComponent launcher, int status) {
-            XServerDisplayActivity.this.onWineProgramExit(launcher, status);
-        }
-        @Override public void showProgramExitDialog(String message) {
-            XServerDisplayActivity.this.showProgramExitDialog(message);
-        }
-    });
+    private final WindowsEnvironmentSetup windowsEnvironmentSetup = new WindowsEnvironmentSetup(new ActivitySessionHosts.WindowsEnvironmentSetupAdapter(this));
 
     public static String NOTIFICATION_CHANNEL_ID = "Winlator";
     public static int NOTIFICATION_ID = -1;
     public XServerRendererView xServerView;
-    private android.webkit.WebView liftedUi;
+    public android.webkit.WebView liftedUi;
     public InputControlsView inputControlsView;
     public TouchpadView touchpadView;
-    private XEnvironment environment;
+    public XEnvironment environment;
     public DrawerLayout drawerLayout;
     private ContainerManager containerManager;
     protected Container container;
     public XServer xServer;
     public InputControlsManager inputControlsManager;
-    private ImageFs imageFs;
-    private final SidebarHost sidebarHost = new SidebarHost() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public Container getContainer() { return container; }
-        @Override public Shortcut getShortcut() { return shortcut; }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public XServerRendererView getXServerView() { return xServerView; }
-        @Override public GameProfiles.Effective getGameProfile() { return gameProfile; }
-        @Override public com.winlator.cmod.perf.PerformanceSession getPerformanceSession() { return performanceSession; }
-        @Override public boolean getGameWindowZoomConfigured() { return gameWindowZoomConfigured; }
-        @Override public String sessionSetting(String name) { return XServerDisplayActivity.this.sessionSetting(name); }
-    };
+    public ImageFs imageFs;
+    private final SidebarHost sidebarHost = new ActivitySessionHosts.SidebarAdapter(this);
     private final SidebarGraphicsPresenter sidebarGraphicsPresenter = new SidebarGraphicsPresenter(sidebarHost);
-    private final SidebarInputPresenter sidebarInputPresenter = new SidebarInputPresenter(new SidebarInputHost() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
-        @Override public InputControlsManager getInputControlsManager() { return inputControlsManager; }
-        @Override public TouchpadView getTouchpadView() { return touchpadView; }
-        @Override public WinHandler getWinHandler() { return winHandler; }
-        @Override public SharedPreferences getPreferences() { return preferences; }
-        @Override public Handler getTimeoutHandler() { return timeoutHandler; }
-        @Override public Runnable getHideControlsRunnable() { return hideControlsRunnable; }
-        @Override public float getGlobalCursorSpeed() { return globalCursorSpeed; }
-        @Override public boolean isDarkMode() { return isDarkMode; }
-        @Override public void launchControlsEditor(Intent intent) { controlsEditorActivityResultLauncher.launch(intent); }
-    });
+    public final SidebarInputPresenter sidebarInputPresenter = new SidebarInputPresenter(new ActivitySessionHosts.SidebarInputAdapter(this));
     private final HudState hudState = new HudState();
     private final SidebarHudPresenter sidebarHudPresenter = new SidebarHudPresenter(sidebarHost, hudState);
-    private final InputHost inputHost = new InputHost(new InputHostContext() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public XServerRendererView getXServerView() { return xServerView; }
-        @Override public WinHandler getWinHandler() { return winHandler; }
-        @Override public TouchpadView getTouchpadView() { return touchpadView; }
-        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
-        @Override public String getTouchInputMode() { return touchInputMode; }
-        @Override public boolean isPaused() { return pauseOverlay.isPaused(); }
-    });
-    private final LinuxKeyboard linuxKeyboard = new LinuxKeyboard(new LinuxKeyboardHost() {
-        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
-        @Override public Handler getHandler() { return handler; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public TouchpadView getTouchpadView() { return touchpadView; }
-        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
-        @Override public boolean getDesktopSession() { return desktopSession; }
-        @Override public boolean getSteamSession() { return steamSession; }
-        @Override public String getLinuxRuntimeId() { return linuxRuntime.id; }
-        @Override public String linuxSetting(String name) { return XServerDisplayActivity.this.linuxSetting(name); }
-        @Override public void hideInputControls() { sidebarInputPresenter.hideInputControls(); }
-        @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
-    });
-    private final LinuxSessionStarter linuxSessionStarter = new LinuxSessionStarter(new LinuxSessionStarterHost() {
-        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
-        @Override public Handler getHandler() { return handler; }
-        @Override public ImageFs getImageFs() { return imageFs; }
-        @Override public Container getContainer() { return container; }
-        @Override public Shortcut getShortcut() { return shortcut; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public boolean getDesktopSession() { return desktopSession; }
-        @Override public boolean getSteamClientSession() { return steamClientSession; }
-        @Override public LinuxRuntime.Installed getLinuxRuntime() { return linuxRuntime; }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public boolean getExiting() { return exiting.get(); }
-        @Override public com.winlator.cmod.perf.PerformanceSession getPerformanceSession() { return performanceSession; }
-        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
-        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
-        @Override public XEnvironment getEnvironment() { return environment; }
-        @Override public void setEnvironment(XEnvironment value) { environment = value; }
-        @Override public void setLinuxRuntime(LinuxRuntime.Installed value) { linuxRuntime = value; }
-        @Override public void setDesktopSession(boolean value) { desktopSession = value; }
-        @Override public GameProfiles.Effective getGameProfile() { return gameProfile; }
-        @Override public com.winlator.cmod.linux.SteamGameLaunchMonitor getSteamGameLaunchMonitor() { return steamGameLaunchMonitor; }
-        @Override public void setSteamGameLaunchMonitor(com.winlator.cmod.linux.SteamGameLaunchMonitor value) { steamGameLaunchMonitor = value; }
-        @Override public com.winlator.cmod.linux.SteamConsoleBridge getSteamConsoleBridge() { return steamConsoleBridge; }
-        @Override public void setSteamConsoleBridge(com.winlator.cmod.linux.SteamConsoleBridge value) { steamConsoleBridge = value; }
-        @Override public android.webkit.WebView getLiftedUi() { return liftedUi; }
-        @Override public void setLiftedUi(android.webkit.WebView value) { liftedUi = value; }
-        @Override public String selectedRendererDriverId() { return rendererChoice.selectedRendererDriverId(); }
-        @Override public boolean isLinuxNativeOutput() { return XServerDisplayActivity.this.isLinuxNativeOutput(); }
-        @Override public void showDefaultVirtualGamepad() { sidebarInputPresenter.showDefaultVirtualGamepad(); }
-        @Override public void showProgramExitDialog(String message) { XServerDisplayActivity.this.showProgramExitDialog(message); }
-        @Override public void exit() { XServerDisplayActivity.this.exit(); }
-    });
-    private final SidebarMousePresenter sidebarMousePresenter = new SidebarMousePresenter(new SidebarMouseHost() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public Container getContainer() { return container; }
-        @Override public Shortcut getShortcut() { return shortcut; }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public TouchpadView getTouchpadView() { return touchpadView; }
-        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
-        @Override public String getTouchInputMode() { return touchInputMode; }
-        @Override public void setTouchInputMode(String value) { touchInputMode = value; }
-        @Override public boolean getSimulateTouchScreen() { return simulateTouchScreen; }
-        @Override public void setSimulateTouchScreen(boolean value) { simulateTouchScreen = value; }
-        @Override public boolean isMouseDisabled() { return isMouseDisabled; }
-        @Override public void setMouseDisabled(boolean value) { isMouseDisabled = value; }
-        @Override public boolean isRelativeMouseMovement() { return isRelativeMouseMovement; }
-        @Override public void setRelativeMouseMovement(boolean value) { isRelativeMouseMovement = value; }
-        @Override public void applyCursorVisibility() { XServerDisplayActivity.this.applyCursorVisibility(); }
-    });
-    private final SidebarScreenToolsPresenter sidebarScreenToolsPresenter = new SidebarScreenToolsPresenter(new SidebarScreenToolsHost() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public XServerRendererView getXServerView() { return xServerView; }
-        @Override public TouchpadView getTouchpadView() { return touchpadView; }
-        @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
-        @Override public void enterPipMode() { XServerDisplayActivity.this.enterPipMode(); }
-    });
-    private final SidebarSessionToolsPresenter sidebarSessionToolsPresenter = new SidebarSessionToolsPresenter(new SidebarSessionToolsHost() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public DebugDialog getDebugDialog() { return debugDialog; }
-        @Override public TaskManagerSidebar getTaskManagerSidebar() { return taskManagerSidebar; }
-        @Override public void setTaskManagerSidebar(TaskManagerSidebar value) { taskManagerSidebar = value; }
-        @Override public TaskManagerSidebar createTaskManagerSidebar(View panel) { return new TaskManagerSidebar(XServerDisplayActivity.this, panel); }
-        @Override public void openPanel(int parentId, int subId) { sidebarPanels.open(parentId, subId); }
-        @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
-        @Override public void exit() { XServerDisplayActivity.this.exit(); }
-    });
-    private final SidebarQuickActionsPresenter sidebarQuickActionsPresenter = new SidebarQuickActionsPresenter(new SidebarQuickActionsHost() {
-        @Override public Activity getActivity() { return XServerDisplayActivity.this; }
-        @Override public void togglePause() { pauseOverlay.setPaused(!pauseOverlay.isPaused()); }
-        @Override public void showKeyboard() { AppUtils.showKeyboard(XServerDisplayActivity.this); }
-        @Override public void showVibrationDialog() { XServerDisplayActivity.this.showVibrationDialog(); }
-        @Override public void closeDrawers() { drawerLayout.closeDrawers(); }
-    });
-    private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new FrameRatingHost() {
-        @Override public XServer getXServer() { return xServer; }
-        @Override public XServerRendererView getXServerView() { return xServerView; }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public boolean getDesktopSession() { return desktopSession; }
-        @Override public boolean getDirectRendererWindow() { return directRendererWindow; }
-        @Override public void setDirectRendererWindow(boolean value) { directRendererWindow = value; }
-        @Override public boolean isSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isSessionApplicationWindow(window); }
-        @Override public boolean isInsideSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isInsideSessionApplicationWindow(window); }
-        @Override public void runOnUiThread(Runnable action) { XServerDisplayActivity.this.runOnUiThread(action); }
-    }, hudState);
-    private final WindowEvents windowEvents = new WindowEvents(new WindowEventsHost() {
-        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
-        @Override public Handler getHandler() { return handler; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
-        @Override public Container getContainer() { return container; }
-        @Override public Shortcut getShortcut() { return shortcut; }
-        @Override public SharedPreferences getPreferences() { return preferences; }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public boolean getDesktopSession() { return desktopSession; }
-        @Override public boolean getSimulateTouchScreen() { return simulateTouchScreen; }
-        @Override public boolean getExiting() { return exiting.get(); }
-        @Override public String linuxSetting(String name) { return XServerDisplayActivity.this.linuxSetting(name); }
-        @Override public boolean isDisplayXEnabled() { return XServerDisplayActivity.this.isDisplayXEnabled(); }
-        @Override public boolean isSessionApplicationWindow(Window window) { return XServerDisplayActivity.this.isSessionApplicationWindow(window); }
-        @Override public void applyCursorVisibility() { XServerDisplayActivity.this.applyCursorVisibility(); }
-        @Override public void assignTaskAffinity(Window window) { XServerDisplayActivity.this.assignTaskAffinity(window); }
-    }, frameRatingTracker);
+    public final InputHost inputHost = new InputHost(new ActivitySessionHosts.InputAdapter(this));
+    private final LinuxKeyboard linuxKeyboard = new LinuxKeyboard(new ActivitySessionHosts.LinuxKeyboardAdapter(this));
+    private final LinuxSessionStarter linuxSessionStarter = new LinuxSessionStarter(new ActivitySessionHosts.LinuxSessionStarterAdapter(this));
+    private final SidebarMousePresenter sidebarMousePresenter = new SidebarMousePresenter(new ActivitySessionHosts.SidebarMouseAdapter(this));
+    private final SidebarScreenToolsPresenter sidebarScreenToolsPresenter = new SidebarScreenToolsPresenter(new ActivitySessionHosts.SidebarScreenToolsAdapter(this));
+    private final SidebarSessionToolsPresenter sidebarSessionToolsPresenter = new SidebarSessionToolsPresenter(new ActivitySessionHosts.SidebarSessionToolsAdapter(this));
+    private final SidebarQuickActionsPresenter sidebarQuickActionsPresenter = new SidebarQuickActionsPresenter(new ActivitySessionHosts.SidebarQuickActionsAdapter(this));
+    private final FrameRatingTracker frameRatingTracker = new FrameRatingTracker(new ActivitySessionHosts.FrameRatingAdapter(this), hudState);
+    private final WindowEvents windowEvents = new WindowEvents(new ActivitySessionHosts.WindowEventsAdapter(this), frameRatingTracker);
     private final DisplayRefresh displayRefresh = new DisplayRefresh(new ActivitySessionHosts.DisplayRefreshAdapter(this));
     private final SessionNotification sessionNotification = new SessionNotification(new ActivitySessionHosts.SessionNotificationAdapter(this));
-    private final RendererChoice rendererChoice = new RendererChoice(new ActivitySessionHosts.RendererChoiceAdapter(this));
+    public final RendererChoice rendererChoice = new RendererChoice(new ActivitySessionHosts.RendererChoiceAdapter(this));
     private final UiSetup uiSetup = new UiSetup(new ActivitySessionHosts.UiSetupAdapter(this), rendererChoice, displayRefresh, hudState,
             inputHost, linuxKeyboard, sidebarInputPresenter, sidebarHudPresenter, sidebarGraphicsPresenter);
     public Shortcut shortcut;
     /** The session runs the Steam client itself (Big Picture): no side panel, the on-screen gamepad stands in for a missing one. */
     public boolean steamClientSession;
     /** The session runs the Steam client or a game started through it. */
-    private boolean steamSession;
-    private String graphicsDriver = Container.DEFAULT_GRAPHICS_DRIVER;
+    public boolean steamSession;
+    public String graphicsDriver = Container.DEFAULT_GRAPHICS_DRIVER;
     public HashMap<String, String> graphicsDriverConfig;
-    private String audioDriver = Container.DEFAULT_AUDIO_DRIVER;
+    public String audioDriver = Container.DEFAULT_AUDIO_DRIVER;
     private String emulator = Container.DEFAULT_EMULATOR;
-    private String dxwrapper = Container.DEFAULT_DXWRAPPER;
-    private KeyValueSet dxwrapperConfig;
-    private WineInfo wineInfo;
+    public String dxwrapper = Container.DEFAULT_DXWRAPPER;
+    public KeyValueSet dxwrapperConfig;
+    public WineInfo wineInfo;
     /** True when the container is a Linux container: the session runs under proot instead of Wine. */
     public boolean linuxSession;
     /** The shortcut or container asks for the game window to be scaled up whatever the upscaler (Scaling: game window). */
     public boolean gameWindowZoomConfigured;
     /** A Linux container started without a shortcut: its XFCE desktop (see {@link com.winlator.cmod.linux.LinuxDesktop}). */
-    private boolean desktopSession;
+    public boolean desktopSession;
     /** What the game's registry profile says about the Linux shortcut being run; null when there is none. */
     public GameProfiles.Effective gameProfile;
-    private LinuxRuntime.Installed linuxRuntime;
-    private final EnvVars envVars = new EnvVars();
-    private boolean firstTimeBoot = false;
+    public LinuxRuntime.Installed linuxRuntime;
+    public final EnvVars envVars = new EnvVars();
+    public boolean firstTimeBoot = false;
     public SharedPreferences preferences;
-    private OnExtractFileListener onExtractFileListener;
-    private WinHandler winHandler;
-    private TaskManagerSidebar taskManagerSidebar;
-    private WineRequestHandler wineRequestHandler;
+    public OnExtractFileListener onExtractFileListener;
+    public WinHandler winHandler;
+    public TaskManagerSidebar taskManagerSidebar;
+    public WineRequestHandler wineRequestHandler;
     public float globalCursorSpeed = 1.0f;
-    private DebugDialog debugDialog;
-    private WinlatorLogcatLogger winlatorLogcatLogger;
+    public DebugDialog debugDialog;
+    public WinlatorLogcatLogger winlatorLogcatLogger;
     private String rendererLogPath;
     private KeyValueSet displayxConfig;
     public boolean performanceMode;
@@ -464,47 +285,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public int textureFilter;
     private short taskAffinityMask = 0;
     private short taskAffinityMaskWoW64 = 0;
-    private String wineCpuTopologyValue = "";
-    private boolean directRendererWindow;
+    public String wineCpuTopologyValue = "";
+    public boolean directRendererWindow;
 
     public boolean cursorLock;
-    private ContentsManager contentsManager;
+    public ContentsManager contentsManager;
     private boolean navigationFocused = false;
-    private MidiHandler midiHandler;
+    public MidiHandler midiHandler;
     private String midiSoundFont = "";
-    private String lc_all = "";
-    private String vkbasaltConfig = "";
+    public String lc_all = "";
+    public String vkbasaltConfig = "";
     public PreloaderDialog preloaderDialog = null;
     private Runnable configChangedCallback = null;
-    private final SessionHost sessionHost = new SessionHost(new SessionHostContext() {
-        @Override public AppCompatActivity getActivity() { return XServerDisplayActivity.this; }
-        @Override public XServer getXServer() { return xServer; }
-        @Override public XServerRendererView getXServerView() { return xServerView; }
-        @Override public XEnvironment getEnvironment() { return environment; }
-        @Override public WinHandler getWinHandler() { return winHandler; }
-        @Override public TouchpadView getTouchpadView() { return touchpadView; }
-        @Override public InputControlsView getInputControlsView() { return inputControlsView; }
-        @Override public TaskManagerSidebar getTaskManagerSidebar() { return taskManagerSidebar; }
-        @Override public com.winlator.cmod.perf.PerformanceSession getPerformanceSession() { return performanceSession; }
-        @Override public PlaytimeTracker getPlaytimeTracker() { return playtimeTracker; }
-        @Override public AtomicBoolean getExiting() { return exiting; }
-        @Override public boolean getPaused() { return pauseOverlay.isPaused(); }
-        @Override public boolean getLinuxSession() { return linuxSession; }
-        @Override public boolean getDesktopSession() { return desktopSession; }
-        @Override public boolean getCursorLock() { return cursorLock; }
-        @Override public PreloaderDialog getPreloaderDialog() { return preloaderDialog; }
-        @Override public Shortcut getShortcut() { return shortcut; }
-        @Override public MidiHandler getMidiHandler() { return midiHandler; }
-        @Override public WineRequestHandler getWineRequestHandler() { return wineRequestHandler; }
-        @Override public com.winlator.cmod.linux.SteamGameLaunchMonitor getSteamGameLaunchMonitor() { return steamGameLaunchMonitor; }
-        @Override public com.winlator.cmod.linux.SteamConsoleBridge getSteamConsoleBridge() { return steamConsoleBridge; }
-        @Override public android.webkit.WebView getLiftedUi() { return liftedUi; }
-        @Override public void setLiftedUi(android.webkit.WebView value) { liftedUi = value; }
-        @Override public WinlatorLogcatLogger getWinlatorLogcatLogger() { return winlatorLogcatLogger; }
-        @Override public void setWinlatorLogcatLogger(WinlatorLogcatLogger value) { winlatorLogcatLogger = value; }
-        @Override public int getNotificationId() { return NOTIFICATION_ID; }
-        @Override public void stopWatchingRealMouse() { inputHost.stopWatchingRealMouse(); }
-    });
+    private final SessionHost sessionHost = new SessionHost(new ActivitySessionHosts.SessionHostAdapter(this));
     public final PauseOverlay pauseOverlay = new PauseOverlay(
             this,
             () -> {
@@ -514,25 +307,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             },
             () -> sessionHost.freezeGuest(),
             () -> sessionHost.thawGuest());
-    private boolean isRelativeMouseMovement = false;
+    public boolean isRelativeMouseMovement = false;
     public boolean isMouseDisabled = false;
     public boolean simulateTouchScreen = false;
     public String touchInputMode = "touchpad";
 
     private SensorManager sensorManager;
 
-    private Handler handler;
-    private PlaytimeTracker playtimeTracker;
+    public Handler handler;
+    public PlaytimeTracker playtimeTracker;
 
     public Handler timeoutHandler = new Handler(Looper.getMainLooper());
     public Runnable hideControlsRunnable;
 
-    private boolean isDarkMode;
+    public boolean isDarkMode;
 
     private String screenEffectProfile;
 
-    private WindowsLaunchPlan windowsLaunchPlan;
-    private EnvVars overrideEnvVars;
+    public WindowsLaunchPlan windowsLaunchPlan;
+    public EnvVars overrideEnvVars;
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
@@ -937,13 +730,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     /** The window that means the program has started: Wine's marked main window, or a native program's top-level window. */
-    private boolean isSessionApplicationWindow(Window window) {
+    public boolean isSessionApplicationWindow(Window window) {
         // A desktop has no one program: the first window that draws shows it is up (what is a top-level window is the window manager's frames).
         if (desktopSession) return window.attributes.isMapped() && window.isInputOutput() && window.getWidth() > 1 && window.getHeight() > 1;
         return linuxSession ? window.isMappedTopLevel() : window.isApplicationWindow();
     }
 
-    private boolean isInsideSessionApplicationWindow(Window window) {
+    public boolean isInsideSessionApplicationWindow(Window window) {
         if (!window.attributes.isMapped() || window.getWidth() <= 1 || window.getHeight() <= 1) return false;
         for (Window ancestor = window.getParent(); ancestor != null; ancestor = ancestor.getParent()) {
             if (!ancestor.attributes.isMapped()) return false;
@@ -960,7 +753,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
     }
 
-    private com.winlator.cmod.perf.PerformanceSession performanceSession;
+    public com.winlator.cmod.perf.PerformanceSession performanceSession;
 
     @Override
     public void onResume() {
@@ -975,7 +768,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         sessionHost.afterPause();
     }
 
-    private void enterPipMode() {
+    public void enterPipMode() {
         sessionHost.enterPipMode();
     }
 
@@ -987,7 +780,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     /** Hands what is known about the game that is about to start to the telemetry recorder (which does nothing when telemetry is off). */
-    private void startGameSessionRecording() {
+    public void startGameSessionRecording() {
         if (!Telemetry.isEnabled()) return;
         try {
             boolean storageKnown = false, internal = false;
@@ -1043,7 +836,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         }
     }
 
-    private void showVibrationDialog() {
+    public void showVibrationDialog() {
         if (winHandler == null)
             return;
 
@@ -1076,7 +869,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         sessionHost.onWindowFocusChanged(hasFocus);
     }
 
-    private void onWineProgramExit(GuestProgramLauncherComponent launcher, int status) {
+    public void onWineProgramExit(GuestProgramLauncherComponent launcher, int status) {
         if (exiting.get() || isFinishing() || isDestroyed()) return;
         if (!launcher.getOutput().hasFailure(status)) {
             exit();
@@ -1087,16 +880,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         showProgramExitDialog(message);
     }
 
-    private com.winlator.cmod.linux.SteamGameLaunchMonitor steamGameLaunchMonitor;
-    private com.winlator.cmod.linux.SteamConsoleBridge steamConsoleBridge;
+    public com.winlator.cmod.linux.SteamGameLaunchMonitor steamGameLaunchMonitor;
+    public com.winlator.cmod.linux.SteamConsoleBridge steamConsoleBridge;
 
-    private void showProgramExitDialog(String message) {
+    public void showProgramExitDialog(String message) {
         programExitDialog.show(message);
     }
 
     /** Starts the X server, audio and the Linux program (the desktop, or the shortcut's program) under proot. */
     /** A Linux setting: the shortcut's own when it sets one, otherwise the container's. */
-    private String linuxSetting(String name) {
+    public String linuxSetting(String name) {
         return SessionSettings.linuxSetting(shortcut, container, name);
     }
 
@@ -1140,7 +933,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         return windowEvents.useEglRenderer();
     }
 
-    private ActivityResultLauncher<Intent> controlsEditorActivityResultLauncher = registerForActivityResult(
+    public ActivityResultLauncher<Intent> controlsEditorActivityResultLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> sidebarInputPresenter.onControlsEditorResult());
 
@@ -1273,7 +1066,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         frameRatingTracker.updateFrameRating(window);
     }
 
-    private void assignTaskAffinity(Window window) {
+    public void assignTaskAffinity(Window window) {
         if (taskAffinityMask == 0 || taskAffinityMaskWoW64 == 0)
             return;
         int processId = window.getProcessId();

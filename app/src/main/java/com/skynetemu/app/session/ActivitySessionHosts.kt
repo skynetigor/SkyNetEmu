@@ -1,19 +1,45 @@
 package com.skynetemu.app.session
 
+import android.app.Activity
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Handler
+import android.view.View
+import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.drawerlayout.widget.DrawerLayout
 import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
+import com.winlator.cmod.contentdialog.DebugDialog
+import com.winlator.cmod.contents.ContentsManager
+import com.winlator.cmod.core.AppUtils
+import com.winlator.cmod.core.EnvVars
+import com.winlator.cmod.core.KeyValueSet
+import com.winlator.cmod.core.OnExtractFileListener
 import com.winlator.cmod.core.PreloaderDialog
+import com.winlator.cmod.core.WindowsLaunchPlan
+import com.winlator.cmod.core.WineInfo
+import com.winlator.cmod.core.WineRequestHandler
+import com.winlator.cmod.core.WinlatorLogcatLogger
 import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.inputcontrols.InputControlsManager
+import com.winlator.cmod.linux.LinuxRuntime
+import com.winlator.cmod.linux.SteamConsoleBridge
+import com.winlator.cmod.linux.SteamGameLaunchMonitor
+import com.winlator.cmod.midi.MidiHandler
+import com.winlator.cmod.perf.PerformanceSession
 import com.winlator.cmod.widget.InputControlsView
 import com.winlator.cmod.widget.TouchpadView
 import com.winlator.cmod.widget.XServerRendererView
+import com.winlator.cmod.winhandler.TaskManagerSidebar
+import com.winlator.cmod.winhandler.WinHandler
+import com.winlator.cmod.xenvironment.ImageFs
+import com.winlator.cmod.xenvironment.XEnvironment
+import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent
+import com.winlator.cmod.xserver.Window
 import com.winlator.cmod.xserver.XServer
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The adapters that connect the session collaborators to [XServerDisplayActivity]: one small class per host interface, each
@@ -88,5 +114,248 @@ object ActivitySessionHosts {
         override fun useEglRenderer(): Boolean = a.useEglRenderer()
         override fun sessionSetting(name: String): String = a.sessionSetting(name)
         override fun applyCursorVisibility() = a.applyCursorVisibility()
+    }
+
+    class WindowsEnvironmentSetupAdapter(private val a: XServerDisplayActivity) : WindowsEnvironmentSetup.Host {
+        override val activity: Activity get() = a
+        override val container: Container get() = a.container
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val imageFs: ImageFs get() = a.imageFs
+        override val xServer: XServer get() = a.xServer
+        override val winHandler: WinHandler get() = a.winHandler
+        override val contentsManager: ContentsManager get() = a.contentsManager
+        override val preferences: SharedPreferences get() = a.preferences
+        override val wineInfo: WineInfo? get() = a.wineInfo
+        override val windowsLaunchPlan: WindowsLaunchPlan? get() = a.windowsLaunchPlan
+        override val dxwrapper: String get() = a.dxwrapper
+        override val dxwrapperConfig: KeyValueSet get() = a.dxwrapperConfig
+        override val graphicsDriverConfig: HashMap<String, String?> get() = a.graphicsDriverConfig
+        override val graphicsDriver: String get() = a.graphicsDriver
+        override val audioDriver: String get() = a.audioDriver
+        override val lcAll: String get() = a.lc_all
+        override val vkbasaltConfig: String get() = a.vkbasaltConfig
+        override val firstTimeBoot: Boolean get() = a.firstTimeBoot
+        override val onExtractFileListener: OnExtractFileListener? get() = a.onExtractFileListener
+        override val wineCpuTopologyValue: String get() = a.wineCpuTopologyValue
+        override val envVars: EnvVars get() = a.envVars
+        override val overrideEnvVars: EnvVars get() = a.getOverrideEnvVars()
+        override val rawOverrideEnvVars: EnvVars? get() = a.overrideEnvVars
+        override val preloaderDialog: PreloaderDialog get() = a.preloaderDialog
+        override val wineRequestHandler: WineRequestHandler? get() = a.wineRequestHandler
+        override val linuxSession: Boolean get() = a.linuxSession
+
+        override fun setEnvironment(environment: XEnvironment) { a.environment = environment }
+        override fun clearDxwrapperConfig() { a.dxwrapperConfig = null }
+        override fun startGameSessionRecording() = a.startGameSessionRecording()
+        override fun setPerformanceGuestRoot(pid: Int) { a.performanceSession?.setGuestRoot(pid) }
+        override fun onWineProgramExit(launcher: GuestProgramLauncherComponent, status: Int) = a.onWineProgramExit(launcher, status)
+        override fun showProgramExitDialog(message: String?) = a.showProgramExitDialog(message)
+    }
+
+    class SidebarAdapter(private val a: XServerDisplayActivity) : SidebarHost {
+        override val activity: Activity get() = a
+        override val container: Container? get() = a.container
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val linuxSession: Boolean get() = a.linuxSession
+        override val xServerView: XServerRendererView? get() = a.xServerView
+        override val gameProfile: GameProfiles.Effective? get() = a.gameProfile
+        override val performanceSession: PerformanceSession? get() = a.performanceSession
+        override val gameWindowZoomConfigured: Boolean get() = a.gameWindowZoomConfigured
+        override fun sessionSetting(name: String): String = a.sessionSetting(name)
+    }
+
+    class SidebarInputAdapter(private val a: XServerDisplayActivity) : SidebarInputHost {
+        override val activity: Activity get() = a
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override val inputControlsManager: InputControlsManager? get() = a.inputControlsManager
+        override val touchpadView: TouchpadView? get() = a.touchpadView
+        override val winHandler: WinHandler? get() = a.winHandler
+        override val preferences: SharedPreferences get() = a.preferences
+        override val timeoutHandler: Handler get() = a.timeoutHandler
+        override val hideControlsRunnable: Runnable? get() = a.hideControlsRunnable
+        override val globalCursorSpeed: Float get() = a.globalCursorSpeed
+        override val isDarkMode: Boolean get() = a.isDarkMode
+        override fun launchControlsEditor(intent: Intent) = a.controlsEditorActivityResultLauncher.launch(intent)
+    }
+
+    class InputAdapter(private val a: XServerDisplayActivity) : InputHostContext {
+        override val activity: Activity get() = a
+        override val xServer: XServer? get() = a.xServer
+        override val xServerView: XServerRendererView? get() = a.xServerView
+        override val winHandler: WinHandler? get() = a.winHandler
+        override val touchpadView: TouchpadView? get() = a.touchpadView
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override val touchInputMode: String get() = a.touchInputMode
+        override val isPaused: Boolean get() = a.pauseOverlay.isPaused
+    }
+
+    class LinuxKeyboardAdapter(private val a: XServerDisplayActivity) : LinuxKeyboardHost {
+        override val activity: AppCompatActivity get() = a
+        override val handler: Handler? get() = a.handler
+        override val xServer: XServer? get() = a.xServer
+        override val touchpadView: TouchpadView? get() = a.touchpadView
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override val desktopSession: Boolean get() = a.desktopSession
+        override val steamSession: Boolean get() = a.steamSession
+        override val linuxRuntimeId: String get() = a.linuxRuntime.id
+        override fun linuxSetting(name: String): String = a.linuxSetting(name)
+        override fun hideInputControls() = a.sidebarInputPresenter.hideInputControls()
+        override fun showDefaultVirtualGamepad() = a.sidebarInputPresenter.showDefaultVirtualGamepad()
+    }
+
+    class LinuxSessionStarterAdapter(private val a: XServerDisplayActivity) : LinuxSessionStarterHost {
+        override val activity: AppCompatActivity get() = a
+        override val handler: Handler? get() = a.handler
+        override val imageFs: ImageFs? get() = a.imageFs
+        override val container: Container? get() = a.container
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val xServer: XServer? get() = a.xServer
+        override var desktopSession: Boolean
+            get() = a.desktopSession
+            set(value) { a.desktopSession = value }
+        override val steamClientSession: Boolean get() = a.steamClientSession
+        override var linuxRuntime: LinuxRuntime.Installed?
+            get() = a.linuxRuntime
+            set(value) { a.linuxRuntime = value }
+        override val gameProfile: GameProfiles.Effective? get() = a.gameProfile
+        override val linuxSession: Boolean get() = a.linuxSession
+        override val exiting: Boolean get() = a.exiting.get()
+        override val performanceSession: PerformanceSession? get() = a.performanceSession
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override val preloaderDialog: PreloaderDialog? get() = a.preloaderDialog
+        override var environment: XEnvironment?
+            get() = a.environment
+            set(value) { a.environment = value }
+        override var steamGameLaunchMonitor: SteamGameLaunchMonitor?
+            get() = a.steamGameLaunchMonitor
+            set(value) { a.steamGameLaunchMonitor = value }
+        override var steamConsoleBridge: SteamConsoleBridge?
+            get() = a.steamConsoleBridge
+            set(value) { a.steamConsoleBridge = value }
+        override var liftedUi: WebView?
+            get() = a.liftedUi
+            set(value) { a.liftedUi = value }
+
+        override fun selectedRendererDriverId(): String? = a.rendererChoice.selectedRendererDriverId()
+        override fun isLinuxNativeOutput(): Boolean = a.isLinuxNativeOutput()
+        override fun showDefaultVirtualGamepad() = a.sidebarInputPresenter.showDefaultVirtualGamepad()
+        override fun showProgramExitDialog(message: String) = a.showProgramExitDialog(message)
+        override fun exit() = a.exit()
+    }
+
+    class SidebarMouseAdapter(private val a: XServerDisplayActivity) : SidebarMouseHost {
+        override val activity: Activity get() = a
+        override val container: Container? get() = a.container
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val linuxSession: Boolean get() = a.linuxSession
+        override val xServer: XServer? get() = a.xServer
+        override val touchpadView: TouchpadView? get() = a.touchpadView
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override var touchInputMode: String
+            get() = a.touchInputMode
+            set(value) { a.touchInputMode = value }
+        override var simulateTouchScreen: Boolean
+            get() = a.simulateTouchScreen
+            set(value) { a.simulateTouchScreen = value }
+        override var isMouseDisabled: Boolean
+            get() = a.isMouseDisabled
+            set(value) { a.isMouseDisabled = value }
+        override var isRelativeMouseMovement: Boolean
+            get() = a.isRelativeMouseMovement
+            set(value) { a.isRelativeMouseMovement = value }
+        override fun applyCursorVisibility() = a.applyCursorVisibility()
+    }
+
+    class SidebarScreenToolsAdapter(private val a: XServerDisplayActivity) : SidebarScreenToolsHost {
+        override val activity: Activity get() = a
+        override val xServer: XServer? get() = a.xServer
+        override val xServerView: XServerRendererView? get() = a.xServerView
+        override val touchpadView: TouchpadView? get() = a.touchpadView
+        override fun closeDrawers() = a.drawerLayout.closeDrawers()
+        override fun enterPipMode() = a.enterPipMode()
+    }
+
+    class SidebarSessionToolsAdapter(private val a: XServerDisplayActivity) : SidebarSessionToolsHost {
+        override val activity: Activity get() = a
+        override val debugDialog: DebugDialog? get() = a.debugDialog
+        override var taskManagerSidebar: TaskManagerSidebar?
+            get() = a.taskManagerSidebar
+            set(value) { a.taskManagerSidebar = value }
+        override fun createTaskManagerSidebar(panel: View): TaskManagerSidebar = TaskManagerSidebar(a, panel)
+        override fun openPanel(parentId: Int, subId: Int) = a.sidebarPanels.open(parentId, subId)
+        override fun closeDrawers() = a.drawerLayout.closeDrawers()
+        override fun exit() = a.exit()
+    }
+
+    class SidebarQuickActionsAdapter(private val a: XServerDisplayActivity) : SidebarQuickActionsHost {
+        override val activity: Activity get() = a
+        override fun togglePause() = a.pauseOverlay.setPaused(!a.pauseOverlay.isPaused)
+        override fun showKeyboard() = AppUtils.showKeyboard(a)
+        override fun showVibrationDialog() = a.showVibrationDialog()
+        override fun closeDrawers() = a.drawerLayout.closeDrawers()
+    }
+
+    class FrameRatingAdapter(private val a: XServerDisplayActivity) : FrameRatingHost {
+        override val xServer: XServer? get() = a.xServer
+        override val xServerView: XServerRendererView? get() = a.xServerView
+        override val linuxSession: Boolean get() = a.linuxSession
+        override val desktopSession: Boolean get() = a.desktopSession
+        override var directRendererWindow: Boolean
+            get() = a.directRendererWindow
+            set(value) { a.directRendererWindow = value }
+        override fun isSessionApplicationWindow(window: Window): Boolean = a.isSessionApplicationWindow(window)
+        override fun isInsideSessionApplicationWindow(window: Window): Boolean = a.isInsideSessionApplicationWindow(window)
+        override fun runOnUiThread(action: Runnable) = a.runOnUiThread(action)
+    }
+
+    class WindowEventsAdapter(private val a: XServerDisplayActivity) : WindowEventsHost {
+        override val activity: AppCompatActivity get() = a
+        override val handler: Handler? get() = a.handler
+        override val xServer: XServer? get() = a.xServer
+        override val preloaderDialog: PreloaderDialog? get() = a.preloaderDialog
+        override val container: Container? get() = a.container
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val preferences: SharedPreferences? get() = a.preferences
+        override val linuxSession: Boolean get() = a.linuxSession
+        override val desktopSession: Boolean get() = a.desktopSession
+        override val simulateTouchScreen: Boolean get() = a.simulateTouchScreen
+        override val exiting: Boolean get() = a.exiting.get()
+        override fun linuxSetting(name: String): String = a.linuxSetting(name)
+        override fun isDisplayXEnabled(): Boolean = a.isDisplayXEnabled()
+        override fun isSessionApplicationWindow(window: Window): Boolean = a.isSessionApplicationWindow(window)
+        override fun applyCursorVisibility() = a.applyCursorVisibility()
+        override fun assignTaskAffinity(window: Window) = a.assignTaskAffinity(window)
+    }
+
+    class SessionHostAdapter(private val a: XServerDisplayActivity) : SessionHostContext {
+        override val activity: AppCompatActivity get() = a
+        override val xServer: XServer? get() = a.xServer
+        override val xServerView: XServerRendererView? get() = a.xServerView
+        override val environment: XEnvironment? get() = a.environment
+        override val winHandler: WinHandler? get() = a.winHandler
+        override val touchpadView: TouchpadView? get() = a.touchpadView
+        override val inputControlsView: InputControlsView? get() = a.inputControlsView
+        override val taskManagerSidebar: TaskManagerSidebar? get() = a.taskManagerSidebar
+        override val performanceSession: PerformanceSession? get() = a.performanceSession
+        override val playtimeTracker: PlaytimeTracker? get() = a.playtimeTracker
+        override val exiting: AtomicBoolean get() = a.exiting
+        override val paused: Boolean get() = a.pauseOverlay.isPaused
+        override val linuxSession: Boolean get() = a.linuxSession
+        override val desktopSession: Boolean get() = a.desktopSession
+        override val cursorLock: Boolean get() = a.cursorLock
+        override val preloaderDialog: PreloaderDialog? get() = a.preloaderDialog
+        override val shortcut: Shortcut? get() = a.shortcut
+        override val midiHandler: MidiHandler? get() = a.midiHandler
+        override val wineRequestHandler: WineRequestHandler? get() = a.wineRequestHandler
+        override val steamGameLaunchMonitor: SteamGameLaunchMonitor? get() = a.steamGameLaunchMonitor
+        override val steamConsoleBridge: SteamConsoleBridge? get() = a.steamConsoleBridge
+        override var liftedUi: WebView?
+            get() = a.liftedUi
+            set(value) { a.liftedUi = value }
+        override var winlatorLogcatLogger: WinlatorLogcatLogger?
+            get() = a.winlatorLogcatLogger
+            set(value) { a.winlatorLogcatLogger = value }
+        override val notificationId: Int get() = XServerDisplayActivity.NOTIFICATION_ID
+        override fun stopWatchingRealMouse() = a.inputHost.stopWatchingRealMouse()
     }
 }
