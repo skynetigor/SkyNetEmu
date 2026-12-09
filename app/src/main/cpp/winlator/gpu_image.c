@@ -96,7 +96,7 @@ gpu_image_lockHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) 
         return NULL;
     }
 
-    jmethodID setStride = (*env)->GetMethodID(env, cls, "setStride", "(S)V");
+    jmethodID setStride = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_GPU_IMAGE__SET_STRIDE);
     if (setStride == NULL) {
         printf("Failed to get setStride method ID\n");
         AHardwareBuffer_unlock(hardwareBuffer, NULL);
@@ -147,7 +147,7 @@ gpu_image_nativeHardwareBufferFromSocket(JNIEnv *env, jobject obj, jint fd) {
         return 0;
     }
 
-    jmethodID setStride = (*env)->GetMethodID(env, cls, "setStride", "(S)V");
+    jmethodID setStride = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_GPU_IMAGE__SET_STRIDE);
     if (setStride == NULL) {
         printf("Failed to get setStride method ID\n");
         AHardwareBuffer_release(ahb);
@@ -155,8 +155,8 @@ gpu_image_nativeHardwareBufferFromSocket(JNIEnv *env, jobject obj, jint fd) {
     }
     (*env)->CallVoidMethod(env, obj, setStride, (jshort)buffDesc.stride);
     
-    jfieldID format = (*env)->GetFieldID(env, cls, "format", "I");
-    jmethodID setDimensions = (*env)->GetMethodID(env, cls, "setDimensions", "(II)V");
+    jfieldID format = (*env)->GetFieldID(env, cls, SKY_JNI_FIELD_GPU_IMAGE__FORMAT);
+    jmethodID setDimensions = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_GPU_IMAGE__SET_DIMENSIONS);
     if (!format || !setDimensions) {
         AHardwareBuffer_release(ahb);
         return 0;

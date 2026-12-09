@@ -30,9 +30,9 @@ static char *get_native_library_dir(JNIEnv *env, jobject context) {
     char *native_libdir = NULL;
 
     if (context != NULL) {
-        jclass class_ = (*env)->FindClass(env,"com/winlator/cmod/core/AppUtils");
-        jmethodID getNativeLibraryDir = (*env)->GetStaticMethodID(env, class_, "getNativeLibDir",
-                                                               "(Landroid/content/Context;)Ljava/lang/String;");
+        jclass class_ = (*env)->FindClass(env, SKY_JNI_CLASS_APP_UTILS);
+        jmethodID getNativeLibraryDir = (*env)->GetStaticMethodID(env, class_,
+                                                               SKY_JNI_STATIC_METHOD_APP_UTILS__GET_NATIVE_LIB_DIR);
         jstring nativeLibDir = (jstring)(*env)->CallStaticObjectMethod(env, class_,
                                                                      getNativeLibraryDir,
                                                                      context);
@@ -50,14 +50,14 @@ static char *get_driver_path(JNIEnv *env, jobject context, const char *driver_na
     if (!context) return NULL;
     // ContextImpl (including an instrumentation target context) is not a ContextWrapper. Resolve the virtual method
     // on Context so the method ID is valid for every Context implementation passed by the Java API.
-    jclass contextClass = (*env)->FindClass(env, "android/content/Context");
+    jclass contextClass = (*env)->FindClass(env, SKY_JNI_CLASS_ANDROID_CONTEXT);
     if (!contextClass) return NULL;
-    jmethodID getFilesDir = (*env)->GetMethodID(env, contextClass, "getFilesDir", "()Ljava/io/File;");
+    jmethodID getFilesDir = (*env)->GetMethodID(env, contextClass, SKY_JNI_METHOD_ANDROID_CONTEXT__GET_FILES_DIR);
     if (!getFilesDir) return NULL;
     jobject  filesDirObj = (*env)->CallObjectMethod(env, context, getFilesDir);
     if (!filesDirObj || (*env)->ExceptionCheck(env)) return NULL;
     jclass fileClass = (*env)->GetObjectClass(env, filesDirObj);
-    jmethodID getAbsolutePath = (*env)->GetMethodID(env, fileClass, "getAbsolutePath", "()Ljava/lang/String;");
+    jmethodID getAbsolutePath = (*env)->GetMethodID(env, fileClass, SKY_JNI_METHOD_JAVA_FILE__GET_ABSOLUTE_PATH);
     jstring absolutePath = (jstring)(*env)->CallObjectMethod(env,filesDirObj,
                                                              getAbsolutePath);
 
@@ -73,10 +73,10 @@ static char *get_driver_path(JNIEnv *env, jobject context, const char *driver_na
 static char *get_library_name(JNIEnv *env, jobject context, const char *driver_name) {
     char *library_name = NULL;
 
-    jclass adrenotoolsManager = (*env)->FindClass(env, "com/winlator/cmod/contents/AdrenotoolsManager");
-    jmethodID constructor = (*env)->GetMethodID(env, adrenotoolsManager, "<init>", "(Landroid/content/Context;)V");
+    jclass adrenotoolsManager = (*env)->FindClass(env, SKY_JNI_CLASS_ADRENOTOOLS_MANAGER);
+    jmethodID constructor = (*env)->GetMethodID(env, adrenotoolsManager, SKY_JNI_METHOD_ADRENOTOOLS_MANAGER__INIT);
     jobject  adrenotoolsManagerObj = (*env)->NewObject(env, adrenotoolsManager, constructor, context);
-    jmethodID getLibraryName = (*env)->GetMethodID(env, adrenotoolsManager, "getLibraryName","(Ljava/lang/String;)Ljava/lang/String;");
+    jmethodID getLibraryName = (*env)->GetMethodID(env, adrenotoolsManager, SKY_JNI_METHOD_ADRENOTOOLS_MANAGER__GET_LIBRARY_NAME);
     jstring driverName = (*env)->NewStringUTF(env, driver_name);
     jstring libraryName = (jstring)(*env)->CallObjectMethod(env, adrenotoolsManagerObj,getLibraryName, driverName);
 
@@ -314,19 +314,19 @@ gpu_information_enumerateExtensions(JNIEnv *env, jclass obj, jstring driverName,
 
     if  (create_instance(driverName, env, context) != VK_SUCCESS) {
         printf("Failed to create instance");
-        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, "java/lang/String"), NULL);
+        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, SKY_JNI_CLASS_JAVA_STRING), NULL);
     }
 
     if (enumerate_physical_devices() != VK_SUCCESS) {
         printf("Failed to query physical devices");
-        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, "java/lang/String"), NULL);
+        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, SKY_JNI_CLASS_JAVA_STRING), NULL);
     }
 
     result = enumerateDeviceExtensionProperties(physicalDevice, NULL, &extensionCount, NULL);
 
     if (result != VK_SUCCESS || extensionCount < 1) {
         printf("Failed to query extension count");
-        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, "java/lang/String"), NULL);
+        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, SKY_JNI_CLASS_JAVA_STRING), NULL);
     }
 
     VkExtensionProperties *extensionProperties = malloc(sizeof(VkExtensionProperties) * extensionCount);
@@ -335,11 +335,11 @@ gpu_information_enumerateExtensions(JNIEnv *env, jclass obj, jstring driverName,
 
     if (result != VK_SUCCESS) {
         printf("Failed to query extensions");
-        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, "java/lang/String"), NULL);
+        return (*env)->NewObjectArray(env, 0, (*env)->FindClass(env, SKY_JNI_CLASS_JAVA_STRING), NULL);
     }
 
     extensions = (jobjectArray) (*env)->NewObjectArray(env, extensionCount,
-                                                       (*env)->FindClass(env, "java/lang/String"),
+                                                       (*env)->FindClass(env, SKY_JNI_CLASS_JAVA_STRING),
                                                        NULL);
     for (int i = 0; i < extensionCount; i++) {
         (*env)->SetObjectArrayElement(env, extensions, i,

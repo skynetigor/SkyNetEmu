@@ -498,7 +498,7 @@ static jlong drawable_allocate(JNIEnv *env, jclass obj, jint width, jint height,
         return 0;
     }    
     
-    jfieldID strideField = (*env)->GetFieldID(env, cls, "stride", "S");
+    jfieldID strideField = (*env)->GetFieldID(env, cls, SKY_JNI_FIELD_DRAWABLE__STRIDE);
     (*env)->SetShortField(env, obj, strideField, outDesc.stride);
     
     return (jlong)hardwareBuffer;

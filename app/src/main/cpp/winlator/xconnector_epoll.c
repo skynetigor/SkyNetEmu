@@ -20,14 +20,14 @@
 static jboolean client_socket_sendPacket(JNIEnv *env, jobject obj,
                                                          jobject data, jint length, jint ancillaryFd) {
     jclass cls = (*env)->GetObjectClass(env, obj);
-    int fd = (*env)->GetIntField(env, obj, (*env)->GetFieldID(env, cls, "fd", "I"));
+    int fd = (*env)->GetIntField(env, obj, (*env)->GetFieldID(env, cls, SKY_JNI_FIELD_CLIENT_SOCKET__FD));
     char *bytes = (*env)->GetDirectBufferAddress(env, data);
     return xconnector_send_packet(fd, bytes, length, ancillaryFd) ? JNI_TRUE : JNI_FALSE;
 }
 
 static void client_socket_abort(JNIEnv *env, jobject obj) {
     jclass cls = (*env)->GetObjectClass(env, obj);
-    int fd = (*env)->GetIntField(env, obj, (*env)->GetFieldID(env, cls, "fd", "I"));
+    int fd = (*env)->GetIntField(env, obj, (*env)->GetFieldID(env, cls, SKY_JNI_FIELD_CLIENT_SOCKET__FD));
     shutdown(fd, SHUT_RDWR); /* The connector owns close(). */
 }
 
@@ -75,8 +75,8 @@ static jboolean xconnector_doEpollIndefinitely(JNIEnv *env, jobject obj,
                                                                  jint epollFd, jint serverFd,
                                                                  jboolean addClientToEpoll) {
     jclass cls = (*env)->GetObjectClass(env, obj);
-    jmethodID handleNewConnection = (*env)->GetMethodID(env, cls, "handleNewConnection", "(I)V");
-    jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, "handleExistingConnection", "(I)V");
+    jmethodID handleNewConnection = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_XCONNECTOR_EPOLL__HANDLE_NEW_CONNECTION);
+    jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_XCONNECTOR_EPOLL__HANDLE_EXISTING_CONNECTION);
 
     int numFds = epoll_wait(epollFd, events, MAX_EVENTS, -1);
     for (int i = 0; i < numFds; i++) {
@@ -164,7 +164,7 @@ static jint client_socket_recvAncillaryMsg(JNIEnv *env, jobject obj, jint client
                 int numFds = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
                 if (numFds > 0) {
                     jclass cls = (*env)->GetObjectClass(env, obj);
-                    jmethodID addAncillaryFd = (*env)->GetMethodID(env, cls, "addAncillaryFd", "(I)V");
+                    jmethodID addAncillaryFd = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_CLIENT_SOCKET__ADD_ANCILLARY_FD);
                     for (int i = 0; i < numFds; i++) {
                         int ancillaryFd = ((int*)CMSG_DATA(cmsg))[i];
                         (*env)->CallVoidMethod(env, obj, addAncillaryFd, ancillaryFd);
@@ -218,7 +218,7 @@ static jboolean xconnector_waitForSocketRead(JNIEnv *env, jobject obj, jint clie
 
     if (pfds[0].revents & POLLIN) {
         jclass cls = (*env)->GetObjectClass(env, obj);
-        jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, "handleExistingConnection", "(I)V");
+        jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, SKY_JNI_METHOD_XCONNECTOR_EPOLL__HANDLE_EXISTING_CONNECTION);
         (*env)->CallVoidMethod(env, obj, handleExistingConnection, clientFd);
     }
     return JNI_TRUE;
