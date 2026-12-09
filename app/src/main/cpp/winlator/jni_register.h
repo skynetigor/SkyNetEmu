@@ -16,6 +16,7 @@ extern "C" {
 int skynet_jni_register_class(JNIEnv *env, const char *name, const JNINativeMethod *methods, jint count);
 
 int skynet_register_shm_fence(JNIEnv *env);
+int skynet_register_process_helper(JNIEnv *env);
 int skynet_register_sysv_shared_memory(JNIEnv *env);
 
 #ifdef __cplusplus

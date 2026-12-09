@@ -1,14 +1,14 @@
 #define _GNU_SOURCE  
 #include <jni.h>
+#include "jni_names.h"
+#include "jni_register.h"
 #include <sched.h>
 #include <errno.h>
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
 
-JNIEXPORT jint JNICALL
-Java_com_winlator_cmod_core_ProcessHelper_nativeSetProcessAffinity(
-        JNIEnv *env, jclass clazz, jint pid, jint mask) {
+static jint set_process_affinity(jint pid, jint mask) {
     cpu_set_t cpuset;
     CPU_ZERO(&cpuset);
 
@@ -20,6 +20,19 @@ Java_com_winlator_cmod_core_ProcessHelper_nativeSetProcessAffinity(
     int result = sched_setaffinity((pid_t) pid, sizeof(cpuset), &cpuset);
 
     return result == 0 ? 0 : errno;
+}
+
+static jint process_helper_nativeSetProcessAffinity(JNIEnv *env, jclass clazz, jint pid, jint mask) {
+    return set_process_affinity(pid, mask);
+}
+
+static const JNINativeMethod process_helper_methods[] = {
+    {"nativeSetProcessAffinity", "(II)I", (void *)process_helper_nativeSetProcessAffinity},
+};
+
+int skynet_register_process_helper(JNIEnv *env) {
+    return skynet_jni_register_class(env, SKY_JNI_CLASS_PROCESS_HELPER, process_helper_methods,
+                                     (jint)(sizeof(process_helper_methods) / sizeof(process_helper_methods[0])));
 }
 
 #include <fcntl.h>
@@ -35,7 +48,7 @@ JNIEXPORT jlong JNICALL Java_com_winlator_cmod_perf_PerformanceSession_getAffini
     return (jlong)mask;
 }
 JNIEXPORT jint JNICALL Java_com_winlator_cmod_perf_PerformanceSession_setAffinity(JNIEnv *env, jclass cls, jint tid, jint mask) {
-    return Java_com_winlator_cmod_core_ProcessHelper_nativeSetProcessAffinity(env, cls, tid, mask);
+    return set_process_affinity(tid, mask);
 }
 JNIEXPORT jint JNICALL Java_com_winlator_cmod_perf_PerformanceSession_getNice(JNIEnv *env, jclass cls, jint tid) {
     errno=0;
