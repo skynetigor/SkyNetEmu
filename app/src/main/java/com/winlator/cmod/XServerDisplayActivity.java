@@ -178,7 +178,6 @@ import com.winlator.cmod.xserver.Window;
 import com.winlator.cmod.xserver.WindowManager;
 import com.winlator.cmod.xserver.XServer;
 import com.winlator.cmod.xserver.extensions.RandrExtension;
-import com.winlator.cmod.linux.LinuxUpscale;
 import com.winlator.cmod.lsfg.LsfgManager;
 
 import org.json.JSONArray;

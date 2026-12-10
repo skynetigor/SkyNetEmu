@@ -186,13 +186,6 @@ public final class LinuxSession {
             LinuxSteamFiles.writeLaunchOptions(container, appId, options);
             return steamCommand(appId, !"0".equals(shortcut.getExtra(EXTRA_STEAM_MINIMAL)), false);
         }
-        // The in-game temporal upscaler (SGSR 2): the runtime's configuration and the game's own graphics settings.
-        LinuxUpscale.apply(context, container, shortcut, profile, options);
-        if (com.skynetemu.app.games.GameAdapters.wantsShaderProfile(profile, shortcut)) {
-            File executable = hostFile(context, container, path);
-            if (LinuxUserData.applySgsr2(context, container, profile, options, executable, shortcut.getRendererDriverId()))
-                return directCommand(context, container, path, options);
-        }
         LinuxUserData.apply(container, profile, options);
         return directCommand(context, container, path, options);
     }

@@ -457,7 +457,7 @@ private fun LinuxContainerEditorBody(
     var stretched by remember { mutableStateOf(steamScaling || (editing?.isFullscreenStretched ?: true)) }
     var scaleWindow by remember { mutableStateOf(steamScaling || editing?.getExtra("scaleGameWindow") == "1") }
     var upscaler by remember {
-        mutableStateOf(editing?.getExtra("graphicsFilterMode")?.takeIf { m -> UPSCALER_MODES.any { it.first == m } } ?: "0")
+        mutableStateOf(com.skynetemu.app.features.UpscalerFeatures.effectiveMode(editing?.getExtra("graphicsFilterMode"))?.takeIf { m -> UPSCALER_MODES.any { it.first == m } } ?: "0")
     }
     var envVars by remember {
         mutableStateOf(editing?.envVars?.takeIf { it != Container.DEFAULT_ENV_VARS } ?: "")

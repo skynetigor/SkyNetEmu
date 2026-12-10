@@ -119,7 +119,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val performanceTuning = remember(shortcut) { com.winlator.cmod.ui.settings.PerformanceTuningEditorState(shortcut) }
     var size by remember { mutableStateOf(shortcut.getExtra(SIZE)) }
     var fit by remember { mutableStateOf(shortcut.getExtra(FIT)) }
-    var upscaler by remember { mutableStateOf(shortcut.getExtra(UPSCALER)) }
+    var upscaler by remember { mutableStateOf(com.skynetemu.app.features.UpscalerFeatures.effectiveMode(shortcut.getExtra(UPSCALER)) ?: "") }
     // The settings the games add (their adapters declare them); each is shown only when its adapter offers it for the shown game.
     val gameSettings = remember { mutableStateMapOf<String, String>().apply { GameAdapters.shortcutSettings().forEach { put(it.extra, shortcut.getExtra(it.extra, it.default)) } } }
     val gameSettingsOnDevice = remember { GameAdapters.shortcutSettings().filter { GameAdapters.deviceSupports(it, context) } }
@@ -228,7 +228,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             if (value.isNullOrEmpty()) return@forEach
             when (key) {
                 FIT -> fit = value
-                UPSCALER -> upscaler = value
+                UPSCALER -> upscaler = com.skynetemu.app.features.UpscalerFeatures.effectiveMode(value) ?: value
                 "simTouchScreen" -> if (!shown.extras.containsKey("linuxTouchMode") && touch != "mouse") touch = if (value == "0") "touchpad" else "native"
                 "linuxTouchMode" -> touch = value
                 FrameGenerationFeature.EXTRA_MULTIPLIER -> multiplier = value
@@ -264,7 +264,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[HudFeature.EXTRA_MODE]?.let { hud = if (it == "0") "0" else "2" }
         values[SIZE]?.let { size = it }
         values[FIT]?.let { fit = it }
-        values[UPSCALER]?.let { upscaler = it }
+        values[UPSCALER]?.let { upscaler = com.skynetemu.app.features.UpscalerFeatures.effectiveMode(it) ?: it }
         values["linuxTouchMode"]?.let { touch = it }
         values[FrameGenerationFeature.EXTRA_MULTIPLIER]?.let { multiplier = it }
         values[FrameGenerationFeature.EXTRA_LAYER]?.let { lsfgLayer = it }

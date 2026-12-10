@@ -91,12 +91,6 @@ interface LinuxGameAdapter : GameAdapter {
 
     // ---- settings, shaders, editor ----------------------------------------------------------------------------------------------
 
-    /** The shortcut chose this game's own shader profile (an extra only the adapter knows). */
-    fun wantsShaderProfile(shortcut: Shortcut): Boolean = false
-
-    /** The staged user-data folder with the game's shader profile, or null to keep the stock one. [stockProfile] is the stock user-data folder. */
-    fun resolveShaderProfile(context: Context, profile: GameProfiles.Effective, executable: File?, driverId: String?, stockProfile: File): File? = null
-
     /** The settings this game adds to the shortcut editor, shown or not. */
     fun shortcutSettings(): List<ShortcutSetting> = emptyList()
 

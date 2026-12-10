@@ -145,7 +145,7 @@ public class RenderingSidebarPolisherView extends View {
             spinner.setAdapter(adapter);
         }
 
-        int savedMode = getSavedGraphicsFilterMode();
+        int savedMode = com.skynetemu.app.features.UpscalerFeatures.effectiveMode(getSavedGraphicsFilterMode());
         if (savedMode >= 2 && savedMode <= 5) {
             spinner.setSelection(savedMode - 2, false);
         }

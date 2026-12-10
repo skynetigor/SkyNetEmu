@@ -22,46 +22,6 @@ data class GameRef(
     val steamAppId: String? = null,
 )
 
-/** Something a game offers to a feature (for example a temporal upscaler needs motion vectors). An open set of words. */
-@JvmInline
-value class GameCapability(val value: String) {
-    companion object {
-        /** The finished frame and its motion vectors. */
-        val TEMPORAL = GameCapability("temporal")
-    }
-}
-
-/** What the game folder contains, as far as an adapter may look: small text files by path relative to the game's folder. */
-fun interface Payload {
-    /** The text of the file, or null when it is missing, is no file, or is larger than [maxBytes]. */
-    fun readSmallText(relativePath: String, maxBytes: Int): String?
-
-    companion object {
-        /** A payload with no files (no game folder known). */
-        val EMPTY = Payload { _, _ -> null }
-    }
-}
-
-/** Finds the game's own settings (the file it writes by itself); the writing is a later slice. */
-fun interface GameSettingsWriter {
-    /**
-     * The settings file of the game, or null when it cannot be located.
-     * @param root the game's folder as the caller sees it
-     * @param userDataLinks the profile's user-data links: link name to target (see the registry's `userData`)
-     */
-    fun settingsFile(root: String, userDataLinks: Map<String, String>): String?
-
-    /** The game's lighting quality as its settings [text] says ("Lowest", "Low", ...), or null when the text has none or cannot be read. */
-    fun lightingQuality(text: String): String? = null
-
-    /**
-     * The settings [text] changed for the temporal upscaler: the game renders at [width] x [height], with the anti-aliasing and shadow quality
-     * the upscaler needs. Returns the new text, or null when the game has nothing to change.
-     * @throws IllegalArgumentException when [text] cannot be read
-     */
-    fun withUpscalerSettings(text: String, width: Int, height: Int, antialias: String, shadows: String): String? = null
-}
-
 /** Vetoes or tunes features, emulators and drivers for a game (6a, 6b). Nothing is defined yet. */
 sealed interface GamePolicy {
     object None : GamePolicy
@@ -85,14 +45,6 @@ interface GameAdapter {
      * none). [LaunchContext.game] says which program the launch is for.
      */
     fun environment(ctx: LaunchContext): Map<String, String> = emptyMap()
-
-    fun gameSettings(): GameSettingsWriter? = null
-
-    /** What the game offers, for the game [ref] names, given what its folder holds. */
-    fun capabilities(ref: GameRef, payload: Payload): Set<GameCapability> = emptySet()
-
-    /** Why [capability] is not offered for [ref], in words for the user; null when this adapter has nothing specific to say. */
-    fun unavailableReason(ref: GameRef, capability: GameCapability, payload: Payload): String? = null
 
     /** How this game's executables route (5a). */
     fun routes(): List<RouteRule> = emptyList()

@@ -1,19 +1,15 @@
 package com.skynetemu.app.features
 
+import android.util.Log
 import com.skynetemu.app.routing.ProgramRoutes
-import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.PlatformId
 import com.skynetemu.core.api.PluginId
-import com.skynetemu.core.api.Requirement
 import com.skynetemu.core.api.SchemaVersion
-import com.skynetemu.core.api.SettingKey
-import com.skynetemu.core.api.SettingScope
 import com.skynetemu.core.api.SettingsSchema
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.features.FeatureDeclaration
 import com.skynetemu.core.api.features.FeatureIntegration
 import com.skynetemu.core.api.features.ShaderAsset
-import com.skynetemu.core.api.features.Support
 import com.skynetemu.core.api.features.UpscalerDelivery
 import com.skynetemu.core.api.features.UpscalerPlugin
 import com.skynetemu.core.features.FeatureRegistry
@@ -46,57 +42,8 @@ object ColorBoostUpscaler : SpatialUpscaler("color-boost", "Color Boost", 5, "wi
 
 object AmdFsr1Upscaler : SpatialUpscaler("amd-fsr1", "AMD FSR 1.0", 6, "window_amdfsr.frag", "AMD FSR 1.0 (EASU + RCAS)", 3)
 
-/**
- * SGSR 2, the in-game temporal upscaler (the interposer of a lifted game; see beamng-039-sgsr2-upscaling.md). The game renders at its own
- * resolution and the payload upscales each frame. It needs the frame's motion vectors and depth, and uses the compositor's FSR-style
- * filter when a game cannot provide them for this launch (basic lighting).
- */
-object Sgsr2InGameUpscaler : UpscalerPlugin {
-    const val EXTRA_GAME_RESOLUTION = "gameResolution"
-    const val EXTRA_ASPECT = "upscaleAspect"
-    const val EXTRA_SHARPNESS = "sgsr2Sharp"
-    const val EXTRA_ANTIALIAS = "sgsr2AA"
-    const val EXTRA_VELOCITY = "sgsr2Velocity"
-    const val EXTRA_SHADOWS = "sgsr2Shadows"
-
-    override val id = PluginId("sgsr2-ingame")
-    override val label = "SGSR 2 (temporal)"
-    override val legacyFilterMode = 7
-    override val delivery get() = UpscalerDelivery.IN_GAME
-    override val requires = setOf(Requirement.MOTION_VECTORS, Requirement.DEPTH)
-    override val fallback get() = FsrStyleUpscaler.id
-    override val unavailableText =
-        "SGSR 2 (temporal) needs motion vectors from the game; this game does not provide them, so only spatial upscalers are offered."
-
-    private val scopes = setOf(SettingScope.SHORTCUT, SettingScope.CONTAINER)
-    override val settings = SettingsSchema(
-        id, SchemaVersion.V1, listOf(
-            SettingKey.text(id, "game-resolution", "960x544", "What the game renders at", scopes),
-            SettingKey.text(id, "aspect", "auto", "auto, stretch or fit", scopes),
-            SettingKey.int(id, "sharpness", 30, 0..100, "Output sharpening, 0 is off", scopes),
-            SettingKey.text(id, "anti-aliasing", "smaa", "none, fxaa or smaa", scopes),
-            SettingKey.bool(id, "velocity", true, "Use the game's velocity buffer", scopes),
-            SettingKey.text(id, "shadows", "auto", "The game's shadow quality: auto, Lowest, Low, Normal, High", scopes),
-        )
-    )
-    override val legacyExtras = mapOf(
-        "game-resolution" to EXTRA_GAME_RESOLUTION, "aspect" to EXTRA_ASPECT, "sharpness" to EXTRA_SHARPNESS,
-        "anti-aliasing" to EXTRA_ANTIALIAS, "velocity" to EXTRA_VELOCITY, "shadows" to EXTRA_SHADOWS,
-    )
-
-    override fun extensions(): List<Extension> = NO_EXTENSIONS
-
-    /** The payload ships its own shaders (compute and HLSL, inside the game's folder); the app compiles none. */
-    override fun shaders(): List<ShaderAsset> = emptyList()
-}
-
 /** The renderer runs the filter by its mode; there is nothing to add to a launch. */
 object CompositorFilterIntegration : FeatureIntegration<SpatialUpscaler>
-
-/** The runtime's configuration (`SKY_UP*`) is still written by `LinuxUpscale.apply` into the launch options; moves to a launch step later. */
-object InGameInterposerIntegration : FeatureIntegration<Sgsr2InGameUpscaler> {
-    override fun support(context: LaunchContext): Support = Support.Supported
-}
 
 /** The Windows path keeps its own code (decision D25); this only lists what the shared spinner shows there. */
 object LegacyUpscalerIntegration : FeatureIntegration<SpatialUpscaler>
@@ -114,54 +61,24 @@ object UpscalerFeatures {
 
     /** The Linux path's upscaler declarations. Order is the spinner's order: position plus two is the persisted integer. */
     val linuxDeclarations: List<FeatureDeclaration> =
-        spatial.map { FeatureDeclaration(it, CompositorFilterIntegration) } +
-            FeatureDeclaration(Sgsr2InGameUpscaler, InGameInterposerIntegration)
+        spatial.map { FeatureDeclaration(it, CompositorFilterIntegration) }
 
     /** The Windows path's upscaler declarations. */
     val windowsDeclarations: List<FeatureDeclaration> =
-        spatial.map { FeatureDeclaration(it, LegacyUpscalerIntegration) } +
-            FeatureDeclaration(Sgsr2InGameUpscaler, null, "The in-game upscaler runs only on the Linux path.")
+        spatial.map { FeatureDeclaration(it, LegacyUpscalerIntegration) }
 
     /** The app-wide registry ([AppFeatures]); the declarations above are this feature's share of it. */
     private val registry: FeatureRegistry get() = AppFeatures.registry
 
-    @JvmField
-    val SGSR2: UpscalerPlugin = Sgsr2InGameUpscaler
-
-    /** The renderer's mode for SGSR 2. */
-    @JvmStatic
-    fun sgsr2FilterMode(): Int = Sgsr2InGameUpscaler.legacyFilterMode
-
-    /** The renderer's mode used for SGSR 2 when the game cannot provide its inputs (the declared fallback). */
-    @JvmStatic
-    fun sgsr2FallbackFilterMode(): Int = registry.fallbackFor(ProgramRoutes.LINUX, Sgsr2InGameUpscaler)?.legacyFilterMode ?: 0
-
     private fun path(linux: Boolean): PlatformId = if (linux) ProgramRoutes.LINUX else ProgramRoutes.WINDOWS
 
-    /** What a game provides, from the capability words its adapter or container gives ("temporal": the frame, its motion vectors and depth). */
+    /** The sidebar's upscaler list in spinner order: what the path offers. */
     @JvmStatic
-    fun provided(capabilityWords: String): Set<Requirement> =
-        if ((" $capabilityWords ").contains(" temporal ")) setOf(Requirement.MOTION_VECTORS, Requirement.DEPTH) else emptySet()
+    fun sidebarUpscalers(linux: Boolean): List<UpscalerPlugin> = registry.upscalers(path(linux))
 
-    /** The sidebar's upscaler list in spinner order: what the path offers and the game can use. */
+    /** The spinner's label for [plugin]. */
     @JvmStatic
-    fun sidebarUpscalers(linux: Boolean, capabilityWords: String): List<UpscalerPlugin> {
-        val path = path(linux)
-        val provided = provided(capabilityWords)
-        return registry.upscalers(path).filter { registry.availability(path, it, provided).available }
-    }
-
-    /** True when the Linux path can run [plugin] for a game with these capability words. */
-    @JvmStatic
-    fun available(plugin: UpscalerPlugin, capabilityWords: String): Boolean =
-        registry.availability(ProgramRoutes.LINUX, plugin, provided(capabilityWords)).available
-
-    /** The spinner's label for [plugin]; the one using its fallback says so. */
-    @JvmStatic
-    fun sidebarLabel(plugin: UpscalerPlugin, fallbackActive: Boolean): String {
-        val fallback = if (fallbackActive) registry.fallbackFor(ProgramRoutes.LINUX, plugin) else null
-        return if (fallback != null) fallback.label + " (fallback)" else plugin.label
-    }
+    fun sidebarLabel(plugin: UpscalerPlugin): String = plugin.label
 
     private val spinnerOrder: List<UpscalerPlugin> get() = registry.upscalers(ProgramRoutes.LINUX)
 
@@ -173,15 +90,28 @@ object UpscalerFeatures {
     @JvmStatic
     fun positionOfFilterMode(mode: Int): Int = spinnerOrder.indexOfFirst { it.legacyFilterMode == mode }
 
+    /** The mode of the in-game temporal upscaler (SGSR 2) that earlier builds could store; it was removed. */
+    private const val REMOVED_SGSR2_MODE = 7
+
+    /** What a stored SGSR 2 mode now means: Lanczos 2, the owner's blind-test winner. */
+    private val SGSR2_REPLACEMENT: Int get() = Lanczos2Upscaler.legacyFilterMode
+
     /**
-     * The renderer's own filter mode for a persisted integer: an in-game upscaler leaves the compositor's scaling off, or uses its
-     * fallback filter when [fallbackActive]. Any other mode is the renderer's mode.
+     * The mode to use for a persisted integer. Mode 7 (SGSR 2) no longer exists: it is read as Lanczos 2, with one log line; nothing is written
+     * back, the stored value stays as it is. Any other integer is returned as it is.
      */
     @JvmStatic
-    fun compositorFilterMode(mode: Int, fallbackActive: Boolean): Int {
-        val plugin = spinnerOrder.firstOrNull { it.legacyFilterMode == mode } ?: return mode
-        if (plugin.delivery != UpscalerDelivery.IN_GAME) return mode
-        return if (fallbackActive) registry.fallbackFor(ProgramRoutes.LINUX, plugin)?.legacyFilterMode ?: 0 else 0
+    fun effectiveMode(stored: Int): Int {
+        if (stored != REMOVED_SGSR2_MODE) return stored
+        Log.i("UpscalerFeatures", "Upscaler mode 7 (SGSR 2) was removed: using Lanczos 2")
+        return SGSR2_REPLACEMENT
+    }
+
+    /** [effectiveMode] for a persisted text: a text that is no integer is returned as it is. */
+    @JvmStatic
+    fun effectiveMode(stored: String?): String? {
+        val mode = stored?.trim()?.toIntOrNull() ?: return stored
+        return if (mode == REMOVED_SGSR2_MODE) effectiveMode(mode).toString() else stored
     }
 
     /** The Linux editors' upscaler list: persisted integer to label, after "Off". */

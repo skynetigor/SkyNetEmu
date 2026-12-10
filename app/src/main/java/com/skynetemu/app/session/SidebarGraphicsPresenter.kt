@@ -13,7 +13,6 @@ import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.gameprofile.GameProfiles
-import com.winlator.cmod.linux.LinuxUpscale
 import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.ui.settings.PerformanceTuningDialog
 import com.winlator.cmod.widget.SeekBar
@@ -22,10 +21,8 @@ import com.winlator.cmod.widget.XServerView
 import java.util.Locale
 
 /**
- * The graphics controls of the sidebar: FPS limit, the upscaler (compositor filters and the in-game SGSR 2), sharpness,
- * post effects, the preset button and the live frame generation controls. Moved out of XServerDisplayActivity as it was.
- * [sgsr2Fallback] (SGSR 2 is offered but the game's lighting is basic: the compositor's FSR-style upscaling stands in) is only
- * used here, so it lives here.
+ * The graphics controls of the sidebar: FPS limit, the upscaler (compositor filters), sharpness, post effects, the preset button and the
+ * live frame generation controls. Moved out of XServerDisplayActivity as it was.
  */
 class SidebarGraphicsPresenter(private val host: SidebarHost) {
 
@@ -35,42 +32,8 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
     private val linuxSession: Boolean get() = host.linuxSession
     private val gameProfile: GameProfiles.Effective? get() = host.gameProfile
 
-    private var sgsr2Fallback = false
-
-    /** The renderer's own filter mode for a sidebar upscaler mode: the in-game temporal upscaler leaves the compositor's scaling off. */
-    private fun compositorFilterMode(mode: Int): Int {
-        // With basic lighting the in-game upscaler has no velocity buffer: the compositor's FSR-style filter stands in for it on this launch.
-        return UpscalerFeatures.compositorFilterMode(mode, sgsr2Fallback)
-    }
-
     /** The persisted integer of the upscaler spinner's item at [position] (declared by the upscaler plugins). */
     private fun upscalerMode(position: Int): Int = UpscalerFeatures.filterModeAtPosition(position)
-
-    /** A spinner of the in-game upscaler: shows [labels], stores the matching [values] entry under [key] when the user picks one. */
-    private fun bindUpscaleSpinner(
-        spinner: Spinner?, labels: Array<String>, values: Array<String>, key: String, fallback: String,
-        shortcut: Shortcut?, container: Container?, changed: Runnable?,
-    ) {
-        if (spinner == null) return
-        val adapter = SidebarSpinners.adapter(activity, labels)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinner.adapter = adapter
-        val saved = LinuxUpscale.extra(shortcut, container, key, fallback)
-        var at = 0
-        for (i in values.indices) if (values[i].equals(saved, ignoreCase = true)) at = i
-        spinner.setSelection(at, false)
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                if (pos < 0 || pos >= values.size) return
-                val now = LinuxUpscale.extra(shortcut, container, key, fallback)
-                if (values[pos].equals(now, ignoreCase = true)) return
-                SessionSettings.saveUpscaleExtra(shortcut, container, key, values[pos])
-                changed?.run()
-            }
-
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
-    }
 
     fun setup() {
         activity.findViewById<View>(R.id.BTPerformanceTuning).setOnClickListener {
@@ -197,14 +160,9 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         if (vkRenderer == null) return
 
         // Position + 2 is the renderer mode: 2 SGSR, 3 FSR-style (an SGSR variant), 4 Lanczos 2, 5 Color Boost, 6 AMD FSR 1.0 (EASU + RCAS).
-        // Position 5 (mode 7) is the in-game temporal upscaler: only for a game that provides motion vectors (see LinuxUpscale).
-        val temporalOk = linuxSession && LinuxUpscale.temporalSupported(shortcut, container, gameProfile)
-        sgsr2Fallback = temporalOk && "Lowest" == LinuxUpscale.lightingQuality(gameProfile)
-        // The list is the path's declared upscalers the game can use (core: FeatureRegistry); position plus two stays the persisted integer.
-        val upscalerPlugins: List<UpscalerPlugin> =
-            UpscalerFeatures.sidebarUpscalers(linuxSession, if (temporalOk) "temporal" else "")
-        val upscalerLabels = Array(upscalerPlugins.size) { UpscalerFeatures.sidebarLabel(upscalerPlugins[it], sgsr2Fallback) }
-        val sgsr2Ui = arrayOfNulls<Runnable>(1)
+        // The list is the path's declared upscalers (core: FeatureRegistry); position plus two stays the persisted integer.
+        val upscalerPlugins: List<UpscalerPlugin> = UpscalerFeatures.sidebarUpscalers(linuxSession)
+        val upscalerLabels = Array(upscalerPlugins.size) { UpscalerFeatures.sidebarLabel(upscalerPlugins[it]) }
         if (spUpscalerMode != null) {
             val a = SidebarSpinners.adapter(activity, upscalerLabels)
             a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -212,10 +170,9 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
             spUpscalerMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                     if (swEnableFSR != null && swEnableFSR.isChecked) {
-                        vkRenderer.setFilterMode(compositorFilterMode(upscalerMode(pos)))
-                        if (linuxSession) vkRenderer.setGameWindowZoom(upscalerMode(pos) != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || host.gameWindowZoomConfigured)
+                        vkRenderer.setFilterMode(upscalerMode(pos))
+                        if (linuxSession) vkRenderer.setGameWindowZoom(true)
                     }
-                    sgsr2Ui[0]?.run()
                 }
 
                 override fun onNothingSelected(p: AdapterView<*>?) {}
@@ -223,19 +180,11 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         }
 
         var savedSharp = if (container != null) host.sessionSetting("graphicsSharpness") else ""
-        // The in-game temporal upscaler keeps its own sharpening strength.
-        if (linuxSession && LinuxUpscale.selected(shortcut, container)) savedSharp = LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30")
         val initSharp = if (savedSharp.isEmpty()) 50f else savedSharp.toFloat()
         if (sbSharpness != null) {
             sbSharpness.value = initSharp
             vkRenderer.setSharpness(initSharp / 100f)
-            sbSharpness.setOnValueChangeListener { _, v, isFinal ->
-                if (spUpscalerMode != null && swEnableFSR != null && swEnableFSR.isChecked
-                    && upscalerMode(spUpscalerMode.selectedItemPosition) == LinuxUpscale.MODE_SGSR2) {
-                    if (isFinal) SessionSettings.saveUpscaleExtra(shortcut, container, LinuxUpscale.SHARPNESS, Math.round(v).toString())
-                    if (sgsr2Fallback) vkRenderer.setSharpness(v / 100f)   // the FSR-style fallback sharpens through the compositor
-                } else vkRenderer.setSharpness(v / 100f)
-            }
+            sbSharpness.setOnValueChangeListener { _, v, _ -> vkRenderer.setSharpness(v / 100f) }
         }
 
         val updateSharpnessVis = Runnable {
@@ -255,24 +204,22 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
             spUpscalerMode?.visibility = if (fsrOn) View.VISIBLE else View.GONE
             if (fsrOn) {
                 // The mode the container was saved with (SGSR 2, FSR-style 3, Lanczos 2 = 4, Color Boost 5, AMD FSR 1.0 = 6), not the spinner's first item.
-                val savedMode = savedFilter.toInt()
+                val savedMode = UpscalerFeatures.effectiveMode(savedFilter.toInt())
                 val savedPosition = UpscalerFeatures.positionOfFilterMode(savedMode)
                 if (spUpscalerMode != null && savedPosition >= 0 && savedPosition < upscalerLabels.size)
                     spUpscalerMode.setSelection(savedPosition)
                 val appliedMode = if (spUpscalerMode != null) upscalerMode(spUpscalerMode.selectedItemPosition) else 2
-                vkRenderer.setFilterMode(compositorFilterMode(appliedMode))
+                vkRenderer.setFilterMode(appliedMode)
                 // An upscaler has nothing to scale up while a game's window sits 1:1 in a native-size container: scale the window.
-                // The in-game temporal upscaler already made the window the size of the container.
-                if (linuxSession) vkRenderer.setGameWindowZoom(appliedMode != LinuxUpscale.MODE_SGSR2 || sgsr2Fallback || host.gameWindowZoomConfigured)
+                if (linuxSession) vkRenderer.setGameWindowZoom(true)
             }
             swEnableFSR.setOnCheckedChangeListener { _, checked ->
                 if (linuxSession) vkRenderer.setGameWindowZoom(checked || host.gameWindowZoomConfigured)
                 spUpscalerMode?.visibility = if (checked) View.VISIBLE else View.GONE
                 vkRenderer.setFilterMode(
-                    if (checked) compositorFilterMode(if (spUpscalerMode != null) upscalerMode(spUpscalerMode.selectedItemPosition) else 2)
+                    if (checked) (if (spUpscalerMode != null) upscalerMode(spUpscalerMode.selectedItemPosition) else 2)
                     else (container?.rendererFilterMode ?: 0))
                 updateSharpnessVis.run()
-                sgsr2Ui[0]?.run()
             }
         }
 
@@ -304,51 +251,6 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         val sharpVis = if (fsrOn || dlsRestored) View.VISIBLE else View.GONE
         lblSharpnessHeader?.visibility = sharpVis
         sbSharpness?.visibility = sharpVis
-
-        // SGSR 2 (temporal), the in-game upscaler: the two resolutions and its settings. Applied to the next launch.
-        val tvUpscaleInfo = activity.findViewById<TextView?>(R.id.TVUpscaleInfo)
-        val tvUpscaleHint = activity.findViewById<TextView?>(R.id.TVUpscaleHint)
-        val llSgsr2 = activity.findViewById<View?>(R.id.LLSgsr2Options)
-        val spSgsr2Res = activity.findViewById<Spinner?>(R.id.SPSgsr2Res)
-        val spSgsr2Aspect = activity.findViewById<Spinner?>(R.id.SPSgsr2Aspect)
-        val spSgsr2AA = activity.findViewById<Spinner?>(R.id.SPSgsr2AA)
-        val spSgsr2Shadows = activity.findViewById<Spinner?>(R.id.SPSgsr2Shadows)
-        val swSgsr2Velocity = activity.findViewById<Switch?>(R.id.SWSgsr2Velocity)
-        val sgsr2Ready = booleanArrayOf(false)
-        sgsr2Ui[0] = Runnable {
-            val on = temporalOk && swEnableFSR != null && swEnableFSR.isChecked && spUpscalerMode != null
-                && upscalerMode(spUpscalerMode.selectedItemPosition) == LinuxUpscale.MODE_SGSR2
-            llSgsr2?.visibility = if (on) View.VISIBLE else View.GONE
-            val fallbackOn = on && sgsr2Fallback
-            tvUpscaleInfo?.text = LinuxUpscale.describe(shortcut, container) + (if (fallbackOn) "\n" + LinuxUpscale.FALLBACK_NOTE else "")
-            if (tvUpscaleHint != null) {
-                val reason = if (fallbackOn) LinuxUpscale.FALLBACK_NOTE
-                else if (linuxSession && swEnableFSR != null && swEnableFSR.isChecked)
-                    LinuxUpscale.unavailableReason(shortcut, container, gameProfile) else ""
-                tvUpscaleHint.text = reason
-                tvUpscaleHint.visibility = if (reason.isEmpty()) View.GONE else View.VISIBLE
-            }
-            if (on && sbSharpness != null && sgsr2Ready[0])
-                sbSharpness.value = LinuxUpscale.extra(shortcut, container, LinuxUpscale.SHARPNESS, "30").toFloat()
-        }
-        if (temporalOk) {
-            bindUpscaleSpinner(spSgsr2Res, LinuxUpscale.GAME_RESOLUTIONS, LinuxUpscale.GAME_RESOLUTIONS, LinuxUpscale.GAME_RESOLUTION,
-                LinuxUpscale.DEFAULT_GAME_RESOLUTION, shortcut, container, sgsr2Ui[0])
-            bindUpscaleSpinner(spSgsr2Aspect, arrayOf("Auto", "Stretch", "Fit (border)"), LinuxUpscale.ASPECTS, LinuxUpscale.ASPECT,
-                "auto", shortcut, container, sgsr2Ui[0])
-            bindUpscaleSpinner(spSgsr2AA, arrayOf("None", "FXAA", "SMAA"), LinuxUpscale.ANTIALIASES, LinuxUpscale.ANTIALIAS,
-                "smaa", shortcut, container, sgsr2Ui[0])
-            bindUpscaleSpinner(spSgsr2Shadows, arrayOf("Auto (min. Low)", "Lowest", "Low", "Normal", "High"), LinuxUpscale.SHADOW_QUALITIES,
-                LinuxUpscale.SHADOWS, "auto", shortcut, container, sgsr2Ui[0])
-            if (swSgsr2Velocity != null) {
-                swSgsr2Velocity.isChecked = "0" != LinuxUpscale.extra(shortcut, container, LinuxUpscale.VELOCITY, "1")
-                swSgsr2Velocity.setOnCheckedChangeListener { _, checked ->
-                    SessionSettings.saveUpscaleExtra(shortcut, container, LinuxUpscale.VELOCITY, if (checked) "1" else "0")
-                }
-            }
-        }
-        sgsr2Ready[0] = true
-        sgsr2Ui[0]!!.run()
 
         // Frame Generation (LSFG): a Vulkan layer inside the game, adjustable live because the
         // layer reloads conf.toml on change. Only reachable when armed at launch, since the layer

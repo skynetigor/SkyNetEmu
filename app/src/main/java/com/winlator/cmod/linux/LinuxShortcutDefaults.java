@@ -60,7 +60,7 @@ public final class LinuxShortcutDefaults {
         values.put("rendererDriverId", container.getRendererDriverId());
         values.put(FULLSCREEN_STRETCHED, container.isFullscreenStretched()
                 ? ("1".equals(container.getExtra("scaleGameWindow")) ? "2" : "1") : "0");
-        values.put(UPSCALER, container.getExtra(UPSCALER, "0"));
+        values.put(UPSCALER, com.skynetemu.app.features.UpscalerFeatures.effectiveMode(container.getExtra(UPSCALER, "0")));
         values.put(LinuxTouchMode.EXTRA, LinuxTouchMode.resolve(container, null, null));
         values.put(TOUCHSCREEN, on(container, LinuxSession.EXTRA_TOUCHSCREEN));
         values.put(LinuxSession.EXTRA_KEYBOARD_BUTTON, on(container, LinuxSession.EXTRA_KEYBOARD_BUTTON));

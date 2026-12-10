@@ -6,9 +6,7 @@ import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.api.PlatformId
 import com.skynetemu.core.api.games.GameAdapter
 import com.skynetemu.core.api.games.GameAdapterRegistry
-import com.skynetemu.core.api.games.GameCapability
 import com.skynetemu.core.api.games.GameRef
-import com.skynetemu.core.api.games.Payload
 import com.skynetemu.core.api.routing.GameId
 import com.skynetemu.games.beamng.BeamNgAdapter
 import com.skynetemu.games.alienisolation.AlienIsolationAdapter
@@ -18,13 +16,10 @@ import com.skynetemu.games.metroexodus.MetroExodusAdapter
 import com.skynetemu.games.riseofthetombraider.RiseOfTheTombRaiderAdapter
 import com.skynetemu.games.shadowofthetombraider.ShadowOfTheTombRaiderAdapter
 import com.winlator.cmod.container.Container
-import com.winlator.cmod.container.Shortcut
-import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.linux.LinuxLaunchOptions
 import com.winlator.cmod.linux.LinuxSession
 import java.io.File
-import java.io.IOException
 
 /**
  * The games the app knows and the one place shared code asks about them. Nothing outside the adapters checks for a game by name.
@@ -51,43 +46,9 @@ object GameAdapters {
         return GameRef(ProgramRoutes.LINUX, gameId, profile?.version?.id)
     }
 
-    /** The folder of the profile's game as an adapter may look into it. */
-    @JvmStatic
-    fun payload(profile: GameProfiles.Effective?): Payload {
-        val root = profile?.rootHost ?: return Payload.EMPTY
-        return Payload { relative, maxBytes ->
-            val file = File(root, relative)
-            if (!file.isFile || file.length() > maxBytes) null else FileUtils.readString(file)
-        }
-    }
-
     /** The Linux adapter for a program, or null when the program is no known game. */
     @JvmStatic
     fun forLinuxProgram(program: String?): LinuxGameAdapter? = registry.find(linuxProgram(program)) as? LinuxGameAdapter
-
-    /** What the profile's game offers to features, as space separated words; empty when it offers nothing. */
-    @JvmStatic
-    fun capabilityWords(profile: GameProfiles.Effective?): String {
-        val adapter = findForProfile(profile) ?: return ""
-        return adapter.capabilities(linuxProfile(profile), payload(profile)).joinToString(" ") { it.value }
-    }
-
-    /** Why [capability] is not offered for the profile's game, when its adapter has a specific reason; otherwise null. */
-    @JvmStatic
-    fun unavailableReason(profile: GameProfiles.Effective?, capability: String): String? {
-        val adapter = findForProfile(profile) ?: return null
-        return adapter.unavailableReason(linuxProfile(profile), GameCapability(capability), payload(profile))
-    }
-
-    /** The game's settings file (through the profile's user-data links), or null when there is no adapter or it cannot be located. */
-    @JvmStatic
-    fun settingsFile(profile: GameProfiles.Effective?): File? {
-        val root = profile?.rootHost ?: return null
-        val links = profile.userData?.links ?: return null
-        val adapter = findForProfile(profile) ?: return null
-        val path = adapter.gameSettings()?.settingsFile(root.path, links) ?: return null
-        return File(path)
-    }
 
     /** The arguments to start the program with under an emulator; the options' own when the program is no known game. */
     @JvmStatic
@@ -137,47 +98,6 @@ object GameAdapters {
     fun alternateRuntime(command: Array<String>, container: Container): Container {
         val adapter = linuxAdapters().firstOrNull { it.usesAlternateRuntime(command) } ?: return container
         return adapter.alternateRuntime(container)
-    }
-
-    /** The shortcut chose the shader profile of the profile's game. */
-    @JvmStatic
-    fun wantsShaderProfile(profile: GameProfiles.Effective?, shortcut: Shortcut): Boolean {
-        val adapter = findForProfile(profile) as? LinuxGameAdapter ?: return false
-        return adapter.wantsShaderProfile(shortcut)
-    }
-
-    /** The staged user-data folder with the profile's game's shader profile, or null to keep the stock one. */
-    @JvmStatic
-    fun resolveShaderProfile(context: Context, profile: GameProfiles.Effective, executable: File?, driverId: String?, stockProfile: File): File? {
-        val adapter = findForProfile(profile) as? LinuxGameAdapter ?: return null
-        return adapter.resolveShaderProfile(context, profile, executable, driverId, stockProfile)
-    }
-
-    /** The game's lighting quality from its own settings file, or null when the settings cannot be read. */
-    @JvmStatic
-    fun lightingQuality(profile: GameProfiles.Effective?): String? {
-        val file = settingsFile(profile) ?: return null
-        if (!file.isFile || file.length() > (1 shl 20)) return null
-        val text = FileUtils.readString(file) ?: return null
-        return findForProfile(profile)?.gameSettings()?.lightingQuality(text)
-    }
-
-    /**
-     * Writes the settings the temporal upscaler needs into the game's own settings file. Nothing happens when the game has no settings file
-     * location or nothing to change.
-     * @throws IOException when the game has not written its settings yet or the file cannot be replaced
-     * @throws IllegalArgumentException when the settings cannot be read
-     */
-    @JvmStatic
-    @Throws(IOException::class)
-    fun writeUpscalerSettings(profile: GameProfiles.Effective?, width: Int, height: Int, antialias: String, shadows: String) {
-        val file = settingsFile(profile) ?: return
-        if (!file.isFile) throw IOException("the game has not written its settings yet")
-        val text = FileUtils.readString(file) ?: throw IOException("cannot read $file")
-        val changed = findForProfile(profile)?.gameSettings()?.withUpscalerSettings(text, width, height, antialias, shadows) ?: return
-        val tmp = File(file.parentFile, file.name + ".skytmp")
-        if (!FileUtils.writeString(tmp, changed)) throw IOException("cannot write $tmp")
-        if (!tmp.renameTo(file)) throw IOException("cannot replace $file")
     }
 
     /** Every setting the games add to the shortcut editor. */

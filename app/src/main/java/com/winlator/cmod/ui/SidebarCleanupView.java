@@ -326,7 +326,7 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
 
         String filterValue = store.getExtra("graphicsFilterMode", "");
         if (!filterValue.isEmpty()) {
-            int filter = parseInt(filterValue, 0);
+            int filter = com.skynetemu.app.features.UpscalerFeatures.effectiveMode(parseInt(filterValue, 0));   // a stored mode 7 (SGSR 2, removed) reads as Lanczos 2
             int filterPosition = com.skynetemu.app.features.UpscalerFeatures.positionOfFilterMode(filter);
             if (filterPosition < 0) filterPosition = filter - 2;   // not a declared upscaler: the old position arithmetic
             if (filter > 0 && upscaler.getCount() > 0 && filterPosition >= upscaler.getCount()) {
