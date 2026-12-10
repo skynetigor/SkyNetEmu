@@ -218,7 +218,12 @@ public final class LsfgManager {
      * once the game has started without the layer. Switched off, nothing of it is in the game's Vulkan pipeline.
      */
     public static boolean isArmed(Context context, Container container) {
-        return isEngineAvailable(context, getEngine(container)) && isLayerEnabled(container);
+        String engine = getEngine(container);
+        if (!isEngineAvailable(context, engine)) return false;
+        // ZeroFG runs inside the host compositor and loads no layer into the game, so the layer switch does not apply to it
+        // (an old shortcut has the layer off; choosing ZeroFG and a multiplier must still work).
+        if (hostRenderer && ENGINE_ZEROFG.equals(engine)) return true;
+        return isLayerEnabled(container);
     }
 
     /**

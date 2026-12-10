@@ -356,7 +356,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         // A Linux container with the layer loaded also offers the Engine choice: ZeroFG needs no Lossless.dll, so the controls are
         // reachable without one, and the engine can be switched live (the compositor rebuilds its frame generation on the next frame).
         val engineChoice = container != null && container!!.isLinux && FrameGenerationFeatures.offered(true)
-            && LsfgManager.isLayerEnabled(container)
+            && (LsfgManager.isLayerEnabled(container) || LsfgManager.ENGINE_ZEROFG == LsfgManager.getEngine(container))
         val lsfgArmed = engineChoice || (container != null && FrameGenerationFeatures.offered(container!!.isLinux)
             && LsfgManager.isArmed(activity, container))
         llFrameGenOptions?.visibility = View.VISIBLE
@@ -373,6 +373,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
                 tvFrameGenHint.visibility = if (lsfgArmed && ready) View.GONE else View.VISIBLE
                 if (tvFrameGenHint is TextView) {
                     val layerOff = container != null && (engineChoice || LsfgManager.hasDll(activity)) && !LsfgManager.isLayerEnabled(container)
+                        && LsfgManager.ENGINE_ZEROFG != LsfgManager.getEngine(container)
                     tvFrameGenHint.text = if (layerOff)
                         "Frame generation is switched off for this game and is not loaded. Turn it on in the " +
                             (if (shortcut != null && container!!.isLinux) "shortcut's" else "container's") + " Frame generation settings, then relaunch."
