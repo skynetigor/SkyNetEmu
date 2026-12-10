@@ -694,4 +694,9 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="show_game_version_badges">Show game version badges</string>
     <string name="emulation_paused">Paused</string>
     <string name="emulation_resume">Resume</string>
+    <string name="frame_generation_engine">Engine</string>
+    <string name="frame_generation_engine_lsfg">Lossless Scaling (LSFG)</string>
+    <string name="frame_generation_engine_zerofg">ZeroFG</string>
+    <string name="frame_generation_engine_lsfg_needs_dll">Lossless Scaling needs Lossless.dll (import it in Settings).</string>
+    <string name="frame_generation_engine_unavailable">ZeroFG frame generation is not available on this device. Showing real frames only.</string>
 </resources>

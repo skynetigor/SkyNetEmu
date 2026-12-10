@@ -404,16 +404,23 @@ static void vulkanview_nativeSetGeneratedPresentPeriod(
 
 static void vulkanview_nativeSetHostFrameGeneration(
     JNIEnv* env, jobject, jlong handle, jboolean enabled, jint multiplier, jfloat flow, jfloat refreshHz,
-    jstring dllPath, jstring cachePath)
+    jstring dllPath, jstring cachePath, jint engine)
 {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
     if (!r) return;
     const char* dll = dllPath ? env->GetStringUTFChars(dllPath, nullptr) : "";
     const char* cache = cachePath ? env->GetStringUTFChars(cachePath, nullptr) : "";
     r->configureHostFrameGeneration(enabled == JNI_TRUE, (uint32_t)std::max(0, (int)multiplier),
-        flow, refreshHz, dll ? dll : "", cache ? cache : "");
+        flow, refreshHz, dll ? dll : "", cache ? cache : "", (int)engine);
     if (dllPath && dll) env->ReleaseStringUTFChars(dllPath, dll);
     if (cachePath && cache) env->ReleaseStringUTFChars(cachePath, cache);
+}
+
+static jboolean vulkanview_nativeHostFrameGenerationUnavailable(
+    JNIEnv*, jobject, jlong handle)
+{
+    auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
+    return r && r->hostFrameGenerationUnavailable() ? JNI_TRUE : JNI_FALSE;
 }
 
 static jintArray vulkanview_nativeGetSupportedPresentModes(
@@ -500,7 +507,8 @@ static const JNINativeMethod vulkan_view_methods[] = {
     {"nativeSetDisplayRefreshHz", "(JI)V", (void *)vulkanview_nativeSetDisplayRefreshHz},
     {"nativeSetPresentCadence", "(JZ)V", (void *)vulkanview_nativeSetPresentCadence},
     {"nativeSetGeneratedPresentPeriod", "(JJ)V", (void *)vulkanview_nativeSetGeneratedPresentPeriod},
-    {"nativeSetHostFrameGeneration", "(JZIFFLjava/lang/String;Ljava/lang/String;)V", (void *)vulkanview_nativeSetHostFrameGeneration},
+    {"nativeSetHostFrameGeneration", "(JZIFFLjava/lang/String;Ljava/lang/String;I)V", (void *)vulkanview_nativeSetHostFrameGeneration},
+    {"nativeHostFrameGenerationUnavailable", "(J)Z", (void *)vulkanview_nativeHostFrameGenerationUnavailable},
     {"nativeGetSupportedPresentModes", "(J)[I", (void *)vulkanview_nativeGetSupportedPresentModes},
     {"nativeInitRootWindow", "(JJJII)V", (void *)vulkanview_nativeInitRootWindow},
     {"nativeCreateWindow", "(JJJJIIII)V", (void *)vulkanview_nativeCreateWindow},

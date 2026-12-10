@@ -1,4 +1,4 @@
-// ZeroFG spike adapter. The renderer owns device, queue, command buffer and presentation; ZeroFG only records into
+// ZeroFG adapter. The renderer owns device, queue, command buffer and presentation; ZeroFG only records into
 // the command buffer given to it. The adapter keeps two ping-pong copies of the real frames, numbers them, and maps
 // the seam's "generation g of G" onto ZeroFG phase (g+1)/(G+1) between the previous and the current real frame.
 #include "vkr_zerofg.h"
@@ -17,6 +17,12 @@
 #define ZLOGW(...) __android_log_print(ANDROID_LOG_WARN, "ZeroFG", __VA_ARGS__)
 
 namespace {
+
+// Quality (Mode::kZero) cost 11 to 13 ms and 29 real FPS at native on the tablet: unusable, not offered to users.
+// Flip this one constant to try it in a development build.
+constexpr bool kZeroFgQuality = false;
+// A gap longer than this between two real frames (pause, loading, minimise) makes the previous frame stale.
+constexpr std::chrono::milliseconds kStaleGap{500};
 
 constexpr uint32_t kMaxGenerations = 3;
 constexpr uint32_t kQuerySlots = 4;
@@ -69,6 +75,7 @@ struct VkrZeroFg {
 
     bool float16{};
     bool quality{};
+    std::chrono::steady_clock::time_point lastProcess{};
     zerofg::CreateInfo createInfo{};
     std::unique_ptr<zerofg::Interpolator> engine;
 
@@ -150,8 +157,8 @@ static bool MakeSlots(VkrZeroFg* z, VkExtent2D extent, VkFormat format) {
 }
 
 VkrZeroFg* vkr_zerofg_create(VkInstance instance, VkPhysicalDevice physical_device, VkDevice device,
-                             PFN_vkGetInstanceProcAddr gipa, bool sync2_enabled, bool float16_enabled,
-                             bool quality) {
+                             PFN_vkGetInstanceProcAddr gipa, bool sync2_enabled, bool float16_enabled) {
+    const bool quality = kZeroFgQuality;
     if (!instance || !physical_device || !device || !gipa) return nullptr;
     if (!sync2_enabled) {
         ZLOGW("synchronization2 is not enabled on the device: ZeroFG unavailable");
@@ -221,6 +228,12 @@ static void Idle(VkrZeroFg* z) {
     if (z->deviceWaitIdle) z->deviceWaitIdle(z->device);
 }
 
+bool vkr_zerofg_unavailable(const VkrZeroFg* z) {
+    return !z || z->unavailable;
+}
+
+// The engine and its images are destroyed only after the device is idle: no submission that used them may still run
+// (INTEGRATION.md, "Threading and teardown"). The renderer destroys this before the device.
 void vkr_zerofg_destroy(VkrZeroFg* z) {
     if (!z) return;
     Idle(z);
@@ -321,6 +334,16 @@ void vkr_zerofg_process(VkrZeroFg* z, VkCommandBuffer cmd, VkImage source, VkExt
                         VkExtent2D extent, uint32_t generations) {
     if (!z || !z->engine || z->unavailable) return;
     const uint64_t count = z->frame_count++;
+    {
+        // Pause, loading screen or a stalled game: do not interpolate towards a frame from long ago.
+        auto stamp = std::chrono::steady_clock::now();
+        if (z->lastProcess.time_since_epoch().count() != 0 && stamp - z->lastProcess > kStaleGap) {
+            z->base_count = count;
+            z->warm_streak = 0;
+            z->pacer.Reset();
+        }
+        z->lastProcess = stamp;
+    }
     z->last_count = count;
     z->last_generations = generations;
     Slot& dst = z->slots[count & 1];

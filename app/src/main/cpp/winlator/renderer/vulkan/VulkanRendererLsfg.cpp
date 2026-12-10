@@ -3,10 +3,6 @@
 #include "lsfg/lsfg_dll.h"
 #include "lsfg/vkr_zerofg.h"
 
-#include <cstdlib>
-#include <fstream>
-#include <unistd.h>
-
 #include <android/log.h>
 #include <algorithm>
 #include <cmath>
@@ -19,25 +15,15 @@
 namespace {
 constexpr const char* kLogTag = "Winlator_Renderer";
 
-// ZeroFG spike: the engine is chosen by the environment variable SKY_FG_ENGINE=zerofg of the app process or by the
-// file <directory of the Lossless.dll path>/zerofg-engine (its text "quality" picks ZeroFG's Quality mode).
-// The ONE place the engine is chosen. Production: replace the body by the engine id passed from Java.
-bool selectEngine(const std::string& dllPath, bool& quality) {
-    quality = false;
-    const char* env = getenv("SKY_FG_ENGINE");
-    bool selected = env && std::string(env) == "zerofg";
-    auto slash = dllPath.find_last_of('/');
-    if (slash != std::string::npos) {
-        std::string marker = dllPath.substr(0, slash + 1) + "zerofg-engine";
-        if (access(marker.c_str(), R_OK) == 0) {
-            selected = true;
-            std::ifstream in(marker);
-            std::string text;
-            in >> text;
-            quality = text == "quality";
-        }
-    }
-    return selected;
+// Engine ids carried from Java (frameGenEngine): 0 = Lossless Scaling (LSFG), 1 = ZeroFG. Unknown ids mean LSFG.
+// The ONE place the engine is chosen.
+constexpr int kEngineZeroFg = 1;
+// ZeroFG area cap: generating above this costs more than the picture gains (spike: 3.6 to 4.9 ms at 2400x1504,
+// 1.3 to 1.6 ms at 1280x800). 1920x1200 = 2,304,000 pixels.
+constexpr uint64_t kZeroFgMaxPixels = 1920ull * 1200ull;
+
+bool selectEngine(int engineId) {
+    return engineId == kEngineZeroFg;
 }
 
 void destroyImage(VkTable& vk, VkDevice device, VkImage& image, VkDeviceMemory& memory, VkImageView& view) {
@@ -51,21 +37,20 @@ void destroyImage(VkTable& vk, VkDevice device, VkImage& image, VkDeviceMemory& 
 }
 
 void VulkanRendererContext::configureHostFrameGeneration(bool enabled, uint32_t multiplier, float flow,
-    float refreshHz, const std::string& dllPath, const std::string& cachePath) {
+    float refreshHz, const std::string& dllPath, const std::string& cachePath, int engineId) {
     std::lock_guard<std::mutex> lk(renderMutex);
-    bool requested = enabled && multiplier >= 2 && !dllPath.empty() && !cachePath.empty();
+    bool zero = selectEngine(engineId);
+    // ZeroFG needs no Lossless.dll; LSFG does.
+    bool requested = enabled && multiplier >= 2 && !cachePath.empty() && (zero || !dllPath.empty());
     uint32_t selectedMultiplier = multiplier < 2 ? 2 : std::min(multiplier, 4u);
-    bool zeroQuality = false;
-    bool zero = requested && selectEngine(dllPath, zeroQuality);
+    zero = zero && requested;
     bool rebuild = hostLsfgRequested != requested ||
         (requested && hostLsfgMultiplier != selectedMultiplier) ||
-        (requested && (hostFgZero != zero || hostFgZeroQuality != zeroQuality));
+        (requested && hostFgZero != zero);
     hostFgZero = zero;
-    hostFgZeroQuality = zeroQuality;
     if (requested && !hostFgEngineLogged) {
         hostFgEngineLogged = true;
-        __android_log_print(ANDROID_LOG_INFO, "ZeroFG", "frame generation engine: %s%s", zero ? "zerofg" : "lsfg",
-            zero && zeroQuality ? " (quality)" : "");
+        __android_log_print(ANDROID_LOG_INFO, "ZeroFG", "frame generation engine: %s", zero ? "zerofg" : "lsfg");
     }
     hostLsfgRequested = requested;
     hostLsfgMultiplier = selectedMultiplier;
@@ -192,6 +177,17 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
             extent.height = std::max(1u, static_cast<uint32_t>(std::ceil(extent.height * scale)));
             if (filterMode <= 1) sceneExtent = extent;
         }
+        // ZeroFG: generate at the game's canvas (above), never above the area cap. The compositor scales the
+        // generated frame to the panel as it does for real frames, so a smaller extent only lowers the cost.
+        if (hostFgZero && hostLsfgCanScale && vk_.CmdBlitImage && extent.width > 0 && extent.height > 0) {
+            uint64_t pixels = static_cast<uint64_t>(extent.width) * extent.height;
+            if (pixels > kZeroFgMaxPixels) {
+                double capScale = std::sqrt(static_cast<double>(kZeroFgMaxPixels) / static_cast<double>(pixels));
+                extent.width = std::max(1u, static_cast<uint32_t>(extent.width * capScale));
+                extent.height = std::max(1u, static_cast<uint32_t>(extent.height * capScale));
+                if (filterMode <= 1) sceneExtent = extent;
+            }
+        }
     }
     if (!requested || !hostLsfgDeviceReady || !hostLsfgQueueCompute || !swapchainTransferDst ||
         swapchain == VK_NULL_HANDLE)
@@ -204,26 +200,30 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
         hostLsfgDispatchReady = true;
     }
     bool zero = false;
-    bool zeroQuality = false;
     {
         std::lock_guard<std::mutex> lk(renderMutex);
         zero = hostFgZero;
-        zeroQuality = hostFgZeroQuality;
     }
     if (zero && !hostZeroFg) {
         if (!hostSync2) {
-            __android_log_print(ANDROID_LOG_ERROR, "ZeroFG", "synchronization2 is not enabled on this device: ZeroFG cannot run");
+            __android_log_print(ANDROID_LOG_ERROR, "ZeroFG", "synchronization2 is not enabled on this device: ZeroFG cannot run, real frames only");
+            hostFgUnavailable.store(true);
             std::lock_guard<std::mutex> lk(renderMutex);
             hostLsfgRequested = false;
             return false;
         }
-        hostZeroFg = vkr_zerofg_create(instance, physicalDevice, device, gipa, hostSync2, hostLsfgFloat16, zeroQuality);
+        hostZeroFg = vkr_zerofg_create(instance, physicalDevice, device, gipa, hostSync2, hostLsfgFloat16);
         if (!hostZeroFg) {
             __android_log_print(ANDROID_LOG_ERROR, "ZeroFG", "engine create failed: real frames only");
+            hostFgUnavailable.store(true);
             std::lock_guard<std::mutex> lk(renderMutex);
             hostLsfgRequested = false;
             return false;
         }
+    }
+    if (zero && vkr_zerofg_unavailable(hostZeroFg)) {
+        hostFgUnavailable.store(true);
+        return false;
     }
     if (zero) {
         vkr_zerofg_configure(hostZeroFg, multiplier, 0, refresh);
@@ -312,7 +312,10 @@ bool VulkanRendererContext::ensureHostFrameGeneration() {
     }
 
     if (zero ? !vkr_zerofg_prepare(hostZeroFg, extent.width, extent.height, swapchainFmt)
-             : !vkr_lsfg_prepare(hostLsfg, extent.width, extent.height, swapchainFmt)) return false;
+             : !vkr_lsfg_prepare(hostLsfg, extent.width, extent.height, swapchainFmt)) {
+        if (zero && vkr_zerofg_unavailable(hostZeroFg)) hostFgUnavailable.store(true);
+        return false;
+    }
 
     VkSemaphoreCreateInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;

@@ -1,4 +1,4 @@
-// ZeroFG spike: a second engine behind the same seam as vkr_lsfg.h (the functions mirror it one to one).
+// ZeroFG: a second engine behind the same seam as vkr_lsfg.h (the functions mirror it one to one).
 #pragma once
 
 #include <stdbool.h>
@@ -12,10 +12,11 @@ extern "C" {
 
 typedef struct VkrZeroFg VkrZeroFg;
 
-/* quality: ZeroFG Mode::kZero (Quality); otherwise Mode::kReallyZero (Balanced). */
+/* Balanced (ReallyZero) mode only: see kZeroFgQuality in vkr_zerofg.cpp. */
 VkrZeroFg* vkr_zerofg_create(VkInstance instance, VkPhysicalDevice physical_device, VkDevice device,
-                             PFN_vkGetInstanceProcAddr gipa, bool sync2_enabled, bool float16_enabled,
-                             bool quality);
+                             PFN_vkGetInstanceProcAddr gipa, bool sync2_enabled, bool float16_enabled);
+/* True once the engine could not be built or gave up after repeated failures: real frames only. */
+bool vkr_zerofg_unavailable(const VkrZeroFg* z);
 void vkr_zerofg_destroy(VkrZeroFg* z);
 void vkr_zerofg_configure(VkrZeroFg* z, uint32_t multiplier, uint32_t target_rate, float refresh_rate);
 void vkr_zerofg_set_refresh_rate(VkrZeroFg* z, float refresh_rate);

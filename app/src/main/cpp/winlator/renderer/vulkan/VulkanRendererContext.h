@@ -228,7 +228,9 @@ public:
     /** 0 disables. While frame generation is on, each Android present is stamped this far apart. */
     void setGeneratedPresentPeriodNs(int64_t periodNs);
     void configureHostFrameGeneration(bool enabled, uint32_t multiplier, float flow, float refreshHz,
-        const std::string& dllPath, const std::string& cachePath);
+        const std::string& dllPath, const std::string& cachePath, int engineId);
+    /** True once the selected ZeroFG engine could not start or gave up: the session shows real frames only. */
+    bool hostFrameGenerationUnavailable() const { return hostFgUnavailable.load(); }
     std::vector<int> getSupportedPresentModes() const;
     VkExtent2D getSwapchainExtent() const { return swapchainExt; }
 
@@ -620,10 +622,10 @@ public:
     uint32_t hostLsfgGenerations = 0;
     uint32_t hostLsfgExtraCount = 0;
     VkrLsfg* hostLsfg = nullptr;
-    // ZeroFG spike: second engine behind the same seam, picked by SKY_FG_ENGINE or <dll dir>/zerofg-engine.
+    // ZeroFG: second engine behind the same seam, chosen by the engine id from Java (frameGenEngine).
     VkrZeroFg* hostZeroFg = nullptr;
     bool hostFgZero = false;
-    bool hostFgZeroQuality = false;
+    std::atomic<bool> hostFgUnavailable{false};
     bool hostSync2 = false;
     bool hostFgEngineLogged = false;
     VkRenderPass hostLsfgRenderPass = VK_NULL_HANDLE;

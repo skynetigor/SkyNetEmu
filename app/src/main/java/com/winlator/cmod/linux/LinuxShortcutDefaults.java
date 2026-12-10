@@ -69,6 +69,10 @@ public final class LinuxShortcutDefaults {
         values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_LAYER, LsfgManager.isContainerLayerEnabled(container) ? "1" : "0");
         values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, LsfgManager.isPerformanceMode(context, container) ? "1" : "0");
         values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE, LsfgManager.getPresentMode(context, container));
+        // A new shortcut copies its container's engine; a container without one gets today's default decided now: LSFG with a Lossless.dll, else ZeroFG.
+        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE,
+                container.getExtra(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE).isEmpty()
+                        ? LsfgManager.defaultEngineForNew(context) : LsfgManager.getContainerEngine(container));
         values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_FLOW_SCALE,
                 String.format(Locale.US, "%.2f", LsfgManager.getFlowScale(context, container)));
 
@@ -163,6 +167,8 @@ public final class LinuxShortcutDefaults {
         boolean own = isOwn(shortcut);
         for (Map.Entry<String, String> entry : of(context, container).entrySet()) {
             String key = entry.getKey();
+            // An older shortcut never gets an engine written for it: absent keeps following its container (absent there is LSFG).
+            if (key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE)) continue;
             boolean added = key.equals(RUNTIME) || key.equals("cpuList") || key.equals("graphicsFpsPreset")
                     || key.equals("hudMode") || key.equals(LinuxSession.EXTRA_NO_PROOT)
                     || key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE) || key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE)

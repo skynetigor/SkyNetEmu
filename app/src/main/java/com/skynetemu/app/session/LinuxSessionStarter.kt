@@ -344,6 +344,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
         val shortcutLayer = shortcut!!.getExtra(LsfgManager.EXTRA_LAYER)
         val shortcutPresent = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_PRESENT_MODE)
         val shortcutPerformance = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_PERFORMANCE_MODE)
+        val shortcutEngine = GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_ENGINE)
         val layer: Boolean? = if (shortcutLayer.isEmpty()) null else "0" != shortcutLayer
         var multiplier: Int? = null
         var flow: Float? = null
@@ -351,7 +352,9 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             if (shortcutPerformance.isEmpty()) null else "1" == shortcutPerformance || "true".equals(shortcutPerformance, ignoreCase = true)
         try { if (shortcutMultiplier.isNotEmpty()) multiplier = Integer.valueOf(shortcutMultiplier) } catch (ignored: NumberFormatException) {}
         try { if (shortcutFlow.isNotEmpty()) flow = java.lang.Float.valueOf(shortcutFlow) } catch (ignored: NumberFormatException) {}
-        LsfgManager.beginSession(multiplier, flow, layer, if (shortcutPresent.isEmpty()) null else shortcutPresent, performance)
+        // An old shortcut has no engine value and follows its container (absent there means "lsfg": unchanged behaviour).
+        LsfgManager.beginSession(multiplier, flow, layer, if (shortcutPresent.isEmpty()) null else shortcutPresent, performance,
+            if (shortcutEngine.isEmpty()) null else shortcutEngine)
     }
 
     /**

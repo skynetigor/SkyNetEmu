@@ -26,6 +26,7 @@ internal object LsfgSettings {
     @Volatile private var sessionLayer: Boolean? = null
     @Volatile private var sessionPresentMode: String? = null
     @Volatile private var sessionPerformance: Boolean? = null
+    @Volatile private var sessionEngine: String? = null
 
     private fun prefs(context: Context): SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
 
@@ -55,7 +56,8 @@ internal object LsfgSettings {
 
     // ---- Session ----
 
-    fun beginSession(multiplier: Int?, flowScale: Float?, layer: Boolean?, presentMode: String?, performance: Boolean?) {
+    fun beginSession(multiplier: Int?, flowScale: Float?, layer: Boolean?, presentMode: String?, performance: Boolean?, engine: String? = null) {
+        sessionEngine = engine?.let { normalizeEngine(it) }
         sessionMultiplier = multiplier
         sessionFlowScale = flowScale?.let { clampFlowScale(it) }
         sessionLayer = layer
@@ -69,6 +71,7 @@ internal object LsfgSettings {
         sessionLayer = null
         sessionPresentMode = null
         sessionPerformance = null
+        sessionEngine = null
     }
 
     /** The values of a running session changed in game (a shortcut's own; the container keeps its settings). */
@@ -76,6 +79,43 @@ internal object LsfgSettings {
         sessionMultiplier = multiplier
         sessionFlowScale = clampFlowScale(flowScale)
     }
+
+    // ---- Engine ----
+
+    /**
+     * The engine of this container's sessions: the session's (a shortcut's), else the container's own, else "lsfg" (what every build before
+     * the engine switch did). Only a Linux container can use ZeroFG; the Windows path keeps the guest layer.
+     */
+    fun getEngine(container: Container): String =
+        if (!container.isLinux) FrameGenerationFeature.ENGINE_LSFG else sessionEngine ?: getContainerEngine(container)
+
+    /** The container's stored engine; absent (or unknown) means "lsfg". */
+    fun getContainerEngine(container: Container): String =
+        normalizeEngine(container.getExtra(FrameGenerationFeature.EXTRA_ENGINE, null))
+
+    fun setEngine(container: Container, engine: String) {
+        container.putExtra(FrameGenerationFeature.EXTRA_ENGINE, normalizeEngine(engine))
+        container.saveData()
+    }
+
+    /** The values of a running session's engine changed in game (a shortcut's own). */
+    fun setSessionEngine(engine: String) {
+        sessionEngine = normalizeEngine(engine)
+    }
+
+    /**
+     * The engine a NEW shortcut or container starts with, decided now and stored by the new item only: "lsfg" when a Lossless.dll is
+     * imported, else "zerofg" (so frame generation works out of the box). Existing items are never changed.
+     */
+    fun defaultEngineForNew(context: Context): String =
+        if (LsfgDll.has(context)) FrameGenerationFeature.ENGINE_LSFG else FrameGenerationFeature.ENGINE_ZEROFG
+
+    /** LSFG is available with a Lossless.dll; ZeroFG is built in (the renderer decides at start whether the device can run it). */
+    fun isEngineAvailable(context: Context, engine: String): Boolean =
+        if (normalizeEngine(engine) == FrameGenerationFeature.ENGINE_ZEROFG) true else LsfgDll.has(context)
+
+    fun normalizeEngine(value: String?): String =
+        if (FrameGenerationFeature.ENGINE_ZEROFG == value) FrameGenerationFeature.ENGINE_ZEROFG else FrameGenerationFeature.ENGINE_LSFG
 
     // ---- Container settings ----
 

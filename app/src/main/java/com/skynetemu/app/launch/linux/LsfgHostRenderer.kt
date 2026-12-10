@@ -10,7 +10,7 @@ import java.util.Locale
  * Android's C library run the Vulkan layer in the host, so nothing of it goes into the program's environment: arming only writes
  * `conf.toml` and tells the compositor how many frames are generated.
  */
-data class LsfgHostFacts(
+data class LsfgHostFacts @JvmOverloads constructor(
     /** A Lossless.dll was imported and the layer is not switched off. */
     val armed: Boolean,
     /** The layer is not switched off for the container (says why a layer that is not armed is not loaded). */
@@ -26,6 +26,8 @@ data class LsfgHostFacts(
     /** The `[[game]]` profile name the layer matches. */
     val processId: String,
     val configPath: String,
+    /** The frame generation engine ("lsfg" or "zerofg"); an older caller that does not pass it means "lsfg". ZeroFG needs no Lossless.dll and writes no conf.toml. */
+    val engine: String = "lsfg",
 )
 
 /** The result of planning the host-compositor arming: whether it arms, the config file and the values the compositor is given. */
@@ -38,6 +40,7 @@ data class LsfgHostPlan(
     /** The log line the old code wrote, with its level ("i" or "w"); null for none. */
     val logLevel: String?,
     val logLine: String?,
+    val engine: String = "lsfg",
 )
 
 /** Frame generation on the host compositor, planned. Pure: `LsfgManager` applies the plan (config file, compositor state). */
@@ -70,6 +73,15 @@ object LsfgHostRenderer {
 
     @JvmStatic
     fun plan(f: LsfgHostFacts): LsfgHostPlan {
+        if (f.engine == "zerofg") {
+            if (!f.armed) {
+                val note = if (!f.layerEnabled) "i" to "Frame generation layer switched off; not loaded" else null
+                return LsfgHostPlan(false, f.configPath, "", 0, 0f, note?.first, note?.second, "zerofg")
+            }
+            // ZeroFG: no Lossless.dll, no conf.toml (an empty toml is never written), only the compositor's multiplier and engine id.
+            return LsfgHostPlan(true, f.configPath, "", f.multiplier, 0f, "i",
+                String.format(Locale.US, "ZeroFG host compositor: multiplier=%d", f.multiplier), "zerofg")
+        }
         if (!f.armed) {
             val note = if (!f.layerEnabled) "i" to "LSFG layer switched off; not loaded"
             else if (f.multiplier >= 2) "w" to "LSFG multiplier set but no Lossless.dll imported; skipping"
@@ -94,7 +106,8 @@ class LsfgHostRendererStep(private val facts: LsfgHostFacts) : LaunchStep {
         val p = LsfgHostRenderer.plan(facts)
         plan.addHook(
             "lsfg-host-renderer",
-            if (p.armed) "arm: multiplier ${p.multiplier} flowScale ${LsfgHostRenderer.formatFlowScale(p.flowScale)}, config ${p.configPath}\n${p.configToml.trimEnd()}"
+            if (p.armed && p.engine == "zerofg") "arm ZeroFG: multiplier ${p.multiplier} (no Lossless.dll, no config file)"
+            else if (p.armed) "arm: multiplier ${p.multiplier} flowScale ${LsfgHostRenderer.formatFlowScale(p.flowScale)}, config ${p.configPath}\n${p.configToml.trimEnd()}"
             else "not armed" + (p.logLine?.let { ": $it" } ?: ""),
         )
     }

@@ -37,6 +37,14 @@ object FrameGenerationFeature : Feature {
     const val EXTRA_PERFORMANCE_MODE = "lsfgPerformanceMode"
     const val EXTRA_PRESENT_MODE = "lsfgPresentMode"
 
+    /**
+     * Which engine generates the frames: "lsfg" (Lossless Scaling through a user-imported Lossless.dll) or "zerofg" (built in). Additive:
+     * absent means "lsfg", exactly what every build before it did; nothing is rewritten on load. A shortcut's value wins over its container's.
+     */
+    const val EXTRA_ENGINE = "frameGenEngine"
+    const val ENGINE_LSFG = "lsfg"
+    const val ENGINE_ZEROFG = "zerofg"
+
     /** "0" keeps the layer out of the game's Vulkan pipeline entirely; anything else loads it once Lossless.dll is imported. */
     const val EXTRA_LAYER = "lsfgLayer"
     const val PREF_FLOW_SCALE = "lsfg_flow_scale"
@@ -55,6 +63,7 @@ object FrameGenerationFeature : Feature {
             SettingKey.decimal(id, "flow-scale", 0.80, 0.25..1.0, "Motion estimation resolution scale", scopes),
             SettingKey.bool(id, "performance-mode", true, "The layer's faster, lighter model", scopes),
             SettingKey.text(id, "present-mode", PRESENT_MODE_MAILBOX, "mailbox or fifo", scopes),
+            SettingKey.text(id, "engine", ENGINE_LSFG, "lsfg (Lossless Scaling, needs Lossless.dll) or zerofg (built in); absent means lsfg", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
             SettingKey.bool(id, "layer", true, "Load the layer at all (once Lossless.dll is imported)", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
         )
     )
@@ -62,7 +71,7 @@ object FrameGenerationFeature : Feature {
     /** Setting name to the shortcut or container extra it is persisted under (a boolean is "1" or "0"; the layer's absent value is on). */
     val legacyExtras = mapOf(
         "multiplier" to EXTRA_MULTIPLIER, "flow-scale" to EXTRA_FLOW_SCALE, "performance-mode" to EXTRA_PERFORMANCE_MODE,
-        "present-mode" to EXTRA_PRESENT_MODE, "layer" to EXTRA_LAYER,
+        "present-mode" to EXTRA_PRESENT_MODE, "layer" to EXTRA_LAYER, "engine" to EXTRA_ENGINE,
     )
 
     /** Setting name to the app preference holding the app-wide default. */

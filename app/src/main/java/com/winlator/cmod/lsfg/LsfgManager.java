@@ -41,6 +41,10 @@ public final class LsfgManager {
     public static final String EXTRA_FLOW_SCALE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_FLOW_SCALE;
     public static final String EXTRA_PERFORMANCE_MODE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE;
     public static final String EXTRA_PRESENT_MODE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE;
+    /** "lsfg" (default, also when absent) or "zerofg": see {@code FrameGenerationFeature.EXTRA_ENGINE}. */
+    public static final String EXTRA_ENGINE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE;
+    public static final String ENGINE_LSFG = com.skynetemu.app.features.FrameGenerationFeature.ENGINE_LSFG;
+    public static final String ENGINE_ZEROFG = com.skynetemu.app.features.FrameGenerationFeature.ENGINE_ZEROFG;
     /** "0" keeps the layer out of the game's Vulkan pipeline entirely; anything else loads it when Lossless.dll is imported. */
     public static final String EXTRA_LAYER = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_LAYER;
 
@@ -88,13 +92,21 @@ public final class LsfgManager {
      */
     public static void beginSession(Integer multiplier, Float flowScale, Boolean layer,
             String presentMode, Boolean performance) {
-        LsfgSettings.INSTANCE.beginSession(multiplier, flowScale, layer, presentMode, performance);
+        beginSession(multiplier, flowScale, layer, presentMode, performance, null);
+    }
+
+    /** @param engine the shortcut's engine ("lsfg" or "zerofg"), or null to follow the container */
+    public static void beginSession(Integer multiplier, Float flowScale, Boolean layer,
+            String presentMode, Boolean performance, String engine) {
+        LsfgSettings.INSTANCE.beginSession(multiplier, flowScale, layer, presentMode, performance, engine);
         activeMultiplier = MULTIPLIER_OFF;
+        activeEngine = ENGINE_LSFG;
     }
 
     public static void endSession() {
         LsfgSettings.INSTANCE.endSession();
         activeMultiplier = MULTIPLIER_OFF;
+        activeEngine = ENGINE_LSFG;
         hostRenderer = false;
         Runnable listener = presentCadenceListener;
         if (listener != null) listener.run();
@@ -104,6 +116,30 @@ public final class LsfgManager {
     private static volatile int activeMultiplier = MULTIPLIER_OFF;
     private static volatile float activeFlow = 0.80f;
     private static volatile boolean hostRenderer = false;
+    /** The engine last handed to the host compositor ("lsfg" or "zerofg"). */
+    private static volatile String activeEngine = ENGINE_LSFG;
+
+    /** The engine id of {@link #activeEngine}, as the renderer takes it: 0 Lossless Scaling (LSFG), 1 ZeroFG. */
+    public static int activeEngineId() {
+        return ENGINE_ZEROFG.equals(activeEngine) ? 1 : 0;
+    }
+
+    public static String activeEngine() {
+        return activeEngine;
+    }
+
+    /** The engine of this container's session: the shortcut's, else the container's, else "lsfg" (also for every Windows container). */
+    public static String getEngine(Container container) { return LsfgSettings.INSTANCE.getEngine(container); }
+
+    public static String getContainerEngine(Container container) { return LsfgSettings.INSTANCE.getContainerEngine(container); }
+
+    public static void setEngine(Container container, String engine) { LsfgSettings.INSTANCE.setEngine(container, engine); }
+
+    /** The engine a new shortcut or container starts with: "lsfg" when Lossless.dll is imported, else "zerofg". */
+    public static String defaultEngineForNew(Context context) { return LsfgSettings.INSTANCE.defaultEngineForNew(context); }
+
+    /** LSFG needs the imported Lossless.dll; ZeroFG is built in. */
+    public static boolean isEngineAvailable(Context context, String engine) { return LsfgSettings.INSTANCE.isEngineAvailable(context, engine); }
 
     /** Linux frame generation runs in the host compositor. Windows keeps the guest layer. */
     public static void useHostRenderer(boolean enabled) {
@@ -182,7 +218,7 @@ public final class LsfgManager {
      * once the game has started without the layer. Switched off, nothing of it is in the game's Vulkan pipeline.
      */
     public static boolean isArmed(Context context, Container container) {
-        return hasDll(context) && isLayerEnabled(container);
+        return isEngineAvailable(context, getEngine(container)) && isLayerEnabled(container);
     }
 
     /**
@@ -223,6 +259,11 @@ public final class LsfgManager {
         boolean enabled = armed || isLayerEnabled(container);
         int multiplier = enabled ? getMultiplier(container) : 0;
         File config = LsfgConfigWriter.INSTANCE.configFile(container);
+        String engine = getEngine(container);
+        if (ENGINE_ZEROFG.equals(engine)) {
+            // ZeroFG needs no Lossless.dll and no conf.toml; the flow scale and performance model are LSFG's.
+            return new LsfgHostFacts(armed, enabled, multiplier, "", 0f, false, 0, getPresentMode(context, container), PROCESS_ID, config.getPath(), ENGINE_ZEROFG);
+        }
         if (!armed) return new LsfgHostFacts(false, enabled, multiplier, "", 0f, false, 0, "", PROCESS_ID, config.getPath());
         return new LsfgHostFacts(true, true, multiplier, getDllFile(context).getAbsolutePath(), getFlowScale(context, container),
                 isPerformanceMode(context, container), LsfgConfigWriter.INSTANCE.baseFrameLimit(context, multiplier), getPresentMode(context, container), PROCESS_ID,
@@ -242,6 +283,15 @@ public final class LsfgManager {
             if (listener != null) listener.run();
             return false;
         }
+        if (ENGINE_ZEROFG.equals(plan.getEngine())) {
+            Log.i(TAG, plan.getLogLine());
+            activeEngine = ENGINE_ZEROFG;
+            activeMultiplier = plan.getMultiplier();
+            Runnable zeroListener = presentCadenceListener;
+            if (zeroListener != null) zeroListener.run();
+            return true;
+        }
+        activeEngine = ENGINE_LSFG;
         activeFlow = plan.getFlowScale();
         Log.i(TAG, plan.getLogLine());
         LsfgConfigWriter.INSTANCE.vsyncFile(container).delete();
@@ -363,6 +413,14 @@ public final class LsfgManager {
     /** The layer rereads conf.toml when its mtime changes, so it must never see a partial write. */
     /** @param multiplier written verbatim; 1 keeps the layer resident but passes frames through. */
     private static boolean writeConfig(Context context, Container container, int multiplier) {
+        if (ENGINE_ZEROFG.equals(getEngine(container))) {
+            // ZeroFG: nothing to write; the compositor is told the multiplier and the engine.
+            activeEngine = ENGINE_ZEROFG;
+            activeMultiplier = multiplier;
+            Runnable zeroListener = presentCadenceListener;
+            if (zeroListener != null) zeroListener.run();
+            return true;
+        }
         String toml = LsfgHostRenderer.toml(getDllFile(context).getAbsolutePath(), PROCESS_ID, multiplier, getFlowScale(context, container),
                 isPerformanceMode(context, container), LsfgConfigWriter.INSTANCE.baseFrameLimit(context, multiplier), getPresentMode(context, container));
 
@@ -370,6 +428,7 @@ public final class LsfgManager {
         LsfgConfigWriter.INSTANCE.vsyncFile(container).delete();
         if (!LsfgConfigWriter.INSTANCE.writeAtomic(LsfgConfigWriter.INSTANCE.configFile(container), toml)) return false;
         activeFlow = getFlowScale(context, container);
+        activeEngine = ENGINE_LSFG;
         activeMultiplier = multiplier;
         Runnable listener = presentCadenceListener;
         if (listener != null) listener.run();
@@ -401,6 +460,22 @@ public final class LsfgManager {
      */
     public static void applyRuntimeConfig(Context context, Container container, int multiplier, float flowScale) {
         applyRuntimeConfig(context, container, multiplier, flowScale, true);
+    }
+
+    /**
+     * Switches the engine of the running session and applies the multiplier and flow scale with it (the sidebar's Engine choice).
+     * LSFG is refused when no Lossless.dll is imported. The renderer rebuilds its frame generation resources on the next frame.
+     *
+     * @param persist false when the values belong to a shortcut: the caller saves them there, the container keeps its own
+     * @return false when the engine is not available (nothing changed)
+     */
+    public static boolean applyRuntimeEngine(Context context, Container container, String engine, int multiplier,
+            float flowScale, boolean persist) {
+        if (!isEngineAvailable(context, engine)) return false;
+        if (persist) LsfgSettings.INSTANCE.setEngine(container, engine);
+        else LsfgSettings.INSTANCE.setSessionEngine(engine);
+        applyRuntimeConfig(context, container, multiplier, flowScale, persist);
+        return true;
     }
 
     /** @param persist false when the values belong to a shortcut: the caller saves them there, the container keeps its own */

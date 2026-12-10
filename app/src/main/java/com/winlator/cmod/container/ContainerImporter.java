@@ -642,6 +642,7 @@ public final class ContainerImporter {
             }
 
             if (extra.optString(com.winlator.cmod.lsfg.LsfgManager.EXTRA_MULTIPLIER, "").length() > 0
+                    && !com.winlator.cmod.lsfg.LsfgManager.ENGINE_ZEROFG.equals(extra.optString(com.winlator.cmod.lsfg.LsfgManager.EXTRA_ENGINE, ""))
                     && !com.winlator.cmod.lsfg.LsfgManager.hasDll(context))
                 warnings.add("Frame generation settings were imported; import your Lossless.dll in Settings > Components > Frame Generation to enable it.");
 

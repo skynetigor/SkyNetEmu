@@ -50,6 +50,13 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
             queueEvent(() -> {
                 synchronized (lock) {
                     if (!initComplete || nativeHandle == 0) return;
+                    if (!hostEngineFailureReported && pendingHostFrameGeneration && nativeHostFrameGenerationUnavailable(nativeHandle)) {
+                        // The selected engine could not start (ZeroFG on a device without the features): real frames only.
+                        hostEngineFailureReported = true;
+                        Log.w("ZeroFG", "frame generation engine unavailable on this device: real frames only");
+                        post(() -> android.widget.Toast.makeText(getContext(),
+                                R.string.frame_generation_engine_unavailable, android.widget.Toast.LENGTH_LONG).show());
+                    }
                     if (!rendererFailureReported && nativeRendererFailed(nativeHandle)) {
                         rendererFailureReported = true;
                         String details = nativeRendererDiagnostics(nativeHandle);
@@ -201,13 +208,18 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
     private native void nativeSetPresentCadence(long handle, boolean enabled);
     private native void nativeSetGeneratedPresentPeriod(long handle, long periodNs);
     private native void nativeSetHostFrameGeneration(long handle, boolean enabled, int multiplier,
-        float flow, float refreshHz, String dllPath, String cachePath);
+        float flow, float refreshHz, String dllPath, String cachePath, int engine);
+    /** True once the selected frame generation engine (ZeroFG) could not start: the session shows real frames only. */
+    private native boolean nativeHostFrameGenerationUnavailable(long handle);
     private long pendingGeneratedPeriodNs = 0;
     private boolean pendingHostFrameGeneration = false;
     private int pendingHostMultiplier = 2;
     private float pendingHostFlow = 0.80f;
     private float pendingHostRefresh = 120f;
     private String pendingHostDll = "";
+    /** Engine id handed to the renderer: 0 Lossless Scaling (LSFG), 1 ZeroFG ({@code LsfgManager.activeEngineId()}). */
+    private int pendingHostEngine = 0;
+    private boolean hostEngineFailureReported;
     private String pendingHostCache = "";
     private int pendingRefreshHz = 120;
     private boolean presentCadenceEnabled = true;
@@ -271,7 +283,7 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
                         nativeSetGeneratedPresentPeriod(nativeHandle, pendingGeneratedPeriodNs);
                         nativeSetHostFrameGeneration(nativeHandle, pendingHostFrameGeneration,
                             pendingHostMultiplier, pendingHostFlow, pendingHostRefresh,
-                            pendingHostDll, pendingHostCache);
+                            pendingHostDll, pendingHostCache, pendingHostEngine);
                         nativeSetFilterMode(nativeHandle, pendingFilterMode);
                         nativeSetSwapRB(nativeHandle, pendingSwapRB);
                         nativeSetStretchMode(nativeHandle, pendingStretchMode);
@@ -305,7 +317,7 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
                     nativeSetGeneratedPresentPeriod(nativeHandle, pendingGeneratedPeriodNs);
                     nativeSetHostFrameGeneration(nativeHandle, pendingHostFrameGeneration,
                         pendingHostMultiplier, pendingHostFlow, pendingHostRefresh,
-                        pendingHostDll, pendingHostCache);
+                        pendingHostDll, pendingHostCache, pendingHostEngine);
                     nativeSetFilterMode(nativeHandle, pendingFilterMode);
                     nativeSetSwapRB(nativeHandle, pendingSwapRB);
                     nativeSetPostFXMode(nativeHandle, pendingPostFXMode);
@@ -981,6 +993,7 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
         pendingHostMultiplier = multiplier;
         pendingHostFlow = com.winlator.cmod.lsfg.LsfgManager.activeFlowScale();
         pendingHostRefresh = refresh > 0 ? refresh : 120f;
+        pendingHostEngine = com.winlator.cmod.lsfg.LsfgManager.activeEngineId();
         if (getContext() != null) {
             pendingHostDll = com.winlator.cmod.lsfg.LsfgManager.getDllFile(getContext()).getAbsolutePath();
             java.io.File cache = com.winlator.cmod.lsfg.LsfgManager.hostCacheFile(getContext());
@@ -994,7 +1007,7 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
                 nativeSetGeneratedPresentPeriod(nativeHandle, pendingGeneratedPeriodNs);
                 nativeSetHostFrameGeneration(nativeHandle, pendingHostFrameGeneration,
                     pendingHostMultiplier, pendingHostFlow, pendingHostRefresh,
-                    pendingHostDll, pendingHostCache);
+                    pendingHostDll, pendingHostCache, pendingHostEngine);
             }
         }
         /* DEFAULT at the panel rate shows each buffer on the next refresh, so a
