@@ -55,6 +55,8 @@ import com.winlator.cmod.linux.LinuxShortcutDefaults
 import com.skynetemu.app.features.FrameGenerationFeature
 import com.skynetemu.app.features.FrameGenerationFeatures
 import com.winlator.cmod.lsfg.LsfgManager
+import androidx.compose.ui.res.stringResource
+import com.winlator.cmod.R
 import com.winlator.cmod.ui.settings.EditorCategory
 import com.winlator.cmod.ui.settings.EnvironmentVariablesEditor
 import com.winlator.cmod.ui.settings.RailEditor
@@ -130,6 +132,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var lsfgPerformance by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, "1")) }
     var lsfgPresent by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, FrameGenerationFeature.PRESENT_MODE_MAILBOX)) }
     var flowScale by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE)) }
+    // The shown engine is the one the shortcut really uses: its own, else its container's, else LSFG (absent means LSFG).
+    var frameGenEngine by remember {
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_ENGINE).ifEmpty { LsfgManager.getContainerEngine(container) })
+    }
     // The game profile: "" follows the registry (a Steam game's own app), "none" turns it off, anything else is a game's id.
     var profileId by remember { mutableStateOf(shortcut.getExtra(GameProfiles.EXTRA_PROFILE)) }
     var profileVersion by remember { mutableStateOf(shortcut.getExtra(GameProfiles.EXTRA_VERSION)) }
@@ -262,6 +268,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[FrameGenerationFeature.EXTRA_PERFORMANCE_MODE]?.let { lsfgPerformance = it }
         values[FrameGenerationFeature.EXTRA_PRESENT_MODE]?.let { lsfgPresent = it }
         values[FrameGenerationFeature.EXTRA_FLOW_SCALE]?.let { flowScale = it }
+        values[FrameGenerationFeature.EXTRA_ENGINE]?.let { frameGenEngine = it }
         values[LinuxSession.EXTRA_KEYBOARD_BUTTON]?.let { keyboardButton = it }
         values[LinuxSession.EXTRA_AUTO_KEYBOARD]?.let { autoKeyboard = it }
         values[LinuxEmulator.EXTRA_EMULATOR]?.let { emulatorChoice = it }
@@ -327,6 +334,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, lsfgPerformance)
         shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, lsfgPresent)
         shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, frameGenEngine)
         shortcut.putExtra(GameProfiles.EXTRA_PROFILE, profileId.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
@@ -372,7 +380,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     ).joinToString(" · ")
     val frameGenerationSummary =
         if (lsfgLayer == "0") "Not loaded"
-        else if (multiplier == "0" || multiplier.isEmpty()) "Off" else "${multiplier}x · flow $flowScale"
+        else if (multiplier == "0" || multiplier.isEmpty()) "Off"
+        else if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "${multiplier}x · ZeroFG"
+        else "${multiplier}x · flow $flowScale"
 
     val gameSummary = profile?.let { it.name + " · " + (effective?.version?.label ?: "version not recognised") }
         ?: if (profileId == GameProfiles.NONE) "None (turned off)" else "None"
@@ -673,26 +683,38 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 )
                 SettingsDivider()
                 SettingMappedChoice(
+                    stringResource(R.string.frame_generation_engine),
+                    frameGenEngine,
+                    linkedMapOf(
+                        FrameGenerationFeature.ENGINE_LSFG to stringResource(R.string.frame_generation_engine_lsfg),
+                        FrameGenerationFeature.ENGINE_ZEROFG to stringResource(R.string.frame_generation_engine_zerofg),
+                    )
+                ) { frameGenEngine = it }
+                SettingsDivider()
+                SettingMappedChoice(
                     "Multiplier",
                     multiplier,
                     linkedMapOf("0" to "Off", "2" to "2x", "3" to "3x", "4" to "4x")
                 ) { multiplier = it }
-                if (lsfgLayer != "0" && multiplier.isNotEmpty() && multiplier != "0" && !hasDll) {
+                if (lsfgLayer != "0" && multiplier.isNotEmpty() && multiplier != "0" && frameGenEngine == FrameGenerationFeature.ENGINE_LSFG && !hasDll) {
                     Text(
-                        "Frame generation stays off until you import Lossless.dll in Settings > Components > Frame Generation.",
+                        stringResource(R.string.frame_generation_engine_lsfg_needs_dll),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                     )
                 }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Flow scale",
-                    flowScale,
-                    LinkedHashMap<String, String>().apply { FLOW_SCALES.forEach { put(it, it) } }
-                ) { flowScale = it }
-                SettingsDivider()
-                SettingMappedChoice("Performance mode", lsfgPerformance, linkedMapOf("1" to "On", "0" to "Off")) { lsfgPerformance = it }
+                // The flow scale, the performance model and the Lossless.dll import are LSFG's; ZeroFG has neither.
+                if (frameGenEngine == FrameGenerationFeature.ENGINE_LSFG) {
+                    SettingsDivider()
+                    SettingMappedChoice(
+                        "Flow scale",
+                        flowScale,
+                        LinkedHashMap<String, String>().apply { FLOW_SCALES.forEach { put(it, it) } }
+                    ) { flowScale = it }
+                    SettingsDivider()
+                    SettingMappedChoice("Performance mode", lsfgPerformance, linkedMapOf("1" to "On", "0" to "Off")) { lsfgPerformance = it }
+                }
                 SettingsDivider()
                 SettingMappedChoice("Present mode", lsfgPresent, linkedMapOf(FrameGenerationFeature.PRESENT_MODE_MAILBOX to "Mailbox", FrameGenerationFeature.PRESENT_MODE_FIFO to "FIFO")) { lsfgPresent = it }
             }

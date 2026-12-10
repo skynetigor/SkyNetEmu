@@ -616,7 +616,9 @@ private fun LinuxContainerEditorBody(
     }
     val frameGenerationSummary = editing?.let { container ->
         val multiplier = LsfgManager.getMultiplier(container)
-        if (!LsfgManager.isContainerLayerEnabled(container)) "Not loaded" else if (multiplier >= 2) "${multiplier}x" else "Off"
+        if (!LsfgManager.isContainerLayerEnabled(container)) "Not loaded"
+        else if (multiplier >= 2) "${multiplier}x" + (if (LsfgManager.ENGINE_ZEROFG == LsfgManager.getContainerEngine(container)) " · ZeroFG" else "")
+        else "Off"
     } ?: "Off"
     val envCount = envVars.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 

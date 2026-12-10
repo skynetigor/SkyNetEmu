@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.winlator.cmod.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.winlator.cmod.container.Container
@@ -51,10 +53,16 @@ internal fun ContainerLsfgCard(container: Container) {
     }
     var presentMode by remember { mutableStateOf(LsfgManager.getPresentModeOverride(container) ?: defaultPresent) }
     val hasDll = remember { LsfgManager.hasDll(context) }
+    // Only a Linux container offers ZeroFG; a Windows container keeps the Lossless Scaling layer alone.
+    val engineChoice = container.isLinux
+    val lsfgLabel = stringResource(R.string.frame_generation_engine_lsfg)
+    val zerofgLabel = stringResource(R.string.frame_generation_engine_zerofg)
+    var engine by remember { mutableStateOf(LsfgManager.getContainerEngine(container)) }
+    val lsfgEngine = !engineChoice || engine == LsfgManager.ENGINE_LSFG
 
     SettingsCard {
         Text(
-            "Frame Generation (LSFG)",
+            if (engineChoice) "Frame Generation" else "Frame Generation (LSFG)",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
@@ -72,27 +80,37 @@ internal fun ContainerLsfgCard(container: Container) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
         )
         SettingsDivider()
+        if (engineChoice) {
+            SettingChoice(stringResource(R.string.frame_generation_engine), if (engine == LsfgManager.ENGINE_ZEROFG) zerofgLabel else lsfgLabel, listOf(lsfgLabel, zerofgLabel)) {
+                engine = if (it == zerofgLabel) LsfgManager.ENGINE_ZEROFG else LsfgManager.ENGINE_LSFG
+                LsfgManager.setEngine(container, engine)
+            }
+            SettingsDivider()
+        }
         SettingChoice("Multiplier", multiplier, multiplierEntries) {
             multiplier = it
             LsfgManager.setMultiplier(container, if (it == "Off") LsfgManager.MULTIPLIER_OFF else it.removeSuffix("x").toInt())
         }
-        if (layer == "On" && multiplier != "Off" && !hasDll) {
+        if (layer == "On" && multiplier != "Off" && lsfgEngine && !hasDll) {
             Text(
-                "Frame generation stays off until you import Lossless.dll in Settings > Components > Frame Generation.",
+                stringResource(R.string.frame_generation_engine_lsfg_needs_dll),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
             )
         }
-        SettingsDivider()
-        SettingChoice("Flow Scale", flowScale, listOf(defaultFlow) + flowScaleEntries) {
-            flowScale = it
-            LsfgManager.setFlowScale(container, if (it == defaultFlow) null else it.toFloat())
-        }
-        SettingsDivider()
-        SettingChoice("Performance Mode", performanceMode, listOf(defaultPerformance) + performanceEntries) {
-            performanceMode = it
-            LsfgManager.setPerformanceMode(container, if (it == defaultPerformance) null else it == "On")
+        // The flow scale and the performance model are LSFG's: hidden for ZeroFG.
+        if (lsfgEngine) {
+            SettingsDivider()
+            SettingChoice("Flow Scale", flowScale, listOf(defaultFlow) + flowScaleEntries) {
+                flowScale = it
+                LsfgManager.setFlowScale(container, if (it == defaultFlow) null else it.toFloat())
+            }
+            SettingsDivider()
+            SettingChoice("Performance Mode", performanceMode, listOf(defaultPerformance) + performanceEntries) {
+                performanceMode = it
+                LsfgManager.setPerformanceMode(container, if (it == defaultPerformance) null else it == "On")
+            }
         }
         SettingsDivider()
         SettingChoice("Present Mode", presentMode, listOf(defaultPresent) + presentModeEntries) {
@@ -100,7 +118,8 @@ internal fun ContainerLsfgCard(container: Container) {
             LsfgManager.setPresentMode(container, if (it == defaultPresent) null else it)
         }
         Text(
-            "Uses the lsfg-vk Vulkan layer, so it applies to DXVK, VKD3D, Vulkan and Zink games. Defaults are set in Settings > Components > Frame Generation. Changes take effect on the next launch.",
+            if (lsfgEngine) "Uses the lsfg-vk Vulkan layer, so it applies to DXVK, VKD3D, Vulkan and Zink games. Defaults are set in Settings > Components > Frame Generation. Changes take effect on the next launch."
+            else "ZeroFG is built in and needs no Lossless.dll. It runs in the compositor, so it works with native output. Changes take effect on the next launch.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)

@@ -110,6 +110,8 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         val sbFrameGenFlow = activity.findViewById<SeekBar?>(R.id.SBFrameGenFlow)
         val tvFrameGenHint = activity.findViewById<View?>(R.id.TVFrameGenHint)
         val lblFrameGenFlow = activity.findViewById<View?>(R.id.LBLFrameGenFlow)
+        val spFrameGenEngine = activity.findViewById<Spinner?>(R.id.SPFrameGenEngine)
+        val lblFrameGenEngine = activity.findViewById<View?>(R.id.LBLFrameGenEngine)
 
         llFrameGenOptions?.visibility = View.GONE
         spFrameGenFPS?.visibility = View.GONE
@@ -351,22 +353,66 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         // Frame Generation (LSFG): a Vulkan layer inside the game, adjustable live because the
         // layer reloads conf.toml on change. Only reachable when armed at launch, since the layer
         // cannot be injected into an already-running Vulkan instance.
-        val lsfgArmed = container != null && FrameGenerationFeatures.offered(container!!.isLinux)
-            && LsfgManager.isArmed(activity, container)
+        // A Linux container with the layer loaded also offers the Engine choice: ZeroFG needs no Lossless.dll, so the controls are
+        // reachable without one, and the engine can be switched live (the compositor rebuilds its frame generation on the next frame).
+        val engineChoice = container != null && container!!.isLinux && FrameGenerationFeatures.offered(true)
+            && LsfgManager.isLayerEnabled(container)
+        val lsfgArmed = engineChoice || (container != null && FrameGenerationFeatures.offered(container!!.isLinux)
+            && LsfgManager.isArmed(activity, container))
         llFrameGenOptions?.visibility = View.VISIBLE
-        if (tvFrameGenHint != null) {
-            tvFrameGenHint.visibility = if (lsfgArmed) View.GONE else View.VISIBLE
-            if (tvFrameGenHint is TextView) {
-                val layerOff = container != null && LsfgManager.hasDll(activity) && !LsfgManager.isLayerEnabled(container)
-                tvFrameGenHint.text = if (layerOff)
-                    "Frame generation is switched off for this game and is not loaded. Turn it on in the " +
-                        (if (shortcut != null && container!!.isLinux) "shortcut's" else "container's") + " Frame generation settings, then relaunch."
-                else "Import Lossless.dll in Settings > Components > Frame Generation, then relaunch."
+        // What the shown engine allows: the multiplier needs an available engine; the flow scale is LSFG's.
+        val updateFrameGenControls = {
+            val ready = !engineChoice || LsfgManager.isEngineAvailable(activity, LsfgManager.getEngine(container))
+            val lsfgEngine = !engineChoice || LsfgManager.ENGINE_LSFG == LsfgManager.getEngine(container)
+            spFrameGenEngine?.visibility = if (engineChoice) View.VISIBLE else View.GONE
+            lblFrameGenEngine?.visibility = if (engineChoice) View.VISIBLE else View.GONE
+            spFrameGenFPS?.visibility = if (lsfgArmed && ready) View.VISIBLE else View.GONE
+            lblFrameGenFlow?.visibility = if (lsfgArmed && ready && lsfgEngine) View.VISIBLE else View.GONE
+            sbFrameGenFlow?.visibility = if (lsfgArmed && ready && lsfgEngine) View.VISIBLE else View.GONE
+            if (tvFrameGenHint != null) {
+                tvFrameGenHint.visibility = if (lsfgArmed && ready) View.GONE else View.VISIBLE
+                if (tvFrameGenHint is TextView) {
+                    val layerOff = container != null && (engineChoice || LsfgManager.hasDll(activity)) && !LsfgManager.isLayerEnabled(container)
+                    tvFrameGenHint.text = if (layerOff)
+                        "Frame generation is switched off for this game and is not loaded. Turn it on in the " +
+                            (if (shortcut != null && container!!.isLinux) "shortcut's" else "container's") + " Frame generation settings, then relaunch."
+                    else if (engineChoice) activity.getString(R.string.frame_generation_engine_lsfg_needs_dll)
+                    else "Import Lossless.dll in Settings > Components > Frame Generation, then relaunch."
+                }
             }
         }
-        spFrameGenFPS?.visibility = if (lsfgArmed) View.VISIBLE else View.GONE
-        lblFrameGenFlow?.visibility = if (lsfgArmed) View.VISIBLE else View.GONE
-        sbFrameGenFlow?.visibility = if (lsfgArmed) View.VISIBLE else View.GONE
+        updateFrameGenControls()
+
+        if (engineChoice && spFrameGenEngine != null) {
+            val engineValues = arrayOf(LsfgManager.ENGINE_LSFG, LsfgManager.ENGINE_ZEROFG)
+            val engineLabels = arrayOf(
+                activity.getString(R.string.frame_generation_engine_lsfg), activity.getString(R.string.frame_generation_engine_zerofg))
+            val engineAdapter = SidebarSpinners.adapter(activity, engineLabels)
+            engineAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spFrameGenEngine.adapter = engineAdapter
+            spFrameGenEngine.setSelection(engineValues.indexOf(LsfgManager.getEngine(container)).coerceAtLeast(0), false)
+            spFrameGenEngine.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    if (pos < 0 || pos >= engineValues.size) return
+                    val now = LsfgManager.getEngine(container)
+                    if (engineValues[pos] == now) return
+                    if (!LsfgManager.isEngineAvailable(activity, engineValues[pos])) {
+                        // LSFG without a Lossless.dll: refuse, put the choice back.
+                        Toast.makeText(activity, R.string.frame_generation_engine_lsfg_needs_dll, Toast.LENGTH_LONG).show()
+                        spFrameGenEngine.setSelection(engineValues.indexOf(now).coerceAtLeast(0), false)
+                        return
+                    }
+                    val multiplierPos = spFrameGenFPS?.selectedItemPosition ?: -1
+                    val multipliers = intArrayOf(LsfgManager.RUNTIME_OFF_MULTIPLIER, 2, 3, 4)
+                    val mul = if (multiplierPos >= 0 && multiplierPos < multipliers.size) multipliers[multiplierPos] else LsfgManager.getMultiplier(container)
+                    val flow = sbFrameGenFlow?.value ?: LsfgManager.getFlowScale(activity, container)
+                    applyFrameGenerationEngine(engineValues[pos], mul, flow)
+                    updateFrameGenControls()
+                }
+
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
+        }
 
         if (lsfgArmed && spFrameGenFPS != null) {
             val fgSpinner: Spinner = spFrameGenFPS
@@ -412,6 +458,19 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
      * A change from the sidebar: kept on the shortcut when the session's multiplier came from the shortcut (or its game
      * profile), else on the container. "Off" is kept like any other choice.
      */
+    private fun applyFrameGenerationEngine(engine: String, multiplier: Int, flowScale: Float) {
+        val container = container!!
+        val shortcut = shortcut
+        val ownSettings = shortcut != null && container.isLinux
+            && GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_MULTIPLIER).isNotEmpty()
+        if (ownSettings) {
+            shortcut!!.putExtra(LsfgManager.EXTRA_ENGINE, engine)
+            shortcut.putExtra(LsfgManager.EXTRA_MULTIPLIER, (if (multiplier >= 2) multiplier else LsfgManager.MULTIPLIER_OFF).toString())
+            shortcut.saveData()
+        }
+        LsfgManager.applyRuntimeEngine(activity, container, engine, multiplier, flowScale, !ownSettings)
+    }
+
     private fun applyFrameGeneration(multiplier: Int, flowScale: Float) {
         val container = container!!
         val shortcut = shortcut
