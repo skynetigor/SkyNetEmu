@@ -820,7 +820,7 @@ private fun LinuxContainerEditorBody(
             editing?.let { ContainerLsfgCard(it) } ?: ContainerLsfgUnavailableCard()
             Text(
                 "Works with native output only (turn off \"Software Vulkan output\"): each generated frame is one more " +
-                    "frame to show, and the CPU copy cannot keep up with that. Import Lossless.dll under Settings > Components.",
+                    "frame to show, and the CPU copy cannot keep up with that.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

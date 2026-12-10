@@ -136,6 +136,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var frameGenEngine by remember {
         mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_ENGINE).ifEmpty { LsfgManager.getContainerEngine(container) })
     }
+    // The engine is written to the shortcut only when the user chose one here: leaving an editor saves it, and an old shortcut that merely
+    // gets opened must keep following its container's engine.
+    var engineChanged by remember { mutableStateOf(false) }
     // The game profile: "" follows the registry (a Steam game's own app), "none" turns it off, anything else is a game's id.
     var profileId by remember { mutableStateOf(shortcut.getExtra(GameProfiles.EXTRA_PROFILE)) }
     var profileVersion by remember { mutableStateOf(shortcut.getExtra(GameProfiles.EXTRA_VERSION)) }
@@ -268,7 +271,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[FrameGenerationFeature.EXTRA_PERFORMANCE_MODE]?.let { lsfgPerformance = it }
         values[FrameGenerationFeature.EXTRA_PRESENT_MODE]?.let { lsfgPresent = it }
         values[FrameGenerationFeature.EXTRA_FLOW_SCALE]?.let { flowScale = it }
-        values[FrameGenerationFeature.EXTRA_ENGINE]?.let { frameGenEngine = it }
+        values[FrameGenerationFeature.EXTRA_ENGINE]?.let { frameGenEngine = it; engineChanged = true }
         values[LinuxSession.EXTRA_KEYBOARD_BUTTON]?.let { keyboardButton = it }
         values[LinuxSession.EXTRA_AUTO_KEYBOARD]?.let { autoKeyboard = it }
         values[LinuxEmulator.EXTRA_EMULATOR]?.let { emulatorChoice = it }
@@ -334,7 +337,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, lsfgPerformance)
         shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, lsfgPresent)
         shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
-        shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, frameGenEngine)
+        if (engineChanged) shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, frameGenEngine)
         shortcut.putExtra(GameProfiles.EXTRA_PROFILE, profileId.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
@@ -379,7 +382,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         UPSCALER_MODES.firstOrNull { it.first == upscaler && it.first != "0" }?.second?.substringBefore(" (") ?: "no upscaler"
     ).joinToString(" · ")
     val frameGenerationSummary =
-        if (lsfgLayer == "0") "Not loaded"
+        if (lsfgLayer == "0" && frameGenEngine != FrameGenerationFeature.ENGINE_ZEROFG) "Not loaded"
         else if (multiplier == "0" || multiplier.isEmpty()) "Off"
         else if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "${multiplier}x · ZeroFG"
         else "${multiplier}x · flow $flowScale"
@@ -669,6 +672,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         },
         if (!FrameGenerationFeatures.offered(true)) null else EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
             SettingsCard {
+                if (frameGenEngine == FrameGenerationFeature.ENGINE_LSFG) {
                 SettingMappedChoice("Load frame generation", lsfgLayer, linkedMapOf("1" to "On", "0" to "Off")) { lsfgLayer = it }
                 Text(
                     if (lsfgLayer == "0")
@@ -682,6 +686,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                 )
                 SettingsDivider()
+                }
                 SettingMappedChoice(
                     stringResource(R.string.frame_generation_engine),
                     frameGenEngine,
@@ -689,7 +694,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         FrameGenerationFeature.ENGINE_LSFG to stringResource(R.string.frame_generation_engine_lsfg),
                         FrameGenerationFeature.ENGINE_ZEROFG to stringResource(R.string.frame_generation_engine_zerofg),
                     )
-                ) { frameGenEngine = it }
+                ) { frameGenEngine = it; engineChanged = true }
                 SettingsDivider()
                 SettingMappedChoice(
                     "Multiplier",
@@ -719,7 +724,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 SettingMappedChoice("Present mode", lsfgPresent, linkedMapOf(FrameGenerationFeature.PRESENT_MODE_MAILBOX to "Mailbox", FrameGenerationFeature.PRESENT_MODE_FIFO to "FIFO")) { lsfgPresent = it }
             }
             Text(
-                "Works with native output only (the container's \"Software Vulkan output\" off). Changes made in the " +
+                (if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "ZeroFG is built in: no Lossless.dll and no layer switch. " else "") +
+                    "Works with native output only (the container's \"Software Vulkan output\" off). Changes made in the " +
                     "game's sidebar, including Off, are kept on the shortcut once it has its own multiplier.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

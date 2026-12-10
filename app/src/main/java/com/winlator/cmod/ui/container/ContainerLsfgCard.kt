@@ -68,18 +68,20 @@ internal fun ContainerLsfgCard(container: Container) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
         )
         SettingsDivider()
-        SettingChoice("Load Frame Generation", layer, performanceEntries) {
-            layer = it
-            LsfgManager.setLayerEnabled(container, it == "On")
+        if (lsfgEngine) {
+            SettingChoice("Load Frame Generation", layer, performanceEntries) {
+                layer = it
+                LsfgManager.setLayerEnabled(container, it == "On")
+            }
+            Text(
+                if (layer == "Off") "Off: the layer is not loaded, so it is not part of the game's rendering at all, and the in-game menu cannot turn it on."
+                else "On: the layer is loaded once Lossless.dll is imported, so the in-game menu can switch the multiplier live.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+            )
+            SettingsDivider()
         }
-        Text(
-            if (layer == "Off") "Off: the layer is not loaded, so it is not part of the game's rendering at all, and the in-game menu cannot turn it on."
-            else "On: the layer is loaded once Lossless.dll is imported, so the in-game menu can switch the multiplier live.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-        )
-        SettingsDivider()
         if (engineChoice) {
             SettingChoice(stringResource(R.string.frame_generation_engine), if (engine == LsfgManager.ENGINE_ZEROFG) zerofgLabel else lsfgLabel, listOf(lsfgLabel, zerofgLabel)) {
                 engine = if (it == zerofgLabel) LsfgManager.ENGINE_ZEROFG else LsfgManager.ENGINE_LSFG
@@ -119,7 +121,7 @@ internal fun ContainerLsfgCard(container: Container) {
         }
         Text(
             if (lsfgEngine) "Uses the lsfg-vk Vulkan layer, so it applies to DXVK, VKD3D, Vulkan and Zink games. Defaults are set in Settings > Components > Frame Generation. Changes take effect on the next launch."
-            else "ZeroFG is built in and needs no Lossless.dll. It runs in the compositor, so it works with native output. Changes take effect on the next launch.",
+            else "ZeroFG is built in and needs no Lossless.dll. It runs in the compositor, so it works with native output and does not use the Load Frame Generation switch. Changes take effect on the next launch.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
