@@ -27,7 +27,7 @@ SkyNetEmu runs PC games natively on Android, with no streaming:
 - Wine/Proton, DXVK and VKD3D, with Turnip (Adreno) Vulkan drivers picked per GPU.
 - Device-matched profiles: only game configs that fit your SoC and GPU are offered.
 - Per-game shortcuts with their own settings, and per-container defaults.
-- Frame generation through [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk): choose Off/2x/3x/4x in the game menu, or remove the layer entirely. You supply your own `Lossless.dll`; it is not bundled.
+- Frame generation through [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk): choose Off/2x/3x/4x in the game menu, or remove the layer entirely. You supply your own `Lossless.dll`; it is not bundled. Linux games can also use the built-in [ZeroFG](https://github.com/hy300leosquizz-ctrl/ZeroFG) engine (Apache-2.0), which needs no DLL: pick the engine per shortcut.
 - Performance HUD with FPS, CPU, GPU and memory.
 - Library with custom backgrounds, three themes, and copy or move of games to internal storage.
 - Opt-in telemetry and crash traces to help fix device-specific problems.
@@ -68,7 +68,7 @@ cd SkyNetEmu
 
 ## Credits
 
-Built on the work of [Winlator](https://github.com/brunodev85/winlator) (brunodev85), [Winlator Bionic](https://github.com/Pipetto-crypto/winlator) (Pipetto-crypto) and [Winlator Ludashi](https://github.com/StevenMXZ/Winlator-Ludashi) (StevenMXZ), with ideas from [GameNative](https://github.com/utkarshdalal/GameNative). Thanks to the Wine, Box64, FEX, Mesa Turnip, DXVK, VKD3D-Proton and lsfg-vk projects.
+Built on the work of [Winlator](https://github.com/brunodev85/winlator) (brunodev85), [Winlator Bionic](https://github.com/Pipetto-crypto/winlator) (Pipetto-crypto) and [Winlator Ludashi](https://github.com/StevenMXZ/Winlator-Ludashi) (StevenMXZ), with ideas from [GameNative](https://github.com/utkarshdalal/GameNative). Thanks to the Wine, Box64, FEX, Mesa Turnip, DXVK, VKD3D-Proton, lsfg-vk and ZeroFG projects.
 
 ## License
 

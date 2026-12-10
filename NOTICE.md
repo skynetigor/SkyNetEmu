@@ -26,6 +26,7 @@ These keep their own licenses, which are all compatible with GPL-3.0. Their lice
 | virglrenderer | `app/src/main/cpp/virglrenderer` | MIT |
 | libadrenotools | `app/src/main/cpp/adrenotools` | BSD-style, see the submodule |
 | lsfg-vk and Android port, pe-parse, toml11, volk, dxbc | `app/src/main/assets/lsfg_vk` | MIT / zlib, see `THIRD_PARTY_NOTICES.md` |
+| ZeroFG v1.2.2 (frame generation engine, unmodified) | `app/src/main/cpp/zerofg` | Apache-2.0 OR GPL-2.0-or-later (SkyNetEmu uses it under Apache-2.0; `LICENSE` and `LICENSE-GPL-2.0` are kept; see `SKYNET-VENDORED.md`). The three BSD-3-Clause Xenia files of the upstream repository live in its `host/` directory, which is not vendored. |
 | FEX Vulkan compat | `app/src/main/assets/linux` | MIT |
 | HarfBuzz 2.7.4, FriBidi 1.0.8, libthai 0.1.28, libdatrie 0.2.13, Graphite2 1.3.14, Pixman 0.40.0 (unmodified Debian 11 x86-64 builds, loaded by Counter-Strike 2 under FEX; sources: the Debian 11 source packages) | `app/src/main/assets/linux/sniper-fontlibs` | MIT (HarfBuzz, Pixman), LGPL-2.1-or-later (FriBidi, libthai, libdatrie), LGPL-2.1+ / MPL-1.1+ / GPL-2+ (Graphite2) |
 | MidiSynth | `app/libs/MidiSynth` | Apache-2.0 |
