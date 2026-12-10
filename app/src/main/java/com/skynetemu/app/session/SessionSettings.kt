@@ -16,16 +16,4 @@ object SessionSettings {
     @JvmStatic
     fun sessionSetting(shortcut: Shortcut?, container: Container?, linuxSession: Boolean, name: String): String =
         if (linuxSession) linuxSetting(shortcut, container, name) else container!!.getExtra(name)
-
-    /** Saves a setting of the in-game upscaler on the shortcut (or the container when there is no shortcut). */
-    @JvmStatic
-    fun saveUpscaleExtra(shortcut: Shortcut?, container: Container?, key: String, value: String) {
-        if (shortcut != null) {
-            shortcut.putExtra(key, value)
-            shortcut.saveData()
-        } else if (container != null) {
-            container.putExtra(key, value)
-            container.saveData()
-        }
-    }
 }

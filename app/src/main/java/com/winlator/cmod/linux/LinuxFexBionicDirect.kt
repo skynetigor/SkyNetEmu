@@ -123,7 +123,6 @@ object LinuxFexBionicDirect {
             hostBaseEnv = nativeBase,
             libraries = libraries,
             guestShims = preloads,
-            upscaleShim = null,
             sigsysLibrary = sigsys,
             externalStorage = externalStorage.path,
             steamThunksJson = steamThunksJson,
@@ -168,8 +167,6 @@ object LinuxFexBionicDirect {
             val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Android FEX guest shim unavailable: $name")
             shims.add(asset.path)
         }
-        var upscaleShim: String? = null
-        if (!guest["SKY_UP"].isNullOrEmpty()) upscaleShim = LinuxSession.stageAsset(context, "linux-shim", "libskyup_x64.so")?.path
         val configJson = String(Files.readAllBytes(File(home, ".config/fex-emu/Config.json").toPath()), StandardCharsets.UTF_8)
         JSONObject(configJson)
         val libraries = FexBionicInputs.librariesFor(executable.path, guest, home.path)
@@ -231,7 +228,6 @@ object LinuxFexBionicDirect {
             hostBaseEnv = nativeBase,
             libraries = libraries,
             guestShims = shims,
-            upscaleShim = upscaleShim,
             sigsysLibrary = sigsys,
             externalStorage = externalStorage.path,
             steamThunksJson = null,

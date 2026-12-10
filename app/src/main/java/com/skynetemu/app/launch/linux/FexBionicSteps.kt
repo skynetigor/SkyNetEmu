@@ -140,13 +140,10 @@ class GuestHomeEnvironmentStep : FexStep() {
     }
 }
 
-/** The x86-64 shims the program preloads (the upscaler first, when it is asked for), as entries and as its LD_PRELOAD. */
+/** The x86-64 shims the program preloads, as entries and as its LD_PRELOAD. */
 class GuestShimPreloadStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
         val preloads = ArrayList(i.guestShims)
-        // the in-game temporal upscaler: in front of the others; it does nothing without SKY_UP
-        val upscale = i.guestEnv["SKY_UP"]
-        if (!upscale.isNullOrEmpty() && i.upscaleShim != null) preloads.add(0, i.upscaleShim)
         for (shim in preloads) plan.addChildPreload(shim)
         plan.overrideChildEnv("LD_PRELOAD", preloads.joinToString(":"))
     }

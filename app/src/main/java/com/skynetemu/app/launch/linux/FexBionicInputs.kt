@@ -42,8 +42,6 @@ data class FexBionicInputs(
     /** The LD_LIBRARY_PATH of the program (the program's folder, then its own list). */
     val libraries: String,
     val guestShims: List<String>,
-    /** The staged upscaler shim; null when the program does not ask for one or it could not be staged. */
-    val upscaleShim: String?,
     val sigsysLibrary: String?,
     val externalStorage: String,
     /** A Steam game's own thunk selection (its launch files), when it has one. */

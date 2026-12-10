@@ -37,7 +37,7 @@ public class SidebarCleanupView extends View implements SharedPreferences.OnShar
     private int bindAttempts;
     private int hudBindAttempts;
     private boolean graphicsBound;
-    /** The saved upscaler mode is one this game cannot offer now (SGSR 2 without the upscaler in its payload): it is kept as saved until the user picks another. */
+    /** The saved upscaler mode is one this game cannot offer now (an integer no upscaler plugin declares): it is kept as saved until the user picks another. */
     private boolean keepSavedFilter;
     private int restoredUpscalerPosition = -1;
     private boolean hudExtrasBound;

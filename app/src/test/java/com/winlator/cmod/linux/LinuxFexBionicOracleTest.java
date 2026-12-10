@@ -408,8 +408,6 @@ public class LinuxFexBionicOracleTest {
         List<String> preloads = new ArrayList<>();
         for (String n : new String[]{"libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so", "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so"})
             preloads.add(LinuxSession.stageAsset(context, "linux-shim", n).getPath());
-        String up = guest.get("SKY_UP");
-        if (up != null && !up.isEmpty()) preloads.add(0, LinuxSession.stageAsset(context, "linux-shim", "libskyup_x64.so").getPath());
         org.json.JSONObject config = new org.json.JSONObject(new String(Files.readAllBytes(new File(home, ".config/fex-emu/Config.json").toPath()), StandardCharsets.UTF_8));
         String libraries = program.getParent() + ":" + guest.getOrDefault("LD_LIBRARY_PATH", "").replace("/root", home.getPath());
         return OldFexBionicSessionOracle.build(context, imageFs, c, LinuxEmulator.resolve(context, c), LinuxRootfs.resolve(context, c), home, home, program,

@@ -64,7 +64,6 @@ class LinuxFexBionicPlanTest {
         arguments: List<String> = emptyList(),
         cpuList: String? = null,
         gpuMemory: String = "0",
-        upscale: Boolean = false,
         gameRoot: String = "",
         resolvedGameRoot: String? = null,
         existing: Set<String> = emptySet(),
@@ -88,7 +87,6 @@ class LinuxFexBionicPlanTest {
         libraries = FexBionicInputs.librariesFor(executable, guestEnv, home),
         guestShims = listOf("libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so", "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so")
             .map { "$files/linux-shim/$it" },
-        upscaleShim = if (upscale) "$files/linux-shim/libskyup_x64.so" else null,
         sigsysLibrary = "$files/linux-shim/libskysigsys.so",
         externalStorage = external,
         steamThunksJson = null,
@@ -116,7 +114,7 @@ class LinuxFexBionicPlanTest {
         val extras = listOf("FEX_TSOENABLED=0", "FEX_MULTIBLOCK=0", "SKY_UP=1", "MESA_GLTHREAD=true", "SKY_HOST_PRELOAD=/host/libextra.so")
         val b = inputs(
             beamngShared, sessionEnv(FEXCorePreset.COMPATIBILITY, extras), listOf("-nosplash"), cpuList = "4,5,6,7", gpuMemory = "4096",
-            upscale = true, gameRoot = "$external/Winlator/Games/BeamNG.drive", resolvedGameRoot = "$external/Winlator/Games/BeamNG.drive",
+            gameRoot = "$external/Winlator/Games/BeamNG.drive", resolvedGameRoot = "$external/Winlator/Games/BeamNG.drive",
             existing = setOf("$external/Winlator/Games/BeamNG.drive"),
         )
         out.append(section("BeamNG 0.40 BinLinux, shared storage, COMPATIBILITY, FEX_* extras, cores 4-7, 4096 MiB budget, upscaler", PlanText.render(LinuxFexBionicPlanner.plan(b))))
@@ -160,7 +158,7 @@ class LinuxFexBionicPlanTest {
     @Test
     fun theRealPlanHasNoConflictsOnlyDeclaredOverrides() {
         val plan = LinuxFexBionicPlanner.plan(
-            inputs(cs2, sessionEnv(FEXCorePreset.COMPATIBILITY, listOf("SKY_UP=1", "SKY_HOST_PRELOAD=/h.so")), upscale = true, gpuMemory = "2048"),
+            inputs(cs2, sessionEnv(FEXCorePreset.COMPATIBILITY, listOf("SKY_UP=1", "SKY_HOST_PRELOAD=/h.so")), gpuMemory = "2048"),
         )
         assertTrue(plan.conflicts.isEmpty())
         plan.requireNoConflicts()
