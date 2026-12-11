@@ -142,14 +142,19 @@ object BeamNgAdapter : LinuxGameAdapter {
      * build of a 0.40.x game folder. The version is read from the game's `integrity.json` by the registry profile's own detector (the same
      * read that recognises the version of a shortcut). Reads files: call off the UI thread.
      */
-    override fun multiplayerSupport(context: Context, program: File): MultiplayerSupport {
+    override fun multiplayerSupport(context: Context, program: File): MultiplayerSupport = linuxCompanionSupport(context, program, "BeamMP")
+
+    /** The streamed real-world map (BeamNG.Earth) is tested on BeamNG 0.40.x: the same stock x86-64 build and version rule as BeamMP's. */
+    override fun streamedWorldSupport(context: Context, program: File): MultiplayerSupport = linuxCompanionSupport(context, program, "BeamNG.Earth")
+
+    private fun linuxCompanionSupport(context: Context, program: File, companion: String): MultiplayerSupport {
         val folder = program.parentFile
         if (program.name != "BeamNG.drive.x64" || folder == null) return MultiplayerSupport.NotOffered
         if (folder.name == LIFTED_FOLDER)
-            return MultiplayerSupport.Unavailable("BeamMP does not work with the lifted ARM64 build; it needs the stock x86-64 game (BinLinux).")
+            return MultiplayerSupport.Unavailable("$companion does not work with the lifted ARM64 build; it needs the stock x86-64 game (BinLinux).")
         if (folder.name != X86_FOLDER) return MultiplayerSupport.NotOffered
         val root = folder.parentFile ?: return MultiplayerSupport.NotOffered
-        return versionSupport(context, root)
+        return versionSupport(context, root, companion)
     }
 
     /** BeamNG's Windows executables: the root program, and the x64 and ARM64 builds in `Bin64` and `BinArm64` (any Wine route). */
@@ -170,11 +175,11 @@ object BeamNgAdapter : LinuxGameAdapter {
     }
 
     /** 0.40.x of the game folder [root]: available; any other or unreadable version: unavailable with the reason. */
-    private fun versionSupport(context: Context, root: File): MultiplayerSupport {
+    private fun versionSupport(context: Context, root: File, companion: String = "BeamMP"): MultiplayerSupport {
         val profile = GameProfileCatalog.game(context, X86_PROFILE.value, false)
         val version = if (profile == null) "" else GameVersionMatcher.installedLabel(profile, root, -1)
-        if (version.isEmpty()) return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so BeamMP cannot be offered.")
-        if (!version.startsWith("0.40.")) return MultiplayerSupport.Unavailable("BeamMP works with BeamNG 0.40.x only; this game is $version.")
+        if (version.isEmpty()) return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so $companion cannot be offered.")
+        if (!version.startsWith("0.40.")) return MultiplayerSupport.Unavailable("$companion works with BeamNG 0.40.x only; this game is $version.")
         return MultiplayerSupport.Available(root)
     }
 
