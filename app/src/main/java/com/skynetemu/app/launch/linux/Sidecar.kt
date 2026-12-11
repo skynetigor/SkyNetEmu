@@ -16,8 +16,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-/** The sidecar program could not be started (or did not start listening); the message is for the user and ends the launch before the game starts. */
-class SidecarStartException(message: String) : RuntimeException(message)
+/**
+ * The sidecar program could not be started (or did not start listening); the message is for the user and ends the launch before the game starts.
+ * [title] and [lead] are the failure dialog's title and its first sentence (BeamMP's wording unless the labels say otherwise).
+ */
+class SidecarStartException(
+    message: String,
+    val title: String = "BeamMP did not start",
+    val lead: String = "The game was not started because the BeamMP launcher could not be started.",
+) : RuntimeException(message)
 
 /** What a sidecar's messages say and how long it may take: the part of a [SidecarPlan] that is about the program, not the process. */
 data class SidecarLabels(
@@ -35,6 +42,9 @@ data class SidecarLabels(
     val missingFileMessage: String,
     /** A line the program's own log shows when it is stuck, or null; see [Sidecar]. */
     val stuckSignature: String? = null,
+    /** The failure dialog's title and first sentence when the program cannot be started. */
+    val failureTitle: String = "BeamMP did not start",
+    val failureLead: String = "The game was not started because the BeamMP launcher could not be started.",
 )
 
 /** The sidecar program's command, environment and folders, and the local ports it listens on. */
@@ -66,6 +76,8 @@ class Sidecar(
 ) {
     private val lock = Any()
     private val labels = plan.labels
+
+    private fun fail(message: String) = SidecarStartException(message, labels.failureTitle, labels.failureLead)
     private val TAG = labels.tag
     private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, plan.labels.tag.lowercase() + "-supervisor").apply { isDaemon = true }
@@ -100,7 +112,7 @@ class Sidecar(
             throw e
         } catch (e: RuntimeException) {
             shutdown()
-            throw SidecarStartException("The ${labels.name} could not be started: " + e)
+            throw fail("The ${labels.name} could not be started: " + e)
         }
         starting = false
         status = "running"
@@ -124,7 +136,7 @@ class Sidecar(
     private fun launch() {
         val mine: Int
         synchronized(lock) {
-            if (stopping) throw SidecarStartException("The session is ending.")
+            if (stopping) throw fail("The session is ending.")
             mine = ++generation
             exitStatus = null
             val env = plan.environment.map { it.key + "=" + it.value }.toTypedArray()
@@ -132,7 +144,7 @@ class Sidecar(
                 environment.startProcess(plan.command.toTypedArray(), env, File(plan.workingDirectory),
                     { status -> onExit(mine, status) }, { line -> onOutput(line) })
             } catch (e: IllegalStateException) {
-                throw SidecarStartException("The ${labels.name} could not be started: " + e.message)
+                throw fail("The ${labels.name} could not be started: " + e.message)
             }
             startedAt = SystemClock.elapsedRealtime()
         }
@@ -222,19 +234,19 @@ class Sidecar(
     private fun waitUntilListening(timeoutMs: Long) {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (stopping) throw SidecarStartException("The session is ending.")
+            if (stopping) throw fail("The session is ending.")
             val code = exitStatus
             if (code != null)
-                throw SidecarStartException("The ${labels.name} stopped right after it started (exit status $code).\n\n" + describeFailure())
+                throw fail("The ${labels.name} stopped right after it started (exit status $code).\n\n" + describeFailure())
             if (!portAvailable(plan.ports[0])) return   // something listens: the launcher (the port was free before it started)
             try {
                 Thread.sleep(POLL_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw SidecarStartException("The ${labels.name} start was interrupted.")
+                throw fail("The ${labels.name} start was interrupted.")
             }
         }
-        throw SidecarStartException(
+        throw fail(
             "The ${labels.name} did not start listening on port ${plan.ports[0]} within ${timeoutMs / 1000} s. " +
                 labels.noListenHint + "\n\n" + describeFailure())
     }
@@ -242,21 +254,21 @@ class Sidecar(
     /** Files the program must have written once it listens (BeamMP's launcher puts its mod into the game's mods folder first). */
     private fun checkModInstalled() {
         val missing = plan.expectedFiles.firstOrNull { !File(it).isFile } ?: return
-        throw SidecarStartException(String.format(labels.missingFileMessage, missing) + "\n\n" + describeFailure())
+        throw fail(String.format(labels.missingFileMessage, missing) + "\n\n" + describeFailure())
     }
 
     private fun waitForFreePort(port: Int, waitMs: Long) {
         val deadline = SystemClock.elapsedRealtime() + waitMs
         while (!portAvailable(port)) {
-            if (stopping) throw SidecarStartException("The session is ending.")
+            if (stopping) throw fail("The session is ending.")
             if (SystemClock.elapsedRealtime() >= deadline)
-                throw SidecarStartException(
+                throw fail(
                     "Port $port is already in use by another program, so the ${labels.name} cannot start. " + labels.portBusyHint)
             try {
                 Thread.sleep(POLL_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw SidecarStartException("The ${labels.name} start was interrupted.")
+                throw fail("The ${labels.name} start was interrupted.")
             }
         }
     }
@@ -358,19 +370,33 @@ class Sidecar(
  * The session part of [Sidecar]: starts the program when the session's components start (before the game's own component, which
  * is added after it) and stops it with them. A program that does not start throws [SidecarStartException], so the game is not started.
  */
-class SidecarComponent(private val plan: SidecarPlan, private val launcherLog: File) : EnvironmentComponent() {
+class SidecarComponent(
+    private val plan: SidecarPlan,
+    private val launcherLog: File,
+    /** A step that runs before the program starts and returns how to undo it when the component stops (BeamNG.Earth's FEX server). */
+    private val prelude: ((XEnvironment) -> (() -> Unit))? = null,
+) : EnvironmentComponent() {
     @Volatile private var sidecar: Sidecar? = null
+    @Volatile private var undoPrelude: (() -> Unit)? = null
 
     /** The program's state for a status line; empty before it starts. */
     val status: String get() = sidecar?.status.orEmpty()
 
     override fun start() {
+        undoPrelude = prelude?.invoke(environment)
         val started = Sidecar(environment, plan, launcherLog)
         sidecar = started
-        started.start()
+        try {
+            started.start()
+        } catch (e: SidecarStartException) {
+            undoPrelude?.invoke()
+            throw e
+        }
     }
 
     override fun stop() {
         sidecar?.stop()
+        undoPrelude?.invoke()
+        undoPrelude = null
     }
 }
