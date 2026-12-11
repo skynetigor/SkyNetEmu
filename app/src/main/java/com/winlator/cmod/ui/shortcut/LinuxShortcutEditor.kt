@@ -67,6 +67,8 @@ import com.winlator.cmod.ui.settings.RailEditor
 import com.winlator.cmod.ui.settings.CpuSelectorRow
 import com.winlator.cmod.ui.settings.RendererDriverPicker
 import com.winlator.cmod.ui.settings.LinuxDriverPicker
+import com.winlator.cmod.ui.settings.LinuxEmulatorBuildPicker
+import com.winlator.cmod.ui.settings.rememberLinuxEmulatorBuildPicker
 import com.winlator.cmod.ui.settings.rememberLinuxDriverPicker
 import com.winlator.cmod.ui.settings.rememberRendererDriverPicker
 import com.winlator.cmod.ui.settings.SettingToggle
@@ -188,8 +190,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var keyboardButton by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_KEYBOARD_BUTTON)) }
     var autoKeyboard by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_AUTO_KEYBOARD)) }
     val linuxDriverPicker = rememberLinuxDriverPicker(driverId) { driverId = it }
-    val boxBuilds = remember { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
-    // Read again when FEX has been downloaded from this screen.
+    // Read again when a build has been downloaded from this screen.
+    var boxInstallTick by remember { mutableStateOf(0) }
+    val boxBuilds = remember(boxInstallTick) { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
     var fexInstallTick by remember { mutableStateOf(0) }
     val fexBuilds = remember(fexInstallTick) { LinuxEmulator.list(context, LinuxEmulator.FEX) }
     val rootfsList = remember(fexInstallTick) { LinuxRootfs.list(context) }
@@ -312,6 +315,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
 
     // What the program runs under.
     val effectiveChoice = emulatorChoice.ifEmpty { LinuxEmulator.choice(container) }
+    // The build dropdown also offers the builds of the catalog that are not installed: choosing one downloads it and selects it.
+    val emulatorPicker = rememberLinuxEmulatorBuildPicker(effectiveChoice, emulatorId, true, fexInstallTick + boxInstallTick) { id ->
+        emulatorId = id
+        if (effectiveChoice == LinuxEmulator.FEX) fexInstallTick++ else boxInstallTick++
+    }
     val emulator = if (effectiveChoice == LinuxEmulator.NONE) "none (ARM64 programs only)" else {
         val builds = if (effectiveChoice == LinuxEmulator.FEX) fexBuilds else boxBuilds
         (builds.firstOrNull { it.id == emulatorId } ?: builds.firstOrNull())?.name ?: "$effectiveChoice (not installed)"
@@ -872,23 +880,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     val fex = effectiveChoice == LinuxEmulator.FEX
                     val builds = if (fex) fexBuilds else boxBuilds
                     SettingsDivider()
-                    if (builds.isEmpty()) {
+                    if (fex && builds.isEmpty()) {
                         // FEX comes with the root filesystem it runs in: one button downloads whatever is missing.
-                        if (fex) FexDownloadPrompt(onInstalled = { fexInstallTick++ })
-                        else Text(
-                            "No Box64 build is installed.",
-                            modifier = Modifier.padding(14.dp),
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        FexDownloadPrompt(onInstalled = { fexInstallTick++ })
                     } else {
-                        SettingMappedChoice(
-                            "${if (fex) "FEX" else "Box64"} build",
-                            emulatorId,
-                            LinkedHashMap<String, String>().apply {
-                                put("", "Whichever is installed")
-                                builds.forEach { put(it.id, it.name) }
-                            }
-                        ) { emulatorId = it }
+                        LinuxEmulatorBuildPicker("${if (fex) "FEX" else "Box64"} build", emulatorId, emulatorPicker) { emulatorId = it }
                     }
                     SettingsDivider()
                     if (fex) {

@@ -689,6 +689,22 @@ internal fun SettingDriverChoice(
     installing: Set<String>,
     onInstall: (DriverOption) -> Unit,
     onSelected: (String) -> Unit
+) = SettingDownloadChoice(label, selected, options, installing, onInstall, "drivers", "driver", onSelected)
+
+/**
+ * A dropdown of installed and downloadable things: installed ones select at once, the others call [onInstall] (the busy ones are named
+ * in [installing] as "<busyPrefix>:<remoteUrl or id>"). [things] says what the list holds, for the search box and the empty result.
+ */
+@Composable
+internal fun SettingDownloadChoice(
+    label: String,
+    selected: String,
+    options: List<DriverOption>,
+    installing: Set<String>,
+    onInstall: (DriverOption) -> Unit,
+    things: String,
+    busyPrefix: String,
+    onSelected: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
@@ -722,14 +738,14 @@ internal fun SettingDriverChoice(
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                label = { Text("Search drivers") },
+                label = { Text("Search $things") },
                 singleLine = true,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
             )
             val filtered = options.filter { it.label.contains(search, ignoreCase = true) || it.id.contains(search, ignoreCase = true) }
-            if (filtered.isEmpty()) Text("No matching drivers", modifier = Modifier.padding(16.dp))
+            if (filtered.isEmpty()) Text("No matching $things", modifier = Modifier.padding(16.dp))
             filtered.forEach { option ->
-                val busy = "driver:${option.remoteUrl ?: option.id}" in installing
+                val busy = "$busyPrefix:${option.remoteUrl ?: option.id}" in installing
                 DropdownMenuItem(
                     enabled = installing.isEmpty() && (option.installed || option.remoteUrl != null),
                     text = {

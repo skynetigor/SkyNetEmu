@@ -75,6 +75,8 @@ import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.box64.Box64Preset
 import com.winlator.cmod.box64.Box64PresetManager
 import com.winlator.cmod.ui.settings.LinuxDriverPicker
+import com.winlator.cmod.ui.settings.LinuxEmulatorBuildPicker
+import com.winlator.cmod.ui.settings.rememberLinuxEmulatorBuildPicker
 import com.winlator.cmod.ui.settings.SettingGpuDriverType
 import com.winlator.cmod.core.GpuDriverType
 import com.winlator.cmod.ui.settings.rememberLinuxDriverPicker
@@ -472,11 +474,22 @@ private fun LinuxContainerEditorBody(
 
     val runtimes = remember(refreshTick, install.finishedTick) { LinuxRuntime.listInstalled(context) }
     val linuxDriverPicker = rememberLinuxDriverPicker(driverId) { driverId = it }
-    val boxBuilds = remember(refreshTick) { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
+    var boxInstallTick by remember { mutableIntStateOf(0) }
+    val boxBuilds = remember(refreshTick, boxInstallTick) { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
     // Read again when FEX has been downloaded from this screen.
     var fexInstallTick by remember { mutableIntStateOf(0) }
     val fexBuilds = remember(refreshTick, fexInstallTick) { LinuxEmulator.list(context, LinuxEmulator.FEX) }
     val rootfsList = remember(refreshTick, fexInstallTick) { LinuxRootfs.list(context) }
+    // The build dropdown also offers the builds of the catalog that are not installed: choosing one downloads it and selects it.
+    val emulatorPicker = rememberLinuxEmulatorBuildPicker(
+        emulator,
+        (if (emulator == LinuxEmulator.FEX) fexBuilds else boxBuilds).let { builds -> builds.firstOrNull { it.id == emulatorId }?.id ?: builds.firstOrNull()?.id ?: emulatorId },
+        false,
+        fexInstallTick + boxInstallTick + refreshTick
+    ) { id ->
+        emulatorId = id
+        if (emulator == LinuxEmulator.FEX) fexInstallTick++ else boxInstallTick++
+    }
     val boxPresets = remember { Box64PresetManager.getPresets("box64", context).associateTo(LinkedHashMap<String, String>()) { it.id to it.name } }
     val fexPresets = remember { FEXCorePresetManager.getPresets(context).associateTo(LinkedHashMap<String, String>()) { it.id to it.name } }
     // Until the user picks one, the first installed runtime is used.
@@ -694,19 +707,17 @@ private fun LinuxContainerEditorBody(
                 ) { emulator = it }
                 if (emulator == LinuxEmulator.BOX64) {
                     SettingsDivider()
+                    LinuxEmulatorBuildPicker(
+                        "Box64 build",
+                        boxBuilds.firstOrNull { it.id == emulatorId }?.id ?: boxBuilds.firstOrNull()?.id ?: emulatorId,
+                        emulatorPicker
+                    ) { emulatorId = it }
                     if (boxBuilds.isEmpty()) {
                         Text(
-                            "No Box64 build is installed. Install one in Components → Linux Emulator.",
+                            "No Box64 build is installed. Choose one above to download it.",
                             modifier = Modifier.padding(14.dp),
                             color = MaterialTheme.colorScheme.error
                         )
-                    } else {
-                        val shown = boxBuilds.firstOrNull { it.id == emulatorId } ?: boxBuilds.first()
-                        SettingMappedChoice(
-                            "Box64 build",
-                            shown.id,
-                            boxBuilds.associateTo(LinkedHashMap<String, String>()) { it.id to it.name }
-                        ) { emulatorId = it }
                     }
                     SettingsDivider()
                     SettingMappedChoice("Box64 preset", emulatorPreset, boxPresets) { emulatorPreset = it }
@@ -717,11 +728,10 @@ private fun LinuxContainerEditorBody(
                         // FEX comes with the root filesystem it runs in: one button downloads whatever is missing.
                         FexDownloadPrompt(onInstalled = { fexInstallTick++ })
                     } else {
-                        val shown = fexBuilds.firstOrNull { it.id == emulatorId } ?: fexBuilds.first()
-                        SettingMappedChoice(
+                        LinuxEmulatorBuildPicker(
                             "FEX build",
-                            shown.id,
-                            fexBuilds.associateTo(LinkedHashMap<String, String>()) { it.id to it.name }
+                            fexBuilds.firstOrNull { it.id == emulatorId }?.id ?: fexBuilds.first().id,
+                            emulatorPicker
                         ) { emulatorId = it }
                     }
                     SettingsDivider()
