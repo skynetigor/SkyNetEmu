@@ -52,6 +52,10 @@ import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.linux.LinuxRootfs
 import com.winlator.cmod.linux.LinuxSession
 import com.winlator.cmod.linux.LinuxShortcutDefaults
+import com.skynetemu.app.features.BeamMpFeature
+import com.skynetemu.app.features.BeamMpFeatures
+import com.skynetemu.app.games.MultiplayerSupport
+import com.skynetemu.core.api.features.Support
 import com.skynetemu.app.features.FrameGenerationFeature
 import com.skynetemu.app.features.FrameGenerationFeatures
 import com.winlator.cmod.lsfg.LsfgManager
@@ -207,10 +211,18 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             GameProfileCatalog.game(context, profileIdNow, false) ?: GameProfileCatalog.game(context, profileIdNow, true)
         }
     }
+    // BeamMP: the switch is the shortcut's own extra "beammp" ("1" or absent). It is written only when the user changes it here.
+    var beamMp by remember { mutableStateOf(BeamMpFeatures.enabled(shortcut)) }
+    var beamMpChanged by remember { mutableStateOf(false) }
     // What the profile makes of this shortcut as it is being edited, what it would make with the version recognised and with
     // the "without Steam" choice left to the profile.
     val effective = remember(profile, profileVersion, noSteam, gameRoot) {
         profile?.let { GameProfiles.resolve(context, container, shortcut, it, profileVersion, noSteam, gameRoot) }
+    }
+    // What the game's adapter says about BeamMP for the program the shortcut starts (reads the game's files, so off the UI thread).
+    var beamMpGame by remember { mutableStateOf<MultiplayerSupport>(MultiplayerSupport.NotOffered) }
+    LaunchedEffect(effective, shortcut.path, gameRoot) {
+        beamMpGame = withContext(Dispatchers.IO) { BeamMpFeatures.gameSupport(context, container, shortcut, effective) }
     }
     val detected = remember(profile, gameRoot) {
         profile?.let { GameProfiles.resolve(context, container, shortcut, it, "", "", gameRoot) }
@@ -338,6 +350,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, lsfgPresent)
         shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
         if (engineChanged) shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, frameGenEngine)
+        if (beamMpChanged) shortcut.putExtra(BeamMpFeature.EXTRA, if (beamMp) "1" else null)
         shortcut.putExtra(GameProfiles.EXTRA_PROFILE, profileId.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
@@ -727,6 +740,30 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 (if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "ZeroFG is built in: no Lossless.dll and no layer switch. " else "") +
                     "Works with native output only (the container's \"Software Vulkan output\" off). Changes made in the " +
                     "game's sidebar, including Off, are kept on the shortcut once it has its own multiplier.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        // The settings that belong to one game (today BeamNG.drive's BeamMP switch); listed only for a game that has some.
+        if (beamMpGame is MultiplayerSupport.NotOffered) null else EditorCategory(
+            "game_settings", "Game settings",
+            if (beamMp) "BeamMP on" else "BeamMP off", false
+        ) {
+            val support = BeamMpFeatures.support(beamMpGame, effectiveChoice)
+            val available = support is Support.Supported
+            SettingsCard {
+                SettingToggle(
+                    "Multiplayer (BeamMP)", beamMp,
+                    // A switch that is on can always be turned off, also when the game or version changed under it.
+                    enabled = available || beamMp,
+                    description = if (available) "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest."
+                    else (support as Support.Unsupported).reason
+                ) { beamMp = it; beamMpChanged = true }
+            }
+            Text(
+                "Slow on busy servers: the game is CPU-bound with many players. On a RedMagic tablet about 15 FPS with 7 to 9 other cars, " +
+                    "and the first level load can take several minutes. Guest login only; BeamNG 0.40.x on Linux (FEX or Box64) only. " +
+                    "The launcher downloads BeamMP's mod into the game's mods folder and activates it there.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

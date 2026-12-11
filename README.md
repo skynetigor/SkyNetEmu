@@ -28,6 +28,7 @@ SkyNetEmu runs PC games natively on Android, with no streaming:
 - Device-matched profiles: only game configs that fit your SoC and GPU are offered.
 - Per-game shortcuts with their own settings, and per-container defaults.
 - Frame generation through [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk): choose Off/2x/3x/4x in the game menu, or remove the layer entirely. You supply your own `Lossless.dll`; it is not bundled. Linux games can also use the built-in [ZeroFG](https://github.com/hy300leosquizz-ctrl/ZeroFG) engine (Apache-2.0), which needs no DLL: pick the engine per shortcut.
+- BeamNG.drive multiplayer: a per-shortcut switch starts the [BeamMP](https://beammp.com) launcher together with the game (BeamNG 0.40.x, the Linux version with FEX or Box64 or the Windows version; guest login). The launcher is BeamMP's AGPL-3.0 program, bundled with a small patch; the source offer is in [NOTICE.md](NOTICE.md). It is slow on busy servers, and SkyNetEmu is not affiliated with BeamMP.
 - Performance HUD with FPS, CPU, GPU and memory.
 - Library with custom backgrounds, three themes, and copy or move of games to internal storage.
 - Opt-in telemetry and crash traces to help fix device-specific problems.

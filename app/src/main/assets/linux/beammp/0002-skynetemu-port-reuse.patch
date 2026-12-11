@@ -1,0 +1,32 @@
+diff -ruN a/src/Network/Core.cpp b/src/Network/Core.cpp
+--- a/src/Network/Core.cpp	2026-12-11 13:39:59
++++ b/src/Network/Core.cpp	2026-12-11 13:39:59
+@@ -417,6 +417,12 @@
+         WSACleanup();
+         return;
+     }
++    // SkyNetEmu: a launcher that ended a moment ago leaves its closed connections in TIME_WAIT for about 60 s, and a plain
++    // bind() on this port then fails. SO_REUSEADDR lets a new launcher bind through them; a live listener still blocks it.
++    // Not on Windows, where the option would also allow binding over a live listener.
++#ifndef _WIN32
++    { int reuse = 1; setsockopt(LSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse)); }
++#endif
+     iRes = bind(LSocket, res->ai_addr, int(res->ai_addrlen));
+     if (iRes == SOCKET_ERROR) {
+         error("(Core) bind failed with error: " + std::to_string(WSAGetLastError()));
+diff -ruN a/src/Network/GlobalHandler.cpp b/src/Network/GlobalHandler.cpp
+--- a/src/Network/GlobalHandler.cpp	2026-12-11 13:39:59
++++ b/src/Network/GlobalHandler.cpp	2026-12-11 13:39:59
+@@ -153,6 +153,12 @@
+         WSACleanup();
+         return -1;
+     }
++    // SkyNetEmu: a launcher that ended a moment ago leaves its closed connections in TIME_WAIT for about 60 s, and a plain
++    // bind() on this port then fails. SO_REUSEADDR lets a new launcher bind through them; a live listener still blocks it.
++    // Not on Windows, where the option would also allow binding over a live listener.
++#ifndef _WIN32
++    { int reuse = 1; setsockopt(GSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse)); }
++#endif
+     iRes = bind(GSocket, result->ai_addr, (int)result->ai_addrlen);
+     if (iRes == SOCKET_ERROR) {
+         error("(Proxy) bind failed with error: " + std::to_string(WSAGetLastError()));

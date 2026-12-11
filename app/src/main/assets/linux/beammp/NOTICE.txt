@@ -1,0 +1,39 @@
+BeamMP launcher (bundled program)
+
+BeamMP-Launcher is the launcher of the BeamMP multiplayer mod for BeamNG.drive.
+It is started by SkyNetEmu beside the game when the "Multiplayer (BeamMP)" switch of a shortcut is on.
+SkyNetEmu is not BeamMP and is not endorsed by BeamMP; BeamMP's name belongs to BeamMP Ltd.
+
+Program:     BeamMP-Launcher 2.8.1 (the sources at commit 92f41b6, 2026-11-02, after tag v2.8.1)
+Upstream:    https://github.com/BeamMP/BeamMP-Launcher
+Copyright:   (C) 2024 BeamMP Ltd., BeamMP team and contributors
+License:     GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later); the text is in LICENSE-AGPL-3.0.txt
+Modified:    yes, by SkyNetEmu. The change is the two patches next to this file, applied in this order (together they
+             are the whole difference to the upstream sources):
+             0001-skynetemu-env.patch reads HOME, BEAMMP_GAME_DIR (the game's folder, instead of a Steam library
+             search) and SSL_CERT_FILE (the CA bundle) from the environment, because the app's user has no passwd entry,
+             no home folder and no Steam library.
+             0002-skynetemu-port-reuse.patch sets SO_REUSEADDR (not on Windows) on the launcher's two listening ports
+             before bind, so a new launcher can start while the closed connections of the previous one are still in
+             TIME_WAIT.
+Build:       the AArch64 build for Android's C library (Android NDK 29, API 35, -O3, -std=c++20, stripped, libc++ linked
+             statically). The upstream CMake file needs vcpkg, which has no recipe for this target, so the same source
+             files are compiled directly with -DCPPHTTPLIB_OPENSSL_SUPPORT -D__try=try and linked with static libraries of
+             the dependencies below. The binary in this app is that build.
+
+Source offer (AGPL-3.0, section 6): the complete corresponding source of the launcher in this app is the upstream
+sources at the commit above, with 0001-skynetemu-env.patch and 0002-skynetemu-port-reuse.patch applied. Anyone who has the app can get them from the
+SkyNetEmu repository (https://github.com/skynetigor/SkyNetEmu): the patches are in
+app/src/main/assets/linux/beammp/ and the upstream commit is public. If you cannot get them there, write to the
+SkyNetEmu project (see the repository) and the sources will be sent to you.
+
+The binary also contains these libraries, linked statically, under their own licenses:
+  OpenSSL 3.5.5         Apache-2.0
+  curl 8.24.0           curl license (MIT-style)
+  zlib 1.4              zlib license
+  cpp-httplib 0.70.0    MIT
+  nlohmann/json 3.12.0  MIT
+  LLVM libc++ (NDK)     Apache-2.0 with LLVM exception
+
+The BeamMP client mod (also AGPL-3.0) is not part of this app: the launcher downloads it from BeamMP's servers
+into the game's mods folder when you join.

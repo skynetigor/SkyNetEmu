@@ -151,6 +151,7 @@ object ActivitySessionHosts {
         override fun setPerformanceGuestRoot(pid: Int) { a.performanceSession?.setGuestRoot(pid) }
         override fun onWineProgramExit(launcher: GuestProgramLauncherComponent, status: Int) = a.onWineProgramExit(launcher, status)
         override fun showProgramExitDialog(message: String?) = a.showProgramExitDialog(message)
+        override fun exit() = a.exit()
     }
 
     class SidebarAdapter(private val a: XServerDisplayActivity) : SidebarHost {

@@ -112,6 +112,7 @@ public final class LinuxSession {
 
     /** Where a program, given as the guest sees its path, lives on the host (null if it cannot be told). */
     public static File hostFile(Context context, Container container, String guestPath) {
+        if (guestPath == null || guestPath.isEmpty()) return null;
         if (guestPath.startsWith("/root/")) return new File(container.getLinuxHomeDir(), guestPath.substring(6));
         if (guestPath.startsWith("/storage/") || guestPath.startsWith("/sdcard/") || guestPath.startsWith("/data/"))
             return new File(guestPath);
@@ -202,6 +203,9 @@ public final class LinuxSession {
 
     /** A program of the guest, run with these launch options through the container's emulator when it is an x86-64 one. */
     private static String[] directCommand(Context context, Container container, String path, LinuxLaunchOptions options) {
+        if (path == null || path.trim().isEmpty()) {
+            return refusal("This shortcut has no program to start. Edit it and choose the game's program, or delete it.");
+        }
         path = com.skynetemu.app.games.GameAdapters.selectProgram(context, container, path, options);
         String emulatorPath = "";
         boolean runsOnFex = false;

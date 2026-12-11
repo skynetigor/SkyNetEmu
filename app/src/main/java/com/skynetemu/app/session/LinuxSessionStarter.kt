@@ -8,6 +8,8 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameAdapters
+import com.skynetemu.app.launch.linux.BeamMpLaunch
+import com.skynetemu.app.launch.linux.BeamMpStartException
 import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
@@ -186,6 +188,24 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                 host.handler!!.postDelayed({ onProgramExit(launcher, status) }, 500)
             }
         }
+        // BeamMP (a shortcut with the switch on): the launcher starts first, so it listens before the game's mod looks for it, and a launcher that
+        // cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
+        if (!host.desktopSession && !host.steamClientSession && host.shortcut != null) {
+            when (val beamMp = BeamMpLaunch.prepare(activity, host.imageFs!!, linuxContainer!!, host.shortcut, command)) {
+                BeamMpLaunch.Outcome.Off -> {}
+                is BeamMpLaunch.Outcome.Skipped -> {
+                    Log.w("BeamMp", "BeamMP is on but not started: " + beamMp.reason)
+                    activity.runOnUiThread {
+                        android.widget.Toast.makeText(activity, "BeamMP not started: " + beamMp.reason, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                is BeamMpLaunch.Outcome.Failed -> {
+                    beamMpFailed(beamMp.message)
+                    return
+                }
+                is BeamMpLaunch.Outcome.Run -> environment.addComponent(beamMp.component)
+            }
+        }
         environment.addComponent(launcher)
 
         val rendererDriver = host.selectedRendererDriverId()
@@ -198,7 +218,13 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                     " resolution=" + host.xServer!!.screenInfo.width + "x" + host.xServer!!.screenInfo.height
             },
             { launcher.processSnapshot() }, { launcher.crashEvidence() })
-        environment.startEnvironmentComponents()
+        try {
+            environment.startEnvironmentComponents()
+        } catch (e: BeamMpStartException) {
+            // The environment has been stopped by now; the game was never started.
+            beamMpFailed(e.message ?: "The BeamMP launcher did not start.")
+            return
+        }
         host.performanceSession?.setGuestRoot(launcher.pid)
         if (!host.desktopSession && !alternateUi && LinuxLiftedBionicSession.enabled(linuxContainer)) {   // a translated game's UI: its own page, served by the engine
             activity.runOnUiThread {   // this method runs on a worker thread; a WebView belongs to the main one
@@ -213,6 +239,22 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                     if (host.liftedUi != null) host.liftedUi!!.requestFocus()   // showing the controls took the focus; the page needs it for the pad's "ok"
                 }, 3000)
             }
+        }
+    }
+
+    /** The BeamMP launcher could not be started: the game does not start, one dialog says why, and closing it closes the session. */
+    private fun beamMpFailed(message: String) {
+        val activity = host.activity
+        Log.e("BeamMp", "BeamMP launcher failed: $message")
+        host.preloaderDialog?.closeOnUiThread()
+        activity.runOnUiThread {
+            if (host.exiting || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            androidx.appcompat.app.AlertDialog.Builder(activity)
+                .setTitle("BeamMP did not start")
+                .setMessage("The game was not started because the BeamMP launcher could not be started.\n\n$message")
+                .setPositiveButton(android.R.string.ok) { _, _ -> host.exit() }
+                .setOnCancelListener { host.exit() }
+                .show()
         }
     }
 

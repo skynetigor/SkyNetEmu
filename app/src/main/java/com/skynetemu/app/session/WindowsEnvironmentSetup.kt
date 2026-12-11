@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.util.Log
 import com.skynetemu.app.display.DisplayServers
+import com.skynetemu.app.launch.linux.BeamMpStartException
 import com.winlator.cmod.SettingsFragment
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
@@ -92,9 +93,15 @@ class WindowsEnvironmentSetup(private val host: Host) {
         fun setPerformanceGuestRoot(pid: Int)
         fun onWineProgramExit(launcher: GuestProgramLauncherComponent, status: Int)
         fun showProgramExitDialog(message: String?)
+        /** Closes the session. */
+        fun exit()
     }
 
     private var startupSelection: String? = null
+
+    /** BeamMP for a shortcut with the switch on (the launcher beside the game); the arguments are what the game is started with. */
+    private val beamMp = WindowsBeamMp(host)
+    private var gameArguments: List<String> = emptyList()
 
     private val activity: Activity get() = host.activity
     private val container: Container get() = host.container
@@ -256,8 +263,11 @@ class WindowsEnvironmentSetup(private val host: Host) {
                 val arguments = ArrayList<String>(plan.wineArguments(host.xServer.screenInfo.toString(), shortcut).toList())
                 appendWindowsProfileArguments(arguments)
                 launcher.setNativeArm64Arguments(arguments.toTypedArray())
+                gameArguments = arguments
             } else {
-                launcher.setGuestExecutable("wine explorer /desktop=shell," + host.xServer.screenInfo + " " + getWineStartCommand())
+                val startCommand = getWineStartCommand()
+                launcher.setGuestExecutable("wine explorer /desktop=shell," + host.xServer.screenInfo + " " + startCommand)
+                gameArguments = WindowsLaunchPlan.parseArguments(startCommand)
             }
 
             envVars.putAll(container.envVars)
@@ -342,6 +352,9 @@ class WindowsEnvironmentSetup(private val host: Host) {
             activity.runOnUiThread { host.onWineProgramExit(launcher, status) }
         }
 
+        // BeamMP (a shortcut with the switch on): the launcher starts first, so it listens before the game's mod looks for it, and a launcher that
+        // cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
+        if (!beamMp.attach(environment, host.windowsLaunchPlan?.executable, gameArguments)) return
         environment.addComponent(launcher)
 
         val devInputDir = File(imageFs.rootDir, "dev/input")
@@ -349,7 +362,13 @@ class WindowsEnvironmentSetup(private val host: Host) {
         }
 
         host.startGameSessionRecording()
-        environment.startEnvironmentComponents()
+        try {
+            environment.startEnvironmentComponents()
+        } catch (e: BeamMpStartException) {
+            // The environment has been stopped by now; the game was never started.
+            beamMp.failed(e.message ?: "The BeamMP launcher did not start.")
+            return
+        }
         host.setPerformanceGuestRoot(launcher.pid)
 
         host.winHandler.start()

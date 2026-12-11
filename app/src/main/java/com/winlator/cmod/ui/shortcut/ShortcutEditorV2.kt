@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Gamepad
 import androidx.compose.material.icons.outlined.Monitor
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -524,8 +525,11 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
     }
 
     var category by remember { mutableStateOf("General") }
-    val categories = listOf(
+    // "Game settings" holds the settings that belong to one game (today BeamNG.drive's BeamMP switch); it is listed only for games that have some.
+    val hasGameSettings = com.skynetemu.app.features.BeamMpFeatures.isBeamNgWindowsProgram(shortcut.path)
+    val categories = listOfNotNull(
         ShortcutCategoryItemV2("General", Icons.Outlined.Settings),
+        if (hasGameSettings) ShortcutCategoryItemV2("Game settings", Icons.Outlined.SportsEsports) else null,
         ShortcutCategoryItemV2("Video", Icons.Outlined.Monitor),
         ShortcutCategoryItemV2("Compatibility", Icons.Outlined.Tune),
         ShortcutCategoryItemV2("Input", Icons.Outlined.Gamepad),
@@ -617,6 +621,41 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
             }
         }
     }
+}
+
+/**
+ * The BeamMP switch of a Windows BeamNG shortcut: the extra `beammp` ("1"), written only when the user changes the switch. It can be used for
+ * BeamNG 0.40.x (read from the game's files off the UI thread); an "on" switch can always be turned off.
+ */
+@Composable
+private fun ShortcutBeamMpCard(s: ShortcutEditorStateV2, context: Context) {
+    var on by remember(s.shortcut.file.path) { mutableStateOf(com.skynetemu.app.features.BeamMpFeatures.enabled(s.shortcut)) }
+    val support by produceState<com.skynetemu.core.api.features.Support?>(null, s.shortcut.file.path, s.shortcut.path) {
+        value = withContext(Dispatchers.IO) { com.skynetemu.app.features.BeamMpFeatures.windowsSupport(context, s.container, s.shortcut) }
+    }
+    val available = support is com.skynetemu.core.api.features.Support.Supported
+    SettingsCard {
+        SettingToggle(
+            "Multiplayer (BeamMP)", on,
+            enabled = available || on,
+            description = when (val result = support) {
+                null -> "Checking the game version..."
+                is com.skynetemu.core.api.features.Support.Supported ->
+                    "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest."
+                is com.skynetemu.core.api.features.Support.Unsupported -> result.reason
+            }
+        ) {
+            on = it
+            s.extra(com.skynetemu.app.features.BeamMpFeature.EXTRA, if (it) "1" else null)
+        }
+    }
+    Text(
+        "Slow on busy servers: the game is CPU-bound with many players (about 15 FPS with 7 to 9 other cars on a RedMagic tablet with the " +
+            "Linux version; not measured yet for Windows). Guest login only; BeamNG 0.40.x only. The launcher downloads BeamMP's mod into " +
+            "the game's mods folder and activates it there.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
@@ -856,6 +895,10 @@ private fun ShortcutCategoryV2(
         "Performance tuning" -> {
             val tuning = remember(s.shortcut) { com.winlator.cmod.ui.settings.PerformanceTuningEditorState(s.shortcut) }
             com.winlator.cmod.ui.settings.PerformanceTuningGameCard(tuning) { tuning.saveTo(s.shortcut); s.shortcut.saveData() }
+        }
+        // BeamMP for BeamNG.drive: the switch is shown for the game's programs, usable for 0.40.x (with the reason when it is not).
+        "Game settings" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (com.skynetemu.app.features.BeamMpFeatures.isBeamNgWindowsProgram(s.shortcut.path)) ShortcutBeamMpCard(s, context)
         }
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard { SettingText("Name", s.name) { s.name = it } }

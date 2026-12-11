@@ -17,6 +17,9 @@ import com.skynetemu.core.api.routing.RouteRule
 import com.skynetemu.core.api.routing.RuleName
 import android.content.Context
 import com.skynetemu.app.games.LiftedFacts
+import com.skynetemu.app.games.MultiplayerSupport
+import com.winlator.cmod.gameprofile.GameProfileCatalog
+import com.winlator.cmod.gameprofile.GameVersionMatcher
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.linux.LinuxLaunchOptions
 import java.io.File
@@ -131,6 +134,49 @@ object BeamNgAdapter : LinuxGameAdapter {
 
     /** The direct Android FEX session maps guest files without PROT_EXEC, so the game runs from shared storage as it is. */
     override fun runsOnFexFromSharedStorage(program: File): Boolean = isLinuxX86Program(program)
+
+    // ---- multiplayer (BeamMP) --------------------------------------------------------------------------------------------------
+
+    /**
+     * BeamMP's own rule is in its mod: it accepts BeamNG 0.40.x only (`compatibleVersion = 40`), so the switch is for the stock x86-64 Linux
+     * build of a 0.40.x game folder. The version is read from the game's `integrity.json` by the registry profile's own detector (the same
+     * read that recognises the version of a shortcut). Reads files: call off the UI thread.
+     */
+    override fun multiplayerSupport(context: Context, program: File): MultiplayerSupport {
+        val folder = program.parentFile
+        if (program.name != "BeamNG.drive.x64" || folder == null) return MultiplayerSupport.NotOffered
+        if (folder.name == LIFTED_FOLDER)
+            return MultiplayerSupport.Unavailable("BeamMP does not work with the lifted ARM64 build; it needs the stock x86-64 game (BinLinux).")
+        if (folder.name != X86_FOLDER) return MultiplayerSupport.NotOffered
+        val root = folder.parentFile ?: return MultiplayerSupport.NotOffered
+        return versionSupport(context, root)
+    }
+
+    /** BeamNG's Windows executables: the root program, and the x64 and ARM64 builds in `Bin64` and `BinArm64` (any Wine route). */
+    private val WINDOWS_PROGRAMS = setOf("beamng.drive.exe", "beamng.drive.x64.exe", "beamng.drive.arm64.exe")
+
+    /**
+     * The same rule for the Windows build of the game: the BeamMP launcher is an Android program that runs beside the Wine session, so only the
+     * game version matters (0.40.x, read from the game folder's `integrity.json`). The game folder is the one that holds `integrity.json`: the
+     * program's own folder (the root program) or the one above it (`Bin64`, `BinArm64` and their variants). Reads files: call off the UI thread.
+     */
+    @JvmStatic
+    fun windowsMultiplayerSupport(context: Context, program: File): MultiplayerSupport {
+        if (program.name.lowercase() !in WINDOWS_PROGRAMS) return MultiplayerSupport.NotOffered
+        val folder = program.parentFile ?: return MultiplayerSupport.NotOffered
+        val root = listOfNotNull(folder, folder.parentFile).firstOrNull { File(it, "integrity.json").isFile }
+            ?: return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so BeamMP cannot be offered.")
+        return versionSupport(context, root)
+    }
+
+    /** 0.40.x of the game folder [root]: available; any other or unreadable version: unavailable with the reason. */
+    private fun versionSupport(context: Context, root: File): MultiplayerSupport {
+        val profile = GameProfileCatalog.game(context, X86_PROFILE.value, false)
+        val version = if (profile == null) "" else GameVersionMatcher.installedLabel(profile, root, -1)
+        if (version.isEmpty()) return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so BeamMP cannot be offered.")
+        if (!version.startsWith("0.40.")) return MultiplayerSupport.Unavailable("BeamMP works with BeamNG 0.40.x only; this game is $version.")
+        return MultiplayerSupport.Available(root)
+    }
 
     // ---- the internal UI (L9) --------------------------------------------------------------------------------------------------
 

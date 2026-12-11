@@ -1,0 +1,81 @@
+diff -ruN a/src/GameStart.cpp b/src/GameStart.cpp
+--- a/src/GameStart.cpp	2026-12-10 22:21:58
++++ b/src/GameStart.cpp	2026-12-10 22:36:18
+@@ -132,7 +132,8 @@
+     if (Path.empty()) {
+         // Right now only steam is supported
+         struct passwd* pw = getpwuid(getuid());
+-        std::string homeDir = pw->pw_dir;
++        const char* envHome = getenv("HOME");
++        std::string homeDir = (envHome && *envHome) ? envHome : (pw ? pw->pw_dir : "/");
+ 
+         Path = homeDir + "/.local/share/BeamNG/BeamNG.drive/";
+     }
+diff -ruN a/src/Network/Http.cpp b/src/Network/Http.cpp
+--- a/src/Network/Http.cpp	2026-12-10 22:21:58
++++ b/src/Network/Http.cpp	2026-12-10 22:45:08
+@@ -11,6 +11,7 @@
+ #include <Startup.h>
+ #include <Utils.h>
+ #include <cmath>
++#include <cstdlib>
+ #include <curl/curl.h>
+ #include <curl/easy.h>
+ #include <filesystem>
+@@ -28,6 +29,12 @@
+     return size * nmemb;
+ }
+ 
++// SkyNetEmu spike: the guest and Android have no CA bundle at the build-time default path; SSL_CERT_FILE names one.
++static const char* CaFile() {
++    const char* f = getenv("SSL_CERT_FILE");
++    return (f && *f) ? f : nullptr;
++}
++
+ bool HTTP::isDownload = false;
+ std::string HTTP::Get(const std::string& IP) {
+     std::string Ret;
+@@ -40,6 +47,7 @@
+         curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*)&Ret);
+         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 120); // seconds
+         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
++        if (const char* ca = CaFile()) curl_easy_setopt(curl, CURLOPT_CAINFO, ca);
+         curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
+         errbuf[0] = 0;
+         res = curl_easy_perform(curl);
+@@ -72,6 +80,7 @@
+         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, list);
+         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 120); // seconds
+         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
++        if (const char* ca = CaFile()) curl_easy_setopt(curl, CURLOPT_CAINFO, ca);
+         curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
+         errbuf[0] = 0;
+         res = curl_easy_perform(curl);
+@@ -138,6 +147,7 @@
+         };
+         httplib::Client backend("https://backend.beammp.com");
+         httplib::Client forum("https://forum.beammp.com");
++        if (const char* ca = CaFile()) { backend.set_ca_cert_path(ca); forum.set_ca_cert_path(ca); }
+ 
+         const std::string pattern = ".*";
+ 
+diff -ruN a/src/Security/BeamNG.cpp b/src/Security/BeamNG.cpp
+--- a/src/Security/BeamNG.cpp	2026-12-10 22:21:58
++++ b/src/Security/BeamNG.cpp	2026-12-10 22:36:18
+@@ -227,8 +227,15 @@
+ 
+     delete[] appDataPath;
+ #elif defined(__linux__)
++    // SkyNetEmu spike: the guest user may have no passwd entry (pw == NULL) and Android's passwd has no real home:
++    // take $HOME first, and let BEAMMP_GAME_DIR name the game folder directly (no Steam library detection).
++    if (const char* gd = getenv("BEAMMP_GAME_DIR"); gd && *gd) {
++        GameDir = std::string(gd) + "/";
++        return;
++    }
+     struct passwd* pw = getpwuid(getuid());
+-    std::filesystem::path homeDir = pw->pw_dir;
++    const char* envHome = getenv("HOME");
++    std::filesystem::path homeDir = (envHome && *envHome) ? envHome : (pw ? pw->pw_dir : "/");
+ 
+     // Right now only steam is supported
+     std::vector<std::filesystem::path> steamappsCommonPaths = {
