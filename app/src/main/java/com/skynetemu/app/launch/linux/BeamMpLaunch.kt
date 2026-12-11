@@ -35,7 +35,7 @@ object BeamMpLaunch {
         data class Skipped(val reason: String) : Outcome
 
         /** Add [component] to the session before the game's own component. */
-        class Run(val component: BeamMpSidecarComponent) : Outcome
+        class Run(val component: SidecarComponent) : Outcome
 
         /** The launcher cannot be prepared: the game must not start. */
         data class Failed(val message: String) : Outcome
@@ -115,7 +115,7 @@ object BeamMpLaunch {
             )
         )
         Log.i(TAG, "BeamMP on: " + plan.command.joinToString(" ") + " game=" + gameRoot)
-        return Outcome.Run(BeamMpSidecarComponent(plan, File(files, "Launcher.log")))
+        return Outcome.Run(SidecarComponent(plan, File(files, "Launcher.log")))
     }
 
     /** Copies the launcher out of the APK into the app's files (named exactly as the launcher expects) unless the same bytes are there. */

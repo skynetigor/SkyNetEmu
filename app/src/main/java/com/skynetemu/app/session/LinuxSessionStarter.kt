@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.launch.linux.BeamMpLaunch
-import com.skynetemu.app.launch.linux.BeamMpStartException
+import com.skynetemu.app.launch.linux.SidecarStartException
 import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
@@ -220,7 +220,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             { launcher.processSnapshot() }, { launcher.crashEvidence() })
         try {
             environment.startEnvironmentComponents()
-        } catch (e: BeamMpStartException) {
+        } catch (e: SidecarStartException) {
             // The environment has been stopped by now; the game was never started.
             beamMpFailed(e.message ?: "The BeamMP launcher did not start.")
             return

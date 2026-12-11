@@ -22,32 +22,30 @@ data class BeamMpInputs(
     val port: Int,
 )
 
-/** The launcher's command, environment and folders, and the two local ports it listens on. */
-data class BeamMpPlan(
-    val command: List<String>,
-    val environment: Map<String, String>,
-    val workingDirectory: String,
-    /** Folders to create before the launcher starts. */
-    val directories: List<String>,
-    /** The mod's connection port and the game traffic port (the next one): both must be free before the launcher starts. */
-    val ports: List<Int>,
-    /** Files that must exist once the launcher listens: it downloads the BeamMP mod into the game's mods folder before it does. */
-    val expectedFiles: List<String> = emptyList(),
-)
-
 /**
  * The BeamMP launcher run as a sidecar of a BeamNG session: `--no-launch` (the app starts the game itself), the port the mod connects to
- * and the game's user folder, with the environment the patched launcher reads. Pure: see `BeamMpLaunch` for the edge and `BeamMpSidecar`
+ * and the game's user folder, with the environment the patched launcher reads. Pure: see `BeamMpLaunch` for the edge and `Sidecar`
  * for the process.
  */
 object BeamMpSidecarPlanner {
     const val BINARY_NAME = "BeamMP-Launcher"
 
+    /** What the sidecar's messages say about the BeamMP launcher (the wording is the user-visible text of a launcher that fails). */
+    val LABELS = SidecarLabels(
+        name = "BeamMP launcher",
+        tag = "BeamMp",
+        startTimeoutMs = 60_000L,
+        noListenHint = "It needs the network (it checks BeamMP's servers first).",
+        portBusyHint = "Another BeamMP launcher may still be running (close it, or the game that started it) or another app listens on that port.",
+        missingFileMessage = "The BeamMP launcher is running, but the BeamMP mod is not in the game's mods folder (%s).",
+        stuckSignature = "Connection still alive terminating",
+    )
+
     /** The argument BeamNG takes its user folder from. */
     private const val USER_PATH_ARGUMENT = "-userpath"
 
     @JvmStatic
-    fun plan(i: BeamMpInputs): BeamMpPlan {
+    fun plan(i: BeamMpInputs): SidecarPlan {
         require(File(i.launcherBinary).name == BINARY_NAME) { "the launcher binary must be named $BINARY_NAME: ${i.launcherBinary}" }
         val command = listOf(
             i.launcherBinary, "--no-launch", "--port", i.port.toString(), "--user-path", i.userPath,
@@ -58,7 +56,7 @@ object BeamMpSidecarPlanner {
             "SSL_CERT_FILE" to i.caFile,
         )
         val mod = File(i.userPath, "current/mods/multiplayer/beammp.zip").path
-        return BeamMpPlan(command, environment, i.workDir, listOf(i.workDir, i.homeDir), listOf(i.port, i.port + 1), listOf(mod))
+        return SidecarPlan(command, environment, i.workDir, listOf(i.workDir, i.homeDir), listOf(i.port, i.port + 1), listOf(mod), LABELS)
     }
 
     /**

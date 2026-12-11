@@ -16,26 +16,59 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-/** The launcher could not be started (or did not start listening); the message is for the user and ends the launch before the game starts. */
-class BeamMpStartException(message: String) : RuntimeException(message)
+/** The sidecar program could not be started (or did not start listening); the message is for the user and ends the launch before the game starts. */
+class SidecarStartException(message: String) : RuntimeException(message)
+
+/** What a sidecar's messages say and how long it may take: the part of a [SidecarPlan] that is about the program, not the process. */
+data class SidecarLabels(
+    /** How the program is named in a message ("BeamMP launcher": "The BeamMP launcher stopped right after it started"). */
+    val name: String,
+    /** The log tag, and the supervisor thread's name. */
+    val tag: String,
+    /** How long the program may take to listen on its port. */
+    val startTimeoutMs: Long,
+    /** What the message says when the program did not listen in time (a sentence about what it needs). */
+    val noListenHint: String,
+    /** What the message says after "Port N is already in use by another program, so the <name> cannot start." */
+    val portBusyHint: String,
+    /** The message for a file the program must have written once it listens but did not (one `%s`: the file). */
+    val missingFileMessage: String,
+    /** A line the program's own log shows when it is stuck, or null; see [Sidecar]. */
+    val stuckSignature: String? = null,
+)
+
+/** The sidecar program's command, environment and folders, and the local ports it listens on. */
+data class SidecarPlan(
+    val command: List<String>,
+    val environment: Map<String, String>,
+    val workingDirectory: String,
+    /** Folders to create before the program starts. */
+    val directories: List<String>,
+    /** The ports that must be free before the program starts; the first one is where it must listen. */
+    val ports: List<Int>,
+    /** Files that must exist once the program listens. */
+    val expectedFiles: List<String> = emptyList(),
+    val labels: SidecarLabels,
+)
 
 /**
- * The BeamMP launcher beside a BeamNG session. [start] runs the launcher under the session's process supervisor (so it is stopped with the
- * session and no process is left behind), waits until it listens on its local port and throws [BeamMpStartException] when it cannot. After
- * that the sidecar keeps it alive: a launcher that exits is started again (after three short lives in a row it gives up), and the launcher's
- * own log is watched for the state of the native launcher's one-connection bug (see [RESTART_ON_STUCK_SIGNATURE]). [stop] ends it for good.
- *
- * The launcher is a normal Android program (not a guest program), so it needs neither the emulator nor the guest's libraries.
+ * A program that runs beside a game session (BeamMP's launcher, BeamNG.Earth's world server). [start] runs it under the session's process
+ * supervisor (so it is stopped with the session and no process is left behind), waits until it listens on its local port and throws
+ * [SidecarStartException] when it cannot. After that the sidecar keeps it alive: a program that exits is started again (after three short
+ * lives in a row it gives up), and its own log is watched for a stuck signature when the labels name one (see [RESTART_ON_STUCK_SIGNATURE]).
+ * [stop] ends it for good.
  */
-class BeamMpSidecar(
+class Sidecar(
     private val environment: XEnvironment,
-    private val plan: BeamMpPlan,
-    /** The launcher's own log (`Launcher.log`, next to its binary): read for the reason of a failure and for the stuck state. */
+    private val plan: SidecarPlan,
+    /** The program's own log: read for the reason of a failure and for the stuck state. */
     private val launcherLog: File,
 ) {
     private val lock = Any()
+    private val labels = plan.labels
+    private val TAG = labels.tag
     private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
-        Thread(r, "beammp-supervisor").apply { isDaemon = true }
+        Thread(r, plan.labels.tag.lowercase() + "-supervisor").apply { isDaemon = true }
     }
     private val recentOutput = ArrayDeque<String>()
 
@@ -52,7 +85,7 @@ class BeamMpSidecar(
     @Volatile var status: String = "starting"
         private set
 
-    /** Starts the launcher and returns once it listens; throws [BeamMpStartException] otherwise. Blocks: not for the main thread. */
+    /** Starts the launcher and returns once it listens; throws [SidecarStartException] otherwise. Blocks: not for the main thread. */
     fun start() {
         try {
             for (dir in plan.directories) File(dir).mkdirs()
@@ -60,14 +93,14 @@ class BeamMpSidecar(
             launcherLog.delete()
             logPosition = 0L
             launch()
-            waitUntilListening(START_TIMEOUT_MS)
+            waitUntilListening(labels.startTimeoutMs)
             checkModInstalled()
-        } catch (e: BeamMpStartException) {
+        } catch (e: SidecarStartException) {
             shutdown()
             throw e
         } catch (e: RuntimeException) {
             shutdown()
-            throw BeamMpStartException("The BeamMP launcher could not be started: " + e)
+            throw SidecarStartException("The ${labels.name} could not be started: " + e)
         }
         starting = false
         status = "running"
@@ -91,7 +124,7 @@ class BeamMpSidecar(
     private fun launch() {
         val mine: Int
         synchronized(lock) {
-            if (stopping) throw BeamMpStartException("The session is ending.")
+            if (stopping) throw SidecarStartException("The session is ending.")
             mine = ++generation
             exitStatus = null
             val env = plan.environment.map { it.key + "=" + it.value }.toTypedArray()
@@ -99,7 +132,7 @@ class BeamMpSidecar(
                 environment.startProcess(plan.command.toTypedArray(), env, File(plan.workingDirectory),
                     { status -> onExit(mine, status) }, { line -> onOutput(line) })
             } catch (e: IllegalStateException) {
-                throw BeamMpStartException("The BeamMP launcher could not be started: " + e.message)
+                throw SidecarStartException("The ${labels.name} could not be started: " + e.message)
             }
             startedAt = SystemClock.elapsedRealtime()
         }
@@ -155,9 +188,9 @@ class BeamMpSidecar(
             launcherLog.delete()
             logPosition = 0L
             launch()
-            waitUntilListening(START_TIMEOUT_MS)
+            waitUntilListening(labels.startTimeoutMs)
             status = "running"
-        } catch (e: BeamMpStartException) {
+        } catch (e: SidecarStartException) {
             if (!stopping) {
                 status = "stopped: " + e.message
                 Log.e(TAG, "the launcher did not come back: " + e.message)
@@ -189,42 +222,41 @@ class BeamMpSidecar(
     private fun waitUntilListening(timeoutMs: Long) {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (stopping) throw BeamMpStartException("The session is ending.")
+            if (stopping) throw SidecarStartException("The session is ending.")
             val code = exitStatus
             if (code != null)
-                throw BeamMpStartException("The BeamMP launcher stopped right after it started (exit status $code).\n\n" + describeFailure())
+                throw SidecarStartException("The ${labels.name} stopped right after it started (exit status $code).\n\n" + describeFailure())
             if (!portAvailable(plan.ports[0])) return   // something listens: the launcher (the port was free before it started)
             try {
                 Thread.sleep(POLL_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw BeamMpStartException("The BeamMP launcher start was interrupted.")
+                throw SidecarStartException("The ${labels.name} start was interrupted.")
             }
         }
-        throw BeamMpStartException(
-            "The BeamMP launcher did not start listening on port ${plan.ports[0]} within ${timeoutMs / 1000} s. " +
-                "It needs the network (it checks BeamMP's servers first).\n\n" + describeFailure())
+        throw SidecarStartException(
+            "The ${labels.name} did not start listening on port ${plan.ports[0]} within ${timeoutMs / 1000} s. " +
+                labels.noListenHint + "\n\n" + describeFailure())
     }
 
-    /** The launcher puts the BeamMP mod into the game's mods folder before it listens; without it the game has no multiplayer menu. */
+    /** Files the program must have written once it listens (BeamMP's launcher puts its mod into the game's mods folder first). */
     private fun checkModInstalled() {
         val missing = plan.expectedFiles.firstOrNull { !File(it).isFile } ?: return
-        throw BeamMpStartException("The BeamMP launcher is running, but the BeamMP mod is not in the game's mods folder ($missing).\n\n" + describeFailure())
+        throw SidecarStartException(String.format(labels.missingFileMessage, missing) + "\n\n" + describeFailure())
     }
 
     private fun waitForFreePort(port: Int, waitMs: Long) {
         val deadline = SystemClock.elapsedRealtime() + waitMs
         while (!portAvailable(port)) {
-            if (stopping) throw BeamMpStartException("The session is ending.")
+            if (stopping) throw SidecarStartException("The session is ending.")
             if (SystemClock.elapsedRealtime() >= deadline)
-                throw BeamMpStartException(
-                    "Port $port is already in use by another program, so the BeamMP launcher cannot start. Another BeamMP launcher " +
-                        "may still be running (close it, or the game that started it) or another app listens on that port.")
+                throw SidecarStartException(
+                    "Port $port is already in use by another program, so the ${labels.name} cannot start. " + labels.portBusyHint)
             try {
                 Thread.sleep(POLL_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw BeamMpStartException("The BeamMP launcher start was interrupted.")
+                throw SidecarStartException("The ${labels.name} start was interrupted.")
             }
         }
     }
@@ -283,7 +315,8 @@ class BeamMpSidecar(
                 f.readFully(bytes)
                 logPosition += size
                 val text = String(bytes, Charsets.UTF_8)
-                if (STUCK_SIGNATURE in text) {
+                val signature = labels.stuckSignature
+                if (signature != null && signature in text) {
                     if (!RESTART_ON_STUCK_SIGNATURE) {
                         Log.w(TAG, "the launcher reports a connection that is still alive (not restarted: the mod does not log in again after a restart)")
                         return
@@ -301,8 +334,6 @@ class BeamMpSidecar(
     }
 
     companion object {
-        private const val TAG = "BeamMp"
-        private const val START_TIMEOUT_MS = 60_000L
         private const val PORT_FREE_WAIT_MS = 10_000L
         private const val POLL_MS = 250L
         private const val LOG_POLL_MS = 2_000L
@@ -313,8 +344,6 @@ class BeamMpSidecar(
         private const val RECENT_LINES = 40
         private const val MAX_LOG_READ = 262_144L
 
-        /** What the native launcher logs when a new connection starts while the old one has not ended (its one-connection bug). */
-        const val STUCK_SIGNATURE = "Connection still alive terminating"
 
         /**
          * Restart a launcher that logs [STUCK_SIGNATURE]. Off: on the device the Release launcher took three joins and two leaves in one life
@@ -326,17 +355,17 @@ class BeamMpSidecar(
 }
 
 /**
- * The session part of [BeamMpSidecar]: starts the launcher when the session's components start (before the game's own component, which
- * is added after it) and stops it with them. A launcher that does not start throws [BeamMpStartException], so the game is not started.
+ * The session part of [Sidecar]: starts the program when the session's components start (before the game's own component, which
+ * is added after it) and stops it with them. A program that does not start throws [SidecarStartException], so the game is not started.
  */
-class BeamMpSidecarComponent(private val plan: BeamMpPlan, private val launcherLog: File) : EnvironmentComponent() {
-    @Volatile private var sidecar: BeamMpSidecar? = null
+class SidecarComponent(private val plan: SidecarPlan, private val launcherLog: File) : EnvironmentComponent() {
+    @Volatile private var sidecar: Sidecar? = null
 
-    /** The launcher's state for a status line; empty before it starts. */
+    /** The program's state for a status line; empty before it starts. */
     val status: String get() = sidecar?.status.orEmpty()
 
     override fun start() {
-        val started = BeamMpSidecar(environment, plan, launcherLog)
+        val started = Sidecar(environment, plan, launcherLog)
         sidecar = started
         started.start()
     }
