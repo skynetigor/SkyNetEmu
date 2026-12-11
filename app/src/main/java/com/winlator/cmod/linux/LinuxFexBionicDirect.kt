@@ -161,9 +161,16 @@ object LinuxFexBionicDirect {
             if (separator <= 0) throw IOException("Invalid Android FEX guest environment entry")
             guest[entry.substring(0, separator)] = entry.substring(separator + 1)
         }
+        // A sidecar program (see com.skynetemu.app.earth) names its own FEX configuration and may ask for one more preload; a game does neither.
+        val configName = guest.remove(FexBionicInputs.CONFIG_NAME_ENV)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
+        val extraShims = guest.remove(FexBionicInputs.EXTRA_SHIMS_ENV)?.split(':')?.filter { it.isNotEmpty() }.orEmpty()
         val shims = ArrayList<String>()
         for (name in arrayOf("libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so",
             "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so")) {
+            val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Android FEX guest shim unavailable: $name")
+            shims.add(asset.path)
+        }
+        for (name in extraShims) {
             val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Android FEX guest shim unavailable: $name")
             shims.add(asset.path)
         }
@@ -237,6 +244,7 @@ object LinuxFexBionicDirect {
             gameRoot = gameRoot,
             resolvedGameRoot = resolvedGameRoot?.path,
             existingDirectories = existing,
+            configName = configName,
         )
     }
 }

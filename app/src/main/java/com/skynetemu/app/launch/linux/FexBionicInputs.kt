@@ -55,11 +55,24 @@ data class FexBionicInputs(
     val resolvedGameRoot: String?,
     /** Which of the candidate working directories exist as folders. */
     val existingDirectories: Set<String>,
+    /**
+     * A second program started in the same session (a sidecar) gives its FEX configuration and thunk selection files a name of its own
+     * (`<name>.json`, `ThunkConfig64-<name>.json`), so that planning it does not rewrite the files the game's FEX processes read. Null for
+     * the game itself (`Direct.json`) and for a Steam game (its application id).
+     */
+    val configName: String? = null,
 ) {
     /** The folder of the staged FEX: its server socket, shared memory, data, config and cache live below it. */
     val directory: String get() = File(fexBinary).parent
 
     companion object {
+        /**
+         * Guest variables a launch may set to steer its own plan; the edge takes them out of the program's environment ([configName], and extra
+         * x86-64 libraries the program preloads, `:` separated). Neither is set for a game.
+         */
+        const val CONFIG_NAME_ENV = "SKY_FEX_CONFIG_NAME"
+        const val EXTRA_SHIMS_ENV = "SKY_FEX_EXTRA_SHIMS"
+
         /** The program's folder, then its own LD_LIBRARY_PATH with the guest's /root pointing at [home]. */
         fun librariesFor(executable: String, guestEnv: Map<String, String>, home: String): String =
             File(executable).parent + ":" + (guestEnv["LD_LIBRARY_PATH"] ?: "").replace("/root", home)
