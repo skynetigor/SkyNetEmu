@@ -103,7 +103,7 @@ public final class LinuxRuntimeCatalog {
         try (java.io.InputStream in = context.getAssets().open("registry/linux.json")) {
             JSONObject merged = new JSONObject(remote);
             JSONObject bundled = new JSONObject(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
-            for (String key : new String[]{"emulators", "drivers", "rootfs"}) {
+            for (String key : new String[]{"emulators", "drivers", "rootfs", "companions"}) {
                 JSONArray extra = bundled.optJSONArray(key);
                 if (extra == null) continue;
                 JSONArray have = merged.optJSONArray(key);
@@ -170,6 +170,36 @@ public final class LinuxRuntimeCatalog {
                 entries.add(new Entry(id, item.optString("name", id), item.optString("version", ""), url,
                         item.getString("sha256"), item.optLong("size", 0), item.optString("channel", "prerelease"),
                         LinuxPackages.KIND_ROOTFS, null));
+            }
+            return entries;
+        }
+        catch (Exception e) {
+            LinuxFail.e(TAG, "Bad Linux catalog", e);
+            return null;
+        }
+    }
+
+    /** Blocking. The companion programs (BeamNG.Earth's world server) that can be installed; null when the catalog cannot be read. */
+    public static List<Entry> fetchCompanions() {
+        String json = skynetCatalog();
+        if (json == null) return null;
+        return parseCompanions(json);
+    }
+
+    /** The companion entries of a catalog text (the published one, or a development one); entries with an unsafe id or address are dropped. */
+    public static List<Entry> parseCompanions(String json) {
+        try {
+            List<Entry> entries = new ArrayList<>();
+            JSONArray companions = new JSONObject(json).optJSONArray("companions");
+            if (companions == null) return entries;
+            for (int i = 0; i < companions.length(); i++) {
+                JSONObject item = companions.getJSONObject(i);
+                String url = item.getString("url");
+                String id = item.getString("id");
+                if ((!url.startsWith("https://") && !url.startsWith("file:")) || !id.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) continue;
+                entries.add(new Entry(id, item.optString("name", id), item.optString("version", ""), url,
+                        item.getString("sha256"), item.optLong("size", 0), item.optString("channel", "prerelease"),
+                        LinuxPackages.KIND_COMPANION, null));
             }
             return entries;
         }
