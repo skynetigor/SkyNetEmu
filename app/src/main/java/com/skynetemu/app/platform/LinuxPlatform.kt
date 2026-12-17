@@ -20,7 +20,7 @@ import com.winlator.cmod.linux.LinuxRuntimeSelector
  */
 open class LinuxPlatform(private val router: ProgramRouter = ProgramRoutes.router()) : GamePlatform {
     override val id: PlatformId get() = ProgramRoutes.LINUX
-    override val emulatorKinds: Set<EmulatorKind> get() = setOf(EmulatorKind.NONE, EmulatorKind.BOX64, EmulatorKind.FEX)
+    override val emulatorKinds: Set<EmulatorKind> get() = setOf(EmulatorKind.NONE, EmulatorKind.BOX64, EmulatorKind.FEX, EmulatorKind.CROSS86)
     override val displayProtocols: Set<DisplayProtocol> get() = setOf(DisplayProtocol.X11)
 
     /** The route the router gives a probed program (not used by the launch path yet: today the container decides). */

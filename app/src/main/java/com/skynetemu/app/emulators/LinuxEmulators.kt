@@ -5,12 +5,14 @@ import com.skynetemu.core.api.EmulatorKind
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.PluginId
 import com.skynetemu.core.api.SchemaVersion
+import com.skynetemu.core.api.Requirement
 import com.skynetemu.core.api.SettingKey
 import com.skynetemu.core.api.SettingScope
 import com.skynetemu.core.api.SettingsSchema
 import com.skynetemu.core.api.emulators.EmulatorDeclaration
 import com.skynetemu.core.api.emulators.EmulatorIntegration
 import com.skynetemu.core.api.emulators.EmulatorPlugin
+import com.skynetemu.core.api.emulators.GraphicsDriverPlugin
 import com.skynetemu.core.api.emulators.GuestIsa
 import com.skynetemu.core.api.routing.EmulatorId
 import com.winlator.cmod.linux.LinuxEmulator
@@ -67,6 +69,43 @@ object FexEmulator : EmulatorPlugin {
     override fun extensions(): List<Extension> = NO_EXTENSIONS
 }
 
+/**
+ * Venus: the program loads Mesa's Venus driver from its root filesystem, which sends the Vulkan calls over a socket to a server the app runs
+ * on the phone's own driver (see `Cross86Venus` and `LinuxVenus`). Declared as a plugin of its own so another emulator can use it later.
+ */
+object VenusGraphicsDriver : GraphicsDriverPlugin {
+    val VENUS = Requirement("venus")
+
+    override val id = PluginId("venus")
+    override val provides = setOf(VENUS)
+    override fun extensions(): List<Extension> = NO_EXTENSIONS
+}
+
+/**
+ * Cross86, an x86-64 translator that runs the program inside its own loader process (no server, no configuration file). Needs a root
+ * filesystem with Mesa's Venus driver. The persisted extras are the ones the other emulators use for the build and the root filesystem.
+ */
+object Cross86Emulator : EmulatorPlugin {
+    override val id = PluginId("cross86")
+    override val emulatorId: EmulatorId = ProgramRoutes.CROSS86
+    override val emulatorKind = EmulatorKind.CROSS86
+    override val guestIsas = setOf(GuestIsa.X86_64)
+    override val requires = setOf(VenusGraphicsDriver.VENUS)
+
+    override val settings = SettingsSchema(
+        id, SchemaVersion.V1, listOf(
+            SettingKey.text(id, "build", "", "The installed Cross86 build; empty uses the only one installed", EDITOR_SCOPES),
+            SettingKey.text(id, "rootfs", "", "The root filesystem the program runs in", EDITOR_SCOPES),
+        )
+    )
+    override val legacyExtras = mapOf(
+        "build" to LinuxEmulator.EXTRA_ID,
+        "rootfs" to LinuxEmulator.EXTRA_ROOTFS,
+    )
+
+    override fun extensions(): List<Extension> = NO_EXTENSIONS
+}
+
 /** The launch code still lives in the session classes; these integrations only record that the path offers the emulator. */
 object LegacyEmulatorIntegration : EmulatorIntegration<EmulatorPlugin>
 
@@ -75,7 +114,11 @@ object LinuxEmulators {
     val declarations: List<EmulatorDeclaration> = listOf(
         EmulatorDeclaration(FexEmulator, LegacyEmulatorIntegration),
         EmulatorDeclaration(Box64Emulator, LegacyEmulatorIntegration),
+        EmulatorDeclaration(Cross86Emulator, LegacyEmulatorIntegration),
     )
+
+    /** The ways the Linux path gets a program's Vulkan calls to the phone's driver, for the emulators that need one. */
+    val graphicsDrivers: List<GraphicsDriverPlugin> = listOf(VenusGraphicsDriver)
 }
 
 /** The one emulator registry of the app: every path's declarations, checked together at construction. */

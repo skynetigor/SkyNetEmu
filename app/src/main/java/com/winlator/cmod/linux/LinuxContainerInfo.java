@@ -14,7 +14,7 @@ public final class LinuxContainerInfo {
         if (choice.equals(LinuxEmulator.NONE)) return "ARM64";
         LinuxEmulator.Installed installed = LinuxEmulator.resolve(context, container);
         if (installed != null) return installed.name;
-        return choice.equals(LinuxEmulator.FEX) ? "FEX" : "Box64";
+        return choice.equals(LinuxEmulator.FEX) ? "FEX" : choice.equals(LinuxEmulator.CROSS86) ? "Cross86" : "Box64";
     }
 
     /** "Vulkan" for the dma-buf (native) output, which the Vulkan renderer shows; "EGL" for the CPU-copy one. */

@@ -67,6 +67,11 @@ public class LinuxRuntimeSelectorGoldenTest {
         row(o, "L5 FEX bionic with glibc aarch64: throws, no fall-through", in("fex", "1", "1").program(183, GLIBC).build());
         row(o, "L5 FEX bionic with 32-bit ELF: throws", in("fex", "1", "1").program(3, null).build());
         row(o, "L5 FEX bionic with unknown program: throws", in("fex", "1", "1").build());
+        // L11: Cross86 on bionic (terminal like FEX: no proot to fall back to).
+        row(o, "L11 Cross86 bionic x86-64", in("cross86", "1", "1").program(62, null).build());
+        row(o, "L11 Cross86 bionic with glibc aarch64: throws", in("cross86", "1", "1").program(183, GLIBC).build());
+        row(o, "L11 Cross86 bionic with 32-bit ELF: throws", in("cross86", "1", "1").program(3, null).build());
+        row(o, "L11 Cross86 with the Venus skip set (as for FEX: every attempt skipped; programs never reach this, see withoutProot)", in("cross86", "1", "1").venus(true).program(62, null).build());
         // L6: lifted bionic.
         row(o, "L6 lifted BeamNG (aarch64, linker interpreter), lifted extra set", in("none", "1", "1").program(183, LINKER).build());
         row(o, "L6 lifted needs no extras at all", in("", "", "").program(183, LINKER).build());

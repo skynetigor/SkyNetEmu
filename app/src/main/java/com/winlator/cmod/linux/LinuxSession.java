@@ -27,12 +27,19 @@ public final class LinuxSession {
         public final File workingDir;
         public final String executionMode;
         public final String box64Build;
+        /** The environment of the Venus server this session needs next to it (Cross86 only), or null. */
+        public final String[] venusHostEnv;
 
         Launch(String[] argv, String[] hostEnv, File workingDir, String executionMode) {
             this(argv, hostEnv, workingDir, executionMode, "");
         }
 
         Launch(String[] argv, String[] hostEnv, File workingDir, String executionMode, String box64Build) {
+            this(argv, hostEnv, workingDir, executionMode, box64Build, null);
+        }
+
+        Launch(String[] argv, String[] hostEnv, File workingDir, String executionMode, String box64Build, String[] venusHostEnv) {
+            this.venusHostEnv = venusHostEnv;
             this.argv = argv;
             this.hostEnv = hostEnv;
             this.workingDir = workingDir;
@@ -214,12 +221,13 @@ public final class LinuxSession {
             String choice = LinuxEmulator.choice(container);
             LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
             if (choice.equals(LinuxEmulator.NONE)) {
-                return refusal("This is an x86-64 program. Choose an x86 emulator (Box64 or FEX) in the container's settings.");
+                return refusal("This is an x86-64 program. Choose an x86 emulator (Box64, FEX or Cross86) in the container's settings.");
             }
             if (emulator == null) {
                 return refusal("The selected x86 emulator is not installed. Install it in Components, Linux Emulator.");
             }
-            if (emulator.emulator.equals(LinuxEmulator.FEX) && LinuxRootfs.resolve(context, container) == null) {
+            if ((emulator.emulator.equals(LinuxEmulator.FEX) || emulator.emulator.equals(LinuxEmulator.CROSS86))
+                    && LinuxRootfs.resolve(context, container) == null) {
                 return refusal(LinuxFex.NEEDS_ROOTFS);
             }
             emulatorPath = LinuxEmulator.binary(emulator).getPath();
@@ -381,6 +389,12 @@ public final class LinuxSession {
                     } catch (java.io.IOException | org.json.JSONException e) {
                         throw new IllegalStateException("Cannot prepare Android FEX direct launch", e);
                     }
+                case CROSS86_BIONIC_DIRECT:
+                    try {
+                        return LinuxCross86BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    } catch (java.io.IOException e) {
+                        throw new IllegalStateException("Cannot prepare Cross86 direct launch", e);
+                    }
                 case BOX64_BIONIC:
                     launch = LinuxBox64BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
@@ -412,7 +426,7 @@ public final class LinuxSession {
     private static Launch noRoute(File home, LinuxRuntimeSelector.Input facts) {
         String why = facts.elfMachine == 3
                 ? "This is a 32-bit x86 program. It would need PRoot, which only the Steam client uses now, so it cannot start from a shortcut. Use a 64-bit build of the program."
-                : "This program has no way to run without PRoot (x86-64 programs run on the Android Box64 or FEX, AArch64 programs on the Android or glibc loader), "
+                : "This program has no way to run without PRoot (x86-64 programs run on the Android Box64, FEX or Cross86, AArch64 programs on the Android or glibc loader), "
                         + "and PRoot is used only for the Steam client now. Check that it is an x86-64 or AArch64 Linux program and that the x86 emulator and root filesystem are installed.";
         android.util.Log.w(TAG, "No route without PRoot: " + why);
         return new Launch(new String[]{"/system/bin/sh", "-c", "echo \"$1\" >&2; exit 127", "bannerlator-run", why},

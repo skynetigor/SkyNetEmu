@@ -1,7 +1,6 @@
 package com.skynetemu.app.launch.linux
 
 import com.skynetemu.core.api.CpuAffinity
-import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPlanBuilder
 import com.skynetemu.core.api.LaunchStep
@@ -59,16 +58,7 @@ class ExecutionModeStep : FexStep() {
  */
 class WorkingDirectoryStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
-        val executable = File(i.executable)
-        val folder = executable.parentFile
-        var directory: File? = folder
-        val adapter = GameAdapters.forLinuxProgram(i.executable)
-        if (adapter != null && adapter.runsFromGameRoot(executable)) {
-            directory = if (i.gameRoot.isEmpty()) folder?.parentFile else i.resolvedGameRoot?.let { File(it) }
-            if (directory == null || directory.path !in i.existingDirectories)
-                throw IOException(adapter.gameRootUnavailable(i.gameRoot))
-        }
-        directory?.let { plan.setWorkingDirectory(it.path) }
+        WorkingDirectory.resolve(i.executable, i.gameRoot, i.resolvedGameRoot, i.existingDirectories)?.let { plan.setWorkingDirectory(it) }
     }
 }
 

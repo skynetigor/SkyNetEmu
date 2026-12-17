@@ -94,7 +94,7 @@ object LinuxGuestEnvironment {
         // Native libraries the emulated program's wrapped libraries need that the runtime does not ship.
         val containerLibs = File(container.linuxHomeDir, "hostlibs")
         // libXss (X screensaver): Box64 wraps it, the runtime does not ship it, and a game with an embedded Chromium (CEF) needs it to start.
-        val xss = if (emulator != null && emulator.emulator == LinuxEmulator.FEX) null else LinuxSession.stageAsset(context, "linux-shim", "libXss.so.1")
+        val xss = if (emulator != null && (emulator.emulator == LinuxEmulator.FEX || emulator.emulator == LinuxEmulator.CROSS86)) null else LinuxSession.stageAsset(context, "linux-shim", "libXss.so.1")
 
         val venus = if (LinuxVenus.selected(context)) {
             LinuxVenus.stage(context)

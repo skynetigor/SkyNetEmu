@@ -479,16 +479,25 @@ private fun LinuxContainerEditorBody(
     // Read again when FEX has been downloaded from this screen.
     var fexInstallTick by remember { mutableIntStateOf(0) }
     val fexBuilds = remember(refreshTick, fexInstallTick) { LinuxEmulator.list(context, LinuxEmulator.FEX) }
-    val rootfsList = remember(refreshTick, fexInstallTick) { LinuxRootfs.list(context) }
+    var crossInstallTick by remember { mutableIntStateOf(0) }
+    val crossBuilds = remember(refreshTick, crossInstallTick) { LinuxEmulator.list(context, LinuxEmulator.CROSS86) }
+    val rootfsList = remember(refreshTick, fexInstallTick, crossInstallTick) { LinuxRootfs.list(context) }
+    val buildsOf: (String) -> List<LinuxEmulator.Installed> = { choice ->
+        when (choice) { LinuxEmulator.FEX -> fexBuilds; LinuxEmulator.CROSS86 -> crossBuilds; else -> boxBuilds }
+    }
     // The build dropdown also offers the builds of the catalog that are not installed: choosing one downloads it and selects it.
     val emulatorPicker = rememberLinuxEmulatorBuildPicker(
         emulator,
-        (if (emulator == LinuxEmulator.FEX) fexBuilds else boxBuilds).let { builds -> builds.firstOrNull { it.id == emulatorId }?.id ?: builds.firstOrNull()?.id ?: emulatorId },
+        buildsOf(emulator).let { builds -> builds.firstOrNull { it.id == emulatorId }?.id ?: builds.firstOrNull()?.id ?: emulatorId },
         false,
-        fexInstallTick + boxInstallTick + refreshTick
+        fexInstallTick + boxInstallTick + crossInstallTick + refreshTick
     ) { id ->
         emulatorId = id
-        if (emulator == LinuxEmulator.FEX) fexInstallTick++ else boxInstallTick++
+        when (emulator) {
+            LinuxEmulator.FEX -> fexInstallTick++
+            LinuxEmulator.CROSS86 -> crossInstallTick++
+            else -> boxInstallTick++
+        }
     }
     val boxPresets = remember { Box64PresetManager.getPresets("box64", context).associateTo(LinkedHashMap<String, String>()) { it.id to it.name } }
     val fexPresets = remember { FEXCorePresetManager.getPresets(context).associateTo(LinkedHashMap<String, String>()) { it.id to it.name } }
@@ -540,11 +549,11 @@ private fun LinuxContainerEditorBody(
         container.putExtra(LinuxSession.EXTRA_GL_DRIVER, glDriver)
         container.putExtra(LinuxEmulator.EXTRA_EMULATOR, emulator)
         // Until the user picks a build, the first installed one is used.
-        val builds = if (emulator == LinuxEmulator.FEX) fexBuilds else boxBuilds
+        val builds = buildsOf(emulator)
         container.putExtra(LinuxEmulator.EXTRA_ID, if (emulator == LinuxEmulator.NONE) "" else (builds.firstOrNull { it.id == emulatorId } ?: builds.firstOrNull())?.id ?: "")
         container.putExtra(LinuxEmulator.EXTRA_PRESET, emulatorPreset)
         // Until the user picks one, the first installed root filesystem is used.
-        container.putExtra(LinuxEmulator.EXTRA_ROOTFS, if (emulator == LinuxEmulator.FEX) (rootfsList.firstOrNull { it.id == rootfsId } ?: rootfsList.firstOrNull())?.id ?: "" else "")
+        container.putExtra(LinuxEmulator.EXTRA_ROOTFS, if (emulator == LinuxEmulator.FEX || emulator == LinuxEmulator.CROSS86) (rootfsList.firstOrNull { it.id == rootfsId } ?: rootfsList.firstOrNull())?.id ?: "" else "")
         container.putExtra(LinuxEmulator.EXTRA_FEX_PRESET, fexPreset)
         container.putExtra(LinuxFex.EXTRA_PRESET_VERSION, "2")
         container.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, if (fexThunks) "1" else "0")
@@ -620,11 +629,13 @@ private fun LinuxContainerEditorBody(
     // needs the user's attention (a missing runtime or build, a bad screen size) is the one that opens first.
     val noRuntime = selected == null && !install.running
     val emulatorProblem = (emulator == LinuxEmulator.BOX64 && boxBuilds.isEmpty()) ||
-        (emulator == LinuxEmulator.FEX && (fexBuilds.isEmpty() || rootfsList.isEmpty()))
-    val activeBuild = (if (emulator == LinuxEmulator.FEX) fexBuilds else boxBuilds).let { builds -> builds.firstOrNull { it.id == emulatorId } ?: builds.firstOrNull() }
+        (emulator == LinuxEmulator.FEX && (fexBuilds.isEmpty() || rootfsList.isEmpty())) ||
+        (emulator == LinuxEmulator.CROSS86 && (crossBuilds.isEmpty() || rootfsList.isEmpty()))
+    val activeBuild = buildsOf(emulator).let { builds -> builds.firstOrNull { it.id == emulatorId } ?: builds.firstOrNull() }
     val emulatorSummary = when (emulator) {
         LinuxEmulator.BOX64 -> "Box64 · ${activeBuild?.version?.ifEmpty { null } ?: activeBuild?.name ?: "not installed"} · ${boxPresets[emulatorPreset] ?: emulatorPreset}"
         LinuxEmulator.FEX -> "FEX · ${activeBuild?.version?.ifEmpty { null } ?: activeBuild?.name ?: "not installed"} · ${fexPresets[fexPreset] ?: fexPreset}"
+        LinuxEmulator.CROSS86 -> "Cross86 · ${activeBuild?.version?.ifEmpty { null } ?: activeBuild?.name ?: "not installed"}"
         else -> "None (ARM64 programs only)"
     }
     val frameGenerationSummary = editing?.let { container ->
@@ -698,12 +709,12 @@ private fun LinuxContainerEditorBody(
                 }
             }
         },
-        EditorCategory("emulation", "x86 emulation (Box64 / FEX)", emulatorSummary, emulatorProblem) {
+        EditorCategory("emulation", "x86 emulation (Box64 / FEX / Cross86)", emulatorSummary, emulatorProblem) {
             SettingsCard {
                 SettingMappedChoice(
                     "x86 emulator",
                     emulator,
-                    linkedMapOf(LinuxEmulator.NONE to "None (ARM64 programs only)", LinuxEmulator.BOX64 to "Box64", LinuxEmulator.FEX to "FEX")
+                    linkedMapOf(LinuxEmulator.NONE to "None (ARM64 programs only)", LinuxEmulator.BOX64 to "Box64", LinuxEmulator.FEX to "FEX", LinuxEmulator.CROSS86 to "Cross86 (experimental)")
                 ) { emulator = it }
                 if (emulator == LinuxEmulator.BOX64) {
                     SettingsDivider()
@@ -721,6 +732,29 @@ private fun LinuxContainerEditorBody(
                     }
                     SettingsDivider()
                     SettingMappedChoice("Box64 preset", emulatorPreset, boxPresets) { emulatorPreset = it }
+                }
+                if (emulator == LinuxEmulator.CROSS86) {
+                    SettingsDivider()
+                    if (crossBuilds.isEmpty() || rootfsList.isEmpty()) {
+                        // Cross86 runs in the same x86-64 root filesystem as FEX: one button downloads whatever is missing.
+                        FexDownloadPrompt(emulator = LinuxEmulator.CROSS86, onInstalled = { crossInstallTick++ })
+                    }
+                    if (crossBuilds.isNotEmpty()) {
+                        LinuxEmulatorBuildPicker(
+                            "Cross86 build",
+                            crossBuilds.firstOrNull { it.id == emulatorId }?.id ?: crossBuilds.first().id,
+                            emulatorPicker
+                        ) { emulatorId = it }
+                    }
+                    if (rootfsList.isNotEmpty()) {
+                        SettingsDivider()
+                        val shownRootfs = rootfsList.firstOrNull { it.id == rootfsId } ?: rootfsList.first()
+                        SettingMappedChoice(
+                            "x86-64 root filesystem",
+                            shownRootfs.id,
+                            rootfsList.associateTo(LinkedHashMap<String, String>()) { it.id to it.name }
+                        ) { rootfsId = it }
+                    }
                 }
                 if (emulator == LinuxEmulator.FEX) {
                     SettingsDivider()

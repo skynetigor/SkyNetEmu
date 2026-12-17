@@ -13,8 +13,8 @@ class LinuxEmulatorsTest {
     private val path = ProgramRoutes.LINUX
 
     @Test
-    fun linuxOffersFexAndBox64InTheEditorOrder() {
-        assertEquals(listOf("fex", "box64"), AppEmulators.registry.emulators(path).map { it.emulatorId.value })
+    fun linuxOffersFexBox64AndCross86InTheEditorOrder() {
+        assertEquals(listOf("fex", "box64", "cross86"), AppEmulators.registry.emulators(path).map { it.emulatorId.value })
     }
 
     @Test
@@ -30,7 +30,7 @@ class LinuxEmulatorsTest {
 
     @Test
     fun legacyExtrasNameRealSettingsAndPersistedKeys() {
-        for (e in listOf(Box64Emulator, FexEmulator)) {
+        for (e in listOf(Box64Emulator, FexEmulator, Cross86Emulator)) {
             val names = e.settings.keys.map { it.name }.toSet()
             assertEquals(names, e.legacyExtras.keys)
             assertTrue(e.legacyExtras.values.all { it.startsWith("linux") })
@@ -42,7 +42,16 @@ class LinuxEmulatorsTest {
     @Test
     fun theLinuxPathStillAdvertisesTheSameKinds() {
         val kinds = AppEmulators.registry.emulators(path).map { it.emulatorKind }.toSet()
-        assertEquals(setOf(EmulatorKind.BOX64, EmulatorKind.FEX), kinds)
+        assertEquals(setOf(EmulatorKind.BOX64, EmulatorKind.FEX, EmulatorKind.CROSS86), kinds)
         assertEquals(EmulatorId("fex"), AppEmulators.registry.emulator(path, EmulatorId("fex"))!!.emulatorId)
+    }
+
+    @Test
+    fun cross86PersistsUnderTheSharedExtrasAndNeedsAVenusDriver() {
+        assertEquals(LinuxEmulator.CROSS86, Cross86Emulator.emulatorId.value)
+        assertEquals(LinuxEmulator.EXTRA_ID, Cross86Emulator.legacyExtras["build"])
+        assertEquals(LinuxEmulator.EXTRA_ROOTFS, Cross86Emulator.legacyExtras["rootfs"])
+        val provided = LinuxEmulators.graphicsDrivers.flatMap { it.provides }.toSet()
+        for (e in AppEmulators.registry.emulators(path)) assertTrue("${e.id} needs ${e.requires - provided}", provided.containsAll(e.requires))
     }
 }

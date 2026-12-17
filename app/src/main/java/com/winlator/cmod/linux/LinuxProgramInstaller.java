@@ -41,7 +41,9 @@ public final class LinuxProgramInstaller {
         if (com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(file) && LinuxBionicSession.enabled(container)
                 && LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
                 && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file)) return false;
-        if (!LinuxEmulator.BOX64.equals(LinuxEmulator.choice(container))) return true;
+        // Box64 and Cross86 read an x86-64 program from shared storage as it is (Cross86's loader reads the files it cannot map as executable).
+        String choice = LinuxEmulator.choice(container);
+        if (!LinuxEmulator.BOX64.equals(choice) && !LinuxEmulator.CROSS86.equals(choice)) return true;
         return !LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file);
     }
 

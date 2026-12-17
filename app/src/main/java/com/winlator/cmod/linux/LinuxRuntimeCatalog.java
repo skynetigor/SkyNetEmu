@@ -27,7 +27,7 @@ public final class LinuxRuntimeCatalog {
         public final String channel;
         /** One of the {@link LinuxPackages} kinds. */
         public final String kind;
-        /** For emulators: "box64" or "fex"; null otherwise. */
+        /** For emulators: "box64", "fex" or "cross86"; null otherwise. */
         public final String emulator;
 
         Entry(String id, String name, String version, String url, String sha256, long size, String channel,
@@ -140,7 +140,7 @@ public final class LinuxRuntimeCatalog {
                 String id = item.getString("id");
                 String emulator = item.getString("emulator");
                 if (!url.startsWith("https://") || !id.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) continue;
-                if (!emulator.equals("box64") && !emulator.equals("fex")) continue;
+                if (!emulator.equals("box64") && !emulator.equals("fex") && !emulator.equals("cross86")) continue;
                 String version = item.getString("version");
                 entries.add(new Entry(id, item.optString("name", emulator) + " " + version, version, url,
                         item.getString("sha256"), item.optLong("size", 0), item.optString("channel", "prerelease"),

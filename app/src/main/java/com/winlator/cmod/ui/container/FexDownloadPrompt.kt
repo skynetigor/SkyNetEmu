@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.winlator.cmod.linux.FexComponents
+import com.winlator.cmod.linux.LinuxEmulator
 import com.winlator.cmod.linux.LinuxRuntimeCatalog
 import com.winlator.cmod.linux.LinuxRuntimeInstallTask
 import com.winlator.cmod.linux.LinuxRuntimeInstaller
@@ -35,16 +36,17 @@ import kotlinx.coroutines.withContext
  * this prompt started or saw has finished, to let the screen read what is installed again.
  */
 @Composable
-fun FexDownloadPrompt(modifier: Modifier = Modifier, onInstalled: () -> Unit = {}) {
+fun FexDownloadPrompt(modifier: Modifier = Modifier, emulator: String = LinuxEmulator.FEX, onInstalled: () -> Unit = {}) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
-    val complete = remember(tick) { FexComponents.complete(context) }
-    if (!complete) FexDownloadBody(modifier, tick, { tick++ }, onInstalled)
+    val complete = remember(tick) { FexComponents.complete(context, emulator) }
+    if (!complete) FexDownloadBody(modifier, emulator, tick, { tick++ }, onInstalled)
 }
 
 @Composable
-private fun FexDownloadBody(modifier: Modifier, tick: Int, bump: () -> Unit, onInstalled: () -> Unit) {
+private fun FexDownloadBody(modifier: Modifier, emulator: String, tick: Int, bump: () -> Unit, onInstalled: () -> Unit) {
     val context = LocalContext.current
+    val name = if (emulator == LinuxEmulator.CROSS86) "Cross86" else "FEX"
     var plan by remember { mutableStateOf<List<LinuxRuntimeCatalog.Entry>?>(null) }
     var planFailed by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(LinuxRuntimeInstallTask.runningId() != null) }
@@ -58,7 +60,7 @@ private fun FexDownloadBody(modifier: Modifier, tick: Int, bump: () -> Unit, onI
         plan = null
         planFailed = false
         val defaults = SteamContainer.defaults(context, false)
-        val missing = withContext(Dispatchers.IO) { FexComponents.missing(context, defaults.fex, defaults.rootfs) }
+        val missing = withContext(Dispatchers.IO) { FexComponents.missing(context, emulator, if (emulator == LinuxEmulator.FEX) defaults.fex else "", defaults.rootfs) }
         plan = missing
         planFailed = missing == null
     }
@@ -86,8 +88,8 @@ private fun FexDownloadBody(modifier: Modifier, tick: Int, bump: () -> Unit, onI
     Column(modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val entries = plan
         Text(
-            "FEX needs " + (if (!FexComponents.fexInstalled(context)) "a FEX build" else "") +
-                (if (!FexComponents.fexInstalled(context) && !FexComponents.rootfsInstalled(context)) " and " else "") +
+            "$name needs " + (if (!FexComponents.emulatorInstalled(context, emulator)) "a $name build" else "") +
+                (if (!FexComponents.emulatorInstalled(context, emulator) && !FexComponents.rootfsInstalled(context)) " and " else "") +
                 (if (!FexComponents.rootfsInstalled(context)) "an x86-64 root filesystem" else "") + ", which are not installed.",
             color = MaterialTheme.colorScheme.error
         )

@@ -23,12 +23,13 @@ public final class LinuxRuntimeSelector {
     public static final String CHOICE_NONE = "none";
     public static final String CHOICE_BOX64 = "box64";
     public static final String CHOICE_FEX = "fex";
+    public static final String CHOICE_CROSS86 = "cross86";
 
     /** The variants of inventory section 3.2 that the chain itself decides. */
-    public enum Variant { L1, L2, L3, L4, L5, L6, L8 }
+    public enum Variant { L1, L2, L3, L4, L5, L6, L8, L11 }
 
     /** One attempt of the chain, in the order LinuxSession.build tries them. The proot session (the last resort) is implicit: it follows the last attempt. */
-    public enum Stage { LIFTED_BIONIC, FEX_BIONIC_DIRECT, BOX64_BIONIC, NO_PROOT }
+    public enum Stage { LIFTED_BIONIC, FEX_BIONIC_DIRECT, BOX64_BIONIC, CROSS86_BIONIC_DIRECT, NO_PROOT }
 
     /** Every fact the chain reads. */
     public static final class Input {
@@ -105,9 +106,9 @@ public final class LinuxRuntimeSelector {
         }
     }
 
-    /** LinuxEmulator.choice: anything that is not "box64" or "fex" is none. */
+    /** LinuxEmulator.choice: anything that is not "box64", "fex" or "cross86" is none. */
     static String choiceOf(String extra) {
-        return CHOICE_BOX64.equals(extra) || CHOICE_FEX.equals(extra) ? extra : CHOICE_NONE;
+        return CHOICE_BOX64.equals(extra) || CHOICE_FEX.equals(extra) || CHOICE_CROSS86.equals(extra) ? extra : CHOICE_NONE;
     }
 
     /** LinuxSession.prootEnabled: only "1" disables proot. */
@@ -137,6 +138,7 @@ public final class LinuxRuntimeSelector {
         if (in.steamClient) reasons.add("steam client command: proot only");
         if (elf32) reasons.add("32-bit ELF: counts as FEX");
         if (CHOICE_FEX.equals(choice)) reasons.add("emulator choice is fex");
+        if (CHOICE_CROSS86.equals(choice)) reasons.add("emulator choice is cross86");
 
         List<Stage> attempts = new ArrayList<>();
         boolean terminal = false;
@@ -146,12 +148,15 @@ public final class LinuxRuntimeSelector {
                 if (CHOICE_FEX.equals(choice)) {
                     attempts.add(Stage.FEX_BIONIC_DIRECT);   // QUIRK (L5): never returns null, a failure is an IllegalStateException
                     terminal = true;
+                } else if (CHOICE_CROSS86.equals(choice)) {
+                    attempts.add(Stage.CROSS86_BIONIC_DIRECT);   // like FEX: a failure is an IllegalStateException, there is no proot to fall back to
+                    terminal = true;
                 } else {
                     attempts.add(Stage.BOX64_BIONIC);        // QUIRK (L4): returns null for a non-x86-64 program and the chain continues
                 }
             }
-            // With FEX chosen runsOnFex is true, so NO_PROOT is never listed after the terminal FEX attempt.
-            if (noProot && !runsOnFex) attempts.add(Stage.NO_PROOT);
+            // With FEX chosen runsOnFex is true, and with Cross86 it is excluded here, so NO_PROOT is never listed after a terminal attempt.
+            if (noProot && !runsOnFex && !CHOICE_CROSS86.equals(choice)) attempts.add(Stage.NO_PROOT);
         }
 
         // Prediction of the outcome, assuming that a stage that the facts do not decide succeeds.
@@ -164,6 +169,12 @@ public final class LinuxRuntimeSelector {
                 // Inventory L5: any program that is not ELF 62 is an IOException (-> IllegalStateException) in buildDirect.
                 throwsOnProgram = !(in.programKnown && in.elfMachine == 62);
                 reasons.add("bionic + fex");
+                break;
+            }
+            if (stage == Stage.CROSS86_BIONIC_DIRECT) {
+                variant = Variant.L11;
+                throwsOnProgram = !(in.programKnown && in.elfMachine == 62);
+                reasons.add("bionic + cross86");
                 break;
             }
             if (stage == Stage.BOX64_BIONIC && in.programKnown && in.elfMachine == 62) { variant = Variant.L4; reasons.add("bionic + box64, x86-64 ELF"); break; }

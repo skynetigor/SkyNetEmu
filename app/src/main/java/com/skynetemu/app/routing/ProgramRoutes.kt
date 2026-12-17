@@ -37,6 +37,7 @@ object ProgramRoutes {
 
     val BOX64 = EmulatorId("box64")
     val FEX = EmulatorId("fex")
+    val CROSS86 = EmulatorId("cross86")
 
     const val PRIORITY_GENERIC = 10
     const val PRIORITY_GAME_ADAPTER = 50

@@ -116,7 +116,11 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
             phase = "building";
             startupStage(phase);
             launch = LinuxSession.build(context, imageFs, container, runtime, guestCommand);
-            if (com.winlator.cmod.linux.LinuxVenus.selected(context)) {
+            if (launch.venusHostEnv != null) {
+                // Cross86: the program brings Mesa's Venus driver; the server runs on the phone's driver with the environment the plan made
+                com.winlator.cmod.linux.LinuxVenus.startFor(context, launch.venusHostEnv);
+                venusServer = true;
+            } else if (com.winlator.cmod.linux.LinuxVenus.selected(context)) {
                 com.winlator.cmod.linux.LinuxVenus.start(context);
                 venusServer = true;
             }

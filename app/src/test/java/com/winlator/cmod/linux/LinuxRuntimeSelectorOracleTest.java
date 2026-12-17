@@ -39,6 +39,11 @@ public class LinuxRuntimeSelectorOracleTest {
             if (!(programKnown && machine == 62)) throw new IllegalStateException("Cannot prepare Android FEX direct launch");
             return "FEX_BIONIC";
         }
+        String cross86Bionic() {   // LinuxCross86BionicDirect.build: never null, throws for non-x86-64
+            trace.add("cross86Bionic");
+            if (!(programKnown && machine == 62)) throw new IllegalStateException("Cannot prepare Cross86 direct launch");
+            return "CROSS86_BIONIC";
+        }
         String box64Bionic() { // LinuxBionicSession.build: null unless ELF 62
             trace.add("box64Bionic");
             return assets && programKnown && machine == 62 ? "BOX64_BIONIC" : null;
@@ -77,10 +82,14 @@ public class LinuxRuntimeSelectorOracleTest {
             if (LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))) {
                 return stubs.fexBionic();
             }
+            if (LinuxEmulator.CROSS86.equals(LinuxEmulator.choice(container))) {
+                return stubs.cross86Bionic();
+            }
             String bionic = stubs.box64Bionic();
             if (bionic != null) return bionic;
         }
-        if (!venus && noProotOld(container, prootFile) && !runsOnFexOld(container, programKnown, machine) && !steam) {
+        if (!venus && noProotOld(container, prootFile) && !runsOnFexOld(container, programKnown, machine) && !steam
+                && !LinuxEmulator.CROSS86.equals(LinuxEmulator.choice(container))) {   // Cross86 has no glibc no-proot route either
             String direct = stubs.noProotLaunch();
             if (direct != null) return direct;
         }
@@ -96,6 +105,7 @@ public class LinuxRuntimeSelectorOracleTest {
             switch (stage) {
                 case LIFTED_BIONIC: launch = stubs.lifted(); break;
                 case FEX_BIONIC_DIRECT: return stubs.fexBionic();
+                case CROSS86_BIONIC_DIRECT: return stubs.cross86Bionic();
                 case BOX64_BIONIC: launch = stubs.box64Bionic(); break;
                 case NO_PROOT: launch = stubs.noProotLaunch(); break;
             }
@@ -113,7 +123,7 @@ public class LinuxRuntimeSelectorOracleTest {
     @Test
     public void oldChainAndSelectorAgreeOverTheGrid() {
         Container c = container(new File(tmp.getRoot(), "c"), 1, true);
-        String[] emulators = {"", "none", "box64", "fex", "FEX", "junk"};
+        String[] emulators = {"", "none", "box64", "fex", "FEX", "cross86", "junk"};
         String[] bionics = {"", "0", "1"};
         String[] noProots = {"", "0", "1", "true"};
         String[] modes = {"", "runtime", "fastpath"};
@@ -152,6 +162,7 @@ public class LinuxRuntimeSelectorOracleTest {
                     case L6: expected = "LIFTED"; break;
                     case L5: expected = choice.predictedToThrow ? "THROWS" : "FEX_BIONIC"; break;
                     case L4: expected = "BOX64_BIONIC"; break;
+                    case L11: expected = choice.predictedToThrow ? "THROWS" : "CROSS86_BIONIC"; break;
                     case L3: expected = "NO_PROOT"; break;
                     default: expected = "PROOT"; break;
                 }

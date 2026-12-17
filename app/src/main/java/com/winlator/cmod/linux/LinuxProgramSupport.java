@@ -18,10 +18,11 @@ public final class LinuxProgramSupport {
         switch (kind) {
             case LINUX_X64: {
                 String choice = LinuxEmulator.choice(container);
-                if (LinuxEmulator.NONE.equals(choice)) return "it has no x86 emulator (Box64 or FEX)";
+                if (LinuxEmulator.NONE.equals(choice)) return "it has no x86 emulator (Box64, FEX or Cross86)";
                 LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
                 if (emulator == null) return "its x86 emulator is not installed";
-                if (LinuxEmulator.FEX.equals(emulator.emulator) && LinuxRootfs.resolve(context, container) == null) return LinuxFex.NEEDS_ROOTFS;
+                boolean needsRootfs = LinuxEmulator.FEX.equals(emulator.emulator) || LinuxEmulator.CROSS86.equals(emulator.emulator);
+                if (needsRootfs && LinuxRootfs.resolve(context, container) == null) return LinuxFex.NEEDS_ROOTFS;
                 return null;
             }
             case LINUX_X86: {

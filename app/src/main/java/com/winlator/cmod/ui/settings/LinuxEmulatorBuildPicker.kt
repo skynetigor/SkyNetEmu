@@ -23,7 +23,7 @@ internal class LinuxEmulatorBuildPickerState {
 }
 
 /**
- * The builds of one x86 emulator ([LinuxEmulator.FEX] or [LinuxEmulator.BOX64]) for a build dropdown: the installed ones, and the ones the
+ * The builds of one x86 emulator ([LinuxEmulator.FEX], [LinuxEmulator.BOX64] or [LinuxEmulator.CROSS86]) for a build dropdown: the installed ones, and the ones the
  * catalog has that are not installed yet. Choosing a missing one installs it through the shared checksum-verifying Linux task and selects
  * it only after it is installed (the same way as the Turnip drivers, see [rememberLinuxDriverPicker]).
  *
@@ -52,7 +52,7 @@ internal fun rememberLinuxEmulatorBuildPicker(
     var catalog by remember(emulator) { mutableStateOf<List<LinuxRuntimeCatalog.Entry>>(emptyList()) }
     LaunchedEffect(emulator, state.retry, refresh) {
         // "None" (or a choice this does not know) has no builds: no catalog request for it.
-        if (emulator != LinuxEmulator.FEX && emulator != LinuxEmulator.BOX64) { state.loading = false; return@LaunchedEffect }
+        if (emulator != LinuxEmulator.FEX && emulator != LinuxEmulator.BOX64 && emulator != LinuxEmulator.CROSS86) { state.loading = false; return@LaunchedEffect }
         state.loading = true
         val installed = withContext(Dispatchers.IO) { LinuxEmulator.list(context, emulator) }
         val remote = withContext(Dispatchers.IO) { LinuxRuntimeCatalog.fetchEmulators() }

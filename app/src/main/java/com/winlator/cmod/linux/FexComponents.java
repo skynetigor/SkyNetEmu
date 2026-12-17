@@ -13,7 +13,12 @@ public final class FexComponents {
     private FexComponents() {}
 
     public static boolean fexInstalled(Context context) {
-        return !LinuxEmulator.list(context, LinuxEmulator.FEX).isEmpty();
+        return emulatorInstalled(context, LinuxEmulator.FEX);
+    }
+
+    /** A build of this emulator ({@link LinuxEmulator#FEX} or {@link LinuxEmulator#CROSS86}: the ones that run in a root filesystem) is installed. */
+    public static boolean emulatorInstalled(Context context, String emulator) {
+        return !LinuxEmulator.list(context, emulator).isEmpty();
     }
 
     public static boolean rootfsInstalled(Context context) {
@@ -22,7 +27,11 @@ public final class FexComponents {
 
     /** Everything FEX needs is installed (cheap: looks at the disk only). */
     public static boolean complete(Context context) {
-        return fexInstalled(context) && rootfsInstalled(context);
+        return complete(context, LinuxEmulator.FEX);
+    }
+
+    public static boolean complete(Context context, String emulator) {
+        return emulatorInstalled(context, emulator) && rootfsInstalled(context);
     }
 
     /**
@@ -32,10 +41,15 @@ public final class FexComponents {
      * @param preferredRootfs likewise for the root filesystem
      */
     public static List<LinuxRuntimeCatalog.Entry> missing(Context context, String preferredFex, String preferredRootfs) {
+        return missing(context, LinuxEmulator.FEX, preferredFex, preferredRootfs);
+    }
+
+    /** As {@link #missing(Context, String, String)} for any emulator that runs in a root filesystem. */
+    public static List<LinuxRuntimeCatalog.Entry> missing(Context context, String emulator, String preferredBuild, String preferredRootfs) {
         List<LinuxRuntimeCatalog.Entry> result = new ArrayList<>();
-        if (!fexInstalled(context)) {
+        if (!emulatorInstalled(context, emulator)) {
             List<LinuxRuntimeCatalog.Entry> builds = LinuxRuntimeCatalog.fetchEmulators();
-            LinuxRuntimeCatalog.Entry entry = pick(only(builds, LinuxEmulator.FEX), preferredFex);
+            LinuxRuntimeCatalog.Entry entry = pick(only(builds, emulator), preferredBuild);
             if (entry == null) return null;
             result.add(entry);
         }

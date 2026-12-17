@@ -111,44 +111,65 @@ public final class LinuxVenus {
         Log.i(TAG, "Guest Vulkan is Venus on " + socket(context).getPath());
     }
 
+    /** Whether this APK carries the vtest server (Cross86 needs only that: its guest driver is the root filesystem's own Mesa). */
+    public static boolean hasServer(Context context) {
+        File libDir = new File(context.getApplicationInfo().nativeLibraryDir);
+        return new File(libDir, SERVER).isFile() && new File(libDir, RENDER_SERVER).isFile();
+    }
+
     /** Starts the Android vtest server, or reuses one already running for another session. */
     public static void start(Context context) {
         synchronized (LOCK) {
             if (!selected(context)) throw new IllegalStateException("Venus is not selected");
             stage(context);
-            if (alive(pid) && socket(context).exists()) {
-                users++;
-                return;
-            }
-            stopLocked();
-            File socket = socket(context);
-            if (socket.exists() && !socket.delete()) Log.w(TAG, "Cannot remove stale Venus socket " + socket);
-            String libDir = context.getApplicationInfo().nativeLibraryDir;
-            File server = new File(libDir, SERVER);
-            File renderServer = new File(libDir, RENDER_SERVER);
-            FileUtils.chmod(server, 0755);
-            FileUtils.chmod(renderServer, 0755);
-            StringBuilder output = new StringBuilder();
-            pid = ProcessHelper.exec(new String[]{
-                    server.getPath(), "--venus", "--no-virgl", "--socket-path", socket.getPath()
-            }, new String[]{
-                    "LD_LIBRARY_PATH=" + libDir,
-                    "RENDER_SERVER_EXEC_PATH=" + renderServer.getPath(),
-                    "TMPDIR=" + context.getCacheDir().getPath()
-            }, context.getFilesDir(), status -> Log.w(TAG, "vtest server exited: " + status), line -> {
-                Log.i(TAG, line);
-                synchronized (output) {
-                    if (output.length() < 4000) output.append(line).append('\n');
-                }
-            });
-            if (pid <= 0 || !waitForSocket(socket)) {
-                String detail = output.length() == 0 ? "" : ": " + output;
-                stopLocked();
-                throw new IllegalStateException("Cannot start Venus render server" + detail);
-            }
-            users++;
-            Log.i(TAG, "vtest server pid " + pid + " on " + socket);
+            startLocked(context, null);
         }
+    }
+
+    /**
+     * Starts the vtest server for a session that brings its own guest driver (Cross86), in [environment] (KEY=value words), or reuses one
+     * already running. The caller owns one claim and gives it back with {@link #release()}.
+     */
+    public static void startFor(Context context, String[] environment) {
+        synchronized (LOCK) {
+            startLocked(context, environment);
+        }
+    }
+
+    private static void startLocked(Context context, String[] environment) {
+        if (alive(pid) && socket(context).exists()) {
+            users++;
+            return;
+        }
+        new File(context.getFilesDir(), DIR).mkdirs();
+        stopLocked();
+        File socket = socket(context);
+        if (socket.exists() && !socket.delete()) Log.w(TAG, "Cannot remove stale Venus socket " + socket);
+        String libDir = context.getApplicationInfo().nativeLibraryDir;
+        File server = new File(libDir, SERVER);
+        File renderServer = new File(libDir, RENDER_SERVER);
+        FileUtils.chmod(server, 0755);
+        FileUtils.chmod(renderServer, 0755);
+        StringBuilder output = new StringBuilder();
+        pid = ProcessHelper.exec(new String[]{
+                server.getPath(), "--venus", "--no-virgl", "--socket-path", socket.getPath()
+        }, environment != null ? environment : new String[]{
+                "LD_LIBRARY_PATH=" + libDir,
+                "RENDER_SERVER_EXEC_PATH=" + renderServer.getPath(),
+                "TMPDIR=" + context.getCacheDir().getPath()
+        }, context.getFilesDir(), status -> Log.w(TAG, "vtest server exited: " + status), line -> {
+            Log.i(TAG, line);
+            synchronized (output) {
+                if (output.length() < 4000) output.append(line).append('\n');
+            }
+        });
+        if (pid <= 0 || !waitForSocket(socket)) {
+            String detail = output.length() == 0 ? "" : ": " + output;
+            stopLocked();
+            throw new IllegalStateException("Cannot start Venus render server" + detail);
+        }
+        users++;
+        Log.i(TAG, "vtest server pid " + pid + " on " + socket);
     }
 
     /** Drops one session's claim and stops the server when none remain. */

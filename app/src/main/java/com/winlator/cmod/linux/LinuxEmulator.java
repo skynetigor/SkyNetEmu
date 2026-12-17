@@ -13,11 +13,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** The x86 emulators (Box64 and FEX) installed for Linux containers, one directory each. */
+/** The x86 emulators (Box64, FEX and Cross86) installed for Linux containers, one directory each. */
 public final class LinuxEmulator {
     public static final String NONE = "none";
     public static final String BOX64 = "box64";
     public static final String FEX = "fex";
+    public static final String CROSS86 = "cross86";
 
     /** Container extras. */
     public static final String EXTRA_EMULATOR = "linuxEmulator";
@@ -53,8 +54,11 @@ public final class LinuxEmulator {
     public static boolean isInstalled(Context context, String id) {
         if (id == null || id.isEmpty()) return false;
         File dir = new File(baseDir(context), id);
-        return new File(dir, "bin/box64").isFile() || fexBinary(dir) != null;
+        return new File(dir, "bin/box64").isFile() || fexBinary(dir) != null || new File(dir, CROSS86_LOADER).isFile();
     }
+
+    /** Cross86's one program: a static loader that maps the x86-64 program and translates it. */
+    static final String CROSS86_LOADER = "bin/loader-linux";
 
     /** FEX's one program (it is the loader when given a program to run); older packages named it FEXInterpreter. */
     static File fexBinary(File dir) {
@@ -71,6 +75,7 @@ public final class LinuxEmulator {
             File fex = fexBinary(installed.dir);
             return fex != null ? fex : new File(installed.dir, "bin/FEX");
         }
+        if (installed.emulator.equals(CROSS86)) return new File(installed.dir, CROSS86_LOADER);
         return new File(installed.dir, "bin/box64");
     }
 
@@ -104,10 +109,10 @@ public final class LinuxEmulator {
         return FileUtils.delete(new File(baseDir(context), id));
     }
 
-    /** The emulator choice of a container: one of {@link #NONE}, {@link #BOX64}, {@link #FEX}. */
+    /** The emulator choice of a container: one of {@link #NONE}, {@link #BOX64}, {@link #FEX}, {@link #CROSS86}. */
     public static String choice(Container container) {
         String value = container.getExtra(EXTRA_EMULATOR);
-        return value.equals(BOX64) || value.equals(FEX) ? value : NONE;
+        return value.equals(BOX64) || value.equals(FEX) || value.equals(CROSS86) ? value : NONE;
     }
 
     /** The installed build a container is set to use: its own choice, or the only one installed for that emulator. */
@@ -134,13 +139,18 @@ public final class LinuxEmulator {
     private static Installed readInfo(File dir) {
         try {
             JSONObject info = new JSONObject(FileUtils.readString(new File(dir, LinuxRuntime.INFO_FILE)));
-            String emulator = info.optString("emulator", new File(dir, "bin/box64").isFile() ? BOX64 : FEX);
+            String emulator = info.optString("emulator", fallbackEmulator(dir));
             return new Installed(dir.getName(), info.optString("name", dir.getName()), info.optString("version", ""),
                     emulator, dir);
         }
         catch (Exception e) {
-            String emulator = new File(dir, "bin/box64").isFile() ? BOX64 : FEX;
-            return new Installed(dir.getName(), dir.getName(), "", emulator, dir);
+            return new Installed(dir.getName(), dir.getName(), "", fallbackEmulator(dir), dir);
         }
+    }
+
+    /** The emulator of a build whose info file does not say: by the program it holds. */
+    private static String fallbackEmulator(File dir) {
+        if (new File(dir, "bin/box64").isFile()) return BOX64;
+        return new File(dir, CROSS86_LOADER).isFile() ? CROSS86 : FEX;
     }
 }

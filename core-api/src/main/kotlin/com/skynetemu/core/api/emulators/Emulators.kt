@@ -54,3 +54,15 @@ data class EmulatorDeclaration(
 ) {
     val supported: Boolean get() = integration != null
 }
+
+/**
+ * A way a program's Vulkan calls reach the phone's GPU driver when the program cannot load that driver itself (it is built for another
+ * instruction set and another C library). The driver plugin says what it [provides]; an emulator that [Plugin.requires] a capability
+ * needs a declared driver that provides it.
+ */
+interface GraphicsDriverPlugin : Plugin {
+    override val kind: PluginKind get() = PluginKind.GRAPHICS_DRIVER
+
+    /** The capabilities this driver gives to the programs that use it. */
+    val provides: Set<com.skynetemu.core.api.Requirement>
+}

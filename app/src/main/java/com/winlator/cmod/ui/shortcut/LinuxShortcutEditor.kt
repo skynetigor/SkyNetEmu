@@ -195,7 +195,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val boxBuilds = remember(boxInstallTick) { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
     var fexInstallTick by remember { mutableStateOf(0) }
     val fexBuilds = remember(fexInstallTick) { LinuxEmulator.list(context, LinuxEmulator.FEX) }
-    val rootfsList = remember(fexInstallTick) { LinuxRootfs.list(context) }
+    var crossInstallTick by remember { mutableStateOf(0) }
+    val crossBuilds = remember(crossInstallTick) { LinuxEmulator.list(context, LinuxEmulator.CROSS86) }
+    val rootfsList = remember(fexInstallTick, crossInstallTick) { LinuxRootfs.list(context) }
     val boxPresets = remember { Box64PresetManager.getPresets("box64", context).associateTo(LinkedHashMap<String, String>()) { it.id to it.name } }
     val fexPresets = remember { FEXCorePresetManager.getPresets(context).associateTo(LinkedHashMap<String, String>()) { it.id to it.name } }
     // The registry's games: what is on hand at once, then what the network has.
@@ -316,17 +318,22 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     // What the program runs under.
     val effectiveChoice = emulatorChoice.ifEmpty { LinuxEmulator.choice(container) }
     // The build dropdown also offers the builds of the catalog that are not installed: choosing one downloads it and selects it.
-    val emulatorPicker = rememberLinuxEmulatorBuildPicker(effectiveChoice, emulatorId, true, fexInstallTick + boxInstallTick) { id ->
+    val emulatorPicker = rememberLinuxEmulatorBuildPicker(effectiveChoice, emulatorId, true, fexInstallTick + boxInstallTick + crossInstallTick) { id ->
         emulatorId = id
-        if (effectiveChoice == LinuxEmulator.FEX) fexInstallTick++ else boxInstallTick++
+        when (effectiveChoice) {
+            LinuxEmulator.FEX -> fexInstallTick++
+            LinuxEmulator.CROSS86 -> crossInstallTick++
+            else -> boxInstallTick++
+        }
     }
     val emulator = if (effectiveChoice == LinuxEmulator.NONE) "none (ARM64 programs only)" else {
-        val builds = if (effectiveChoice == LinuxEmulator.FEX) fexBuilds else boxBuilds
+        val builds = when (effectiveChoice) { LinuxEmulator.FEX -> fexBuilds; LinuxEmulator.CROSS86 -> crossBuilds; else -> boxBuilds }
         (builds.firstOrNull { it.id == emulatorId } ?: builds.firstOrNull())?.name ?: "$effectiveChoice (not installed)"
     }
     val emulatorProblem = when {
         effectiveChoice == LinuxEmulator.NONE -> false
         effectiveChoice == LinuxEmulator.FEX -> fexBuilds.isEmpty() || rootfsList.isEmpty()
+        effectiveChoice == LinuxEmulator.CROSS86 -> crossBuilds.isEmpty() || rootfsList.isEmpty()
         else -> boxBuilds.isEmpty()
     }
     val hasDll = remember { LsfgManager.hasDll(context) }
@@ -857,7 +864,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     linkedMapOf(
                         LinuxEmulator.NONE to "None (ARM64 programs only)",
                         LinuxEmulator.BOX64 to "Box64",
-                        LinuxEmulator.FEX to "FEX"
+                        LinuxEmulator.FEX to "FEX",
+                        LinuxEmulator.CROSS86 to "Cross86 (experimental)"
                     )
                 ) {
                     // The builds and presets of one emulator mean nothing to the other.
@@ -875,6 +883,27 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                             "1" to "bionic: Android's own libraries (experimental)"
                         )
                     ) { bionic = it; noProot = if (it == "1") "1" else "0" }
+                }
+                if (effectiveChoice == LinuxEmulator.CROSS86) {
+                    SettingsDivider()
+                    if (crossBuilds.isEmpty() || rootfsList.isEmpty()) {
+                        // Cross86 runs in the same x86-64 root filesystem as FEX: one button downloads whatever is missing.
+                        FexDownloadPrompt(emulator = LinuxEmulator.CROSS86, onInstalled = { crossInstallTick++ })
+                    }
+                    if (crossBuilds.isNotEmpty()) {
+                        LinuxEmulatorBuildPicker("Cross86 build", emulatorId, emulatorPicker) { emulatorId = it }
+                        if (rootfsList.isNotEmpty()) {
+                            SettingsDivider()
+                            SettingMappedChoice(
+                                "x86-64 root filesystem",
+                                rootfsId,
+                                LinkedHashMap<String, String>().apply {
+                                    put("", "Whichever is installed")
+                                    rootfsList.forEach { put(it.id, it.name) }
+                                }
+                            ) { rootfsId = it }
+                        }
+                    }
                 }
                 if (effectiveChoice == LinuxEmulator.BOX64 || effectiveChoice == LinuxEmulator.FEX) {
                     val fex = effectiveChoice == LinuxEmulator.FEX
@@ -938,6 +967,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 if (effectiveChoice == LinuxEmulator.FEX)
                     "FEX runs a program and its libraries as executable code, which shared storage (/storage/...) does not allow: the " +
                         "program has to be inside the container (add it with \"Program only\" or \"Whole game\"). 32-bit programs run on FEX only."
+                else if (effectiveChoice == LinuxEmulator.CROSS86)
+                    "Cross86 reads the program where it is, including on shared storage. It draws through Venus (Mesa's Vulkan over a socket to the phone's driver) and runs 64-bit programs only. Experimental."
                 else "Box64 reads the program where it is, including on shared storage. A 32-bit program is started by FEX when it is installed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
