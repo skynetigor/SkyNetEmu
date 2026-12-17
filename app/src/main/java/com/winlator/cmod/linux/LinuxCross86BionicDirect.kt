@@ -49,6 +49,9 @@ object LinuxCross86BionicDirect {
         context: Context, imageFs: ImageFs, container: Container,
         command: Array<String>, environment: List<String>, home: File,
     ): Cross86BionicInputs {
+        // The loader assumes 4 KB pages (it refuses to start otherwise); say so before the session is built.
+        val pageSize = android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+        if (pageSize != 4096L) throw IOException("Cross86 needs a phone with 4 KB memory pages; this one has ${pageSize / 1024} KB pages. Choose Box64 or FEX.")
         val at = command.indexOf("bannerlator-run")
         if (at < 0 || at + 4 >= command.size) throw IOException("Cross86 requires a direct executable shortcut")
         val variables = command[at + 3].toIntOrNull()

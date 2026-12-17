@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.winlator.cmod.core.ProtonPackageManager
 import com.winlator.cmod.ui.container.ChannelBadge
 import com.winlator.cmod.ui.settings.GlobalLsfgCard
+import com.winlator.cmod.ui.settings.LinuxEmulatorsCard
 
 private val bundledRuntimeId = "bundled:${ProtonPackageManager.DEFAULT_IDENTIFIER}"
 private val bundledRuntimeName = ProtonPackageManager.getPackage(ProtonPackageManager.DEFAULT_IDENTIFIER)?.title
@@ -61,8 +62,11 @@ private val bundledRuntimeName = ProtonPackageManager.getPackage(ProtonPackageMa
 
 private const val frameGenerationCategory = "Frame Generation"
 
+/** The x86 emulators of Linux containers (Cross86, FEX, Box64): their own list, from the Linux catalog. */
+private const val linuxEmulatorsCategory = "Linux emulators"
+
 private val componentCategories = listOf(
-    "Recommended", "Wine & Proton", "DXVK", "VKD3D", "FEXCore", "Box64", "WOWBox64", "AdrenoTools", frameGenerationCategory
+    "Recommended", "Wine & Proton", "DXVK", "VKD3D", "FEXCore", "Box64", "WOWBox64", "AdrenoTools", linuxEmulatorsCategory, frameGenerationCategory
 )
 
 private val latestRecommendedTypes = setOf("DXVK", "VKD3D", "FEXCore", "Box64", "WOWBox64")
@@ -193,7 +197,7 @@ internal fun OnboardingComponentsScreen(
             .sortedWith(componentComparator)
     }
     val categoryCounts = remember(all, recommendedIds) {
-        componentCategories.associateWith { c -> if (c == frameGenerationCategory) null else all.count { inCategory(c, it, recommendedIds) } }
+        componentCategories.associateWith { c -> if (c == frameGenerationCategory || c == linuxEmulatorsCategory) null else all.count { inCategory(c, it, recommendedIds) } }
     }
     val hasInstalledRuntime = bundledInstalled.value || all.any {
         it.installed && (it.type == "Wine" || it.type == "Proton") && !it.runtimeIdentifier.isNullOrBlank()
@@ -233,6 +237,10 @@ internal fun OnboardingComponentsScreen(
                 if (category == frameGenerationCategory) {
                     Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         GlobalLsfgCard(collapsible = false)
+                    }
+                } else if (category == linuxEmulatorsCategory) {
+                    Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        LinuxEmulatorsCard()
                     }
                 } else {
                     // The search field stays above the list, outside it, so it never scrolls away.
@@ -286,7 +294,7 @@ internal fun OnboardingComponentsScreen(
                     CategorySelector(category) { category = it }
                     Spacer(Modifier.height(10.dp))
                     ComponentSearchField(query) { query = it }
-                    if (category != frameGenerationCategory) {
+                    if (category != frameGenerationCategory && category != linuxEmulatorsCategory) {
                         Spacer(Modifier.height(8.dp))
                         LocalInstallButton(category, cb, Modifier)
                     }
@@ -305,6 +313,7 @@ internal fun OnboardingComponentsScreen(
                     }
                 }
                 if (category == frameGenerationCategory) item { GlobalLsfgCard(collapsible = false) }
+                else if (category == linuxEmulatorsCategory) item { LinuxEmulatorsCard() }
                 else if (all.isEmpty()) item { LoadingCard() }
                 else items(visible, key = { it.id }) {
                     ComponentCard(
@@ -397,7 +406,7 @@ private fun ComponentSearchField(value: String, onChange: (String) -> Unit) {
 @Composable
 private fun LocalInstallButton(category: String, cb: OnboardingCallbacks, modifier: Modifier) {
     when (category) {
-        frameGenerationCategory -> Unit
+        frameGenerationCategory, linuxEmulatorsCategory -> Unit
         "AdrenoTools" -> OutlinedButton(onClick = { cb.onBrowseDriver() }, modifier = modifier) { Text("Install local driver") }
         else -> OutlinedButton(onClick = { cb.onBrowseLocal() }, modifier = modifier) { Text("Install local component") }
     }
