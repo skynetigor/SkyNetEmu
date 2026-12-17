@@ -77,7 +77,7 @@ fun interface GameLauncher {
 }
 
 /** Category of a CPU emulator; the concrete emulator is an open set of ids (decision D15). */
-enum class EmulatorKind { NONE, BOX64, FEX, OTHER }
+enum class EmulatorKind { NONE, BOX64, FEX, CROSS86, OTHER }
 
 /** Display protocol a display server speaks; [HEADLESS] is the test double (6f). */
 enum class DisplayProtocol { X11, WAYLAND, HEADLESS }
