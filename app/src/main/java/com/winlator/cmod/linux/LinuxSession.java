@@ -57,6 +57,8 @@ public final class LinuxSession {
     public static final String EXTRA_TOUCHSCREEN = "linuxTouchscreen";
     /** On a Steam game's shortcut: "0" starts the whole Steam client; absent, the client starts without its window. */
     public static final String EXTRA_STEAM_MINIMAL = "steamMinimal";
+    /** A Steam game's Steam client state at its start: "1" offline, "0" online, empty leaves the client as it is. */
+    public static final String EXTRA_STEAM_OFFLINE = "steamOffline";
     /** Container extra: "0" keeps the Steam client's web helper drawing on the CPU; otherwise it draws on the GPU (steam-taskset.sh). */
     public static final String EXTRA_STEAM_GPU = "linuxSteamGpu";
     /** "0" hides the button that opens the on-screen keyboard; shown when absent. */
@@ -180,6 +182,21 @@ public final class LinuxSession {
                 LinuxUserData.apply(container, profile, options);
                 return directCommand(context, container, profile.executableGuest, options);
             }
+            if (noSteamRequested(shortcut, profile)) {
+                // Without the Steam client, for a game that has no "no Steam" argument of its own: the compatibility launcher starts the game's
+                // program as the client would have, with its emulator, libraries and launch options.
+                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, appId);
+                File host = program == null ? null : hostFile(context, container, program);
+                if (host == null || !host.isFile()) {
+                    return refusal(program == null
+                            ? "It is not clear which file starts this game without the Steam client. Turn off \"Launch without Steam\" in the shortcut's "
+                                    + "settings to start it through Steam."
+                            : "The game's program " + program + " is not there. Turn off \"Launch without Steam\" in the shortcut's settings to start "
+                                    + "the game through Steam.");
+                }
+                LinuxSteamFiles.writeLaunchOptions(container, appId, options);
+                return com.skynetemu.app.launch.linux.SteamClientPlanner.commandWithoutClient(appId, program);
+            }
             if (profile != null && !profile.profile.linuxExecutables.isEmpty()) {
                 // A native Linux game with a profile must start through this app's tool (Valve's own ones fail in this
                 // container); a fresh Steam has no tool chosen for it.
@@ -192,10 +209,29 @@ public final class LinuxSession {
             }
             // A Steam game starts the client without its window unless the shortcut asks for the whole client.
             LinuxSteamFiles.writeLaunchOptions(container, appId, options);
+            LinuxSteamOffline.apply(container, shortcut.getExtra(EXTRA_STEAM_OFFLINE));
             return steamCommand(appId, !"0".equals(shortcut.getExtra(EXTRA_STEAM_MINIMAL)), false);
         }
         LinuxUserData.apply(container, profile, options);
         return directCommand(context, container, path, options);
+    }
+
+    /**
+     * Whether a Steam game's shortcut starts the game without the Steam client through the compatibility launcher: it asks for it ("Launch without
+     * Steam" on, or on in its profile) and has no "no Steam" argument of its own (a game that has one starts its own program, see
+     * {@link GameProfiles.Effective#runsWithoutSteam}).
+     */
+    public static boolean noSteamRequested(com.winlator.cmod.container.Shortcut shortcut, GameProfiles.Effective profile) {
+        if (profile != null) return profile.noSteam && !profile.hasNoSteam;
+        return "1".equals(shortcut.getExtra(GameProfiles.EXTRA_NO_STEAM));
+    }
+
+    /** The program of an installed Steam game that has no profile, as the guest names it; null when it is not clear (see {@link SteamGameProgram}). */
+    static String steamGameProgram(Container container, String appId) {
+        LinuxSteamGames.Game game = LinuxSteamGames.game(container, appId);
+        if (game == null || game.installDir.isEmpty()) return null;
+        String relative = SteamGameProgram.find(new File(game.library, "steamapps/common/" + game.installDir), game.installDir);
+        return relative == null ? null : game.commonGuest() + game.installDir + "/" + relative;
     }
 
     public static String[] programCommand(Context context, Container container, String path, String launchOptions) {
@@ -424,7 +460,7 @@ public final class LinuxSession {
     static LinuxRuntimeSelector.Input withoutProot(LinuxRuntimeSelector.Input facts) {
         LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
                 .venus(false).steamClient(false)
-                .bionicExtra(facts.elfMachine == 62 || LinuxRuntimeSelector.bionicProgram(facts) ? "1" : "0").noProotExtra("1").prootMode("runtime").prootFilePresent(false)
+                .bionicExtra(facts.elfMachine == 62 || facts.elfMachine == 3 || LinuxRuntimeSelector.bionicProgram(facts) ? "1" : "0").noProotExtra("1").prootMode("runtime").prootFilePresent(false)
                 .emulatorExtra(facts.programKnown && facts.elfMachine == 183 ? LinuxRuntimeSelector.CHOICE_NONE : facts.emulatorExtra);
         if (facts.programKnown) in.program(facts.elfMachine, facts.elfInterpreter);
         return in.build();
@@ -450,7 +486,7 @@ public final class LinuxSession {
         LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
                 .venus(LinuxVenus.selected(context))
                 .steamClient(java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER))
-                .steamNoProot("1".equals(container.getExtra(EXTRA_STEAM_NO_PROOT)))
+                .steamNoProot(steamNoProot(container))
                 .bionicExtra(container.getExtra(LinuxBionicSession.EXTRA))
                 .noProotExtra(container.getExtra(EXTRA_NO_PROOT))
                 .emulatorExtra(container.getExtra(LinuxEmulator.EXTRA_EMULATOR))
@@ -462,6 +498,16 @@ public final class LinuxSession {
             in.program(machine, machine == 183 ? elfInterpreter(program) : null);
         }
         return in.build();
+    }
+
+    /**
+     * The opt-in to run the Steam client without proot, left out when the session starts a 32-bit FEX game: that game runs in the client's own
+     * (glibc) session, and glibc FEX needs proot. A 64-bit FEX game does not (the direct FEX bridge runs it on the Android FEX), nor does Box64.
+     */
+    static boolean steamNoProot(Container container) {
+        if (!"1".equals(container.getExtra(EXTRA_STEAM_NO_PROOT))) return false;
+        boolean fex = LinuxEmulator.FEX.equals(container.getExtra(LinuxEmulator.EXTRA_EMULATOR));
+        return !fex || "1".equals(container.getExtra(LinuxDirectFexBridge.EXTRA));
     }
 
     static File sessionDirectory(Context context, String name) {

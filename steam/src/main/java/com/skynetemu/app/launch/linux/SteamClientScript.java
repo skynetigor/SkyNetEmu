@@ -46,6 +46,14 @@ final class SteamClientScript {
                         + "LD_LIBRARY_PATH=\"$steam_root/steamrtarm64:$steam_root/steamrtarm64/panorama\"; "
                         // The client exits with 42 after updating itself and wants a fresh start; an update that cannot
                         // install asks again every time, so the restarts are capped.
+                        // Without the client (a game's "Launch without Steam" switch): $4 is --no-client and $5 the game's program. The app's
+                        // compatibility launcher starts it as the client would have, with the variables a game takes from the client; the client
+                        // itself does not start. The game's own start script (Feral's) looks for SteamAppId and starts the client when it is missing.
+                        + "if [ \"$4\" = --no-client ]; then "
+                        + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
+                        + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\"; "
+                        + "echo \"== steam client skipped: game=$1 program=$5\"; sky_stage game_start; "
+                        + "cd \"${5%/*}\" 2>/dev/null; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; sky_stage game_exit_$code; exit $code; fi; "
                         // $1: the game to start once the client is up (empty: just the client).
                         + "game=\"$1\"; minimal=\"$2\"; extra=\"\"; "
                         // Big Picture (the Steam Deck interface) fills the screen; the desktop interface is a window of about

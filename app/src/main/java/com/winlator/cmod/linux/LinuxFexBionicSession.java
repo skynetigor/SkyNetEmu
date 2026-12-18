@@ -133,6 +133,27 @@ public final class LinuxFexBionicSession {
         return null;
     }
 
+    /**
+     * What a 32-bit program needs besides the 64-bit files: FEX looks for its thunks of a 32-bit guest in the same folders with "_32"
+     * appended ({@code <ThunkHostLibs>_32/libvulkan-host.so}, {@code <ThunkGuestLibs>_32/libvulkan-guest.so}). The guest thunk comes with the
+     * app's 32-bit thunks (added to FEX 2610, which FEX 2611 shares), the host one is staged beside the staged FEX binary.
+     */
+    static void stageThunks32(Context context, File fexBinary) throws IOException {
+        FexComponents.ensureThunks32(context, LinuxEmulator.find(context, "fex-2610"));
+        File source = LinuxSession.stageAsset(context, "linux-fex-bionic", "libvulkan-host32.so", "linux-fex-bionic/libvulkan-host32.so");
+        if (source == null || !source.isFile()) throw new IOException("Android FEX 32-bit Vulkan thunk is unavailable");
+        File dir = new File(fexBinary.getParentFile().getPath() + "_32");
+        Files.createDirectories(dir.toPath());
+        File dest = new File(dir, "libvulkan-host.so");
+        File stamp = new File(dest.getPath() + ".stamp");
+        String id = source.length() + ":" + source.lastModified();
+        if (!dest.isFile() || !stamp.isFile() || !id.equals(com.winlator.cmod.core.FileUtils.readString(stamp))) {
+            if (!com.winlator.cmod.core.FileUtils.copy(source, dest)) throw new IOException("Cannot stage the 32-bit Vulkan thunk");
+            com.winlator.cmod.core.FileUtils.chmod(dest, 0755);
+            com.winlator.cmod.core.FileUtils.writeString(stamp, id);
+        }
+    }
+
     static File stageHost(Context context, LinuxEmulator.Installed emulator, String name) throws IOException {
         if (emulator != null && "fex-2611".equals(emulator.id)) return stage2611(context, emulator, name);
         return stage(context, name);

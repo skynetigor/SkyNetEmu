@@ -131,6 +131,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val gameSettingsOnDevice = remember { GameAdapters.shortcutSettings().filter { GameAdapters.deviceSupports(it, context) } }
     var touch by remember { mutableStateOf(com.winlator.cmod.linux.LinuxTouchMode.resolve(container, shortcut, null)) }
     var steamClient by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL)) }
+    var steamOffline by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_OFFLINE)) }
     var multiplier by remember { mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_MULTIPLIER)) }
     var lsfgLayer by remember {
         mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_LAYER).ifEmpty { if (LsfgManager.isContainerLayerEnabled(container)) "1" else "0" })
@@ -235,6 +236,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val profileDefault = remember(profile, profileVersion, gameRoot) {
         profile?.let { GameProfiles.resolve(context, container, shortcut, it, profileVersion, "", gameRoot) }
     }
+    // "Launch without Steam" as it will apply: its own choice, else the profile's.
+    val noSteamOn = when (noSteam) { "1" -> true; "0" -> false; else -> profileDefault?.noSteam == true }
+    val noSteamHint = if (effective?.hasNoSteam == true) "On, the game's own program starts straight away with ${effective.noSteamArg}. " else "On, the game's program is started by the app's launcher, as the client would. "
     // A Steam game that is not started without Steam goes through the client, and so runs at the device's own size.
     val throughSteam = shortcut.isSteamGame && effective?.runsWithoutSteam() != true
     // The profile's settings are the shortcut's as soon as one is chosen: they are copied into the fields, not followed.
@@ -357,6 +361,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra("linuxTouchMode", touch)
         shortcut.putExtra("simTouchScreen", if (touch == "native") "1" else "0")
         shortcut.putExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL, steamClient.ifEmpty { null })
+        shortcut.putExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_OFFLINE, steamOffline.ifEmpty { null })
         shortcut.putExtra(UPSCALER, upscaler.ifEmpty { null })
         GameAdapters.shortcutSettings().forEach { setting -> shortcut.putExtra(setting.extra, gameSettings[setting.extra]?.takeIf { it in setting.stored }) }
         shortcut.putExtra(FrameGenerationFeature.EXTRA_MULTIPLIER, multiplier.ifEmpty { null })
@@ -521,7 +526,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         )
                     }
                     val shown = effective
-                    if (shown != null && shown.hasNoSteam) {
+                    if (shown != null && shown.hasNoSteam && !shortcut.isSteamGame) {
                         SettingsDivider()
                         SettingMappedChoice(
                             "Launch without Steam",
@@ -822,12 +827,23 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 ) { autoKeyboard = it }
             }
         },
-        if (!throughSteam) null else EditorCategory(
+        if (!shortcut.isSteamGame) null else EditorCategory(
             "steam", "Steam client",
-            if (steamClient == "0") "the whole client" else "minimal (no window)",
+            (if (noSteamOn) "not started" else if (steamClient == "0") "the whole client" else "minimal (no window)") +
+                (if (!noSteamOn && steamOffline == "1") ", offline" else ""),
             false
         ) {
             SettingsCard {
+                SettingMappedChoice(
+                    "Launch without Steam",
+                    noSteam,
+                    linkedMapOf(
+                        "" to "Game profile default (${if (profileDefault?.noSteam == true) "On" else "Off"})",
+                        "1" to "On",
+                        "0" to "Off"
+                    )
+                ) { noSteam = it }
+                SettingsDivider()
                 SettingMappedChoice(
                     "Steam client",
                     steamClient,
@@ -836,11 +852,26 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         "0" to "Whole client: its window stays open"
                     )
                 ) { steamClient = it }
+                SettingsDivider()
+                SettingMappedChoice(
+                    "Offline mode",
+                    steamOffline,
+                    linkedMapOf(
+                        "" to "As the client has it",
+                        "1" to "On: the game starts with Steam offline",
+                        "0" to "Off: the game starts with Steam online"
+                    )
+                ) { steamOffline = it }
             }
             Text(
-                "To start a game the Steam client needs neither its window nor the web helper that draws it, which takes " +
+                "Launch without Steam: on, the Steam client is not started at all. " + (noSteamHint ?: "") +
+                    "The game has no Steam features then (friends, achievements, cloud saves), and a game that needs the client to run will not start.\n\n" +
+                    "Steam client: to start a game the client needs neither its window nor the web helper that draws it, which takes " +
                     "most of its memory. The minimal start works once you have signed in with \"Remember me\"; until then the " +
-                    "whole client opens so that you can.",
+                    "whole client opens so that you can.\n\n" +
+                    "Offline mode: sets the client's own offline mode before it starts (the one under Steam > Go Offline), so a game that was " +
+                    "installed and signed in once starts without the network. \"As the client has it\" leaves whatever the client was left with. " +
+                    "It does nothing when the game starts without Steam.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

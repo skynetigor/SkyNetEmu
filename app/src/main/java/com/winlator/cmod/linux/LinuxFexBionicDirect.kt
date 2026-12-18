@@ -146,8 +146,11 @@ object LinuxFexBionicDirect {
         val variables = command[at + 3].toInt()
         val first = at + 5
         val executable = LinuxSession.hostFile(context, container, command[at + 1])
-        if (executable == null || LinuxSession.elfMachine(executable) != 62)
+        // 62 = x86-64; 3 = a 32-bit x86 program (it needs the 32-bit Vulkan thunk, staged below)
+        val machine = if (executable == null) -1 else LinuxSession.elfMachine(executable)
+        if (executable == null || (machine != 62 && machine != 3))
             throw IOException("Android FEX requires an installed x86-64 executable")
+        val is32 = machine == 3
         val emulator = LinuxEmulator.resolve(context, container)
         val rootfs = LinuxRootfs.resolve(context, container) ?: throw IOException(LinuxFex.NEEDS_ROOTFS)
         val guest = LinkedHashMap<String, String>()
@@ -161,9 +164,15 @@ object LinuxFexBionicDirect {
             if (separator <= 0) throw IOException("Invalid Android FEX guest environment entry")
             guest[entry.substring(0, separator)] = entry.substring(separator + 1)
         }
+        // The host process of a 32-bit guest needs memory below 4 GiB for what its libraries hand to the guest (handles, mapped GPU memory).
+        if (is32) {
+            val low = LinuxSession.stageAsset(context, "linux-shim", "libskyhostlow.so") ?: throw IOException("Android FEX 32-bit host memory shim unavailable")
+            guest[LinuxFexBionicSession.HOST_PRELOAD] = low.path
+        }
         val shims = ArrayList<String>()
-        for (name in arrayOf("libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so",
-            "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so")) {
+        // A 32-bit program preloads the 32-bit shim only (the other shims have no 32-bit build yet).
+        for (name in if (is32) arrayOf("libskyshim_x86.so")
+            else arrayOf("libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so", "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so")) {
             val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Android FEX guest shim unavailable: $name")
             shims.add(asset.path)
         }
@@ -178,6 +187,7 @@ object LinuxFexBionicDirect {
         val fex = LinuxFexBionicSession.stageHost(context, emulator, "FEX")
         LinuxFexBionicSession.stageHost(context, emulator, "FEXServer")
         LinuxFexBionicSession.stageHost(context, emulator, "libvulkan-host.so")
+        if (is32) LinuxFexBionicSession.stageThunks32(context, fex)
         val parent = LinuxSession.stageAsset(context, "linux-bionic", "bionic-launch-parent")
             ?: throw IOException("Android FEX launch parent is unavailable")
         val thunksDb = File(guestThunks.parentFile, "ThunksDB.json")

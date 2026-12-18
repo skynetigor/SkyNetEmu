@@ -138,7 +138,8 @@ public final class LinuxRuntimeSelector {
         // Steam-command rule: the Steam client stays under proot (its links point at guest paths proot translates, its start script runs
         // mkdir -p /storage/emulated/0), so every attempt requires !steamClient.
         if (in.venus) reasons.add("venus: no lifted, bionic or no-proot attempt");
-        // Opt-in (linuxSteamNoProot=1): the Steam client runs through the glibc loader and libskypath. Venus keeps it under proot.
+        // Opt-in (linuxSteamNoProot=1): the Steam client runs through the glibc loader and libskypath. Venus keeps it under proot. (A 32-bit FEX game
+        // runs in the client's own session, and glibc FEX needs proot: LinuxSession.selectorInput leaves the opt-in out for it.)
         boolean steamDirect = in.steamClient && in.steamNoProot && !in.venus;
         if (steamDirect) reasons.add("steam client command: no proot (linuxSteamNoProot)");
         else if (in.steamClient) reasons.add("steam client command: proot only");
@@ -172,8 +173,8 @@ public final class LinuxRuntimeSelector {
             if (stage == Stage.LIFTED_BIONIC && bionicProgram(in)) { variant = Variant.L6; reasons.add("AArch64 ELF with Android linker interpreter"); break; }
             if (stage == Stage.FEX_BIONIC_DIRECT) {
                 variant = Variant.L5;
-                // Inventory L5: any program that is not ELF 62 is an IOException (-> IllegalStateException) in buildDirect.
-                throwsOnProgram = !(in.programKnown && in.elfMachine == 62);
+                // Inventory L5: any program that is not ELF 62 (x86-64) or 3 (32-bit x86, its own thunk) is an IOException (-> IllegalStateException) in buildDirect.
+                throwsOnProgram = !(in.programKnown && (in.elfMachine == 62 || in.elfMachine == 3));
                 reasons.add("bionic + fex");
                 break;
             }

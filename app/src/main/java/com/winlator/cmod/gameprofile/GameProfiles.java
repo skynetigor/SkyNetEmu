@@ -78,15 +78,19 @@ public final class GameProfiles {
             this.userData = settings.userData;
         }
 
-        /** A Steam game's shortcut starts the game's own executable instead of going through the client. */
+        /**
+         * A Steam game's shortcut starts the game's own executable instead of going through the client: the profile has a "no Steam" rule (an
+         * argument that makes the game skip Steam) and an executable. A game without that rule that is asked to start without Steam goes through the
+         * compatibility launcher with no client instead ({@link LinuxSession#programCommand}).
+         */
         public boolean runsWithoutSteam() {
-            return noSteam && executableGuest != null;
+            return noSteam && hasNoSteam && executableGuest != null;
         }
 
         /** The arguments to give the program: the profile's, then the "no Steam" one when it is on. */
         public List<String> programArgs() {
             List<String> all = new ArrayList<>(args);
-            if (noSteam && !noSteamArg.isEmpty()) all.add(noSteamArg);
+            if (noSteam && hasNoSteam && !noSteamArg.isEmpty()) all.add(noSteamArg);
             return all;
         }
     }

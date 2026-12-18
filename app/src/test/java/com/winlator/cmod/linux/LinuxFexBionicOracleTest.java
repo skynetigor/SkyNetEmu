@@ -2,6 +2,7 @@ package com.winlator.cmod.linux;
 
 import static com.winlator.cmod.testing.Fixtures.container;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -287,6 +288,22 @@ public class LinuxFexBionicOracleTest {
         hostEnv.delete();
     }
 
+    /** A 32-bit x86 program (the old builder refused it): FEX gets the 32-bit Vulkan thunk beside the 64-bit files and the program the 32-bit shim only. */
+    @Test
+    public void thirtyTwoBitProgramGetsItsOwnThunkAndShim() throws Exception {
+        Container c = newContainer("fex-2610", CONFIG_WITH_THUNKS);
+        elf(new File(c.getLinuxHomeDir(), "games/x/app32"), 3);
+        wipePlanOutputs();
+        LinuxSession.Launch launch = LinuxFexBionicDirect.build(context, imageFs, c, command("/root/games/x/app32", list(), list()), list("HOME=/root"), c.getLinuxHomeDir());
+        assertEquals("fex_bionic", launch.executionMode);
+        File fex = new File(launch.argv[1]);
+        assertTrue("host thunk for a 32-bit guest beside the FEX folder", new File(fex.getParentFile().getPath() + "_32/libvulkan-host.so").isFile());
+        String config = new String(Files.readAllBytes(new File(fex.getParentFile(), "Direct.json").toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(config, config.contains("libskyshim_x86.so"));
+        assertFalse(config, config.contains("_x64.so"));
+        wipePlanOutputs();
+    }
+
     @Test
     public void failuresFailAlike() throws Exception {
         // each failing input of the old builder fails the same way in the new path (message and class), before any launch is built
@@ -299,8 +316,6 @@ public class LinuxFexBionicOracleTest {
         Container arm = newContainer("fex-2610", CONFIG_WITH_THUNKS);
         elf(new File(arm.getLinuxHomeDir(), "games/x/app"), 183);
         same("aarch64 program", arm, cmd, env);
-        elf(new File(arm.getLinuxHomeDir(), "games/x/app32"), 3);
-        same("32-bit program", arm, command("/root/games/x/app32", list(), list()), env);
         same("no bannerlator-run", ok, new String[]{"/bin/true"}, env);
         same("not enough fields", ok, new String[]{"bannerlator-run", "/root/games/x/app"}, env);
         same("wrappers not 0", ok, new String[]{"bannerlator-run", "/root/games/x/app", "", "0", "1"}, env);

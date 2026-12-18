@@ -26,7 +26,7 @@
 == steam://client options=null
   [0] /bin/bash
   [1] -c
-  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(3002 chars, sha256 ea331e7cb175)
   [3] bannerlator-steam
   [4] 
   [5] 0
@@ -34,7 +34,7 @@
 == steam://client options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
   [0] /bin/bash
   [1] -c
-  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(3002 chars, sha256 ea331e7cb175)
   [3] bannerlator-steam
   [4] 
   [5] 0
@@ -42,7 +42,7 @@
 == steam://rungameid/570 options=null
   [0] /bin/bash
   [1] -c
-  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(3002 chars, sha256 ea331e7cb175)
   [3] bannerlator-steam
   [4] 570
   [5] 1
@@ -50,7 +50,7 @@
 == steam://rungameid/570 options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
   [0] /bin/bash
   [1] -c
-  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(2574 chars, sha256 bc4901216fcc)
+  [2] export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"; steam_root="$XDG_DATA_HOME/St...(3002 chars, sha256 ea331e7cb175)
   [3] bannerlator-steam
   [4] 570
   [5] 1

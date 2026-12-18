@@ -36,7 +36,7 @@ public class LinuxRuntimeSelectorOracleTest {
         }
         String fexBionic() {   // LinuxFexBionicSession.buildDirect: never null, throws for non-x86-64
             trace.add("fexBionic");
-            if (!(programKnown && machine == 62)) throw new IllegalStateException("Cannot prepare Android FEX direct launch");
+            if (!(programKnown && (machine == 62 || machine == 3))) throw new IllegalStateException("Cannot prepare Android FEX direct launch");
             return "FEX_BIONIC";
         }
         String cross86Bionic() {   // LinuxCross86BionicDirect.build: never null, throws for non-x86-64

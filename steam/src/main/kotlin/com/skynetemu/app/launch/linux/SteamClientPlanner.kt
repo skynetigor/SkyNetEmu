@@ -38,6 +38,11 @@ data class SteamClientInputs(
     val minimal: Boolean,
     /** Open Big Picture (the client alone; a game start never does). */
     val bigPicture: Boolean,
+    /**
+     * The game's program as the guest names it, when the game starts without the Steam client: the session runs the app's compatibility launcher on
+     * it (the way the client would have) and starts no client. Null: the client starts the game.
+     */
+    val program: String? = null,
 )
 
 /**
@@ -47,6 +52,9 @@ data class SteamClientInputs(
 object SteamClientPlanner {
     /** The word after the script: what tells the session builders that the session runs the Steam client. */
     const val MARKER = "bannerlator-steam"
+
+    /** The word after the third flag that says the game starts without the client; the game's program follows it. */
+    const val NO_CLIENT = "--no-client"
 
     @JvmStatic
     fun contributions(i: SteamClientInputs): List<Contribution> = listOf(
@@ -58,6 +66,10 @@ object SteamClientPlanner {
             plan.addArgument(i.appId)
             plan.addArgument(if (i.minimal) "1" else "0")
             plan.addArgument(if (i.bigPicture) "1" else "0")
+            if (i.program != null) {
+                plan.addArgument(NO_CLIENT)
+                plan.addArgument(i.program)
+            }
         },
     )
 
@@ -68,6 +80,11 @@ object SteamClientPlanner {
     @JvmStatic
     fun command(appId: String, minimal: Boolean, bigPicture: Boolean): Array<String> =
         plan(SteamClientInputs(appId, minimal, bigPicture)).arguments.toTypedArray()
+
+    /** The command of a session that runs [program] of the game [appId] through the compatibility launcher, with no Steam client. */
+    @JvmStatic
+    fun commandWithoutClient(appId: String, program: String): Array<String> =
+        plan(SteamClientInputs(appId, minimal = false, bigPicture = false, program = program)).arguments.toTypedArray()
 }
 
 /** The launch options of a Steam game's shortcut, as the shortcut's settings give them (already merged with the game's profile). */
