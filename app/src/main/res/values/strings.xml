@@ -697,6 +697,8 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="frame_generation_engine">Engine</string>
     <string name="frame_generation_engine_lsfg">Lossless Scaling (LSFG)</string>
     <string name="frame_generation_engine_zerofg">ZeroFG</string>
+    <string name="frame_generation_engine_off">Off (no frame generation)</string>
+    <string name="frame_generation_engine_off_hint">Off: frame generation is left out of the pipeline completely: no layer, no generation in the compositor, nothing armed at launch. The game\'s sidebar shows no frame generation and cannot turn it on; change this here and relaunch.</string>
     <string name="frame_generation_engine_lsfg_needs_dll">Lossless Scaling needs Lossless.dll (import it in Settings).</string>
     <string name="frame_generation_engine_unavailable">ZeroFG frame generation is not available on this device. Showing real frames only.</string>
 </resources>

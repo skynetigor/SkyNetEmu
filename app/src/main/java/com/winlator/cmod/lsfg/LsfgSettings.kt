@@ -57,7 +57,7 @@ internal object LsfgSettings {
     // ---- Session ----
 
     fun beginSession(multiplier: Int?, flowScale: Float?, layer: Boolean?, presentMode: String?, performance: Boolean?, engine: String? = null) {
-        sessionEngine = engine?.let { normalizeEngine(it) }
+        sessionEngine = engine?.let { normalizeSessionEngine(it) }
         sessionMultiplier = multiplier
         sessionFlowScale = flowScale?.let { clampFlowScale(it) }
         sessionLayer = layer
@@ -110,12 +110,23 @@ internal object LsfgSettings {
     fun defaultEngineForNew(context: Context): String =
         if (LsfgDll.has(context)) FrameGenerationFeature.ENGINE_LSFG else FrameGenerationFeature.ENGINE_ZEROFG
 
-    /** LSFG is available with a Lossless.dll; ZeroFG is built in (the renderer decides at start whether the device can run it). */
-    fun isEngineAvailable(context: Context, engine: String): Boolean =
-        if (normalizeEngine(engine) == FrameGenerationFeature.ENGINE_ZEROFG) true else LsfgDll.has(context)
+    /** LSFG is available with a Lossless.dll; ZeroFG is built in (the renderer decides at start whether the device can run it); "off" runs nothing. */
+    fun isEngineAvailable(context: Context, engine: String): Boolean = when {
+        FrameGenerationFeature.ENGINE_OFF == engine -> false
+        normalizeEngine(engine) == FrameGenerationFeature.ENGINE_ZEROFG -> true
+        else -> LsfgDll.has(context)
+    }
 
+    /** A container's, the sidebar's and an old caller's engine: "zerofg" or else "lsfg". "off" is not one of them (it is a shortcut's alone). */
     fun normalizeEngine(value: String?): String =
         if (FrameGenerationFeature.ENGINE_ZEROFG == value) FrameGenerationFeature.ENGINE_ZEROFG else FrameGenerationFeature.ENGINE_LSFG
+
+    /** The engine of a session that a shortcut starts: as [normalizeEngine], and "off" stays "off". */
+    fun normalizeSessionEngine(value: String?): String =
+        if (FrameGenerationFeature.ENGINE_OFF == value) FrameGenerationFeature.ENGINE_OFF else normalizeEngine(value)
+
+    /** True when this session's shortcut switched frame generation off: nothing of it is armed and the sidebar offers none of it. */
+    fun isEngineOff(container: Container): Boolean = FrameGenerationFeature.ENGINE_OFF == getEngine(container)
 
     // ---- Container settings ----
 

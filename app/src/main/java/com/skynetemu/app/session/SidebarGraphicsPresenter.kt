@@ -257,11 +257,14 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         // cannot be injected into an already-running Vulkan instance.
         // A Linux container with the layer loaded also offers the Engine choice: ZeroFG needs no Lossless.dll, so the controls are
         // reachable without one, and the engine can be switched live (the compositor rebuilds its frame generation on the next frame).
-        val engineChoice = container != null && container!!.isLinux && FrameGenerationFeatures.offered(true)
+        // A shortcut that switched frame generation off ("Off" engine, chosen in the shortcut's settings only) has none of it in the pipeline:
+        // the whole section is hidden and nothing in it can turn it on during the game.
+        val frameGenOff = container != null && container!!.isLinux && LsfgManager.isEngineOff(container)
+        val engineChoice = !frameGenOff && container != null && container!!.isLinux && FrameGenerationFeatures.offered(true)
             && (LsfgManager.isLayerEnabled(container) || LsfgManager.ENGINE_ZEROFG == LsfgManager.getEngine(container))
         val lsfgArmed = engineChoice || (container != null && FrameGenerationFeatures.offered(container!!.isLinux)
             && LsfgManager.isArmed(activity, container))
-        llFrameGenOptions?.visibility = View.VISIBLE
+        llFrameGenOptions?.visibility = if (frameGenOff) View.GONE else View.VISIBLE
         // What the shown engine allows: the multiplier needs an available engine; the flow scale is LSFG's.
         val updateFrameGenControls = {
             val ready = !engineChoice || LsfgManager.isEngineAvailable(activity, LsfgManager.getEngine(container))

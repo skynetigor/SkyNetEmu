@@ -38,12 +38,15 @@ object FrameGenerationFeature : Feature {
     const val EXTRA_PRESENT_MODE = "lsfgPresentMode"
 
     /**
-     * Which engine generates the frames: "lsfg" (Lossless Scaling through a user-imported Lossless.dll) or "zerofg" (built in). Additive:
-     * absent means "lsfg", exactly what every build before it did; nothing is rewritten on load. A shortcut's value wins over its container's.
+     * Which engine generates the frames: "lsfg" (Lossless Scaling through a user-imported Lossless.dll), "zerofg" (built in) or "off"
+     * (nothing of frame generation is in the pipeline). Additive: absent means "lsfg", exactly what every build before it did; nothing is
+     * rewritten on load. A shortcut's value wins over its container's. "off" is a shortcut-only value, chosen in the shortcut's settings: a
+     * container ignores it, and the game's sidebar neither offers it nor shows frame generation when a shortcut has it.
      */
     const val EXTRA_ENGINE = "frameGenEngine"
     const val ENGINE_LSFG = "lsfg"
     const val ENGINE_ZEROFG = "zerofg"
+    const val ENGINE_OFF = "off"
 
     /** "0" keeps the layer out of the game's Vulkan pipeline entirely; anything else loads it once Lossless.dll is imported. */
     const val EXTRA_LAYER = "lsfgLayer"
@@ -63,7 +66,7 @@ object FrameGenerationFeature : Feature {
             SettingKey.decimal(id, "flow-scale", 0.80, 0.25..1.0, "Motion estimation resolution scale", scopes),
             SettingKey.bool(id, "performance-mode", true, "The layer's faster, lighter model", scopes),
             SettingKey.text(id, "present-mode", PRESENT_MODE_MAILBOX, "mailbox or fifo", scopes),
-            SettingKey.text(id, "engine", ENGINE_LSFG, "lsfg (Lossless Scaling, needs Lossless.dll) or zerofg (built in); absent means lsfg", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
+            SettingKey.text(id, "engine", ENGINE_LSFG, "lsfg (Lossless Scaling, needs Lossless.dll), zerofg (built in) or off (a shortcut only: no frame generation at all); absent means lsfg", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
             SettingKey.bool(id, "layer", true, "Load the layer at all (once Lossless.dll is imported)", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
         )
     )
