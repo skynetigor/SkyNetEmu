@@ -68,20 +68,19 @@ internal fun ContainerLsfgCard(container: Container) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
         )
         SettingsDivider()
-        if (lsfgEngine) {
-            SettingChoice("Load Frame Generation", layer, performanceEntries) {
-                layer = it
-                LsfgManager.setLayerEnabled(container, it == "On")
-            }
-            Text(
-                if (layer == "Off") "Off: the layer is not loaded, so it is not part of the game's rendering at all, and the in-game menu cannot turn it on."
-                else "On: the layer is loaded once Lossless.dll is imported, so the in-game menu can switch the multiplier live.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-            )
-            SettingsDivider()
+        // The one switch for frame generation, whatever the engine: Off leaves it out of the pipeline entirely.
+        SettingChoice("Load Frame Generation", layer, performanceEntries) {
+            layer = it
+            LsfgManager.setLayerEnabled(container, it == "On")
         }
+        Text(
+            if (layer == "Off") "Off: frame generation is left out of the pipeline completely, with any engine, and the in-game menu cannot turn it on."
+            else "On: frame generation is loaded (Lossless Scaling once Lossless.dll is imported), so the in-game menu can switch the multiplier live. The engine below only chooses which one runs.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+        )
+        SettingsDivider()
         if (engineChoice) {
             SettingChoice(stringResource(R.string.frame_generation_engine), if (engine == LsfgManager.ENGINE_ZEROFG) zerofgLabel else lsfgLabel, listOf(lsfgLabel, zerofgLabel)) {
                 engine = if (it == zerofgLabel) LsfgManager.ENGINE_ZEROFG else LsfgManager.ENGINE_LSFG

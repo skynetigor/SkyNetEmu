@@ -45,8 +45,6 @@ public final class LsfgManager {
     public static final String EXTRA_ENGINE = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE;
     public static final String ENGINE_LSFG = com.skynetemu.app.features.FrameGenerationFeature.ENGINE_LSFG;
     public static final String ENGINE_ZEROFG = com.skynetemu.app.features.FrameGenerationFeature.ENGINE_ZEROFG;
-    /** A shortcut's "no frame generation at all": nothing is armed and the sidebar offers none of it. */
-    public static final String ENGINE_OFF = com.skynetemu.app.features.FrameGenerationFeature.ENGINE_OFF;
     /** "0" keeps the layer out of the game's Vulkan pipeline entirely; anything else loads it when Lossless.dll is imported. */
     public static final String EXTRA_LAYER = com.skynetemu.app.features.FrameGenerationFeature.EXTRA_LAYER;
 
@@ -133,9 +131,6 @@ public final class LsfgManager {
     /** The engine of this container's session: the shortcut's, else the container's, else "lsfg" (also for every Windows container). */
     public static String getEngine(Container container) { return LsfgSettings.INSTANCE.getEngine(container); }
 
-    /** True when this session's shortcut switched frame generation off (engine "off"): nothing of it is armed or shown. */
-    public static boolean isEngineOff(Container container) { return LsfgSettings.INSTANCE.isEngineOff(container); }
-
     public static String getContainerEngine(Container container) { return LsfgSettings.INSTANCE.getContainerEngine(container); }
 
     public static void setEngine(Container container, String engine) { LsfgSettings.INSTANCE.setEngine(container, engine); }
@@ -218,18 +213,14 @@ public final class LsfgManager {
     public static boolean hasDll(Context context) { return LsfgDll.INSTANCE.has(context); }
 
     /**
-     * The layer is loaded when a Lossless.dll was imported and the layer is not switched off, whatever the multiplier:
-     * with "Off" it passes frames through, and the in-game sidebar can turn frame generation on, which cannot be done
-     * once the game has started without the layer. Switched off, nothing of it is in the game's Vulkan pipeline.
+     * Frame generation is armed when "Load frame generation" is on and the engine is available (LSFG needs an imported Lossless.dll),
+     * whatever the multiplier: with "Off" it passes frames through, and the in-game sidebar can turn frame generation on, which cannot
+     * be done once the game has started without it. Switched off, nothing of it is in the pipeline, with any engine.
      */
     public static boolean isArmed(Context context, Container container) {
-        if (isEngineOff(container)) return false;
-        String engine = getEngine(container);
-        if (!isEngineAvailable(context, engine)) return false;
-        // ZeroFG runs inside the host compositor and loads no layer into the game, so the layer switch does not apply to it
-        // (an old shortcut has the layer off; choosing ZeroFG and a multiplier must still work).
-        if (hostRenderer && ENGINE_ZEROFG.equals(engine)) return true;
-        return isLayerEnabled(container);
+        // "Load frame generation" off leaves it out of the pipeline whatever the engine (ZeroFG included, though it loads no layer).
+        if (!isLayerEnabled(container)) return false;
+        return isEngineAvailable(context, getEngine(container));
     }
 
     /**
@@ -266,10 +257,6 @@ public final class LsfgManager {
      * switched off nothing but the switch, and the multiplier only when the layer is enabled (reading it may migrate an old container setting).
      */
     public static LsfgHostFacts hostRendererFacts(Context context, Container container) {
-        if (isEngineOff(container)) {
-            // The shortcut switched frame generation off: read nothing else, arm nothing.
-            return new LsfgHostFacts(false, false, 0, "", 0f, false, 0, "", PROCESS_ID, LsfgConfigWriter.INSTANCE.configFile(container).getPath(), ENGINE_OFF);
-        }
         boolean armed = isArmed(context, container);
         boolean enabled = armed || isLayerEnabled(container);
         int multiplier = enabled ? getMultiplier(container) : 0;
@@ -421,8 +408,7 @@ public final class LsfgManager {
     }
 
     private static void logNotArmed(Context context, Container container) {
-        if (isEngineOff(container)) Log.i(TAG, "Frame generation is off for this shortcut; not in the pipeline");
-        else if (!isLayerEnabled(container)) Log.i(TAG, "LSFG layer switched off; not loaded");
+        if (!isLayerEnabled(container)) Log.i(TAG, "Frame generation switched off; not loaded");
         else if (getMultiplier(container) >= 2) Log.w(TAG, "LSFG multiplier set but no Lossless.dll imported; skipping");
     }
 
@@ -487,7 +473,8 @@ public final class LsfgManager {
      */
     public static boolean applyRuntimeEngine(Context context, Container container, String engine, int multiplier,
             float flowScale, boolean persist) {
-        if (isEngineOff(container) || !isEngineAvailable(context, engine)) return false;
+        // Switched off in the settings: nothing of it is in the pipeline, so the game cannot turn it on or change its engine.
+        if (!isLayerEnabled(container) || !isEngineAvailable(context, engine)) return false;
         if (persist) LsfgSettings.INSTANCE.setEngine(container, engine);
         else LsfgSettings.INSTANCE.setSessionEngine(engine);
         applyRuntimeConfig(context, container, multiplier, flowScale, persist);
@@ -496,8 +483,7 @@ public final class LsfgManager {
 
     /** @param persist false when the values belong to a shortcut: the caller saves them there, the container keeps its own */
     public static void applyRuntimeConfig(Context context, Container container, int multiplier, float flowScale, boolean persist) {
-        // A shortcut that switched frame generation off cannot turn it on in game.
-        if (isEngineOff(container)) return;
+        if (!isLayerEnabled(container)) return;
         final int m = Math.max(RUNTIME_OFF_MULTIPLIER, Math.min(4, multiplier));
         if (persist) {
             setFlowScale(container, flowScale);

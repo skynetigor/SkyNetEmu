@@ -73,13 +73,9 @@ object LsfgHostRenderer {
 
     @JvmStatic
     fun plan(f: LsfgHostFacts): LsfgHostPlan {
-        // The shortcut's engine is "off": no layer, no compositor generation, no config file.
-        if (f.engine == "off") {
-            return LsfgHostPlan(false, f.configPath, "", 0, 0f, "i", "Frame generation is off for this shortcut; not in the pipeline", "off")
-        }
         if (f.engine == "zerofg") {
             if (!f.armed) {
-                val note = if (!f.layerEnabled) "i" to "Frame generation layer switched off; not loaded" else null
+                val note = if (!f.layerEnabled) "i" to "Frame generation switched off; not loaded" else null
                 return LsfgHostPlan(false, f.configPath, "", 0, 0f, note?.first, note?.second, "zerofg")
             }
             // ZeroFG: no Lossless.dll, no conf.toml (an empty toml is never written), only the compositor's multiplier and engine id.

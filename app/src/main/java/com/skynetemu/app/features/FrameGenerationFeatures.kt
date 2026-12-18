@@ -38,17 +38,18 @@ object FrameGenerationFeature : Feature {
     const val EXTRA_PRESENT_MODE = "lsfgPresentMode"
 
     /**
-     * Which engine generates the frames: "lsfg" (Lossless Scaling through a user-imported Lossless.dll), "zerofg" (built in) or "off"
-     * (nothing of frame generation is in the pipeline). Additive: absent means "lsfg", exactly what every build before it did; nothing is
-     * rewritten on load. A shortcut's value wins over its container's. "off" is a shortcut-only value, chosen in the shortcut's settings: a
-     * container ignores it, and the game's sidebar neither offers it nor shows frame generation when a shortcut has it.
+     * Which engine generates the frames: "lsfg" (Lossless Scaling through a user-imported Lossless.dll) or "zerofg" (built in). Additive:
+     * absent means "lsfg", exactly what every build before it did; nothing is rewritten on load. A shortcut's value wins over its container's.
      */
     const val EXTRA_ENGINE = "frameGenEngine"
     const val ENGINE_LSFG = "lsfg"
     const val ENGINE_ZEROFG = "zerofg"
-    const val ENGINE_OFF = "off"
 
-    /** "0" keeps the layer out of the game's Vulkan pipeline entirely; anything else loads it once Lossless.dll is imported. */
+    /**
+     * The "Load frame generation" switch, whatever the engine: "0" keeps frame generation out of the pipeline entirely (no layer, no
+     * generation in the compositor, nothing armed, and the game's sidebar offers none of it); anything else loads it (LSFG once Lossless.dll
+     * is imported, ZeroFG always). The engine only chooses which engine runs when it is loaded.
+     */
     const val EXTRA_LAYER = "lsfgLayer"
     const val PREF_FLOW_SCALE = "lsfg_flow_scale"
     const val PREF_PERFORMANCE_MODE = "lsfg_performance_mode"
@@ -66,8 +67,8 @@ object FrameGenerationFeature : Feature {
             SettingKey.decimal(id, "flow-scale", 0.80, 0.25..1.0, "Motion estimation resolution scale", scopes),
             SettingKey.bool(id, "performance-mode", true, "The layer's faster, lighter model", scopes),
             SettingKey.text(id, "present-mode", PRESENT_MODE_MAILBOX, "mailbox or fifo", scopes),
-            SettingKey.text(id, "engine", ENGINE_LSFG, "lsfg (Lossless Scaling, needs Lossless.dll), zerofg (built in) or off (a shortcut only: no frame generation at all); absent means lsfg", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
-            SettingKey.bool(id, "layer", true, "Load the layer at all (once Lossless.dll is imported)", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
+            SettingKey.text(id, "engine", ENGINE_LSFG, "lsfg (Lossless Scaling, needs Lossless.dll) or zerofg (built in); absent means lsfg", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
+            SettingKey.bool(id, "layer", true, "Load frame generation at all, with any engine: off leaves it out of the pipeline completely", setOf(SettingScope.CONTAINER, SettingScope.SHORTCUT)),
         )
     )
 

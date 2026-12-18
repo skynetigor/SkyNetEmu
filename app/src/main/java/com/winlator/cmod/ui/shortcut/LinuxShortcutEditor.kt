@@ -410,8 +410,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         UPSCALER_MODES.firstOrNull { it.first == upscaler && it.first != "0" }?.second?.substringBefore(" (") ?: "no upscaler"
     ).joinToString(" · ")
     val frameGenerationSummary =
-        if (frameGenEngine == FrameGenerationFeature.ENGINE_OFF) "Off (not in the pipeline)"
-        else if (lsfgLayer == "0" && frameGenEngine != FrameGenerationFeature.ENGINE_ZEROFG) "Not loaded"
+        if (lsfgLayer == "0") "Off (not in the pipeline)"
         else if (multiplier == "0" || multiplier.isEmpty()) "Off"
         else if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "${multiplier}x · ZeroFG"
         else "${multiplier}x · flow $flowScale"
@@ -701,40 +700,28 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         },
         if (!FrameGenerationFeatures.offered(true)) null else EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
             SettingsCard {
-                if (frameGenEngine == FrameGenerationFeature.ENGINE_LSFG) {
+                // The one switch for frame generation, whatever the engine: Off leaves it out of the pipeline entirely.
                 SettingMappedChoice("Load frame generation", lsfgLayer, linkedMapOf("1" to "On", "0" to "Off")) { lsfgLayer = it }
                 Text(
                     if (lsfgLayer == "0")
-                        "Off: the frame generation layer is not loaded, so it is not part of the game's rendering at all. " +
-                            "The game's sidebar cannot turn it on until you switch this on and relaunch."
+                        "Off: frame generation is left out of the pipeline completely (no layer, no generation in the compositor, nothing armed at " +
+                            "launch), with any engine. The game's sidebar shows none of it and cannot turn it on; switch this on and relaunch."
                     else
-                        "On: the layer is loaded (once Lossless.dll is imported), so the game's sidebar can switch the multiplier live. " +
-                            "With the multiplier Off it passes frames through.",
+                        "On: frame generation is loaded, so the game's sidebar can switch the multiplier live (Lossless Scaling needs Lossless.dll). " +
+                            "With the multiplier Off it passes frames through. The engine below only chooses which one runs.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                 )
                 SettingsDivider()
-                }
                 SettingMappedChoice(
                     stringResource(R.string.frame_generation_engine),
                     frameGenEngine,
                     linkedMapOf(
                         FrameGenerationFeature.ENGINE_LSFG to stringResource(R.string.frame_generation_engine_lsfg),
                         FrameGenerationFeature.ENGINE_ZEROFG to stringResource(R.string.frame_generation_engine_zerofg),
-                        // Shortcut only: the container's engine list has no "Off", and the game's sidebar cannot turn it on.
-                        FrameGenerationFeature.ENGINE_OFF to stringResource(R.string.frame_generation_engine_off),
                     )
                 ) { frameGenEngine = it; engineChanged = true }
-                if (frameGenEngine == FrameGenerationFeature.ENGINE_OFF) {
-                    Text(
-                        stringResource(R.string.frame_generation_engine_off_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                    )
-                }
-                if (frameGenEngine != FrameGenerationFeature.ENGINE_OFF) {
                 SettingsDivider()
                 SettingMappedChoice(
                     "Multiplier",
@@ -762,10 +749,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 }
                 SettingsDivider()
                 SettingMappedChoice("Present mode", lsfgPresent, linkedMapOf(FrameGenerationFeature.PRESENT_MODE_MAILBOX to "Mailbox", FrameGenerationFeature.PRESENT_MODE_FIFO to "FIFO")) { lsfgPresent = it }
-                }
             }
-            if (frameGenEngine != FrameGenerationFeature.ENGINE_OFF) Text(
-                (if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "ZeroFG is built in: no Lossless.dll and no layer switch. " else "") +
+            Text(
+                (if (frameGenEngine == FrameGenerationFeature.ENGINE_ZEROFG) "ZeroFG is built in: it needs no Lossless.dll. " else "") +
                     "Works with native output only (the container's \"Software Vulkan output\" off). Changes made in the " +
                     "game's sidebar, including Off, are kept on the shortcut once it has its own multiplier.",
                 style = MaterialTheme.typography.bodySmall,
