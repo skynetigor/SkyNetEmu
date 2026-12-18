@@ -37,6 +37,8 @@ public final class LinuxRuntimeSelector {
         public final boolean venus;
         /** The guest command contains LinuxSession.STEAM_MARKER (the Steam client). */
         public final boolean steamClient;
+        /** Raw container extra linuxSteamNoProot is "1": the Steam client starts without proot (opt-in, experimental). */
+        public final boolean steamNoProot;
         /** Raw container extra linuxBionic ("1" or anything else). */
         public final String bionicExtra;
         /** Raw container extra linuxNoProot (only "1" disables proot). */
@@ -55,7 +57,7 @@ public final class LinuxRuntimeSelector {
         public final String elfInterpreter;
 
         private Input(Builder b) {
-            venus = b.venus; steamClient = b.steamClient; bionicExtra = b.bionicExtra; noProotExtra = b.noProotExtra;
+            venus = b.venus; steamClient = b.steamClient; steamNoProot = b.steamNoProot; bionicExtra = b.bionicExtra; noProotExtra = b.noProotExtra;
             emulatorExtra = b.emulatorExtra; prootMode = b.prootMode; prootFilePresent = b.prootFilePresent;
             programKnown = b.programKnown; elfMachine = b.elfMachine; elfInterpreter = b.elfInterpreter;
         }
@@ -63,11 +65,12 @@ public final class LinuxRuntimeSelector {
         public static Builder builder() { return new Builder(); }
 
         public static final class Builder {
-            boolean venus, steamClient, prootFilePresent, programKnown;
+            boolean venus, steamClient, steamNoProot, prootFilePresent, programKnown;
             String bionicExtra = "", noProotExtra = "", emulatorExtra = "", prootMode = "runtime", elfInterpreter;
             int elfMachine = -1;
             public Builder venus(boolean v) { venus = v; return this; }
             public Builder steamClient(boolean v) { steamClient = v; return this; }
+            public Builder steamNoProot(boolean v) { steamNoProot = v; return this; }
             public Builder bionicExtra(String v) { bionicExtra = v; return this; }
             public Builder noProotExtra(String v) { noProotExtra = v; return this; }
             public Builder emulatorExtra(String v) { emulatorExtra = v; return this; }
@@ -135,16 +138,19 @@ public final class LinuxRuntimeSelector {
         // Steam-command rule: the Steam client stays under proot (its links point at guest paths proot translates, its start script runs
         // mkdir -p /storage/emulated/0), so every attempt requires !steamClient.
         if (in.venus) reasons.add("venus: no lifted, bionic or no-proot attempt");
-        if (in.steamClient) reasons.add("steam client command: proot only");
+        // Opt-in (linuxSteamNoProot=1): the Steam client runs through the glibc loader and libskypath. Venus keeps it under proot.
+        boolean steamDirect = in.steamClient && in.steamNoProot && !in.venus;
+        if (steamDirect) reasons.add("steam client command: no proot (linuxSteamNoProot)");
+        else if (in.steamClient) reasons.add("steam client command: proot only");
         if (elf32) reasons.add("32-bit ELF: counts as FEX");
         if (CHOICE_FEX.equals(choice)) reasons.add("emulator choice is fex");
         if (CHOICE_CROSS86.equals(choice)) reasons.add("emulator choice is cross86");
 
         List<Stage> attempts = new ArrayList<>();
         boolean terminal = false;
-        if (!in.venus && !in.steamClient) {
-            attempts.add(Stage.LIFTED_BIONIC);   // selected by the ELF itself, linuxLiftedBionic is not needed (class comment of LinuxLiftedBionicSession)
-            if (bionicEnabled) {
+        if (!in.venus && (!in.steamClient || steamDirect)) {
+            if (!steamDirect) attempts.add(Stage.LIFTED_BIONIC);   // selected by the ELF itself, linuxLiftedBionic is not needed (class comment of LinuxLiftedBionicSession)
+            if (bionicEnabled && !steamDirect) {
                 if (CHOICE_FEX.equals(choice)) {
                     attempts.add(Stage.FEX_BIONIC_DIRECT);   // QUIRK (L5): never returns null, a failure is an IllegalStateException
                     terminal = true;
@@ -156,7 +162,7 @@ public final class LinuxRuntimeSelector {
                 }
             }
             // With FEX chosen runsOnFex is true, and with Cross86 it is excluded here, so NO_PROOT is never listed after a terminal attempt.
-            if (noProot && !runsOnFex && !CHOICE_CROSS86.equals(choice)) attempts.add(Stage.NO_PROOT);
+            if (steamDirect || (noProot && !runsOnFex && !CHOICE_CROSS86.equals(choice))) attempts.add(Stage.NO_PROOT);
         }
 
         // Prediction of the outcome, assuming that a stage that the facts do not decide succeeds.

@@ -398,9 +398,17 @@ public final class LinuxSession {
                 case BOX64_BIONIC:
                     launch = LinuxBox64BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
-                case NO_PROOT:
-                    launch = LinuxNoProotDirect.build(context, rt, home, session.getPlan().getArguments(), guestEnv, guestCommand);
+                case NO_PROOT: {
+                    List<String> directEnv = guestEnv;
+                    if (steam) {
+                        // The Steam client compares the executable of the process that connects to its web socket (/proc/<pid>/exe) with the web helper's
+                        // own path, and finds its own folders from /proc/self/exe: both are named as the guest names them, as under proot.
+                        directEnv = new ArrayList<>(guestEnv);
+                        directEnv.add("SKY_EXE_GUEST=1");
+                    }
+                    launch = LinuxNoProotDirect.build(context, rt, home, session.getPlan().getArguments(), directEnv, guestCommand, steam);
                     break;
+                }
             }
             if (launch != null) return launch;
         }
@@ -442,6 +450,7 @@ public final class LinuxSession {
         LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
                 .venus(LinuxVenus.selected(context))
                 .steamClient(java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER))
+                .steamNoProot("1".equals(container.getExtra(EXTRA_STEAM_NO_PROOT)))
                 .bionicExtra(container.getExtra(LinuxBionicSession.EXTRA))
                 .noProotExtra(container.getExtra(EXTRA_NO_PROOT))
                 .emulatorExtra(container.getExtra(LinuxEmulator.EXTRA_EMULATOR))
@@ -462,6 +471,9 @@ public final class LinuxSession {
             throw new IllegalStateException("Cannot create Linux session directory: " + directory);
         return directory;
     }
+
+    /** Opt-in container extra (experimental): "1" starts the Steam client without proot, through the glibc loader and libskypath. */
+    public static final String EXTRA_STEAM_NO_PROOT = "linuxSteamNoProot";
 
     /** Legacy container extra: only "1" disables proot; absent values use proot. */
     public static final String EXTRA_NO_PROOT = "linuxNoProot";

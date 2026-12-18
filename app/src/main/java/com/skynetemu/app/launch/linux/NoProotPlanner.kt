@@ -32,6 +32,11 @@ data class NoProotInputs(
     val sessionLibraryExists: Boolean,
     /** The staged `libskyshim.so`. */
     val shim: String?,
+    /**
+     * The session library comes before libskypath in LD_PRELOAD (the Steam client): it recognises `lsof` in the arguments of an exec call and answers it itself
+     * (how the client learns which process connects to its web socket); libskypath's exec hook would have turned the call into a loader command by then.
+     */
+    val sessionLibraryFirst: Boolean = false,
 )
 
 /**
@@ -125,8 +130,11 @@ object NoProotPlanner {
         }),
         step("direct-preload", LaunchPhase.PRELOAD_AND_LAYERS, 0, boxed { inputs, plan ->
             // What /etc/ld.so.preload does under proot: that file is looked for on the phone's own file system here.
-            val preload = StringBuilder(inputs.skypath)
-            if (inputs.sessionLibraryExists) preload.append(':').append(File(inputs.rt, ProotSessionPlanner.PRELOAD_LIBRARY.substring(1)).path)
+            val session = File(inputs.rt, ProotSessionPlanner.PRELOAD_LIBRARY.substring(1)).path
+            val preload = StringBuilder()
+            if (inputs.sessionLibraryExists && inputs.sessionLibraryFirst) preload.append(session).append(':')
+            preload.append(inputs.skypath)
+            if (inputs.sessionLibraryExists && !inputs.sessionLibraryFirst) preload.append(':').append(session)
             inputs.shim?.let { preload.append(':').append(it) }
             plan.childEnvironmentView()["LD_PRELOAD"] = preload.toString()
         }),

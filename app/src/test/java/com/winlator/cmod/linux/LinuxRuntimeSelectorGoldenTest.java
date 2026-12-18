@@ -82,6 +82,9 @@ public class LinuxRuntimeSelectorGoldenTest {
         row(o, "L8 Steam client Box64", in("box64", "", "").steamClient(true).build());
         row(o, "L8 CS2 via Steam: FEX, bionic, noProot, directFex (the bridge is attached later, L7)", in("fex", "1", "1").steamClient(true).build());
         row(o, "L8 Steam client, noProot=1: stays proot", in("box64", "", "1").steamClient(true).build());
+        row(o, "L3 Steam client, linuxSteamNoProot=1: loader and libskypath", in("box64", "", "").steamClient(true).steamNoProot(true).build());
+        row(o, "L3 Steam client, linuxSteamNoProot=1, FEX container: still the glibc loader", in("fex", "1", "1").steamClient(true).steamNoProot(true).build());
+        row(o, "L8 Steam client, linuxSteamNoProot=1 with Venus: stays proot", in("box64", "", "").steamClient(true).steamNoProot(true).venus(true).build());
         row(o, "L8 Steam client fastpath: no fastpath", in("box64", "", "").prootMode("fastpath").steamClient(true).build());
         // Venus modifier.
         row(o, "Venus + lifted program: proot", in("none", "1", "1").program(183, LINKER).venus(true).build());

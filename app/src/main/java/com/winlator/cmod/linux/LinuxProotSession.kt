@@ -149,7 +149,8 @@ object LinuxProotSession {
  */
 object LinuxNoProotDirect {
     @JvmStatic
-    fun build(context: Context, rt: File, home: File, prootArguments: List<String>, guestEnv: List<String>, guestCommand: Array<String>): LinuxSession.Launch? {
+    @JvmOverloads
+    fun build(context: Context, rt: File, home: File, prootArguments: List<String>, guestEnv: List<String>, guestCommand: Array<String>, steamClient: Boolean = false): LinuxSession.Launch? {
         val skypath = LinuxSession.stageAsset(context, "linux-shim", "libskypath.so")
         if (skypath == null || guestCommand.isEmpty()) return null
         if (!File(rt, "usr/lib/ld-linux-aarch64.so.1").exists()) return null
@@ -159,7 +160,7 @@ object LinuxNoProotDirect {
             NoProotInputs(
                 rt = rt.path, home = home.path, prootArguments = prootArguments, guestEnv = guestEnv, guestCommand = guestCommand.toList(),
                 skypath = skypath.path, patchedLibcFolder = sysfree, sessionLibraryExists = File(rt, "usr/local/lib/libblsession.so").exists(),
-                shim = shim?.path,
+                shim = shim?.path, sessionLibraryFirst = steamClient,
             ),
         )
         LinuxPlanEdge.logs(plan)
