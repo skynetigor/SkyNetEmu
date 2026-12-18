@@ -83,9 +83,114 @@ public final class LinuxSteamGames {
         return new File(container.getLinuxHomeDir(), ".local/share/Steam");
     }
 
-    /** Lists the Steam libraries on shared storage in this container's Steam, before it starts (see {@link #registerLibrariesIn}). */
+    /**
+     * Makes sure the container's Steam has a library on shared storage and lists the ones there are, before it starts: with no library
+     * below SkyNetEmu/Games a fresh install gets {@code SkyNetEmu/Games/SteamLibrary} (see {@link #ensureSharedLibrary}), so games are
+     * installed where the user can see them and a reinstall of the app finds them again; then every library there is is listed in Steam's
+     * registrations (see {@link #registerLibrariesIn}).
+     */
     public static void registerSharedLibraries(Container container) {
+        File library = ensureSharedLibrary(SteamPaths.GAMES_ROOT);
         registerLibrariesIn(SteamPaths.GAMES_ROOT, steamRoot(container));
+        if (library != null) selectAsDefaultInstallFolder(steamRoot(container), SHARED_GUEST_ROOT + "/" + library.getName());
+    }
+
+    /** The key Steam keeps, in an account's localconfig.vdf, for the library its install dialog preselects: the library's number in libraryfolders.vdf. */
+    private static final String DEFAULT_FOLDER_KEY = "LastInstallFolderIndex";
+
+    /** Written beside an account's localconfig.vdf once the shared library was made its default: the choice is made once, never repeated. */
+    private static final String DEFAULT_MARKER = "skynet-default-library.txt";
+
+    /**
+     * Makes [libraryGuest] (a library listed in Steam's registrations) the install folder each signed-in account's Steam preselects, once per
+     * account, and only when the account never chose another (no value, or the first library, Steam's own). Steam reads the value when it starts
+     * and keeps its own copy while it runs, so this must happen before it starts: an account that signs in for the first time is set at the
+     * next start (until then its install dialog offers the shared library as the second choice).
+     */
+    static void selectAsDefaultInstallFolder(File steamRoot, String libraryGuest) {
+        File accounts = new File(steamRoot, "userdata");
+        File[] folders = accounts.listFiles(File::isDirectory);
+        if (folders == null) return;
+        String registrations = FileUtils.readString(new File(steamRoot, "steamapps/libraryfolders.vdf"));
+        int index = registrations == null ? -1 : libraryIndexOf(registrations, libraryGuest);
+        if (index < 0) return;
+        for (File account : folders) {
+            File config = new File(account, "config/localconfig.vdf");
+            File marker = new File(account, "config/" + DEFAULT_MARKER);
+            if (!config.isFile() || marker.exists()) continue;
+            String text = FileUtils.readString(config);
+            if (text == null) continue;
+            String updated = withDefaultInstallFolder(text, index);
+            if (!updated.equals(text) && !FileUtils.writeString(config, updated)) {
+                Log.w(TAG, "Cannot make the shared Steam library the default install folder of " + account.getName());
+                continue;
+            }
+            FileUtils.writeString(marker, String.valueOf(index));
+            if (!updated.equals(text)) Log.i(TAG, "Made the shared Steam library the default install folder of account " + account.getName());
+        }
+    }
+
+    /** The number Steam gives the library with this path in its registrations (libraryfolders.vdf), or -1 when it is not listed. */
+    static int libraryIndexOf(String libraryFolders, String path) {
+        Matcher tokens = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|[{}]|//[^\\r\\n]*").matcher(libraryFolders);
+        int depth = 0, current = -1;
+        String previous = "";
+        while (tokens.find()) {
+            String token = tokens.group();
+            if (token.startsWith("//")) continue;
+            if (token.equals("{")) depth++;
+            else if (token.equals("}")) depth--;
+            else {
+                if (depth == 1 && token.matches("\"\\d{1,9}\"")) current = Integer.parseInt(token.substring(1, token.length() - 1));
+                if (depth == 2 && previous.equals("\"path\"") && token.equals("\"" + path + "\"")) return current;
+            }
+            previous = token;
+        }
+        return -1;
+    }
+
+    /**
+     * An account's localconfig.vdf with the default install folder set to [index]: added when it has none, changed when it is the first
+     * library (0), and left alone when it names another library (the account chose one).
+     */
+    static String withDefaultInstallFolder(String localConfig, int index) {
+        Matcher existing = Pattern.compile("(\"" + DEFAULT_FOLDER_KEY + "\"\\s+\")(\\d+)(\")").matcher(localConfig);
+        if (existing.find()) {
+            if (!existing.group(2).equals("0") || index == 0) return localConfig;
+            return localConfig.substring(0, existing.start(2)) + index + localConfig.substring(existing.end(2));
+        }
+        int close = localConfig.lastIndexOf('}');
+        if (close < 0) return localConfig;
+        return localConfig.substring(0, close) + "\t\"" + DEFAULT_FOLDER_KEY + "\"\t\t\"" + index + "\"\n" + localConfig.substring(close);
+    }
+
+    /** The name of the library the app makes on shared storage when there is none. */
+    static final String DEFAULT_SHARED_LIBRARY = "SteamLibrary";
+
+    /**
+     * The Steam library of shared storage: the first folder below [gamesRoot] that holds a steamapps folder, else a new
+     * {@code SteamLibrary} there (steamapps and the library marker Steam keeps beside it). Null when the folder cannot be made (no storage
+     * access): Steam then keeps using its own library inside the app. Never touches a library that exists.
+     */
+    static File ensureSharedLibrary(File gamesRoot) {
+        File[] folders = gamesRoot.listFiles(File::isDirectory);
+        if (folders != null) {
+            java.util.Arrays.sort(folders);
+            for (File folder : folders) if (new File(folder, "steamapps").isDirectory()) return folder;
+        }
+        File library = new File(gamesRoot, DEFAULT_SHARED_LIBRARY);
+        File steamapps = new File(library, "steamapps");
+        if (!steamapps.isDirectory() && !steamapps.mkdirs()) {
+            Log.w(TAG, "Cannot make the shared Steam library " + library);
+            return null;
+        }
+        File marker = new File(library, "libraryfolder.vdf");
+        if (!marker.isFile()) {
+            long contentId = new java.util.Random().nextLong() & Long.MAX_VALUE;
+            FileUtils.writeString(marker, "\"libraryfolder\"\n{\n\t\"contentid\"\t\t\"" + contentId + "\"\n\t\"label\"\t\t\"\"\n}\n");
+        }
+        Log.i(TAG, "Made the shared Steam library " + library);
+        return library;
     }
 
     /** The games Steam has installed, by app id. */
