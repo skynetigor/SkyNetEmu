@@ -72,7 +72,7 @@ object SteamBridgeFinishPlanner {
             }
         },
         step("bridge-finish-cpu-affinity", LaunchPhase.COMMAND, 0) { f, plan ->
-            if (f.variant == SteamBridgeVariant.FEX_BIONIC) return@step
+            if (f.variant == SteamBridgeVariant.FEX_BIONIC || f.variant == SteamBridgeVariant.CROSS86_BIONIC) return@step   // these pin their CPUs themselves
             val cores = f.cpuList
             if (cores == null || cores.isEmpty()) return@step
             val mask = CpuAffinity.mask(cores)

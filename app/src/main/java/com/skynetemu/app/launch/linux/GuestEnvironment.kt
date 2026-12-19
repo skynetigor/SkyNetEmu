@@ -130,6 +130,8 @@ data class GuestEnvFacts(
     val gpuFexWithoutThunks: Boolean,
     val gpuElfMachine: Int,
     val framePipeline: FramePipelineFacts?,
+    /** Cross86 container: the Steam client's session has no x86 emulator of its own, but its compatibility tool still needs the game launcher. */
+    val crossLauncher: String? = null,
 )
 
 /**
@@ -158,6 +160,7 @@ object GuestEnvironment {
         step("lsfg-host-renderer", 70) { plan -> com.skynetemu.app.features.FrameGenerationFeatures.hostStep(com.skynetemu.app.features.LinuxFrameGenRuntime.PROOT, f.lsfg).apply(NoSettingsContext, plan) },
         step("guest-box64-env", 80) { plan -> f.box64?.let { box64(f, it, plan.childEnvironmentView()) } },
         step("guest-fex-env", 90) { plan -> f.fex?.let { fex(it, plan) } },
+        step("guest-cross86-launcher", 91) { plan -> f.crossLauncher?.let { plan.childEnvironmentView()["SKY_LAUNCHER"] = it } },
         step("guest-extra-libraries", 100) { plan -> extraLibraries(f, plan.childEnvironmentView()) },
         step("guest-container-env", 110) { plan -> containerEnvironment(f)?.let { plan.childEnvironmentView().putAll(it) } },
         step("guest-venus", 120) { plan -> venus(f, plan) },

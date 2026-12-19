@@ -60,10 +60,13 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         final LinuxSession.Launch launch;
         /** The plan asks for the Android FEX server before the game (hook {@code fex-server}). */
         final boolean fexServer;
+        /** The environment of the Venus server the game needs next to it (Cross86 only), or null. */
+        final String[] venusHostEnv;
 
-        Prepared(LinuxSession.Launch launch, boolean fexServer) {
+        Prepared(LinuxSession.Launch launch, boolean fexServer, String[] venusHostEnv) {
             this.launch = launch;
             this.fexServer = fexServer;
+            this.venusHostEnv = venusHostEnv;
         }
     }
 
@@ -78,6 +81,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     private final File directory;
     private volatile boolean stopped;
     private volatile boolean suspended;
+    private volatile boolean venus;
     private volatile ContainerProcess game;
     private volatile ContainerProcess bionicServer;
     private volatile LocalSocket connection;
@@ -170,6 +174,11 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                     synchronized (this) {
                         if (stopped) throw new IOException("Direct FEX session is stopping");
                         if (prepared.fexServer) startBionicServer(launch);
+                        if (prepared.venusHostEnv != null && !venus) {
+                            // Cross86: Mesa's Venus driver in the game sends its Vulkan calls to a server the app runs on the phone's driver
+                            LinuxVenus.startFor(environment.getContext(), prepared.venusHostEnv);
+                            venus = true;
+                        }
                         game = environment.startProcess(launch.argv, launch.hostEnv, launch.workingDir,
                                 code -> { status.set(code); exited.countDown(); }, output);
                         game.setSuspended(suspended);
@@ -208,6 +217,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 } finally {
                     if (game != null) game.requestStop();
                     game = null;
+                    releaseVenus();
                     if (bionicServer != null) bionicServer.requestStop();
                     bionicServer = null;
                 }
@@ -231,6 +241,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     /** Which stage runs the game: Box64 on bionic, FEX on bionic, or FEX without proot (from the container's settings, as the old code chose). */
     private SteamBridgeVariant variant() {
         if (!LinuxBionicSession.enabled(container)) return SteamBridgeVariant.FEX_GUEST;
+        if (LinuxEmulator.CROSS86.equals(LinuxEmulator.choice(container))) return SteamBridgeVariant.CROSS86_BIONIC;
         return LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
                 ? SteamBridgeVariant.FEX_BIONIC : SteamBridgeVariant.BOX64_BIONIC;
     }
@@ -283,7 +294,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
             if (!Files.isSymbolicLink(path) && Files.exists(path)) inTheWay.add(place);
         }
         String fexConfig = null;
-        if (variant != SteamBridgeVariant.BOX64_BIONIC)
+        if (variant != SteamBridgeVariant.BOX64_BIONIC && variant != SteamBridgeVariant.CROSS86_BIONIC)
             fexConfig = new String(Files.readAllBytes(new File(home,
                     ".skynet/steam-emulator/" + game.getAppId() + ".fex.json").toPath()), StandardCharsets.UTF_8);
         String shm = variant == SteamBridgeVariant.FEX_BIONIC && game.getSteamIpc()
@@ -313,6 +324,12 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                         prepared.getArguments().toArray(new String[0]), pairs, directHome);
                 if (launch == null) throw new IOException(game.getFolder() + " requires the installed Android Box64 bionic runtime");
                 break;
+            case CROSS86_BIONIC:
+                List<String> gameShims = new ArrayList<>();
+                for (String name : game.getPreloads()) gameShims.add(asset(name).getPath());
+                launch = LinuxCross86BionicDirect.build(context, environment.getImageFs(), container,
+                        prepared.getArguments().toArray(new String[0]), pairs, directHome, gameShims);
+                break;
             case FEX_BIONIC:
                 launch = LinuxFexBionicDirect.buildSteam(context, environment.getImageFs(), container, emulator, rootfs, home, directHome,
                         executable, prepared.getArguments(), prepared.getChildEnvironment(), SteamBridgePlanner.libraryPath(prepared),
@@ -336,7 +353,22 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         boolean fexServer = false;
         for (PlannedHook hook : finished.getHooks()) if (SteamBridgeFinishPlanner.FEX_SERVER_HOOK.equals(hook.getName())) fexServer = true;
         return new Prepared(new LinuxSession.Launch(finished.getArguments().toArray(new String[0]), hostEnv.toArray(new String[0]),
-                finished.getWorkingDirectory() == null ? null : new File(finished.getWorkingDirectory()), finished.getMode()), fexServer);
+                finished.getWorkingDirectory() == null ? null : new File(finished.getWorkingDirectory()), finished.getMode()), fexServer,
+                withHostPreloads(launch.venusHostEnv, game, assets));
+    }
+
+    /**
+     * The game's host-process preloads (the pool allocator that keeps Turnip's retained blocks under vm.max_map_count) for the Venus server of a
+     * Cross86 launch: Turnip runs in that process there, not in a FEX host. Null stays null (no Venus server).
+     */
+    private static String[] withHostPreloads(String[] venusEnv, SteamBridgeGame game, Map<String, String> assets) {
+        if (venusEnv == null || game.getHostPreloads().isEmpty()) return venusEnv;
+        List<String> env = new ArrayList<>();
+        for (String entry : venusEnv) if (!entry.startsWith("LD_PRELOAD=")) env.add(entry);
+        List<String> libraries = new ArrayList<>();
+        for (String name : game.getHostPreloads()) libraries.add(assets.get(name));
+        env.add("LD_PRELOAD=" + String.join(":", libraries));
+        return env.toArray(new String[0]);
     }
 
     /**
@@ -375,8 +407,15 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         return current == null ? -1 : current.getPid();
     }
 
+    private synchronized void releaseVenus() {
+        if (!venus) return;
+        venus = false;
+        LinuxVenus.release();
+    }
+
     @Override public synchronized void close() {
         stopped = true;
+        releaseVenus();
         if (game != null) game.requestStop();
         if (bionicServer != null) bionicServer.requestStop();
         try {

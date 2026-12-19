@@ -148,6 +148,8 @@ object LinuxGuestEnvironment {
             gpuFexWithoutThunks = fexWithoutThunks,
             gpuElfMachine = elfMachine,
             framePipeline = null,
+            crossLauncher = if (emulator != null && emulator.emulator == LinuxEmulator.CROSS86 && !directProgram)
+                LinuxSession.stageAsset(context, "linux-shim", "skynet-launcher.sh")?.path else null,
         )
 
         // The Venus probe's files are staged only when the environment says Venus is on and Box64's build is named.

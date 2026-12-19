@@ -33,7 +33,7 @@ private fun bridgeStep(id: String, phase: LaunchPhase, order: Int, step: LaunchS
     Contribution(PluginId(id), Extension.LaunchContribution(phase, order, step, critical = true))
 
 /** Which stage runs the game: the variant is chosen from the container's bionic and emulator settings (see `LinuxDirectFexBridge.variant`). */
-enum class SteamBridgeVariant { BOX64_BIONIC, FEX_BIONIC, FEX_GUEST }
+enum class SteamBridgeVariant { BOX64_BIONIC, FEX_BIONIC, FEX_GUEST, CROSS86_BIONIC }
 
 /** What the edge learned about one sniper-runtime library of a game. */
 data class SniperLibraryFact(
@@ -112,6 +112,8 @@ object SteamBridgePlanner {
         val names = ArrayList<String>()
         when (variant) {
             SteamBridgeVariant.BOX64_BIONIC -> names.add("libskysysv_x64.so")
+            // Cross86's own edge stages its shims; the game's per-game preloads are not carried over (experimental route)
+            SteamBridgeVariant.CROSS86_BIONIC -> {}
             SteamBridgeVariant.FEX_BIONIC, SteamBridgeVariant.FEX_GUEST -> {
                 if (variant == SteamBridgeVariant.FEX_BIONIC) names.add("libskypathmap_x64.so")
                 names.addAll(SHIMS)
@@ -246,6 +248,11 @@ object SteamBridgePlanner {
             val preloads = env["BOX64_LD_PRELOAD"]
             plan.overrideChildEnv("BOX64_LD_PRELOAD", (if (preloads == null || preloads.isEmpty()) "" else "$preloads:") + asset(i, "libskysysv_x64.so"))
         },
+        // ---- ENVIRONMENT: Cross86 on bionic (experimental): the program's library path is the ordinary one (its edge reads LD_LIBRARY_PATH)
+        step("bridge-cross86-environment", LaunchPhase.ENVIRONMENT, 100) { i, plan ->
+            if (i.variant != SteamBridgeVariant.CROSS86_BIONIC) return@step
+            plan.overrideChildEnv("LD_LIBRARY_PATH", libraries(i, plan))
+        },
         // ---- ENVIRONMENT: bionic FEX: the guest sees the client's folders through the path-map shim
         step("bridge-pathmap-env", LaunchPhase.ENVIRONMENT, 100) { i, plan ->
             if (i.variant != SteamBridgeVariant.FEX_BIONIC) return@step
@@ -281,7 +288,7 @@ object SteamBridgePlanner {
 
         // ---- PRELOAD_AND_LAYERS: the guest libraries of the FEX variants
         step("bridge-guest-preloads", LaunchPhase.PRELOAD_AND_LAYERS, 0) { i, plan ->
-            if (i.variant == SteamBridgeVariant.BOX64_BIONIC) return@step
+            if (i.variant == SteamBridgeVariant.BOX64_BIONIC || i.variant == SteamBridgeVariant.CROSS86_BIONIC) return@step
             for (library in guestPreloads(i)) plan.addChildPreload(library)
         },
 
@@ -301,10 +308,10 @@ object SteamBridgePlanner {
      * program and its arguments (L3 wraps them).
      */
     private fun stageCommand(i: SteamBridgeInputs): List<String> = when (i.variant) {
-        SteamBridgeVariant.BOX64_BIONIC -> {
+        SteamBridgeVariant.BOX64_BIONIC, SteamBridgeVariant.CROSS86_BIONIC -> {
             val explicit = listOf("SteamAppId", "SteamGameId", "STEAM_COMPAT_APP_ID").map { "$it=${i.game.appId}" } +
                 ("BL_SYSV_DIR=" + File(i.filesDir, "linux-session/shm/wnsysv").path)
-            listOf("bannerlator-run", i.executable, "box64", explicit.size.toString(), "0") + explicit + i.arguments
+            listOf("bannerlator-run", i.executable, if (i.variant == SteamBridgeVariant.CROSS86_BIONIC) "cross86" else "box64", explicit.size.toString(), "0") + explicit + i.arguments
         }
         SteamBridgeVariant.FEX_BIONIC -> i.arguments
         SteamBridgeVariant.FEX_GUEST -> listOf(

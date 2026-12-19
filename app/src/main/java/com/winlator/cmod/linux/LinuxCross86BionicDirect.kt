@@ -30,8 +30,16 @@ object LinuxCross86BionicDirect {
     fun build(
         context: Context, imageFs: ImageFs, container: Container,
         command: Array<String>, environment: List<String>, home: File,
+    ): LinuxSession.Launch = build(context, imageFs, container, command, environment, home, emptyList())
+
+    /** [gameShims]: the game's own preloads (a game adapter's), ahead of the shared ones so they see a call first. */
+    @JvmStatic
+    @Throws(IOException::class)
+    fun build(
+        context: Context, imageFs: ImageFs, container: Container,
+        command: Array<String>, environment: List<String>, home: File, gameShims: List<String>,
     ): LinuxSession.Launch {
-        val inputs = readInputs(context, imageFs, container, command, environment, home)
+        val inputs = readInputs(context, imageFs, container, command, environment, home, gameShims)
         val plan = Cross86BionicPlanner.plan(inputs)
         PlanExecutor.apply(plan)
         val env = plan.environment.map { it.key + "=" + it.value }
@@ -48,6 +56,13 @@ object LinuxCross86BionicDirect {
     fun readInputs(
         context: Context, imageFs: ImageFs, container: Container,
         command: Array<String>, environment: List<String>, home: File,
+    ): Cross86BionicInputs = readInputs(context, imageFs, container, command, environment, home, emptyList())
+
+    @JvmStatic
+    @Throws(IOException::class)
+    fun readInputs(
+        context: Context, imageFs: ImageFs, container: Container,
+        command: Array<String>, environment: List<String>, home: File, gameShims: List<String>,
     ): Cross86BionicInputs {
         // The loader assumes 4 KB pages (it refuses to start otherwise); say so before the session is built.
         val pageSize = android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
@@ -82,7 +97,7 @@ object LinuxCross86BionicDirect {
             if (separator <= 0) throw IOException("Invalid Cross86 guest environment entry")
             guest[entry.substring(0, separator)] = entry.substring(separator + 1)
         }
-        val shims = ArrayList<String>()
+        val shims = ArrayList<String>(gameShims)
         for (name in SHIMS) {
             val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Cross86 guest shim unavailable: $name")
             shims.add(asset.path)
