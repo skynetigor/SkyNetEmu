@@ -502,12 +502,14 @@ public final class LinuxSession {
 
     /**
      * The opt-in to run the Steam client without proot, left out when the session starts a 32-bit FEX game: that game runs in the client's own
-     * (glibc) session, and glibc FEX needs proot. A 64-bit FEX game does not (the direct FEX bridge runs it on the Android FEX), nor does Box64.
+     * (glibc) session, and glibc FEX needs proot. Left out as well when the direct FEX bridge is on: the bridge hooks the proot command of the
+     * client ({@link LinuxDirectFexBridge#attach}), nothing hooks a client without proot yet, so a 64-bit FEX game (Counter-Strike 2) keeps
+     * the client under proot and runs itself on the Android FEX without it. Box64 containers keep the opt-in.
      */
     static boolean steamNoProot(Container container) {
         if (!"1".equals(container.getExtra(EXTRA_STEAM_NO_PROOT))) return false;
         boolean fex = LinuxEmulator.FEX.equals(container.getExtra(LinuxEmulator.EXTRA_EMULATOR));
-        return !fex || "1".equals(container.getExtra(LinuxDirectFexBridge.EXTRA));
+        return !fex && !"1".equals(container.getExtra(LinuxDirectFexBridge.EXTRA));
     }
 
     static File sessionDirectory(Context context, String name) {
