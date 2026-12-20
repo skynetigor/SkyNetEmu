@@ -148,12 +148,19 @@ public final class PerformanceSession implements AutoCloseable {
         Set<Integer> scan=new HashSet<>(tree); scan.add(android.os.Process.myPid());
         // The game is the emulator process with Vulkan render threads (the Steam client and its helpers have none). It hangs under the
         // app's container supervisor, not under the launcher process the rest of this tuning follows, so it is looked for among all of
-        // this app's processes.
+        // this app's processes. Not by the process name: under FEX it is "FEX", under Cross86 the guest's own thread names show ("cs2").
         Set<Integer> games=new HashSet<>();
         if(prime) for(int pid:parents.keySet()) {
-            if(!read("/proc/"+pid+"/comm").trim().equals("FEX")) continue;
+            if(pid==android.os.Process.myPid()) continue;
             File[] tasks=new File("/proc/"+pid+"/task").listFiles(); if(tasks==null) continue;
             for(File task:tasks) if(read(task+"/comm").trim().equals("VKRenderThread")) { games.add(pid); scan.add(pid); break; }
+        }
+        // The Venus render server (Cross86's Vulkan): its ring threads spin on whole cores next to the game, so they stay off the prime cores.
+        Set<Integer> venus=new HashSet<>();
+        if(prime) for(int pid:parents.keySet()) {
+            if(games.contains(pid) || pid==android.os.Process.myPid()) continue;
+            File[] tasks=new File("/proc/"+pid+"/task").listFiles(); if(tasks==null) continue;
+            for(File task:tasks) if(read(task+"/comm").trim().startsWith("vkr-ring")) { venus.add(pid); scan.add(pid); break; }
         }
         List<State> batch=new ArrayList<>();
         for(int pid:scan) {
@@ -208,6 +215,9 @@ public final class PerformanceSession implements AutoCloseable {
                     boolean hot=s.tid==s.owner || read("/proc/"+s.tid+"/comm").trim().equals("VKRenderThread");
                     long split=hot ? target & primeBits : target & ~primeBits;
                     if(split!=0) target=split;
+                } else if(prime && venus.contains(s.owner)) {
+                    long rest=target & ~Integer.toUnsignedLong(primeMask);
+                    if(rest!=0) target=rest;
                 }
                 long actual=getAffinity(s.tid);
                 if(target!=0 && target!=s.mask && (actual==s.mask || actual==s.appliedMask)) {

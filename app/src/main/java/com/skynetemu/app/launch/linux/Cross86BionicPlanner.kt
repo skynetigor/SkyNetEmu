@@ -85,7 +85,8 @@ object Cross86BionicPlanner {
             if (plan.env("ALSA_PLUGIN_DIR") == null) plan.setEnv("ALSA_PLUGIN_DIR", "/usr/lib/x86_64-linux-gnu/alsa-lib")
         }),
         step("cross86-venus-env", LaunchPhase.ENVIRONMENT, 40, over { i, plan ->
-            for ((name, value) in Cross86Venus.guestEnvironment(i)) plan.overrideEnv(name, value)
+            // MESA_VK_WSI_DEBUG is a default (software present); a value the session already carries (a developer's env file) wins
+            for ((name, value) in Cross86Venus.guestEnvironment(i)) if (name != "MESA_VK_WSI_DEBUG" || !i.guestEnv.containsKey(name)) plan.overrideEnv(name, value)
             plan.unsetEnv("VK_DRIVER_FILES")
         }),
         step("cross86-rootfs-env", LaunchPhase.ENVIRONMENT, 50, over { i, plan -> plan.overrideEnv("CROSS86_ROOTFS", i.rootfsDir) }),
