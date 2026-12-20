@@ -46,7 +46,13 @@ public class PresentExtension implements Extension, XResourceManager.OnResourceL
     private long presentWindowStart = System.nanoTime();
     private final Object limiterLock = new Object();
     private HashMap<Integer, Long> limiterDeadlines;
-    private ScheduledThreadPoolExecutor limiterExecutor;
+    private PrecisionTimer limiterTimer;
+    /** Frame smoothing (shortcut extra graphicsFramePacing=1): frames are shown on an even grid instead of when they arrive. */
+    public static volatile boolean smoothing;
+    private HashMap<Integer, Smooth> smooth;
+    private PrecisionTimer smoothTimer;
+    private float displayHz = 60f;
+    private long displayHzReadNs;
     private HashMap<Integer, Pacing> pacing;
     private ScheduledThreadPoolExecutor pacingExecutor;
     private long pacedLogNs;
@@ -131,7 +137,7 @@ public class PresentExtension implements Extension, XResourceManager.OnResourceL
         final long frameDurationNs = 1_000_000_000L / targetFps;
         final long now = System.nanoTime();
         final long deadline;
-        final ScheduledThreadPoolExecutor executor;
+        final PrecisionTimer timer;
 
         synchronized (limiterLock) {
             if (limiterDeadlines == null) limiterDeadlines = new HashMap<>();
@@ -140,20 +146,11 @@ public class PresentExtension implements Extension, XResourceManager.OnResourceL
                     ? now + frameDurationNs : previous + frameDurationNs;
             limiterDeadlines.put(window.id, deadline);
 
-            if (limiterExecutor == null) {
-                ThreadFactory factory = runnable -> {
-                    Thread thread = new Thread(runnable, "PresentFpsLimiter");
-                    thread.setDaemon(true);
-                    return thread;
-                };
-                limiterExecutor = new ScheduledThreadPoolExecutor(1, factory);
-                limiterExecutor.setRemoveOnCancelPolicy(true);
-            }
-            executor = limiterExecutor;
+            if (limiterTimer == null) limiterTimer = new PrecisionTimer("PresentFpsLimiter");
+            timer = limiterTimer;
         }
 
-        executor.schedule(() -> sendIdleNotify(window, pixmap, serial, idleFence),
-                Math.max(0L, deadline - now), TimeUnit.NANOSECONDS);
+        timer.schedule(() -> sendIdleNotify(window, pixmap, serial, idleFence), deadline);
     }
 
     private static void queryVersion(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
@@ -225,7 +222,102 @@ public class PresentExtension implements Extension, XResourceManager.OnResourceL
                 return;
             }
         }
+        if (smoothing) {
+            long now = System.nanoTime();
+            long due = smoothDue(window.id, now);
+            if (due - now > 200_000L || smoothPending(window.id)) {
+                scheduleSmoothed(window, pixmap, serial, idleFence, due);
+                return;
+            }
+        }
         applyPresent(window, pixmap, serial, idleFence);
+    }
+
+    private static class Smooth {
+        private long lastArrivalNs;
+        private long lastDueNs;
+        private long emaNs;
+        private int pending;
+    }
+
+    /** The refresh rate the panel is scanning out at, read once a second. */
+    private float displayRefreshHz(long now) {
+        if (now - displayHzReadNs > 1_000_000_000L) {
+            displayHzReadNs = now;
+            try {
+                android.view.View view = (android.view.View) xServer.getXServerView();
+                android.view.Display display = view != null ? view.getDisplay() : null;
+                if (display != null) displayHz = Math.max(30f, display.getMode().getRefreshRate());
+            }
+            catch (RuntimeException ignored) { }
+        }
+        return displayHz;
+    }
+
+    /**
+     * When a frame should be shown so that frames come out evenly spaced however they arrive. The grid is one frame period
+     * apart: the frame limit's period when there is one, else the running mean of the arrival gaps, snapped to a whole
+     * number of display refresh periods when it is within 8 % of one (a 59 FPS program on a 60 Hz panel then gets exactly
+     * one frame per refresh, not a beat every 60 frames). A frame that arrives before its grid time waits for it (never
+     * longer than one period, so a burst of two frames is spread out); one that arrives after it is shown at once and the
+     * grid restarts from there. Costs the wait of the early frames, at most one period.
+     */
+    private long smoothDue(int windowId, long now) {
+        synchronized (limiterLock) {
+            if (smooth == null) smooth = new HashMap<>();
+            Smooth state = smooth.get(windowId);
+            if (state == null) smooth.put(windowId, state = new Smooth());
+            long gap = state.lastArrivalNs == 0 ? 0 : now - state.lastArrivalNs;
+            state.lastArrivalNs = now;
+            if (gap == 0 || gap > 100_000_000L) {   // first frame, a pause, a loading screen: start again
+                state.emaNs = 0;
+                state.lastDueNs = state.pending > 0 ? Math.max(now, state.lastDueNs) : now;
+                return state.lastDueNs;
+            }
+            state.emaNs = state.emaNs == 0 ? gap : state.emaNs + (gap - state.emaNs) / 16;
+            long period = state.emaNs;
+            int limit = xServer.getXServerView() != null ? xServer.getXServerView().getFpsLimit() : 0;
+            if (limit > 0) period = 1_000_000_000L / Math.min(limit, 1000);
+            long refresh = (long) (1e9 / displayRefreshHz(now));
+            long whole = Math.round((double) period / refresh);
+            if (whole >= 1 && Math.abs(period - whole * refresh) < whole * refresh * 0.08) period = whole * refresh;
+            long due = state.lastDueNs + period;
+            if (due < now) due = now;
+            else if (due > now + period) due = now + period;
+            // held back: the program could go faster than the grid, so let the mean fall a little
+            if (limit <= 0 && due > now + 300_000L) state.emaNs -= state.emaNs / 512;
+            state.lastDueNs = due;
+            return due;
+        }
+    }
+
+    private boolean smoothPending(int windowId) {
+        synchronized (limiterLock) {
+            Smooth state = smooth != null ? smooth.get(windowId) : null;
+            return state != null && state.pending > 0;
+        }
+    }
+
+    private void scheduleSmoothed(Window window, Pixmap pixmap, int serial, int idleFence, long dueNs) {
+        final PrecisionTimer timer;
+        synchronized (limiterLock) {
+            smooth.get(window.id).pending++;
+            if (smoothTimer == null) smoothTimer = new PrecisionTimer("PresentSmoothing");
+            timer = smoothTimer;
+        }
+        timer.schedule(() -> {
+            try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.PIXMAP_MANAGER)) {
+                synchronized (limiterLock) {
+                    smooth.get(window.id).pending--;
+                }
+                // the window or the pixmap went away while the present waited
+                if (xServer.windowManager.getWindow(window.id) != window || xServer.pixmapManager.getPixmap(pixmap.id) != pixmap) return;
+                applyPresent(window, pixmap, serial, idleFence);
+            }
+            catch (RuntimeException e) {
+                Log.w("Present", "Smoothed present failed", e);
+            }
+        }, dueNs);
     }
 
     private static class Pacing {
@@ -392,6 +484,8 @@ public class PresentExtension implements Extension, XResourceManager.OnResourceL
             synchronized (limiterLock) {
                 Pacing state = pacing != null ? pacing.get(window.id) : null;
                 if (state != null && state.pending == 0) pacing.remove(window.id);
+                Smooth smoothState = smooth != null ? smooth.get(window.id) : null;
+                if (smoothState != null && smoothState.pending == 0) smooth.remove(window.id);
             }
             synchronized (events) {
                 for (int i = events.size() - 1; i >= 0; i--) {

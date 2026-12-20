@@ -114,6 +114,9 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
         // A file named .xstats turns on a summary every few seconds of what the X server is asked to do and how long it takes (tag XStats).
         XClientRequestHandler.stats = File(host.container!!.linuxHomeDir, ".xstats").exists()
         XClientRequestHandler.keyTrace = File(host.container!!.linuxHomeDir, ".xkeys").exists()
+        // Shortcut (else container) extra graphicsFramePacing=1: Present requests are shown on an even grid (see PresentExtension.smoothDue).
+        com.winlator.cmod.xserver.extensions.PresentExtension.smoothing =
+            "1" == (host.shortcut?.getExtra("graphicsFramePacing")?.takeIf { it.isNotEmpty() } ?: host.container!!.getExtra("graphicsFramePacing"))
         // A file named .xdump logs the stack of every thread 15 seconds in (logcat tag XDump): for finding what a hung X client waits on.
         if (File(host.container!!.linuxHomeDir, ".xdump").exists()) {
             val dumper = Thread(Runnable {

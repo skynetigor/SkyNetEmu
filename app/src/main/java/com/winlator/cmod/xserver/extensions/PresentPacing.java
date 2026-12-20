@@ -37,6 +37,9 @@ final class PresentPacing {
             write("pace t=" + System.currentTimeMillis() / 1000 + " n=" + count + " p50=" + ms(sorted[count / 2]) + " p90=" + ms(sorted[count * 9 / 10])
                     + " p99=" + ms(sorted[Math.min(count - 1, count * 99 / 100)]) + " max=" + ms(sorted[count - 1])
                     + " >25=" + over25 + " >33=" + over33 + " >50=" + over50 + "\n");
+            StringBuilder seq = new StringBuilder("seq");
+            for (int i = Math.max(0, count - 40); i < count; i++) seq.append(' ').append(Math.round(gaps[i] / 1e5) / 10.0);
+            write(seq + "\n");
             count = 0;
             windowStart = now;
         }
