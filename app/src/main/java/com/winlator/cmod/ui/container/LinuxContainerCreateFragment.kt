@@ -396,7 +396,7 @@ private fun LinuxContainerEditorBody(
     // A GPU without a Turnip driver (System type): Linux programs run on bionic with the phone's own Vulkan driver, nothing else works there.
     val gpuSystem = remember { GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM }
     var rendererDriverId by remember {
-        // On bionic one Turnip driver serves the game and the renderer: show the game's.
+        // On bionic this picks the game's Turnip driver alone (the screen renderer chooses its own at launch): show the game's.
         val gameTurnip = editing?.takeIf { it.getExtra(LinuxBionicSession.EXTRA) == "1" }
             ?.let { GraphicsDriverConfigDialog.parseGraphicsDriverConfig(it.graphicsDriverConfig)["version"].orEmpty() }.orEmpty()
         mutableStateOf(
@@ -538,9 +538,9 @@ private fun LinuxContainerEditorBody(
         // Off is written as 0 for the Steam container: no value there means "on".
         container.putExtra("scaleGameWindow", if (scaleWindow) "1" else if (AppPlatforms.steam().containers().isManaged(container)) "0" else "")
         container.putExtra(LinuxDriverManager.EXTRA_DRIVER, driverId)
-        container.setRendererDriverId(rendererDriverId)
+        container.setRendererDriverId(if (bionic) "auto" else rendererDriverId)
         if (bionic && !rendererDriverId.equals("auto", ignoreCase = true)) {
-            // The same Turnip driver for the game (the "version" of the graphics driver config) and the renderer.
+            // The game's Turnip driver is the "version" of the graphics driver config; the renderer's is chosen at launch.
             val config = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(
                 container.graphicsDriverConfig.ifBlank { Container.DEFAULT_GRAPHICSDRIVERCONFIG })
             config["version"] = if (rendererDriverId.equals("system", ignoreCase = true)) "System" else rendererDriverId
@@ -831,7 +831,7 @@ private fun LinuxContainerEditorBody(
                 SettingToggle("Software Vulkan output (CPU copy, experimental)", softwareOutput) { softwareOutput = it }
                 if (!softwareOutput || bionic) {
                     SettingsDivider()
-                    // On bionic this one Turnip driver serves the game and the renderer.
+                    // On bionic this is the game's Turnip driver; the renderer picks its own.
                     RendererDriverPicker(rendererDriverId, rendererDriverPicker,
                         if (gpuSystem) "Vulkan driver" else if (bionic) "Turnip driver" else "Renderer driver") { rendererDriverId = it }
                 }

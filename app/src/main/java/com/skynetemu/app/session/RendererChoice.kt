@@ -11,6 +11,8 @@ import com.winlator.cmod.contents.RendererDriverCatalog
 import com.winlator.cmod.core.AppUtils
 import com.winlator.cmod.core.EnvVars
 import com.winlator.cmod.core.PreloaderDialog
+import com.winlator.cmod.linux.LinuxBionicSession
+import com.winlator.cmod.linux.LinuxEmulatorSetup
 import com.winlator.cmod.telemetry.Telemetry
 import com.winlator.cmod.widget.VulkanXServerView
 import java.io.File
@@ -41,8 +43,21 @@ class RendererChoice(private val host: RendererChoiceHost) {
     var resolvedRendererDriverId: String? = null
         private set
 
+    /**
+     * A bionic Linux session has two Vulkan drivers: the game's Turnip (the `version` of the graphics driver config, the user's choice)
+     * and the renderer's, which draws the game's window in the app and imports its dma-bufs. The renderer's is never the user's choice:
+     * it is the catalog's recommended driver for the GPU, one that can import dma-bufs ("auto"; the phone's own driver where no Turnip
+     * applies). The phone's own driver on Adreno cannot take the game's buffers without a copy, and a game Turnip picked for the game's
+     * sake may not serve the renderer.
+     */
+    private fun hasOwnRenderer(): Boolean {
+        val container = host.container ?: return false
+        return host.linuxSession && LinuxBionicSession.enabled(LinuxEmulatorSetup.of(container, host.shortcut))
+    }
+
     fun selectedRendererDriverId(): String? {
         if (resolvedRendererDriverId != null) return resolvedRendererDriverId
+        if (hasOwnRenderer()) return RendererDriverCatalog.AUTO
         val shortcut = host.shortcut
         val container = host.container
         var id: String? = if (shortcut != null) shortcut.rendererDriverId

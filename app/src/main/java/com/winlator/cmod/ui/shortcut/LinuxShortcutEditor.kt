@@ -171,10 +171,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     // the Windows editor writes. Empty leaves the container's own config.
     var androidGraphicsConfig by remember { mutableStateOf(shortcut.getExtra("graphicsDriverConfig")) }
     var rendererDriverId by remember { mutableStateOf(shortcut.getRendererDriverId()) }
-    // On bionic one Turnip driver serves both the game and the renderer: choosing it sets both. "auto" leaves the game's driver to
-    // the container, "system" is the phone's own.
+    // On bionic the Turnip driver is the game's alone (the screen renderer picks its own, see RendererChoice). "auto" leaves the game's
+    // driver to the container, "system" is the phone's own.
     val chooseTurnip: (String) -> Unit = { id ->
-        rendererDriverId = id
         androidGraphicsConfig = if (id.equals("auto", ignoreCase = true)) "" else {
             val config = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(
                 androidGraphicsConfig.ifEmpty { container.getGraphicsDriverConfig() })
@@ -391,11 +390,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(LinuxFex.EXTRA_GL_VENDOR, glVendor.ifEmpty { null })
         shortcut.putExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, tuSysmem.ifEmpty { null })
         shortcut.putExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, isolateGameGpu)
-        // On bionic the renderer uses the same Turnip driver as the game (a shortcut made earlier may still name two).
-        val gameTurnip = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig)["version"].orEmpty()
-        shortcut.setRendererDriverId(
-            if (bionic == "1" && gameTurnip.isNotEmpty()) (if (gameTurnip.equals("System", ignoreCase = true)) "system" else gameTurnip)
-            else rendererDriverId)
+        // On bionic the renderer's driver is chosen at launch (RendererChoice), whatever the game's Turnip is.
+        shortcut.setRendererDriverId(if (bionic == "1") "auto" else rendererDriverId)
         shortcut.putExtra(LinuxDriverManager.EXTRA_DRIVER, driverId.ifEmpty { null })
         shortcut.putExtra("graphicsDriverConfig", androidGraphicsConfig.ifEmpty { null })
         shortcut.putExtra(LinuxGpuMemory.EXTRA, gpuMemory)
@@ -660,15 +656,15 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 SettingsDivider()
                 if (bionic == "1") {
-                    // The game and the renderer use this one driver; the Linux (glibc) driver does not apply to bionic.
+                    // The game's driver; the Linux (glibc) driver does not apply to bionic.
                     val gameTurnip = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig)["version"].orEmpty()
-                    val shown = if (gameTurnip.isEmpty()) rendererDriverId
+                    val shown = if (gameTurnip.isEmpty()) "auto"
                         else if (gameTurnip.equals("System", ignoreCase = true)) "system" else gameTurnip
                     if (gpuSystem) com.winlator.cmod.ui.settings.SettingGpuDriverType()
                     RendererDriverPicker(if (gpuSystem) "system" else shown, rendererDriverPicker, if (gpuSystem) "Vulkan driver" else "Turnip driver") { chooseTurnip(it) }
-                    Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game and by the screen renderer alike. Restart the game to apply."
-                        else "The Turnip build used by the game and by the screen renderer alike (bionic runs without the Linux driver). " +
-                        "Auto picks one for your GPU. Restart the game to apply.",
+                    Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
+                        else "The Turnip build the game uses (bionic runs without the Linux driver). The screen renderer always uses the " +
+                        "driver recommended for your GPU. Auto picks the game's for your GPU too. Restart the game to apply.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 } else {
