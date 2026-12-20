@@ -198,6 +198,7 @@ public class PresentExtension implements Extension, XResourceManager.OnResourceL
         if (window == null) throw new BadWindow(windowId);
 
         com.winlator.cmod.linux.FramePipelineDiagnostics.received(windowId);
+        if (com.winlator.cmod.xserver.XClientRequestHandler.stats) PresentPacing.record(System.nanoTime());
         final Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
         if (pixmap == null) throw new BadPixmap(pixmapId);
 

@@ -262,7 +262,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         File requested = LinuxSession.hostFile(context, container, command.get(0));
         if (requested == null || (!requested.getCanonicalFile().equals(executable)
                 && (game.getScript() == null || !requested.getCanonicalFile().equals(new File(gameRoot, game.getScript()).getCanonicalFile()))))
-            throw new IOException("The direct FEX bridge accepts only the installed Steam entry point of " + game.getFolder());
+            throw new IOException("The direct FEX bridge accepts only the installed Steam entry point of " + game.getFolder() + " (" + executable + "); Steam asked for " + command);
         if (!executable.isFile() || LinuxSession.elfMachine(executable) != 62)
             throw new IOException(game.getFolder() + "'s installed x86-64 executable is unavailable");
         LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
