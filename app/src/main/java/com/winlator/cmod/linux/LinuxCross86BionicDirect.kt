@@ -143,6 +143,7 @@ object LinuxCross86BionicDirect {
             resolvedGameRoot = resolvedGameRoot?.path,
             existingDirectories = existing,
             preset = Cross86Presets.valid(container.getExtra(LinuxEmulator.EXTRA_CROSS86_PRESET)),
+            nativePresent = "native" == com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, container.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT)),
         )
     }
 

@@ -39,6 +39,11 @@ data class Cross86BionicInputs(
     val existingDirectories: Set<String>,
     /** The loader's preset (`CROSS86_PRESET`: performance, compat or strict); empty leaves the loader's default. */
     val preset: String = "",
+    /**
+     * Present through DRI3 pixmaps (the Venus server's linear dma-bufs, the app's Vulkan view imports them) instead of copying every frame
+     * through the X socket (`MESA_VK_WSI_DEBUG=sw`). On when the shortcut's Vulkan present is native and the phone has Turnip (Adreno).
+     */
+    val nativePresent: Boolean = false,
 ) {
     /** The folder of this emulator's session files (ALSA configuration, platform TLS links). */
     val directory: String get() = File(File(filesDir, "linux-cross86").path).path

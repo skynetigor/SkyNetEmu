@@ -85,7 +85,7 @@ object Cross86BionicPlanner {
             if (plan.env("ALSA_PLUGIN_DIR") == null) plan.setEnv("ALSA_PLUGIN_DIR", "/usr/lib/x86_64-linux-gnu/alsa-lib")
         }),
         step("cross86-venus-env", LaunchPhase.ENVIRONMENT, 40, over { i, plan ->
-            // MESA_VK_WSI_DEBUG is a default (software present); a value the session already carries (a developer's env file) wins
+            // MESA_VK_WSI_DEBUG is a default (software present unless the shortcut's Vulkan present is native); a value the session already carries (a developer's env file) wins
             for ((name, value) in Cross86Venus.guestEnvironment(i)) if (name != "MESA_VK_WSI_DEBUG" || !i.guestEnv.containsKey(name)) plan.overrideEnv(name, value)
             plan.unsetEnv("VK_DRIVER_FILES")
         }),
@@ -166,12 +166,11 @@ object Cross86Venus {
 
     /** The variables that point the program's Vulkan loader at Venus. */
     @JvmStatic
-    fun guestEnvironment(i: Cross86BionicInputs): Map<String, String> = linkedMapOf(
+    fun guestEnvironment(i: Cross86BionicInputs): Map<String, String> = linkedMapOf<String, String>(
         "VK_ICD_FILENAMES" to i.venusIcd,
         "VN_DEBUG" to "vtest",
         "VTEST_SOCKET_NAME" to i.venusSocket,
-        "MESA_VK_WSI_DEBUG" to "sw",
-    )
+    ).also { if (!i.nativePresent) it["MESA_VK_WSI_DEBUG"] = "sw" }
 
     /**
      * The environment of the Venus server: the Android-libc base environment (driver, wrapper and library path), the platform TLS links first

@@ -21,6 +21,7 @@ class Cross86BionicPlanTest {
         cpuList: String? = null,
         arguments: List<String> = listOf("-nosteam"),
         preset: String = "",
+        nativePresent: Boolean = false,
     ) = Cross86BionicInputs(
         executable = "$home/Game/Game.x64", arguments = arguments, guestEnv = guestEnv, home = home, filesDir = files, imageFsRoot = imagefs,
         rootfsDir = rootfs, loader = "$files/linux-emulators/cross86-a/bin/loader-linux", launchParent = "$files/linux-bionic/bionic-launch-parent",
@@ -32,7 +33,23 @@ class Cross86BionicPlanTest {
         ),
         nativeLibDir = lib, cacheDir = "$files/../cache", externalStorage = "/storage/emulated/0", cpuList = cpuList,
         gameRoot = "", resolvedGameRoot = null, existingDirectories = emptySet(), preset = preset,
+        nativePresent = nativePresent,
     )
+
+    @Test
+    fun nativePresentLeavesMesaToPresentThroughDri3() {
+        val native = Cross86BionicPlanner.plan(inputs(nativePresent = true)).environment
+        assertFalse("software present must not be forced", "MESA_VK_WSI_DEBUG" in native)
+        assertEquals("vtest", native["VN_DEBUG"])
+        assertEquals("sw", Cross86BionicPlanner.plan(inputs(nativePresent = false)).environment["MESA_VK_WSI_DEBUG"])
+    }
+
+    @Test
+    fun aDeveloperValueOfTheWsiDebugVariableWinsInBothModes() {
+        val env = linkedMapOf("DISPLAY" to ":0", "MESA_VK_WSI_DEBUG" to "linear")
+        assertEquals("linear", Cross86BionicPlanner.plan(inputs(guestEnv = env, nativePresent = false)).environment["MESA_VK_WSI_DEBUG"])
+        assertEquals("linear", Cross86BionicPlanner.plan(inputs(guestEnv = env, nativePresent = true)).environment["MESA_VK_WSI_DEBUG"])
+    }
 
     @Test
     fun thePresetReachesTheLoaderAsCross86Preset() {

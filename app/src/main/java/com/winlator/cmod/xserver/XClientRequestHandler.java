@@ -75,6 +75,13 @@ public class XClientRequestHandler implements RequestHandler {
                             .append(" busy=").append(Math.round(v[2] / 1e7 / seconds)).append("% of a core");
                 }
                 report = sb.toString();
+                // Every row, to a file as well: the app's log file stops growing before the program starts drawing.
+                StringBuilder all = new StringBuilder("t=").append(System.currentTimeMillis() / 1000).append(" per second over ").append(Math.round(seconds * 1000)).append(" ms:");
+                for (java.util.Map.Entry<Integer, long[]> e : rows) {
+                    int op = e.getKey() >> 8, minor = e.getKey() & 0xff;
+                    all.append(" ").append(op).append(op >= 128 ? "/" + minor : "").append("=").append(Math.round(e.getValue()[0] / seconds));
+                }
+                try (java.io.FileWriter w = new java.io.FileWriter("/storage/emulated/0/Winlator/xstats.txt", true)) { w.write(all + "\n"); } catch (java.io.IOException ignored) { }
                 statTable.clear();
                 statSince = now;
             }
