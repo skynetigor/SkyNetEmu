@@ -161,6 +161,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var emulatorPreset by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_PRESET)) }
     var rootfsId by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_ROOTFS)) }
     var fexPreset by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_FEX_PRESET)) }
+    var cross86Preset by remember { mutableStateOf(com.winlator.cmod.linux.Cross86Presets.valid(shortcut.getExtra(LinuxEmulator.EXTRA_CROSS86_PRESET))) }
     var fexThunks by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_FEX_THUNKS)) }
     var fexGl32 by remember { mutableStateOf(shortcut.getExtra(LinuxFex.EXTRA_GL_32)) }
     var tuSysmem by remember { mutableStateOf(shortcut.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM)) }
@@ -300,6 +301,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[LinuxEmulator.EXTRA_PRESET]?.let { emulatorPreset = it }
         values[LinuxEmulator.EXTRA_ROOTFS]?.let { rootfsId = it }
         values[LinuxEmulator.EXTRA_FEX_PRESET]?.let { fexPreset = it }
+        values[LinuxEmulator.EXTRA_CROSS86_PRESET]?.let { cross86Preset = com.winlator.cmod.linux.Cross86Presets.valid(it) }
         values[LinuxEmulator.EXTRA_FEX_THUNKS]?.let { fexThunks = it }
         values[LinuxFex.EXTRA_GL_32]?.let { fexGl32 = it }
         values[LinuxFex.EXTRA_GL_VENDOR]?.let { glVendor = it }
@@ -383,6 +385,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(LinuxEmulator.EXTRA_PRESET, emulatorPreset.ifEmpty { null })
         shortcut.putExtra(LinuxEmulator.EXTRA_ROOTFS, rootfsId.ifEmpty { null })
         shortcut.putExtra(LinuxEmulator.EXTRA_FEX_PRESET, fexPreset.ifEmpty { null })
+        shortcut.putExtra(LinuxEmulator.EXTRA_CROSS86_PRESET, cross86Preset.ifEmpty { null })
         shortcut.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, fexThunks.ifEmpty { null })
         shortcut.putExtra(LinuxFex.EXTRA_GL_32, fexGl32.ifEmpty { null })
         shortcut.putExtra(LinuxFex.EXTRA_GL_VENDOR, glVendor.ifEmpty { null })
@@ -902,6 +905,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     emulatorChoice = it
                     emulatorId = ""
                     emulatorPreset = ""
+                    cross86Preset = ""
                 }
                 if (!gpuSystem && !nonSteam) {
                     SettingsDivider()
@@ -922,6 +926,12 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     }
                     if (crossBuilds.isNotEmpty()) {
                         LinuxEmulatorBuildPicker("Cross86 build", emulatorId, emulatorPicker) { emulatorId = it }
+                        SettingsDivider()
+                        SettingMappedChoice(
+                            "Cross86 preset",
+                            cross86Preset,
+                            LinkedHashMap<String, String>().apply { putAll(com.winlator.cmod.linux.Cross86Presets.CHOICES) }
+                        ) { cross86Preset = it }
                         if (rootfsList.isNotEmpty()) {
                             SettingsDivider()
                             SettingMappedChoice(

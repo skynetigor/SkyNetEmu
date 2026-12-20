@@ -20,6 +20,7 @@ class Cross86BionicPlanTest {
         guestEnv: Map<String, String> = linkedMapOf("DISPLAY" to ":0", "LANG" to "C.UTF-8", "LD_LIBRARY_PATH" to "/root/lib:/usr/lib"),
         cpuList: String? = null,
         arguments: List<String> = listOf("-nosteam"),
+        preset: String = "",
     ) = Cross86BionicInputs(
         executable = "$home/Game/Game.x64", arguments = arguments, guestEnv = guestEnv, home = home, filesDir = files, imageFsRoot = imagefs,
         rootfsDir = rootfs, loader = "$files/linux-emulators/cross86-a/bin/loader-linux", launchParent = "$files/linux-bionic/bionic-launch-parent",
@@ -30,8 +31,33 @@ class Cross86BionicPlanTest {
             "ADRENOTOOLS_DRIVER_PATH" to "$files/contents/adrenotools/turnip/",
         ),
         nativeLibDir = lib, cacheDir = "$files/../cache", externalStorage = "/storage/emulated/0", cpuList = cpuList,
-        gameRoot = "", resolvedGameRoot = null, existingDirectories = emptySet(),
+        gameRoot = "", resolvedGameRoot = null, existingDirectories = emptySet(), preset = preset,
     )
+
+    @Test
+    fun thePresetReachesTheLoaderAsCross86Preset() {
+        assertEquals("performance", Cross86BionicPlanner.plan(inputs(preset = "performance")).environment["CROSS86_PRESET"])
+        assertEquals("strict", Cross86BionicPlanner.plan(inputs(preset = "strict")).environment["CROSS86_PRESET"])
+    }
+
+    @Test
+    fun noPresetLeavesTheLoadersDefault() {
+        assertFalse("CROSS86_PRESET" in Cross86BionicPlanner.plan(inputs()).environment)
+    }
+
+    @Test
+    fun aPresetTheSessionAlreadyCarriesWinsOverTheChosenOne() {
+        val env = Cross86BionicPlanner.plan(inputs(guestEnv = linkedMapOf("DISPLAY" to ":0", "CROSS86_PRESET" to "compat"), preset = "performance")).environment
+        assertEquals("compat", env["CROSS86_PRESET"])
+    }
+
+    @Test
+    fun onlyThePresetsTheLoaderKnowsAreOffered() {
+        assertEquals(listOf("", "performance", "compat", "strict"), com.winlator.cmod.linux.Cross86Presets.CHOICES.keys.toList())
+        assertEquals("", com.winlator.cmod.linux.Cross86Presets.valid("turbo"))
+        assertEquals("", com.winlator.cmod.linux.Cross86Presets.valid(null))
+        assertEquals("compat", com.winlator.cmod.linux.Cross86Presets.valid("compat"))
+    }
 
     @Test
     fun theCommandIsLaunchParentEnvPreloadLoaderProgramArguments() {

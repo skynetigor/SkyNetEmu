@@ -21,7 +21,7 @@ public final class LinuxEmulatorSetup {
     /** The shortcut extras that belong to the emulator. */
     public static final String[] EXTRAS = {
             LinuxEmulator.EXTRA_EMULATOR, LinuxEmulator.EXTRA_ID, LinuxEmulator.EXTRA_PRESET, LinuxEmulator.EXTRA_ROOTFS,
-            LinuxEmulator.EXTRA_FEX_PRESET, LinuxEmulator.EXTRA_FEX_THUNKS, LinuxFex.EXTRA_GL_32,
+            LinuxEmulator.EXTRA_FEX_PRESET, LinuxEmulator.EXTRA_CROSS86_PRESET, LinuxEmulator.EXTRA_FEX_THUNKS, LinuxFex.EXTRA_GL_32,
             LinuxFex.EXTRA_GL_VENDOR, EXTRA_TU_SYSMEM, EXTRA_ISOLATE_GAME_GPU,
             LinuxDriverManager.EXTRA_DRIVER, LinuxGpuMemory.EXTRA, LinuxSession.EXTRA_GL_DRIVER, LinuxSession.EXTRA_VULKAN_PRESENT,
             LinuxBionicSession.EXTRA, LinuxLiftedBionicSession.EXTRA, LinuxSession.EXTRA_NO_PROOT, LinuxDirectFexBridge.EXTRA, LinuxProot.EXTRA, LinuxTouchMode.EXTRA,

@@ -28,6 +28,8 @@ public final class LinuxEmulator {
     public static final String EXTRA_ROOTFS = "linuxRootfsId";
     public static final String EXTRA_FEX_THUNKS = "linuxFexThunks";
     public static final String EXTRA_FEX_PRESET = "linuxFexPreset";
+    /** Cross86's preset (CROSS86_PRESET: default, performance, compat or strict); empty leaves the loader's default. */
+    public static final String EXTRA_CROSS86_PRESET = "linuxCross86Preset";
 
     public static final class Installed {
         public final String id;

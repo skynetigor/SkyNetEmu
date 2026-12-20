@@ -90,6 +90,10 @@ object Cross86BionicPlanner {
             plan.unsetEnv("VK_DRIVER_FILES")
         }),
         step("cross86-rootfs-env", LaunchPhase.ENVIRONMENT, 50, over { i, plan -> plan.overrideEnv("CROSS86_ROOTFS", i.rootfsDir) }),
+        // The preset of the container or shortcut; a CROSS86_PRESET the session already carries (a developer's env file) wins.
+        step("cross86-preset-env", LaunchPhase.ENVIRONMENT, 55, over { i, plan ->
+            if (i.preset.isNotEmpty() && !i.guestEnv.containsKey("CROSS86_PRESET")) plan.overrideEnv("CROSS86_PRESET", i.preset)
+        }),
 
         step("cross86-cpu-affinity", LaunchPhase.COMMAND, 0, over { i, plan ->
             val cores = i.cpuList

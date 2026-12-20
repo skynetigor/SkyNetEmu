@@ -37,6 +37,8 @@ data class Cross86BionicInputs(
     val gameRoot: String,
     val resolvedGameRoot: String?,
     val existingDirectories: Set<String>,
+    /** The loader's preset (`CROSS86_PRESET`: performance, compat or strict); empty leaves the loader's default. */
+    val preset: String = "",
 ) {
     /** The folder of this emulator's session files (ALSA configuration, platform TLS links). */
     val directory: String get() = File(File(filesDir, "linux-cross86").path).path

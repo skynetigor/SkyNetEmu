@@ -142,6 +142,7 @@ object LinuxCross86BionicDirect {
             gameRoot = gameRoot,
             resolvedGameRoot = resolvedGameRoot?.path,
             existingDirectories = existing,
+            preset = Cross86Presets.valid(container.getExtra(LinuxEmulator.EXTRA_CROSS86_PRESET)),
         )
     }
 

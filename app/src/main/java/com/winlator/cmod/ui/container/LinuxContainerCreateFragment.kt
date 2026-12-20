@@ -415,6 +415,7 @@ private fun LinuxContainerEditorBody(
     }
     // FEX only: the root filesystem it runs in, its own preset, and whether the guest's Vulkan/OpenGL go to the runtime's.
     var rootfsId by remember { mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_ROOTFS) ?: "") }
+    var cross86Preset by remember { mutableStateOf(com.winlator.cmod.linux.Cross86Presets.valid(editing?.getExtra(LinuxEmulator.EXTRA_CROSS86_PRESET))) }
     var fexPreset by remember {
         mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_FEX_PRESET)?.takeIf { it.isNotEmpty() }?.let { if (it == FEXCorePreset.INTERMEDIATE && editing?.getExtra(LinuxFex.EXTRA_PRESET_VERSION) != "2") FEXCorePreset.PERFORMANCE else it } ?: FEXCorePreset.PERFORMANCE)
     }
@@ -555,6 +556,7 @@ private fun LinuxContainerEditorBody(
         // Until the user picks one, the first installed root filesystem is used.
         container.putExtra(LinuxEmulator.EXTRA_ROOTFS, if (emulator == LinuxEmulator.FEX || emulator == LinuxEmulator.CROSS86) (rootfsList.firstOrNull { it.id == rootfsId } ?: rootfsList.firstOrNull())?.id ?: "" else "")
         container.putExtra(LinuxEmulator.EXTRA_FEX_PRESET, fexPreset)
+        container.putExtra(LinuxEmulator.EXTRA_CROSS86_PRESET, if (emulator == LinuxEmulator.CROSS86) cross86Preset else "")
         container.putExtra(LinuxFex.EXTRA_PRESET_VERSION, "2")
         container.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, if (fexThunks) "1" else "0")
         container.putExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, if (tuSysmem) "1" else "")
@@ -745,6 +747,8 @@ private fun LinuxContainerEditorBody(
                             crossBuilds.firstOrNull { it.id == emulatorId }?.id ?: crossBuilds.first().id,
                             emulatorPicker
                         ) { emulatorId = it }
+                        SettingsDivider()
+                        SettingMappedChoice("Cross86 preset", cross86Preset, LinkedHashMap(com.winlator.cmod.linux.Cross86Presets.CHOICES)) { cross86Preset = it }
                     }
                     if (rootfsList.isNotEmpty()) {
                         SettingsDivider()

@@ -94,11 +94,13 @@ object Cross86Emulator : EmulatorPlugin {
 
     override val settings = SettingsSchema(
         id, SchemaVersion.V1, listOf(
+            SettingKey.text(id, "preset", "", "The Cross86 preset (performance, compat or strict); empty uses the loader's default", EDITOR_SCOPES),
             SettingKey.text(id, "build", "", "The installed Cross86 build; empty uses the only one installed", EDITOR_SCOPES),
             SettingKey.text(id, "rootfs", "", "The root filesystem the program runs in", EDITOR_SCOPES),
         )
     )
     override val legacyExtras = mapOf(
+        "preset" to LinuxEmulator.EXTRA_CROSS86_PRESET,
         "build" to LinuxEmulator.EXTRA_ID,
         "rootfs" to LinuxEmulator.EXTRA_ROOTFS,
     )
