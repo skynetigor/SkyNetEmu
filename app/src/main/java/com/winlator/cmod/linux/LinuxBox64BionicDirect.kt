@@ -36,11 +36,13 @@ object LinuxBox64BionicDirect {
 
     /** Returns null when this session cannot run the command (it then runs the usual way), as the old builder did. */
     @JvmStatic
+    @JvmOverloads
     fun build(
         context: Context, imageFs: ImageFs, container: Container,
         guestCommand: Array<String>, guestEnv: List<String>, home: File,
+        box64Asset: String? = null,
     ): LinuxSession.Launch? {
-        val inputs = readInputs(context, imageFs, container, guestCommand, guestEnv, home) ?: return null
+        val inputs = readInputs(context, imageFs, container, guestCommand, guestEnv, home, box64Asset) ?: return null
         val plan = Box64BionicPlanner.plan(inputs)
         applyEffects(plan, inputs.gpuMemory)
         // The arming the plan declares as a hook (conf.toml, the compositor's multiplier), by the applier of LsfgManager.
@@ -76,9 +78,11 @@ object LinuxBox64BionicDirect {
 
     /** Reads the device and the container into the planner's inputs (the edge; public so tests can build inputs the same way). */
     @JvmStatic
+    @JvmOverloads
     fun readInputs(
         context: Context, imageFs: ImageFs, container: Container,
         guestCommand: Array<String>, guestEnv: List<String>, home: File,
+        box64Asset: String? = null,
     ): Box64BionicInputs? {
         var at = -1
         for (i in guestCommand.indices) if ("bannerlator-run" == guestCommand[i]) at = i
@@ -97,11 +101,13 @@ object LinuxBox64BionicDirect {
         val hostProgram = LinuxSession.hostFile(context, container, program)
         if (hostProgram == null || LinuxSession.elfMachine(hostProgram) != 62) return null
 
-        var box64 = LinuxSession.stageAsset(context, "linux-bionic", "box64-bionic") ?: return null
+        // A game may need another Box64 build than the shipped one (the Steam bridge names it): that build is a requirement of the game, so the
+        // debug override below, which stands in for the default build, does not replace it.
+        var box64 = LinuxSession.stageAsset(context, "linux-bionic", box64Asset ?: "box64-bionic") ?: return null
         // Debug builds only: Winlator/box64-bionic-override on shared storage (which cannot run programs, hence the copy) replaces the shipped Box64.
         val external = Environment.getExternalStorageDirectory()
         val override = File(external, "Winlator/box64-bionic-override")
-        if (override.isFile && AppUtils.isDebugBuild(context)) {
+        if (box64Asset == null && override.isFile && AppUtils.isDebugBuild(context)) {
             val copy = File(File(context.filesDir, "linux-bionic"), "box64-bionic-override")
             val stamp = File(copy.path + ".stamp")
             val id = override.length().toString() + ":" + override.lastModified()

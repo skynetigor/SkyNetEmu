@@ -111,7 +111,11 @@ object SteamBridgePlanner {
     fun requiredAssets(variant: SteamBridgeVariant, game: SteamBridgeGame): List<String> {
         val names = ArrayList<String>()
         when (variant) {
-            SteamBridgeVariant.BOX64_BIONIC -> names.add("libskysysv_x64.so")
+            SteamBridgeVariant.BOX64_BIONIC -> {
+                names.add("libskysysv_x64.so")
+                names.addAll(game.box64Preloads)
+                names.addAll(game.box64HostPreloads)
+            }
             // Cross86's own edge stages its shims; the game's per-game preloads are not carried over (experimental route)
             SteamBridgeVariant.CROSS86_BIONIC -> {}
             SteamBridgeVariant.FEX_BIONIC, SteamBridgeVariant.FEX_GUEST -> {
@@ -214,6 +218,10 @@ object SteamBridgePlanner {
             for (entry in i.game.environment) split(entry).let { plan.overrideChildEnv(it.first, it.second) }
         },
         // Developer aid: extra variables for this game from Winlator/game-<appid>.env on shared storage (KEY=VALUE per line), no rebuild needed.
+        step("bridge-fex-game-env", LaunchPhase.ENVIRONMENT, 25) { i, plan ->
+            if (i.variant != SteamBridgeVariant.FEX_BIONIC && i.variant != SteamBridgeVariant.FEX_GUEST) return@step
+            for (entry in i.game.fexEnvironment) split(entry).let { plan.overrideChildEnv(it.first, it.second) }
+        },
         step("bridge-dev-env", LaunchPhase.ENVIRONMENT, 30) { i, plan ->
             val text = i.extraEnvText ?: return@step
             for (line in text.split("\n")) {
@@ -245,8 +253,11 @@ object SteamBridgePlanner {
             plan.overrideChildEnv("BOX64_DYNAREC_STRONGMEM", "1")
             for ((key, value) in env) plan.overrideChildEnv(key, value)
             plan.overrideChildEnv("BOX64_LD_LIBRARY_PATH", libraries)
-            val preloads = env["BOX64_LD_PRELOAD"]
-            plan.overrideChildEnv("BOX64_LD_PRELOAD", (if (preloads == null || preloads.isEmpty()) "" else "$preloads:") + asset(i, "libskysysv_x64.so"))
+            val preloads = if (i.game.box64OwnPreloadsOnly) null else env["BOX64_LD_PRELOAD"]
+            // the game's own libraries come first in the order (as for the FEX variants), the shared memory shim last
+            val own = i.game.box64Preloads.map { asset(i, it) }
+            val all = own + listOfNotNull(preloads?.takeIf { it.isNotEmpty() }) + asset(i, "libskysysv_x64.so")
+            plan.overrideChildEnv("BOX64_LD_PRELOAD", all.joinToString(":"))
         },
         // ---- ENVIRONMENT: Cross86 on bionic (experimental): the program's library path is the ordinary one (its edge reads LD_LIBRARY_PATH)
         step("bridge-cross86-environment", LaunchPhase.ENVIRONMENT, 100) { i, plan ->
@@ -309,8 +320,13 @@ object SteamBridgePlanner {
      */
     private fun stageCommand(i: SteamBridgeInputs): List<String> = when (i.variant) {
         SteamBridgeVariant.BOX64_BIONIC, SteamBridgeVariant.CROSS86_BIONIC -> {
+            // The Box64 process's own variables (the launcher passes these through whatever their names are): the game's, and the libraries
+            // built for Android it preloads (a seccomp SIGSYS handler, for one).
+            val host = if (i.variant != SteamBridgeVariant.BOX64_BIONIC) emptyList() else
+                i.game.box64HostEnvironment +
+                    (if (i.game.box64HostPreloads.isEmpty()) emptyList() else listOf("LD_PRELOAD=" + i.game.box64HostPreloads.joinToString(":") { asset(i, it) }))
             val explicit = listOf("SteamAppId", "SteamGameId", "STEAM_COMPAT_APP_ID").map { "$it=${i.game.appId}" } +
-                ("BL_SYSV_DIR=" + File(i.filesDir, "linux-session/shm/wnsysv").path)
+                ("BL_SYSV_DIR=" + File(i.filesDir, "linux-session/shm/wnsysv").path) + host
             listOf("bannerlator-run", i.executable, if (i.variant == SteamBridgeVariant.CROSS86_BIONIC) "cross86" else "box64", explicit.size.toString(), "0") + explicit + i.arguments
         }
         SteamBridgeVariant.FEX_BIONIC -> i.arguments

@@ -32,6 +32,24 @@ data class SteamBridgeGame(
     val hostPreloads: List<String> = emptyList(),
     /** Whether the guest's /root is the Linux home (the paths the Steam client hands out, such as the game's user data folder). */
     val mapRoot: Boolean = false,
+    /** Variables only the FEX variants get (as KEY=VALUE), after [environment]. */
+    val fexEnvironment: List<String> = emptyList(),
+    /**
+     * The Box64 variant (Android Box64) only: this game's guest libraries (from assets/linux), preloaded in this order before the shared
+     * memory shim. [preloads] are the FEX variants' and are not used here.
+     */
+    val box64Preloads: List<String> = emptyList(),
+    /**
+     * The Box64 variant only: whether the session's own guest preloads (the gamepad and CEF shims) are left out, so that only [box64Preloads] and the
+     * shared memory shim are preloaded. The gamepad shim cannot be relocated by Box64 on bionic (it imports the robust mutex functions).
+     */
+    val box64OwnPreloadsOnly: Boolean = false,
+    /** The Box64 variant only: libraries built for Android (from assets/linux) preloaded into the Box64 process itself. */
+    val box64HostPreloads: List<String> = emptyList(),
+    /** The Box64 variant only: variables of the Box64 process itself (as KEY=VALUE), whatever their name. */
+    val box64HostEnvironment: List<String> = emptyList(),
+    /** The Box64 variant only: the Box64 build (an asset of assets/linux) this game needs instead of the shipped one, or null. */
+    val box64Binary: String? = null,
 ) {
     /** The game's own library folders under [gameRoot], joined as a library path. */
     fun libraryPath(gameRoot: String): String {

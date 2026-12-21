@@ -321,7 +321,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         switch (variant) {
             case BOX64_BIONIC:
                 launch = LinuxBox64BionicDirect.build(context, environment.getImageFs(), container,
-                        prepared.getArguments().toArray(new String[0]), pairs, directHome);
+                        prepared.getArguments().toArray(new String[0]), pairs, directHome, game.getBox64Binary());
                 if (launch == null) throw new IOException(game.getFolder() + " requires the installed Android Box64 bionic runtime");
                 break;
             case CROSS86_BIONIC:

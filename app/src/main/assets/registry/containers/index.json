@@ -112,6 +112,27 @@
       ]
     },
     {
+      "id": "metro-exodus-linux-box64-bionic",
+      "name": "Linux, Box64 + bionic, no PRoot (experimental)",
+      "platform": "linux",
+      "file": "containers/metro-exodus-linux-box64-bionic.wcfg",
+      "description": "Metro Exodus, native x86-64 Vulkan Steam build 6544595, run by Android Box64 0.4.5 (upstream main with the app's Android patches, shipped with the app for this game) directly through the Steam bridge, no PRoot, COMPATIBILITY preset, the Mesa Turnip v27.0.0-20261112-r4-A8xx driver (the only Turnip that does not crash in vkUpdateDescriptorSets), 4 GB reported GPU budget, 1280x800. Reaches the main menu on a RedMagic Astra 2 (Adreno 840) after about 6 minutes of loading, at about 42 FPS with blocky light-tile rendering artifacts; nothing beyond the menu was tried. Heavy on RAM (up to 86 %). The FEX container dies in the Turnip driver and is kept as the fallback.",
+      "channel": "stable",
+      "tags": [
+        "Linux",
+        "Box64",
+        "bionic",
+        "no PRoot",
+        "64-bit",
+        "Vulkan",
+        "Turnip",
+        "Experimental"
+      ],
+      "testedOn": [
+        "RedMagic Astra 2 Gaming Tablet (SM8850P), Android 16"
+      ]
+    },
+    {
       "id": "metro-exodus-linux-fex-bionic",
       "name": "Linux, FEX + bionic, no PRoot (experimental)",
       "platform": "linux",
