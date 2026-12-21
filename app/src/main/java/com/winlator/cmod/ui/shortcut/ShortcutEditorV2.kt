@@ -87,6 +87,7 @@ import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.core.GameSaveManager
 import com.winlator.cmod.core.OpenGLDriverDefaults
+import com.winlator.cmod.core.NativeArm64Wrappers
 import com.winlator.cmod.core.StringUtils
 import com.winlator.cmod.core.WineInfo
 import com.winlator.cmod.fexcore.FEXCorePresetManager
@@ -98,6 +99,8 @@ import com.winlator.cmod.ui.settings.DriverOption
 import com.winlator.cmod.ui.settings.DxvkAsyncMode
 import com.winlator.cmod.ui.settings.EnvironmentVariablesEditor
 import com.winlator.cmod.ui.settings.DDrawWrapperChoice
+import com.winlator.cmod.ui.settings.NativeArm64WrapperNote
+import com.winlator.cmod.ui.settings.VersionCatalog
 import com.winlator.cmod.ui.settings.SettingChoice
 import com.winlator.cmod.ui.settings.SettingDriverChoice
 import com.winlator.cmod.ui.settings.SettingGpuDriverType
@@ -305,6 +308,23 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
         save()
     }
 
+    /**
+     * DXVK on a native ARM64 game. Starts from the full default wrapper settings (a native container keeps them empty), never uses
+     * VKD3D or a DDraw wrapper unless chosen later (their bundled builds are x86_64/ARM64EC), and picks a native build when none is selected.
+     */
+    fun useDxvkOnNativeArm64(builds: VersionCatalog) {
+        if (readConfig(wrapperConfig, "version", ',').isBlank()) {
+            wrapperConfig = Container.defaultDxWrapperConfig()
+            shortcut.putExtra("dxwrapperConfig", wrapperConfig)
+        }
+        vkd3dVersion = "None"
+        wrapperValue("vkd3dVersion", "None")
+        ddrawWrapper = "none"
+        wrapperValue("ddrawrapper", "none")
+        if (dxvkVersion !in builds.all) (builds.installed.firstOrNull() ?: builds.all.firstOrNull())?.let(::selectDxvkVersion)
+        else selectDxvkVersion(dxvkVersion)
+    }
+
     fun selectDxvkVersion(version: String) {
         dxvkVersion = version
         wrapperValue("version", version)
@@ -463,7 +483,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
     val catalog by produceState<SettingsCatalog?>(null, state.arm64, state.revision, state.dxvkVersion, state.vkd3dVersion, state.driverVersion) {
         value = loadSettingsCatalog(
             context, state.arm64, state.dxvkVersion, state.vkd3dVersion,
-            state.fexVersion, state.boxVersion, state.driverVersion
+            state.fexVersion, state.boxVersion, state.driverVersion, state.nativeArm64
         )
     }
 
@@ -1139,14 +1159,22 @@ private fun ShortcutCategoryV2(
             }
         }
 
-        "Compatibility" -> if (s.nativeArm64) SettingsCard {
-            Text("Windows ARM64 native", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(14.dp))
-            Text("${s.container.wineVersion}\nVulkan and Wine built-in graphics libraries.",
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        "Compatibility" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (s.nativeArm64) SettingsCard {
+                Text("Windows ARM64 native", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(14.dp))
+                Text("${s.container.wineVersion}\nVulkan, and Wine built-in graphics libraries unless a native ARM64 DXVK build is chosen below.",
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
             SettingsCard {
+                // A native ARM64 game can only load native ARM64 DXVK/VKD3D builds: DXVK is offered only when one is listed.
+                val dxvkListed = !s.nativeArm64 || catalog == null || catalog?.dxvk?.all?.isNotEmpty() == true
+                val shownEntries = if (s.nativeArm64) NativeArm64Wrappers.wrapperEntries(wrapperEntries, dxvkListed) else wrapperEntries
                 val shown = wrapperEntries.firstOrNull { StringUtils.parseIdentifier(it).equals(s.wrapper, true) } ?: s.wrapper
-                SettingChoice("DX Wrapper", shown, wrapperEntries) { s.wrapper = StringUtils.parseIdentifier(it); s.extra("dxwrapper", s.wrapper) }
+                SettingChoice("DX Wrapper", shown, shownEntries) { choice ->
+                    s.wrapper = StringUtils.parseIdentifier(choice)
+                    s.extra("dxwrapper", s.wrapper)
+                    if (s.nativeArm64 && s.wrapper.contains("dxvk", true)) catalog?.let { s.useDxvkOnNativeArm64(it.dxvk) }
+                }
                 if (s.wrapper.contains("dxvk", true)) {
                     catalog?.let { c ->
                         val dxvkCatalog = filterDxvkForVkd3d(c.dxvk, s.vkd3dVersion)
@@ -1184,8 +1212,10 @@ private fun ShortcutCategoryV2(
                         SettingsDivider()
                         SettingToggle("Async Cache", s.asyncCache) { s.asyncCache = it; s.wrapperValue("asyncCache", if (it) "1" else "0") }
                     }
-                    SettingsDivider()
-                    DDrawWrapperChoice(s.ddrawWrapper) { s.ddrawWrapper = it; s.wrapperValue("ddrawrapper", it) }
+                    if (!s.nativeArm64) {
+                        SettingsDivider()
+                        DDrawWrapperChoice(s.ddrawWrapper) { s.ddrawWrapper = it; s.wrapperValue("ddrawrapper", it) }
+                    }
                 } else {
                     SettingsDivider()
                     SettingToggle("CSMT", s.csmt) { s.csmt = it; s.wrapperValue("csmt", if (it) "3" else "0") }
@@ -1198,8 +1228,12 @@ private fun ShortcutCategoryV2(
                     SettingsDivider()
                     SettingText("Video Memory", s.videoMemory) { s.videoMemory = it.filter(Char::isDigit).take(6); s.wrapperValue("videoMemorySize", s.videoMemory) }
                 }
+                if (s.nativeArm64 && catalog != null) {
+                    SettingsDivider()
+                    NativeArm64WrapperNote(dxvkListed)
+                }
             }
-            SettingsCard {
+            if (!s.nativeArm64) SettingsCard {
                 if (s.arm64) {
                     SettingChoice("32-bit Emulator", s.emulator, listOf("FEXCore", "WOWBox64")) {
                         s.emulator = it; s.extra("emulator", if (it == "FEXCore") "FEXCore" else "Box64")

@@ -21,12 +21,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.winlator.cmod.R
 import com.winlator.cmod.box64.Box64PresetManager
+import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
+import com.winlator.cmod.core.NativeArm64Wrappers
 import com.winlator.cmod.core.StringUtils
 import com.winlator.cmod.core.WineInfo
 import com.winlator.cmod.fexcore.FEXCorePresetManager
 import com.winlator.cmod.ui.settings.DriverOption
+import com.winlator.cmod.ui.settings.NativeArm64WrapperNote
 import com.winlator.cmod.ui.settings.SettingChoice
+import com.winlator.cmod.ui.settings.VersionCatalog
 import com.winlator.cmod.ui.settings.SettingDriverChoice
 import com.winlator.cmod.ui.settings.SettingGpuDriverType
 import com.winlator.cmod.ui.settings.shownDriverVersion
@@ -115,7 +119,7 @@ internal fun ContainerRuntimePane(
     var installing by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
     val catalog by produceState<SettingsCatalog?>(null, arm64, revision) {
-        value = loadSettingsCatalog(context, arm64, dxvkVersion, vkd3dVersion, fexVersion, boxVersion, driverVersion)
+        value = loadSettingsCatalog(context, arm64, dxvkVersion, vkd3dVersion, fexVersion, boxVersion, driverVersion, nativeArm64)
     }
 
     fun saveGraphics(key: String, value: String) {
@@ -129,6 +133,17 @@ internal fun ContainerRuntimePane(
         wrapperConfig = updated
         container.setDXWrapperConfig(updated)
         container.saveData()
+    }
+    // DXVK on a native ARM64 container: the full default wrapper settings, no VKD3D or DDraw wrapper (their bundled builds are x86_64/ARM64EC), a native build.
+    fun useDxvkOnNativeArm64(builds: VersionCatalog) {
+        if (readConfig(wrapperConfig, "version", ',').isBlank()) {
+            wrapperConfig = Container.defaultDxWrapperConfig()
+            container.setDXWrapperConfig(wrapperConfig)
+        }
+        vkd3dVersion = "None"; saveWrapper("vkd3dVersion", "None")
+        ddrawWrapper = "none"; saveWrapper("ddrawrapper", "none")
+        val chosen = if (dxvkVersion in builds.all) dxvkVersion else builds.installed.firstOrNull() ?: builds.all.firstOrNull()
+        if (chosen != null) { dxvkVersion = chosen; saveWrapper("version", chosen) }
     }
     fun installRuntime(type: String, version: String, done: (String) -> Unit) {
         val key = "$type:$version"
@@ -227,14 +242,21 @@ internal fun ContainerRuntimePane(
             if (!nativeArm64) ContainerLsfgCard(container)
         }
 
-        ContainerOverviewComposeHost.SECTION_COMPATIBILITY -> if (nativeArm64) SettingsCard {
-            Text("Windows ARM64 native", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(14.dp))
-            Text("${container.wineVersion}\nVulkan and Wine built-in graphics libraries.",
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ContainerOverviewComposeHost.SECTION_COMPATIBILITY -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (nativeArm64) SettingsCard {
+                Text("Windows ARM64 native", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(14.dp))
+                Text("${container.wineVersion}\nVulkan, and Wine built-in graphics libraries unless a native ARM64 DXVK build is chosen below.",
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
             SettingsCard {
+                // A native ARM64 game can only load native ARM64 DXVK/VKD3D builds: DXVK is offered only when one is listed.
+                val dxvkListed = !nativeArm64 || catalog == null || catalog?.dxvk?.all?.isNotEmpty() == true
+                val shownEntries = if (nativeArm64) NativeArm64Wrappers.wrapperEntries(wrapperEntries, dxvkListed) else wrapperEntries
                 val shownWrapper = wrapperEntries.firstOrNull { StringUtils.parseIdentifier(it).equals(wrapper, true) } ?: wrapper
-                SettingChoice("DX Wrapper", shownWrapper, wrapperEntries) { wrapper = StringUtils.parseIdentifier(it); container.setDXWrapper(wrapper); container.saveData() }
+                SettingChoice("DX Wrapper", shownWrapper, shownEntries) { choice ->
+                    wrapper = StringUtils.parseIdentifier(choice); container.setDXWrapper(wrapper); container.saveData()
+                    if (nativeArm64 && wrapper.contains("dxvk", true)) catalog?.let { useDxvkOnNativeArm64(it.dxvk) }
+                }
                 if (wrapper.contains("dxvk", true)) {
                     catalog?.let { c ->
                         SettingsDivider(); SettingInstallChoice("DXVK Version", dxvkVersion, c.dxvk, installing, "DXVK", { v -> installRuntime("DXVK", v) { dxvkVersion = it; saveWrapper("version", it) } }) { dxvkVersion = it; saveWrapper("version", it) }
@@ -245,7 +267,7 @@ internal fun ContainerRuntimePane(
                     SettingsDivider(); SettingToggle("Max Frame Latency", maxFrameLatency) { maxFrameLatency = it; saveWrapper("maxFrameLatency", if (it) "1" else "0") }
                     SettingsDivider(); SettingToggle("Async", async) { async = it; saveWrapper("async", if (it) "1" else "0") }
                     SettingsDivider(); SettingToggle("Async Cache", asyncCache) { asyncCache = it; saveWrapper("asyncCache", if (it) "1" else "0") }
-                    SettingsDivider(); SettingChoice("DDraw Wrapper", ddrawWrapper, listOf("wined3d", "cnc-ddraw", "dd7to9", "none")) { ddrawWrapper = it; saveWrapper("ddrawrapper", it) }
+                    if (!nativeArm64) { SettingsDivider(); SettingChoice("DDraw Wrapper", ddrawWrapper, listOf("wined3d", "cnc-ddraw", "dd7to9", "none")) { ddrawWrapper = it; saveWrapper("ddrawrapper", it) } }
                 } else {
                     SettingsDivider(); SettingToggle("CSMT", csmt) { csmt = it; saveWrapper("csmt", if (it) "3" else "0") }
                     SettingsDivider(); SettingToggle("Strict Shader Math", strictShaderMath) { strictShaderMath = it; saveWrapper("strict_shader_math", if (it) "1" else "0") }
@@ -253,8 +275,9 @@ internal fun ContainerRuntimePane(
                     SettingsDivider(); SettingChoice("Wine Renderer", wineRenderer, listOf("vulkan", "gl")) { wineRenderer = it; saveWrapper("renderer", it) }
                     SettingsDivider(); SettingText("Video Memory", videoMemory) { videoMemory = it.filter(Char::isDigit).take(6); saveWrapper("videoMemorySize", videoMemory) }
                 }
+                if (nativeArm64 && catalog != null) { SettingsDivider(); NativeArm64WrapperNote(dxvkListed) }
             }
-            SettingsCard {
+            if (!nativeArm64) SettingsCard {
                 Text("Runtime", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                 SettingsDivider()
                 if (arm64) {

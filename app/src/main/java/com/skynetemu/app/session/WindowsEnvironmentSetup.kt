@@ -12,6 +12,7 @@ import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.contentdialog.DXVKConfigDialog
 import com.winlator.cmod.contentdialog.WineD3DConfigDialog
 import com.winlator.cmod.contents.AdrenotoolsManager
+import com.winlator.cmod.contents.ContentProfile
 import com.winlator.cmod.contents.ContentsManager
 import com.winlator.cmod.core.AppUtils
 import com.winlator.cmod.core.DefaultVersion
@@ -19,6 +20,7 @@ import com.winlator.cmod.core.EnvVars
 import com.winlator.cmod.core.FileUtils
 import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.core.KeyValueSet
+import com.winlator.cmod.core.NativeArm64Wrappers
 import com.winlator.cmod.core.OnExtractFileListener
 import com.winlator.cmod.core.PreloaderDialog
 import com.winlator.cmod.core.StringUtils
@@ -115,8 +117,17 @@ class WindowsEnvironmentSetup(private val host: Host) {
             val plan = host.windowsLaunchPlan!!
             if (plan.nativeArm64) {
                 val components = if (shortcut != null) shortcut!!.getExtra("wincomponents", container.winComponents) else container.winComponents
-                if (host.dxwrapper != "wined3d" || components.contains("=1"))
-                    throw IllegalArgumentException("Use the Windows ARM64 preset with Wine builtin DLLs. The selected DirectX wrappers or Windows components contain x86/x64 DLLs.")
+                // WineD3D is always fine. DXVK/VKD3D only when installed native ARM64 builds are chosen: the bundled
+                // x86_64 and ARM64EC builds cannot be loaded by a pure ARM64 process.
+                NativeArm64Wrappers.launchProblem(
+                        host.dxwrapper,
+                        host.dxwrapperConfig.get("version"),
+                        host.dxwrapperConfig.get("vkd3dVersion"),
+                        components.contains("=1")
+                ) { type, version ->
+                    NativeArm64Wrappers.isInstalledNative(activity, host.contentsManager,
+                            ContentProfile.ContentType.getTypeByName(type)!!, version)
+                }?.let { throw IllegalArgumentException(it) }
             }
             setupWineSystemFiles()
             plan.installHelper(activity, container)
@@ -153,7 +164,8 @@ class WindowsEnvironmentSetup(private val host: Host) {
         if (dxwrapper.contains("dxvk")) {
             val dxvkWrapper = "dxvk-" + host.dxwrapperConfig.get("version")
             val vkd3dWrapper = "vkd3d-" + host.dxwrapperConfig.get("vkd3dVersion")
-            val ddrawrapper = host.dxwrapperConfig.get("ddrawrapper")
+            // The DDraw wrappers are x86 DLLs: a native ARM64 game never gets one.
+            val ddrawrapper = if (host.windowsLaunchPlan?.nativeArm64 == true) "None" else host.dxwrapperConfig.get("ddrawrapper")
             dxwrapper = "$dxvkWrapper;$vkd3dWrapper;$ddrawrapper"
         }
 
@@ -622,9 +634,11 @@ class WindowsEnvironmentSetup(private val host: Host) {
                 }
             }
 
-            Log.d(TAG, "Extracting nglide wrapper")
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "ddrawrapper/nglide.tzst", windowsDir,
-                    onExtractFileListener)
+            if (host.windowsLaunchPlan?.nativeArm64 != true) {
+                Log.d(TAG, "Extracting nglide wrapper")
+                TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "ddrawrapper/nglide.tzst", windowsDir,
+                        onExtractFileListener)
+            }
 
             if (ddrawrapper.contains("None")) {
                 Log.d(TAG, "No DDRaw wrapper has been selected, restoring original ddraw files")

@@ -58,6 +58,7 @@ import com.winlator.cmod.contents.RemoteDriverCatalog
 import com.winlator.cmod.core.DefaultVersion
 import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.core.GpuDriverType
+import com.winlator.cmod.core.NativeArm64Wrappers
 import com.winlator.cmod.core.ProtonPackageManager
 import com.winlator.cmod.core.WineInfo
 import com.winlator.cmod.core.WineRuntimeGuard
@@ -199,7 +200,9 @@ internal suspend fun loadSettingsCatalog(
     selectedVkd3d: String = "",
     selectedFex: String = "",
     selectedBox: String = "",
-    selectedDriver: String = ""
+    selectedDriver: String = "",
+    /** A native Windows ARM64 environment: DXVK/VKD3D lists keep only builds a pure ARM64 process can load. */
+    nativeArm64: Boolean = false
 ): SettingsCatalog = withContext(Dispatchers.IO) {
     val manager = ContentsManager(context)
     syncRemoteContents(context, manager)
@@ -210,14 +213,25 @@ internal suspend fun loadSettingsCatalog(
         selected: String,
         filterArm: Boolean = true
     ): VersionCatalog {
-        val allowed: (String) -> Boolean = { value ->
+        val nativeOnly = nativeArm64 && filterArm &&
+            (type == ContentProfile.ContentType.CONTENT_TYPE_DXVK || type == ContentProfile.ContentType.CONTENT_TYPE_VKD3D)
+        val installedMachines = if (nativeOnly) {
+            runCatching { manager.getInstalledProfiles(type) }.getOrNull().orEmpty()
+                .groupBy { it.verName }
+                .mapValues { (_, profiles) -> NativeArm64Wrappers.installedMachines(context, profiles.maxBy { it.verCode }) }
+        } else emptyMap()
+        val allowed: (String) -> Boolean = if (nativeOnly) { value ->
+            // "None" (no VKD3D) is always a valid choice; every real build must be native ARM64.
+            (type == ContentProfile.ContentType.CONTENT_TYPE_VKD3D && !isVkd3dEnabled(value)) ||
+                NativeArm64Wrappers.isNativeBuild(value, installedMachines[value])
+        } else { value ->
             !filterArm || arm64 || !value.contains("arm64ec", ignoreCase = true)
         }
         val all = linkedSetOf<String>()
         bundled.filter { it.isNotBlank() && allowed(it) }.forEach(all::add)
         runCatching { manager.getProfiles(type) }.getOrNull().orEmpty()
             .map { it.verName }.filter(allowed).forEach(all::add)
-        if (selected.isNotBlank()) all.add(selected)
+        if (selected.isNotBlank() && (!nativeOnly || allowed(selected))) all.add(selected)
 
         val installed = linkedSetOf<String>()
         bundled.filter { it.isNotBlank() && allowed(it) }.forEach(installed::add)
