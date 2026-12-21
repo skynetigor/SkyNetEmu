@@ -14,6 +14,7 @@ import com.skynetemu.core.api.features.Feature
 import com.skynetemu.core.api.features.FeatureDeclaration
 import com.skynetemu.core.api.features.FeatureIntegration
 import com.skynetemu.core.api.features.Support
+import com.skynetemu.games.beamng.BeamMpGameVersion
 import com.skynetemu.games.beamng.BeamNgAdapter
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
@@ -46,7 +47,7 @@ object BeamMpFeature : Feature {
         id, SchemaVersion.V1, listOf(
             SettingKey.bool(
                 id, "enabled", false,
-                "Start the BeamMP launcher together with the game (BeamNG 0.40.x on Linux with FEX or Box64, or the Windows version); absent means off",
+                "Start the BeamMP launcher together with the game (BeamNG ${BeamMpGameVersion.LABEL} on Linux with FEX or Box64, or the Windows version); absent means off",
                 setOf(SettingScope.SHORTCUT),
             ),
         )
@@ -126,7 +127,7 @@ object BeamMpFeatures {
     const val USER_PATH_ARGUMENT = "-userpath"
 
     /**
-     * What the game's adapter says about BeamMP for a Windows program, read from the game's files (call off the UI thread): the same 0.40.x
+     * What the game's adapter says about BeamMP for a Windows program, read from the game's files (call off the UI thread): the same version
      * rule as on Linux, for the root program and the x64 and ARM64 builds.
      */
     @JvmStatic
@@ -134,7 +135,7 @@ object BeamMpFeatures {
         if (program == null) MultiplayerSupport.NotOffered else BeamNgAdapter.windowsMultiplayerSupport(context, program)
 
     /**
-     * Whether the switch can be used on a Windows shortcut (call off the UI thread): the game must be 0.40.x, and the launcher needs the
+     * Whether the switch can be used on a Windows shortcut (call off the UI thread): the game must be of the version BeamMP's mod accepts ([BeamMpGameVersion]), and the launcher needs the
      * game's user folder, which the game profile sets with `-userpath` (or the shortcut's own launch options do).
      */
     @JvmStatic

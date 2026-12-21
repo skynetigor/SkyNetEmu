@@ -625,7 +625,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
 
 /**
  * The BeamMP switch of a Windows BeamNG shortcut: the extra `beammp` ("1"), written only when the user changes the switch. It can be used for
- * BeamNG 0.40.x (read from the game's files off the UI thread); an "on" switch can always be turned off.
+ * the BeamNG version BeamMP's mod accepts (`BeamMpGameVersion`; read from the game's files off the UI thread); an "on" switch can always be turned off.
  */
 @Composable
 private fun ShortcutBeamMpCard(s: ShortcutEditorStateV2, context: Context) {
@@ -651,7 +651,7 @@ private fun ShortcutBeamMpCard(s: ShortcutEditorStateV2, context: Context) {
     }
     Text(
         "Slow on busy servers: the game is CPU-bound with many players (about 15 FPS with 7 to 9 other cars on a RedMagic tablet with the " +
-            "Linux version; not measured yet for Windows). Guest login only; BeamNG 0.40.x only. The launcher downloads BeamMP's mod into " +
+            "Linux version; not measured yet for Windows). Guest login only; BeamNG ${com.skynetemu.games.beamng.BeamMpGameVersion.LABEL} only. The launcher downloads BeamMP's mod into " +
             "the game's mods folder and activates it there.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -896,7 +896,7 @@ private fun ShortcutCategoryV2(
             val tuning = remember(s.shortcut) { com.winlator.cmod.ui.settings.PerformanceTuningEditorState(s.shortcut) }
             com.winlator.cmod.ui.settings.PerformanceTuningGameCard(tuning) { tuning.saveTo(s.shortcut); s.shortcut.saveData() }
         }
-        // BeamMP for BeamNG.drive: the switch is shown for the game's programs, usable for 0.40.x (with the reason when it is not).
+        // BeamMP for BeamNG.drive: the switch is shown for the game's programs, usable for the version BeamMP accepts (with the reason when it is not).
         "Game settings" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (com.skynetemu.app.features.BeamMpFeatures.isBeamNgWindowsProgram(s.shortcut.path)) ShortcutBeamMpCard(s, context)
         }

@@ -26,7 +26,7 @@ import java.io.File
 
 /**
  * BeamNG.drive on Linux (the x86-64 build `BinLinux/BeamNG.drive.x64` under an emulator, and the statically translated AArch64 build
- * `BinLinuxArm64/BeamNG.drive.x64`), versions 0.39 and 0.40. Slice 3a moved here: the environment the lifted build needs, the Lua JIT
+ * `BinLinuxArm64/BeamNG.drive.x64`), versions 0.39 to 0.41. Slice 3a moved here: the environment the lifted build needs, the Lua JIT
  * arguments under FEX, and how its executable routes.
  * Slice 3c moved here the rest of the Linux game: the lifted arguments and web UI extension, the working folder and game root rules, the internal UI (L9),
  * the shared-storage rule, `SKY_EXE_PATH`, and the Lua JIT, shader and UI classes.
@@ -138,8 +138,8 @@ object BeamNgAdapter : LinuxGameAdapter {
     // ---- multiplayer (BeamMP) --------------------------------------------------------------------------------------------------
 
     /**
-     * BeamMP's own rule is in its mod: it accepts BeamNG 0.40.x only (`compatibleVersion = 40`), so the switch is for the stock x86-64 Linux
-     * build of a 0.40.x game folder. The version is read from the game's `integrity.json` by the registry profile's own detector (the same
+     * BeamMP's own rule is in its mod: it accepts one BeamNG minor version only (`compatibleVersion` in its `modScript.lua`; 41 since BeamMP 4.23.2,
+     * the mod the launcher downloads today), so the switch is for the stock x86-64 Linux build of a game folder of that version ([BeamMpGameVersion]). The version is read from the game's `integrity.json` by the registry profile's own detector (the same
      * read that recognises the version of a shortcut). Reads files: call off the UI thread.
      */
     override fun multiplayerSupport(context: Context, program: File): MultiplayerSupport {
@@ -157,7 +157,7 @@ object BeamNgAdapter : LinuxGameAdapter {
 
     /**
      * The same rule for the Windows build of the game: the BeamMP launcher is an Android program that runs beside the Wine session, so only the
-     * game version matters (0.40.x, read from the game folder's `integrity.json`). The game folder is the one that holds `integrity.json`: the
+     * game version matters ([BeamMpGameVersion], read from the game folder's `integrity.json`). The game folder is the one that holds `integrity.json`: the
      * program's own folder (the root program) or the one above it (`Bin64`, `BinArm64` and their variants). Reads files: call off the UI thread.
      */
     @JvmStatic
@@ -169,12 +169,12 @@ object BeamNgAdapter : LinuxGameAdapter {
         return versionSupport(context, root)
     }
 
-    /** 0.40.x of the game folder [root]: available; any other or unreadable version: unavailable with the reason. */
+    /** A version [BeamMpGameVersion] accepts, in the game folder [root]: available; any other or unreadable version: unavailable with the reason. */
     private fun versionSupport(context: Context, root: File): MultiplayerSupport {
         val profile = GameProfileCatalog.game(context, X86_PROFILE.value, false)
         val version = if (profile == null) "" else GameVersionMatcher.installedLabel(profile, root, -1)
         if (version.isEmpty()) return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so BeamMP cannot be offered.")
-        if (!version.startsWith("0.40.")) return MultiplayerSupport.Unavailable("BeamMP works with BeamNG 0.40.x only; this game is $version.")
+        BeamMpGameVersion.unsupportedReason(version)?.let { return MultiplayerSupport.Unavailable(it) }
         return MultiplayerSupport.Available(root)
     }
 

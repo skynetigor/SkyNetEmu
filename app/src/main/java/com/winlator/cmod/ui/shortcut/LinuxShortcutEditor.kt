@@ -780,7 +780,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             }
             Text(
                 "Slow on busy servers: the game is CPU-bound with many players. On a RedMagic tablet about 15 FPS with 7 to 9 other cars, " +
-                    "and the first level load can take several minutes. Guest login only; BeamNG 0.40.x on Linux (FEX or Box64) only. " +
+                    "and the first level load can take several minutes. Guest login only; BeamNG ${com.skynetemu.games.beamng.BeamMpGameVersion.LABEL} on Linux (FEX or Box64) only. " +
                     "The launcher downloads BeamMP's mod into the game's mods folder and activates it there.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
