@@ -14,6 +14,8 @@ import java.util.*;
 public final class LinuxGpuMemory {
     public static final String EXTRA = "linuxGpuMemoryMB";
     public static final String ENV = "SKY_GPU_MEMORY_MB";
+    /** The number of queues the layer makes the graphics family report (2 to 8); set by a game profile whose start-up needs that many. */
+    public static final String QUEUES_ENV = "SKY_VK_GRAPHICS_QUEUES";
     public static final String LAYER = "VK_LAYER_SKYNET_gpu_memory";
     private LinuxGpuMemory() {}
 
@@ -23,6 +25,14 @@ public final class LinuxGpuMemory {
             case "512": case "1024": case "2048": case "4096": case "8192": case "12288": case "16384": return value;
             default: return "0";
         }
+    }
+
+    public static String normalizeQueues(String value) {
+        if (value == null) return "0";
+        try {
+            int n = Integer.parseInt(value.trim());
+            return n >= 2 && n <= 8 ? String.valueOf(n) : "0";
+        } catch (NumberFormatException e) { return "0"; }
     }
 
     /** stage all loader ABIs for a Steam client whose next game may use a different emulator */
@@ -50,7 +60,7 @@ public final class LinuxGpuMemory {
         Log.i("LinuxGpuMemory","budget_mib="+facts.getMegabytes()+" loader="+facts.getVariant()+" active="+facts.getActivate()+" (reported budget)");
     }
 
-    /** Reads what the plan needs (not pure: stages files out of the APK). {@code env} is read for SKY_FEX_GL32 only. */
+    /** Reads what the plan needs (not pure: stages files out of the APK). {@code env} is read for SKY_FEX_GL32 and SKY_VK_GRAPHICS_QUEUES. */
     public static GpuMemoryLayerFacts readFacts(Context context, Container container, Map<String,String> env, boolean bionic, boolean activate, int elfMachine) {
         String value=normalize(container.getExtra(EXTRA));
         File root=new File(context.getFilesDir(),"linux-gpu-memory");
@@ -58,8 +68,9 @@ public final class LinuxGpuMemory {
         LinuxEmulator.Installed emulator=LinuxEmulator.resolve(context,container);
         boolean fexWithoutThunks=emulator!=null && LinuxEmulator.FEX.equals(emulator.emulator) && !LinuxFex.thunksEnabled(container,emulator);
         String variant=GpuMemoryLayer.variant(bionic,!bionic && fexWithoutThunks,elfMachine,"1".equals(env.get("SKY_FEX_GL32")));
+        String queues=normalizeQueues(env.get(QUEUES_ENV));
         Map<String,String> libraries=new LinkedHashMap<>();
-        if (!"0".equals(value)) {
+        if (!"0".equals(value) || !"0".equals(queues)) {
             for (String abi : new String[]{"aarch64","x86_64","i686","bionic"}) {
                 if (activate && !abi.equals(variant)) continue;
                 File library=LinuxSession.stageAsset(context,"linux-shim","libVkLayer_skynet_gpu_memory_"+abi+".so");
@@ -67,7 +78,7 @@ public final class LinuxGpuMemory {
                 libraries.put(abi,library.getAbsolutePath());
             }
         }
-        return new GpuMemoryLayerFacts(value,root.getAbsolutePath(),script==null ? null : script.getAbsolutePath(),variant,bionic,activate,libraries);
+        return new GpuMemoryLayerFacts(value,root.getAbsolutePath(),script==null ? null : script.getAbsolutePath(),variant,bionic,activate,libraries,queues);
     }
 
     /** Shared semantics with skynet-gpu-memory.sh; preserve every unrelated layer and search path. */
@@ -79,7 +90,8 @@ public final class LinuxGpuMemory {
             remove(env,"VK_LAYER_PATH",root+"/",true);
         }
         String value=normalize(env.get(ENV));env.put(ENV,value);
-        if ("0".equals(value) || !activate) return;
+        boolean queues=!"0".equals(normalizeQueues(env.get(QUEUES_ENV)));
+        if (("0".equals(value) && !queues) || !activate) return;
         if (root==null) throw new IllegalStateException("GPU memory layer directory missing");
         String dir=new File(root,env.getOrDefault("SKY_GPU_MEMORY_VARIANT","aarch64")).getAbsolutePath();
         append(env,bionic ? "VK_LAYER_PATH" : "VK_ADD_LAYER_PATH",dir);

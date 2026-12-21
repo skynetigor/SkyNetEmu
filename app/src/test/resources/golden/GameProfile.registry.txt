@@ -57,9 +57,9 @@ game beamng-drive "BeamNG.drive" steam=284160 installDir=BeamNG.drive
   [LINUX] version 0.34 status=works containers=[proton11-x64-box64-turnip-stable, cachyos-x64-box64-dd-turnip, beamng-linux-box64-performance]
     effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=-userpath {0.34/settings=userdata/settings, 0.34/mods=userdata/mods}
   [LINUX] version 0.31 status=untested containers=[beamng-linux-box64-performance]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={SKY_VK_GRAPHICS_QUEUES=3} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
   [LINUX] version 0.28 status=works containers=[proton9-x64-box64-zink-turnip263, beamng-linux-box64-performance]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={tu_emulate_second_queue=true} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={SKY_VK_GRAPHICS_QUEUES=3} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
   [LINUX] version 0.20 status=works containers=[proton9-x64-box64-turnip-gen8, beamng-linux-box64-performance]
     effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, linuxNoProot=0} noSteam=true/-nosteam userData=none
 game counter-strike-2 "Counter-Strike 2" steam=730 installDir=Counter-Strike Global Offensive

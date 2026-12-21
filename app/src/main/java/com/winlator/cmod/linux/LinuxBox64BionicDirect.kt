@@ -122,7 +122,13 @@ object LinuxBox64BionicDirect {
         // Frame generation: the layer is the Android build, armed on the host compositor (the plan declares it, the applier performs it).
         val lsfg = Box64BionicFrameGenIntegration.readFacts(context, container)
         val platformTls = LinuxBionicSession.platformTlsOrNull(context, TAG, true)
-        val gpu = LinuxGpuMemory.readFacts(context, container, HashMap(), true, true, 0)
+        // The layer's queue count (SKY_VK_GRAPHICS_QUEUES) comes from the session's or the command's own variables, as a game profile sets it.
+        val requested = HashMap<String, String>()
+        for (entry in guestEnv + commandWords(guestCommand, first, first + nenv)) {
+            val separator = entry.indexOf('=')
+            if (separator > 0) requested[entry.substring(0, separator)] = entry.substring(separator + 1)
+        }
+        val gpu = LinuxGpuMemory.readFacts(context, container, requested, true, true, 0)
 
         var x86 = LinuxRootfs.resolve(context, container)
         if (x86 == null) {

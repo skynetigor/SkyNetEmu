@@ -23,9 +23,14 @@ data class GpuMemoryLayerFacts(
     val variant: String,
     val bionic: Boolean,
     val activate: Boolean,
-    /** ABI -> staged layer library, in staging order; empty when the budget is "0". */
+    /** ABI -> staged layer library, in staging order; empty when neither a budget nor a queue count is set. */
     val libraries: Map<String, String>,
-)
+    /** The number of queues the layer makes the graphics family report ("2" to "8"), "0" for none. A game whose start-up needs more queues than the driver offers. */
+    val queues: String = "0",
+) {
+    /** Whether the layer does anything: a memory budget or a queue count. */
+    val wanted: Boolean get() = "0" != megabytes || "0" != queues
+}
 
 /**
  * The GPU memory budget layer, planned: the environment edit and the manifest files, as data. `LinuxGpuMemory.prepare` is this plan
@@ -47,7 +52,7 @@ object GpuMemoryLayer {
     /** The layer manifests to write (folders and files), in the order the old code wrote them. Empty without a budget. */
     @JvmStatic
     fun effects(f: GpuMemoryLayerFacts): List<PlanEffect> {
-        if ("0" == f.megabytes) return emptyList()
+        if (!f.wanted) return emptyList()
         val out = ArrayList<PlanEffect>()
         for ((abi, library) in f.libraries) {
             val dir = File(f.layerRoot, abi)
@@ -64,6 +69,11 @@ object GpuMemoryLayer {
     @JvmStatic
     fun applyEnvironment(f: GpuMemoryLayerFacts, env: MutableMap<String, String>) {
         env[LinuxGpuMemory.ENV] = f.megabytes
+        if ("0" != f.queues) {
+            // The queues the layer reports must be creatable: Turnip backs every queue above the first with the first one's submit queue.
+            env[LinuxGpuMemory.QUEUES_ENV] = f.queues
+            env["tu_emulate_second_queue"] = "true"
+        } else env.remove(LinuxGpuMemory.QUEUES_ENV)
         env["SKY_GPU_MEMORY_LAYER_ROOT"] = f.layerRoot
         f.script?.let { env["SKY_GPU_MEMORY_SCRIPT"] = it }
         env["SKY_GPU_MEMORY_VARIANT"] = f.variant

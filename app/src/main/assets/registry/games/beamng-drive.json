@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 29,
+  "revision": 31,
   "id": "beamng-drive",
   "name": "BeamNG.drive",
   "steam": {
@@ -167,8 +167,14 @@
     },
     {
       "id": "0.31",
-      "label": "0.31.x",
+      "label": "0.31-0.33",
       "preferredPlatform": "linux",
+      "steam": {
+        "label": "0.31",
+        "manifests": {
+          "284161": "3636968239114020978"
+        }
+      },
       "status": "untested",
       "match": {
         "versionFile": {
@@ -176,19 +182,30 @@
           "tail": 256,
           "regex": "\"version\":\\s*\"([0-9.]+)\"",
           "from": "0.31",
-          "until": "0.32"
+          "until": "0.34"
         }
       },
       "containers": [
         "beamng-linux-box64-performance"
       ],
       "preferredContainer": "beamng-linux-box64-performance",
-      "notes": "The Linux and Android drivers are chosen by the app for the device GPU. BeamNG 0.31 gameplay is not yet validated."
+      "notes": "The Linux and Android drivers are chosen by the app for the device GPU. BeamNG 0.31 to 0.33 gameplay is not yet validated. Like 0.28 these versions get the three-queue setting; it does no harm to versions that do not need it (0.34.2 starts with it).",
+      "linux": {
+        "env": {
+          "SKY_VK_GRAPHICS_QUEUES": "3"
+        }
+      }
     },
     {
       "id": "0.28",
-      "label": "0.28.x",
+      "label": "0.28-0.30",
       "preferredPlatform": "linux",
+      "steam": {
+        "label": "0.28",
+        "manifests": {
+          "284161": "4251482876253852406"
+        }
+      },
       "status": "works",
       "match": {
         "versionFile": {
@@ -196,7 +213,7 @@
           "tail": 256,
           "regex": "\"version\":\\s*\"([0-9.]+)\"",
           "from": "0.28",
-          "until": "0.29"
+          "until": "0.31"
         }
       },
       "containers": [
@@ -204,9 +221,10 @@
         "beamng-linux-box64-performance"
       ],
       "preferredContainer": "proton9-x64-box64-zink-turnip263",
+      "notes": "The game's Vulkan start-up takes three queues (graphics, present, transfer) from the graphics queue family and crashes in vkQueueWaitIdle when one is missing. SKY_VK_GRAPHICS_QUEUES=3 makes the app's Vulkan layer report three queues (and turns on Turnip's tu_emulate_second_queue so they can be created), with any Turnip build. Covers 0.28 to 0.30 (only 0.28 is tested).",
       "linux": {
         "env": {
-          "tu_emulate_second_queue": "true"
+          "SKY_VK_GRAPHICS_QUEUES": "3"
         }
       }
     },
