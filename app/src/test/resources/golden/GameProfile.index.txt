@@ -6,3 +6,4 @@ shadow-of-the-tomb-raider steamAppId=750920 file=true
 alien-isolation steamAppId=214490 file=true
 dead-island-definitive-edition steamAppId=383150 file=true
 counter-strike-2 steamAppId=730 file=true
+metro-exodus steamAppId=412020 file=true

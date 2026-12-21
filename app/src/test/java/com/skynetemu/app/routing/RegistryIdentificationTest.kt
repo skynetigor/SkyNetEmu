@@ -22,7 +22,7 @@ class RegistryIdentificationTest {
     fun theRegistryHasTheGamesWeExpect() {
         assertEquals(
             listOf(
-                "alien-isolation", "beamng-drive-arm64", "beamng-drive", "counter-strike-2", "dead-island-definitive-edition",
+                "alien-isolation", "beamng-drive-arm64", "beamng-drive", "counter-strike-2", "dead-island-definitive-edition", "metro-exodus",
                 "rise-of-the-tomb-raider", "shadow-of-the-tomb-raider", "tomb-raider-2013",
             ).sorted(),
             profiles.map { it.id }.sorted(),

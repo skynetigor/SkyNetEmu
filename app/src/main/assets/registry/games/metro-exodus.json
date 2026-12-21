@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "id": "metro-exodus",
+  "name": "Metro Exodus",
+  "steam": {
+    "appId": 412020,
+    "installDir": "Metro Exodus"
+  },
+  "linux": {
+    "executables": [
+      "MetroExodus"
+    ],
+    "defaults": {
+      "executable": "MetroExodus",
+      "args": [],
+      "env": {},
+      "resolution": "1280x800",
+      "extras": {
+        "lsfgLayer": "0"
+      }
+    }
+  },
+  "versions": [
+    {
+      "id": "default",
+      "label": "Steam Linux (build 6544595)",
+      "status": "broken",
+      "notes": "Native x86-64 Vulkan port by 4A Games (the original game; the Enhanced Edition has no Linux build), Steam build 6544595. Steam starts the ELF itself (SteamStub needs the client). The profile makes the app select its own compatibility tool: with Steam's default the client chains FEX-Emu, the soldier runtime and scout and the game exits at once with no line in steam-game-launch.log. Fixed for the launch: the game's old bundled SDL is replaced by the root filesystem's through SDL_DYNAMIC_API (otherwise FEX links the Vulkan thunk library twice, 'Input address for AddThunkTrampoline is already linked elsewhere', and the game dies 4 s in); the LSFG layer stays out of the pipeline (its 4-image swapchain overruns the game's 3-slot array); the ray tracing extensions and VK_EXT_memory_budget are hidden and the GPU budget is 4096 MB; a per-game preload zero-fills the game's own heap. Still broken: the game reaches Vulkan start-up and then dies 5-210 s in with a SIGSEGV inside the Turnip driver (DD-Turnip v0.1.1, Gen8 V37 and a Mesa 27 build alike): vkUpdateDescriptorSets stores a 64-byte descriptor at the very end of the pool's mapping, past it. No menu was reached. See docs/linux-game-fixes.md in the companion repository (Metro Exodus, 2026-12-21).",
+      "default": true,
+      "containers": [
+        "metro-exodus-linux-fex-bionic"
+      ],
+      "preferredContainer": "metro-exodus-linux-fex-bionic",
+      "testedOn": "RedMagic Astra 2 (NP06J), Adreno 840, Android 16 (2026-12-21)"
+    }
+  ]
+}

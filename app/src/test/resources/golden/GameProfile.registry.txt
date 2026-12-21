@@ -94,6 +94,18 @@ game dead-island-definitive-edition "Dead Island Definitive Edition" steam=38315
     effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
   [LINUX] version default status=untested containers=[dead-island-definitive-edition-linux-fex-bionic, dead-island-definitive-edition-linux-fex-performance]
     effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
+game metro-exodus "Metro Exodus" steam=412020 installDir=Metro Exodus
+  windowsExecutables=[]
+  linuxExecutables=[MetroExodus]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=broken containers=[metro-exodus-linux-fex-bionic]
+    effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=MetroExodus args=[] env={} resolution=1280x800 extras={lsfgLayer=0} noSteam=none userData=none
+  [LINUX] version default status=broken containers=[metro-exodus-linux-fex-bionic]
+    effective: executable=MetroExodus args=[] env={} resolution=1280x800 extras={lsfgLayer=0} noSteam=none userData=none
 game rise-of-the-tomb-raider "Rise of the Tomb Raider" steam=391220 installDir=Rise of the Tomb Raider
   windowsExecutables=[]
   linuxExecutables=[RiseOfTheTombRaider.sh, bin/RiseOfTheTombRaider]
