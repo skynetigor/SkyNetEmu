@@ -91,26 +91,55 @@ public final class SteamAppInfo {
         this.branches = Collections.unmodifiableMap(branches);
     }
 
-    /** The whole file, kept in memory so several apps can be read from it. */
+    /**
+     * The app data, kept in memory so several apps can be read from it. Two layouts: the single file {@code appcache/appinfo.vdf} (one string
+     * table for all apps, 60 bytes before each app's data), and the folder {@code appcache/appinfo/appinfo_XX.vdf} that newer Steam clients
+     * write instead (every file has its own apps and string table, 20 bytes, the data's SHA-1, before each app's data).
+     */
     public static final class Store {
-        private final byte[] data;
-        private final String[] strings;
-        private final Map<Long, int[]> entries = new LinkedHashMap<>();
+        /** Where one app's key-value data is: its file's bytes and string table, the offset and the length. */
+        private static final class Entry {
+            final byte[] data;
+            final String[] strings;
+            final int offset;
+            final int length;
 
-        private Store(byte[] data) throws IOException {
-            this.data = data;
+            Entry(byte[] data, String[] strings, int offset, int length) {
+                this.data = data;
+                this.strings = strings;
+                this.offset = offset;
+                this.length = length;
+            }
+        }
+
+        private final Map<Long, Entry> entries = new LinkedHashMap<>();
+
+        private Store() {
+        }
+
+        private static Store single(byte[] data) throws IOException {
+            Store store = new Store();
+            store.addSingle(data);
+            return store;
+        }
+
+        private void addSingle(byte[] data) throws IOException {
             if (data.length < 16) throw new IOException("appinfo.vdf is too short");
             ByteBuffer head = SteamVdf.little(data, 0, 16);
             long magic = head.getInt() & 0xffffffffL;
             // 0x07564429 is the format with a string table (version 41); older versions inline the keys.
             if ((magic & 0xffffff00L) != 0x07564400L || (magic & 0xff) < 41) throw new IOException("Unsupported appinfo.vdf version " + Long.toHexString(magic));
+            if ((magic & 0xff) >= 42) {
+                addShard(data);
+                return;
+            }
             head.getInt();
             long tableOffset = head.getLong();
             if (tableOffset < 16 || tableOffset + 4 > data.length) throw new IOException("Bad string table offset");
             ByteBuffer table = SteamVdf.little(data, (int) tableOffset, data.length - (int) tableOffset);
             int count = table.getInt();
             if (count < 0 || count > data.length) throw new IOException("Bad string table size");
-            strings = new String[count];
+            String[] strings = new String[count];
             for (int i = 0; i < count; i++) strings[i] = SteamVdf.cString(table);
             int offset = 16;
             while (offset + 8 <= tableOffset) {
@@ -119,17 +148,61 @@ public final class SteamAppInfo {
                 int size = entry.getInt();
                 if (id == 0) break;
                 if (size < 0 || offset + 8L + size > tableOffset) throw new IOException("Bad app entry for " + id);
-                entries.put(id, new int[] {offset + 8, size});
+                // 60 bytes precede the data: state, update time, token, sha1, change number, data sha1.
+                if (size < 60) throw new IOException("Short entry for " + id);
+                entries.put(id, new Entry(data, strings, offset + 8 + 60, size - 60));
                 offset += 8 + size;
             }
         }
 
+        /**
+         * One file of the folder layout: a 36-byte header (magic, universe, file number, file count, app count, size of the app table, string count,
+         * size of the strings, size of all app data), one 80-byte record per app (the app id at 8, the size of its data at 16), then the strings
+         * (preceded by 8 bytes), then each app's data in the records' order, each with a SHA-1 of 20 bytes in front.
+         */
+        private void addShard(byte[] data) throws IOException {
+            if (data.length < 0x24) throw new IOException("appinfo file is too short");
+            ByteBuffer head = SteamVdf.little(data, 0, 0x24);
+            head.position(0x10);
+            int apps = head.getInt();
+            int tableSize = head.getInt();
+            int stringCount = head.getInt();
+            int stringBytes = head.getInt();
+            int bodyBytes = head.getInt();
+            if (apps < 0 || tableSize != apps * 80 || stringCount < 0 || stringBytes < 0 || bodyBytes < 0
+                || 0x24L + tableSize + stringBytes + bodyBytes > data.length) throw new IOException("Bad appinfo file header");
+            int stringStart = data.length - bodyBytes - stringBytes;
+            if (stringStart < 0x24 + tableSize) throw new IOException("Bad appinfo file layout");
+            ByteBuffer table = SteamVdf.little(data, stringStart, stringBytes);
+            String[] strings = new String[stringCount];
+            for (int i = 0; i < stringCount; i++) strings[i] = SteamVdf.cString(table);
+            int body = data.length - bodyBytes;
+            for (int i = 0; i < apps; i++) {
+                ByteBuffer record = SteamVdf.little(data, 0x24 + i * 80, 80);
+                int at = record.position();
+                long id = record.getInt(at + 8) & 0xffffffffL;
+                int size = record.getInt(at + 16);
+                if (size < 20 || (long) body + size > data.length) throw new IOException("Bad app entry for " + id);
+                entries.put(id, new Entry(data, strings, body + 20, size - 20));
+                body += size;
+            }
+        }
+
         public static Store open(File file) throws IOException {
-            return new Store(Files.readAllBytes(file.toPath()));
+            return single(Files.readAllBytes(file.toPath()));
         }
 
         public static Store open(byte[] data) throws IOException {
-            return new Store(data);
+            return single(data);
+        }
+
+        /** The folder layout: every {@code appinfo_*.vdf} in it. */
+        public static Store openDirectory(File directory) throws IOException {
+            File[] files = directory.listFiles((dir, name) -> name.startsWith("appinfo_") && name.endsWith(".vdf"));
+            if (files == null || files.length == 0) throw new IOException("No appinfo files in " + directory);
+            Store store = new Store();
+            for (File file : files) store.addShard(Files.readAllBytes(file.toPath()));
+            return store;
         }
 
         public boolean has(long appId) {
@@ -138,12 +211,10 @@ public final class SteamAppInfo {
 
         /** Null when the file has no entry for the app (the client never fetched it). */
         public SteamAppInfo app(long appId) throws IOException {
-            int[] entry = entries.get(appId);
+            Entry entry = entries.get(appId);
             if (entry == null) return null;
-            // 60 bytes precede the data: state, update time, token, sha1, change number, data sha1.
-            if (entry[1] < 60) throw new IOException("Short entry for " + appId);
-            ByteBuffer body = SteamVdf.little(data, entry[0] + 60, entry[1] - 60);
-            Map<String, Object> root = SteamVdf.readMap(body, strings);
+            ByteBuffer body = SteamVdf.little(entry.data, entry.offset, entry.length);
+            Map<String, Object> root = SteamVdf.readMap(body, entry.strings);
             Map<String, Object> app = SteamVdf.map(root, "appinfo");
             if (app == null) return null;
             return parse(appId, app);
@@ -152,6 +223,21 @@ public final class SteamAppInfo {
 
     public static Store open(File file) throws IOException {
         return Store.open(file);
+    }
+
+    /** The app data of the Steam client's {@code appcache} folder, in whichever layout the client wrote (null when it wrote neither). */
+    public static Store openCache(File appcache) throws IOException {
+        File single = new File(appcache, "appinfo.vdf");
+        File folder = new File(appcache, "appinfo");
+        if (folder.isDirectory() && (!single.isFile() || newer(folder, single))) return Store.openDirectory(folder);
+        return single.isFile() ? Store.open(single) : null;
+    }
+
+    private static boolean newer(File folder, File file) {
+        File[] files = folder.listFiles();
+        long newest = 0;
+        if (files != null) for (File f : files) newest = Math.max(newest, f.lastModified());
+        return newest > file.lastModified();
     }
 
     private static SteamAppInfo parse(long appId, Map<String, Object> app) {

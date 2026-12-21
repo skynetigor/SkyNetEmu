@@ -161,6 +161,9 @@ public final class LinuxSession {
             command.add("/usr/bin/env");
             for (Map.Entry<String, String> e : options.env.entrySet()) command.add(e.getKey() + "=" + e.getValue());
             command.addAll(options.wrapper);
+            // A version download needs the Steam servers: a game's "Offline mode" may have left the client offline, and an offline client never
+            // signs in (the download would wait for it for good).
+            if (steamDownload) LinuxSteamOffline.apply(container, "0");
             // A version download types into the client's console, which needs the desktop client, not Big Picture.
             command.addAll(java.util.Arrays.asList(steamCommand("", false, !steamDownload)));
             command.addAll(options.args);

@@ -21,8 +21,18 @@ public final class SteamPaths {
         return new File(home, ".local/share/Steam");
     }
 
+    /** The client's app data: {@code appinfo.vdf}, or the folder {@code appinfo/} that newer clients write instead (see {@link SteamAppInfo#openCache}). */
+    public File appCache() {
+        return new File(steamRoot(), "appcache");
+    }
+
     public File appInfo() {
-        return new File(steamRoot(), "appcache/appinfo.vdf");
+        return new File(appCache(), "appinfo.vdf");
+    }
+
+    /** Whether the client has written its app data, in either layout. */
+    public boolean hasAppInfo() {
+        return appInfo().isFile() || new File(appCache(), "appinfo").isDirectory();
     }
 
     public File packageInfo() {

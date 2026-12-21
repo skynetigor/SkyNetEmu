@@ -118,12 +118,12 @@ private fun load(context: android.content.Context, shortcut: Shortcut): Loaded {
     val home = shortcut.container.linuxHomeDir
     val paths = SteamPaths(home)
     val jobs = SteamDownloadJob.unfinished(paths.jobsDir())
-    if (!paths.appInfo().isFile || !paths.packageInfo().isFile) {
+    if (!paths.hasAppInfo() || !paths.packageInfo().isFile) {
         return Loaded(emptyList(), null, emptySet(), emptySet(), jobs,
             "Steam has not fetched its game data yet. Open Steam, sign in, wait a minute, close it and open this again.")
     }
     return try {
-        val store = SteamAppInfo.open(paths.appInfo())
+        val store = SteamAppInfo.openCache(paths.appCache()) ?: throw java.io.IOException("no app data")
         val owned = SteamOwnedApps.read(paths.packageInfo())
         val registry = GameProfileCatalog.index(context, false).mapNotNull { GameProfileCatalog.game(context, it.id, false) }
         val games = SteamVersionCatalog.downloadableGames(registry, store, owned)

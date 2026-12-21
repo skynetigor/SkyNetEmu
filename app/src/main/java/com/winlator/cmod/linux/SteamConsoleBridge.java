@@ -179,8 +179,8 @@ public final class SteamConsoleBridge {
         Thread.sleep(200);
         manager.setFocus(target, com.winlator.cmod.xserver.WindowManager.FocusRevertTo.POINTER_ROOT);
         Thread.sleep(500);
-        int x = client.getRootX() + client.getWidth() / 2;
         int y = client.getRootY() + (int) (client.getHeight() * INPUT_LINE_AT);
+        int x = clickColumn(client, y);
         Log.i(TAG, "click " + x + "," + y + " window " + client.id + " " + client.getWidth() + "x" + client.getHeight());
         xServer.injectPointerMove(x, y);
         Thread.sleep(80);
@@ -189,6 +189,34 @@ public final class SteamConsoleBridge {
         xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
         Thread.sleep(600);
         Log.i(TAG, "clicked");
+    }
+
+    /**
+     * Where on the input line to click: the client opens other windows over its main one (the friends list appears over the middle of it once
+     * the account is signed in), and a click that lands on one of them does not reach the console. The line runs along most of the window's
+     * width: the first column of it that no other mapped window covers, the middle first.
+     */
+    private int clickColumn(Window client, int y) {
+        double[] fractions = {0.5, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88, 0.06, 0.94};
+        for (double fraction : fractions) {
+            int x = client.getRootX() + (int) (client.getWidth() * fraction);
+            if (!coveredByOtherWindow(client, x, y)) return x;
+        }
+        return client.getRootX() + client.getWidth() / 2;
+    }
+
+    private boolean coveredByOtherWindow(Window client, int x, int y) {
+        try {
+            for (Window window : xServer.windowManager.rootWindow.getChildren()) {
+                if (window == client || !window.isMappedTopLevel()) continue;
+                int left = window.getRootX(), top = window.getRootY();
+                if (x >= left && x < left + window.getWidth() && y >= top && y < top + window.getHeight()) return true;
+            }
+        }
+        catch (RuntimeException e) {
+            Log.w(TAG, "Cannot look for windows over the client", e);
+        }
+        return false;
     }
 
     private void typeLine(String text) throws InterruptedException {
