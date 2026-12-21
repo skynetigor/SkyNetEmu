@@ -25,6 +25,25 @@ public final class SteamConsoleLog {
     private SteamConsoleLog() {
     }
 
+    /**
+     * The number of bytes the update of an app will write to disk, from the client's content log
+     * ({@code AppID 284160 update started : download 0/16520146112, store 0/0, reuse 0/0, delta 0/0, stage 0/52402383524}): the last such line
+     * for the app, 0 when there is none.
+     */
+    public static long stageBytes(String contentLog, long appId) {
+        Matcher m = Pattern.compile("AppID " + appId + " update started : [^\\n]*stage \\d+/(\\d+)").matcher(contentLog);
+        long bytes = 0;
+        while (m.find()) {
+            try {
+                bytes = Long.parseLong(m.group(1));
+            }
+            catch (NumberFormatException e) {
+                // keep the previous line's value
+            }
+        }
+        return bytes;
+    }
+
     /** True once the client has signed in (the line it writes after the logon). */
     public static boolean loggedOn(String log) {
         return LOGGED_ON.matcher(log).find();

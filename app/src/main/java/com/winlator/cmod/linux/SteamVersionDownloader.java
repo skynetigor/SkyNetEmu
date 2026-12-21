@@ -217,6 +217,10 @@ public final class SteamVersionDownloader {
     private boolean downloadDepot(SteamDownloadJob.Depot depot, int index) throws Exception {
         File log = paths.consoleLog();
         long offset = log.length();
+        // The client's content log says how many bytes an update will write ("update started : ... stage 0/N"); a manifest its app data
+        // does not list has no size otherwise.
+        File contentLog = new File(log.getParentFile(), "content_log.txt");
+        long contentOffset = contentLog.length();
         String command = "download_depot " + job.appId + " " + depot.id + " " + depot.manifest;
         Log.i(TAG, "queue: " + command);
         SteamConsoleBridge.queue(paths.home(), command);
@@ -239,8 +243,31 @@ public final class SteamVersionDownloader {
                 return true;
             }
             if (result.kind == SteamConsoleLog.Kind.FAILED) {
+                // Steam's content connections right after it signs in sometimes all fail to send ("No connection") although the network is
+                // fine (seen 2026-12-21: every manifest request failed, the same command typed again a minute later downloaded at full
+                // speed). That is worth trying again before the job is given up.
+                if (result.text.contains("No connection") && attempts < COMMAND_ATTEMPTS) {
+                    attempts++;
+                    Log.w(TAG, "Steam had no connection (" + result.text + "); typing the command again (" + attempts + ")");
+                    publish(job.state, "Steam had no connection, trying again…", doneBytes(null, 0), 0, index, "");
+                    for (int waited = 0; waited < 15; waited++) {
+                        checkCancelled();
+                        Thread.sleep(1000);
+                    }
+                    offset = log.length();
+                    queuedAt = System.currentTimeMillis();
+                    SteamConsoleBridge.queue(paths.home(), command);
+                    continue;
+                }
                 fail("Steam said: " + result.text);
                 return false;
+            }
+            if (depot.size == 0) {
+                long staged = SteamConsoleLog.stageBytes(readFrom(contentLog, contentOffset), job.appId);
+                if (staged > 0) {
+                    depot.size = staged;
+                    saveJob();
+                }
             }
             long size = SteamDepotMerger.size(depotDir(depot));
             long now = System.currentTimeMillis();

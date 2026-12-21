@@ -22,8 +22,8 @@ public final class SteamDownloadJob {
     public static final class Depot {
         public final long id;
         public final String manifest;
-        /** Installed size in bytes, 0 when unknown. */
-        public final long size;
+        /** Installed size in bytes, 0 when unknown (an old manifest the client's app data does not list; the download fills it in from Steam's log). */
+        public long size;
         public boolean done;
         /** Where Steam wrote it (guest path), once known. */
         public String path = "";

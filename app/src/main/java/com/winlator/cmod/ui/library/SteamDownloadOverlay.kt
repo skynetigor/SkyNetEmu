@@ -86,6 +86,10 @@ class SteamDownloadOverlay(
                             val speed = if (s.bytesPerSecond > 0) ", ${bytes(s.bytesPerSecond)}/s" else ""
                             val eta = s.etaSeconds().takeIf { it >= 0 && s.bytesPerSecond > 0 }?.let { ", ${time(it)} left" } ?: ""
                             Text("${bytes(s.doneBytes)} of ${bytes(s.totalBytes)} (${(fraction.coerceAtLeast(0f) * 100).toInt()}%)$speed$eta")
+                        } else if (s != null && s.doneBytes > 0) {
+                            // The total is not known (yet): still say how much has come down and how fast.
+                            val speed = if (s.bytesPerSecond > 0) ", ${bytes(s.bytesPerSecond)}/s" else ""
+                            Text("${bytes(s.doneBytes)} downloaded$speed")
                         }
                         if (s != null && s.depotCount > 0) Text("Depot ${minOf(s.depotIndex + 1, s.depotCount)} of ${s.depotCount}", style = MaterialTheme.typography.bodySmall)
                         Text("You can leave the app: the download goes on while it runs, and the notification shows how far it is.",
