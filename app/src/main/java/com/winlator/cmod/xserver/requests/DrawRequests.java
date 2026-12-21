@@ -12,6 +12,7 @@ import com.winlator.cmod.xserver.XClient;
 import com.winlator.cmod.xserver.errors.BadDrawable;
 import com.winlator.cmod.xserver.errors.BadGraphicsContext;
 import com.winlator.cmod.xserver.errors.BadMatch;
+import com.winlator.cmod.xserver.errors.BadValue;
 import com.winlator.cmod.xserver.errors.XRequestError;
 
 import java.io.IOException;
@@ -66,20 +67,23 @@ public abstract class DrawRequests {
     }
 
     public static void getImage(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
-        Format format = Format.values()[client.getRequestData()];
+        int formatCode = client.getRequestData();
         int drawableId = inputStream.readInt();
         short x = inputStream.readShort();
         short y = inputStream.readShort();
         short width = inputStream.readShort();
         short height = inputStream.readShort();
-        inputStream.skip(4);
+        int planeMask = inputStream.readInt();
 
-        if (format != Format.Z_PIXMAP) throw new UnsupportedOperationException("Only Z_PIXMAP is supported.");
+        // The protocol allows XYPixmap and ZPixmap here; anything else is a BadValue, not a reason to drop the client.
+        if (formatCode != Format.XY_PIXMAP.ordinal() && formatCode != Format.Z_PIXMAP.ordinal()) throw new BadValue(formatCode);
+        Format format = Format.values()[formatCode];
 
         Drawable drawable =  client.xServer.drawableManager.getDrawable(drawableId);
         if (drawable == null) throw new BadDrawable(drawableId);
         int visualId = client.xServer.pixmapManager.getPixmap(drawableId) == null ? drawable.visual.id : 0;
         ByteBuffer data = drawable.getImage(x, y, width, height);
+        if (format == Format.XY_PIXMAP) data = toXYPixmap(data, width, height, drawable.visual.depth, planeMask);
         int length = data.limit();
 
         try (XStreamLock lock = outputStream.lock()) {
@@ -92,6 +96,38 @@ public abstract class DrawRequests {
             outputStream.write(data);
             if ((-length & 3) > 0) outputStream.writePad(-length & 3);
         }
+    }
+
+    /**
+     * Turns 32-bit little-endian pixels ({@code width * height * 4} bytes) into the XYPixmap layout of this server's setup (bitmap bit order and
+     * byte order least significant first, scanline pad 32): one bitmap per plane of {@code planeMask} (limited to the depth), the most significant
+     * plane first, each row padded to a multiple of 4 bytes.
+     */
+    public static ByteBuffer toXYPixmap(ByteBuffer pixels, int width, int height, int depth, int planeMask) {
+        long usable = depth >= 32 ? 0xffffffffL : (1L << depth) - 1;
+        long mask = (planeMask & 0xffffffffL) & usable;
+        int rowBytes = ((width + 31) / 32) * 4;
+        int planes = Long.bitCount(mask);
+        ByteBuffer out = ByteBuffer.allocateDirect(planes * rowBytes * height);
+        int base = 0;
+        for (int plane = depth - 1; plane >= 0; plane--) {
+            if ((mask & (1L << plane)) == 0) continue;
+            for (int row = 0; row < height; row++) {
+                int rowStart = base + row * rowBytes;
+                for (int column = 0; column < width; column++) {
+                    int offset = (row * width + column) * 4;
+                    if (offset + 4 > pixels.limit()) continue;
+                    long pixel = pixels.getInt(offset) & 0xffffffffL;
+                    if ((pixel & (1L << plane)) != 0) {
+                        int at = rowStart + (column >> 3);
+                        out.put(at, (byte)(out.get(at) | (1 << (column & 7))));
+                    }
+                }
+            }
+            base += rowBytes * height;
+        }
+        out.rewind();
+        return out;
     }
 
     public static void copyArea(XClient client, XInputStream inputStream, XOutputStream outputStream) throws XRequestError {
