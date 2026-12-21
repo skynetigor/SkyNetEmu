@@ -7,8 +7,8 @@ import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.EnvironmentProvider
 import com.winlator.cmod.contents.ContentsManager
 import com.winlator.cmod.core.DefaultVersion
+import com.winlator.cmod.core.GameDriverDefaults
 import com.winlator.cmod.core.EnvVars
-import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.core.OpenGLDriverDefaults
 import com.winlator.cmod.core.WineInfo
 import com.winlator.cmod.fexcore.FEXCorePreset
@@ -51,11 +51,8 @@ internal object StandardContainer {
         if (reuseExisting) EnvironmentProvider.find(manager, configId, runtime)?.let { return it }
         val wineInfo = WineInfo.fromIdentifier(context, contents, runtime)
         if (wineInfo.path.isNullOrBlank()) return null
-        val defaultDriver = if (GPUInformation.isDriverSupported(DefaultVersion.WRAPPER_ADRENO, context)) {
-            DefaultVersion.WRAPPER_ADRENO
-        } else {
-            DefaultVersion.WRAPPER
-        }
+        // Both drivers are the catalog's pick for the device's GPU ("auto", resolved at launch), as on the Linux bionic sessions; not a fixed build.
+        val defaultDriver = GameDriverDefaults.gameDriver(context)
         val environment = EnvVars(cleanContainerEnvironment(Container.DEFAULT_ENV_VARS)).apply {
             if (nativeArm64) {
                 put("WINEESYNC", "0")
@@ -73,6 +70,7 @@ internal object StandardContainer {
             put("graphicsDriver", Container.DEFAULT_GRAPHICS_DRIVER)
             put("graphicsDriverConfig", Container.DEFAULT_GRAPHICSDRIVERCONFIG.replace(";version=;", ";version=$defaultDriver;"))
             put("rendererNative", false)
+            put("rendererDriverId", GameDriverDefaults.rendererDriver(context))
             put("rendererPresentMode", "fifo")
             put("dxwrapper", if (nativeArm64) "wined3d" else Container.DEFAULT_DXWRAPPER)
             put("dxwrapperConfig", if (nativeArm64) "" else Container.defaultDxWrapperConfig())

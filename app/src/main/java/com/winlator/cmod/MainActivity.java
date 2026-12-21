@@ -199,6 +199,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         containerManager = new ContainerManager(this);
         new Thread(() -> LsfgManager.migrateLegacyDlls(getApplicationContext()), "lsfg-migrate").start();
+        // Containers the app made itself with the old fixed driver (turnip26.2.0, a Mesa 26.2 build for Adreno 6xx/7xx) move to the GPU-matched one.
+        new Thread(() -> com.winlator.cmod.core.GameDriverDefaults.migrate(getApplicationContext()), "driver-defaults-migrate").start();
 
         Intent intent = getIntent();
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);

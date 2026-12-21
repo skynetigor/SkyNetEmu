@@ -183,7 +183,7 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
     var graphicsDriver by mutableStateOf(StringUtils.parseIdentifier(shortcut.getExtra("graphicsDriver", container.getGraphicsDriver())))
     private val defaultDriverVersion = runCatching {
         val context = container.manager.context
-        if (GPUInformation.isDriverSupported(DefaultVersion.WRAPPER_ADRENO, context)) DefaultVersion.WRAPPER_ADRENO else DefaultVersion.WRAPPER
+        com.winlator.cmod.core.GameDriverDefaults.gameDriver(context)
     }.getOrDefault(DefaultVersion.WRAPPER)
     var graphicsConfig by mutableStateOf(
         shortcut.getExtra("graphicsDriverConfig", container.getGraphicsDriverConfig()).let { raw ->

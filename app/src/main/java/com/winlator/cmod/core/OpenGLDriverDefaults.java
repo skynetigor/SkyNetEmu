@@ -76,10 +76,15 @@ public final class OpenGLDriverDefaults {
 
     public static boolean isTurnipDriver(String version) {
         String value = version == null ? "" : version.toLowerCase(Locale.ROOT);
-        return value.contains("turnip") || value.startsWith("tu-") || value.startsWith("mesa-turnip");
+        // "auto" is the catalog's Turnip for this GPU (resolveDriverVersion keeps it only where a Turnip build applies)
+        return value.contains("turnip") || value.startsWith("tu-") || value.startsWith("mesa-turnip") || value.equals(GameDriverDefaults.AUTO);
     }
 
     private static String resolveDriverVersion(Context context, String configuredVersion) {
+        // a blank version is a new container that has no choice yet: the same "auto"
+        if (configuredVersion == null || configuredVersion.isEmpty() || GameDriverDefaults.AUTO.equalsIgnoreCase(configuredVersion)) {
+            return GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM ? DefaultVersion.WRAPPER : GameDriverDefaults.AUTO;
+        }
         String candidate = isTurnipDriver(configuredVersion)
                 ? configuredVersion
                 : DefaultVersion.WRAPPER_ADRENO;

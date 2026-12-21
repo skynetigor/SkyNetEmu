@@ -231,6 +231,8 @@ internal suspend fun loadSettingsCatalog(
     val systemDriver = GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM
     val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf("auto" to "Auto (match GPU)", "system" to "System")
     val driverOptions = linkedMapOf<String, DriverOption>()
+    // The catalog's pick for this GPU, resolved at launch (the renderer driver list has the same entry); where the container starts.
+    if (!systemDriver) driverOptions["auto"] = DriverOption("auto", "Auto (match GPU)", true)
 
     context.resources.getStringArray(R.array.wrapper_graphics_driver_version_entries).forEach { version ->
         if (version.equals("System", ignoreCase = true) || (!systemDriver && GPUInformation.isDriverSupported(version, context))) {

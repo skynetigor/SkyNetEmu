@@ -24,5 +24,6 @@ internal fun cleanContainerEnvironment(raw: String): String = envPut(envPut(raw,
 
 internal fun isTurnipDriver(version: String): Boolean {
     val value = version.lowercase()
-    return value.contains("turnip") || value.startsWith("tu-") || value.startsWith("mesa-turnip")
+    // "auto" is the catalog's Turnip for the GPU (the settings screens show System instead on a GPU without a Turnip build)
+    return value.contains("turnip") || value.startsWith("tu-") || value.startsWith("mesa-turnip") || value == "auto"
 }

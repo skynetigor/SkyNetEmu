@@ -139,9 +139,7 @@ private class ContainerEditorStateV2(
     val editing: Container?
 ) {
     val nativeArm64 = editing?.getExtra(WineInfo.NATIVE_ARM64_CONTAINER_KEY) == WineInfo.NATIVE_ARM64_CONTAINER_VALUE
-    private val preferredDriver = if (GPUInformation.isDriverSupported(DefaultVersion.WRAPPER_ADRENO, context)) {
-        DefaultVersion.WRAPPER_ADRENO
-    } else DefaultVersion.WRAPPER
+    private val preferredDriver = com.winlator.cmod.core.GameDriverDefaults.gameDriver(context)
 
     var runtime by mutableStateOf(editing?.wineVersion.orEmpty())
     var runtimeCatalogLoaded by mutableStateOf(false)
@@ -182,7 +180,7 @@ private class ContainerEditorStateV2(
         }
     )
     var rendererPresentMode by mutableStateOf(editing?.rendererPresentMode ?: "fifo")
-    var rendererDriver by mutableStateOf(editing?.rendererDriverId ?: "system")
+    var rendererDriver by mutableStateOf(editing?.rendererDriverId ?: com.winlator.cmod.core.GameDriverDefaults.rendererDriver(context))
     var filterMode by mutableIntStateOf(editing?.rendererFilterMode ?: 0)
     var surfaceFormat by mutableStateOf(editing?.getSurfaceFormat() ?: if (renderer == "DisplayX") "rgba8" else "bgra8")
     var trueDisplayX by mutableStateOf(editing?.getTrueDisplayX() ?: false)
@@ -192,7 +190,7 @@ private class ContainerEditorStateV2(
     var displayXPrecisePresentation by mutableStateOf(editing?.getDisplayXPrecisePresentation() ?: false)
 
     var graphicsDriver by mutableStateOf(
-        editing?.graphicsDriver ?: if (preferredDriver == DefaultVersion.WRAPPER_ADRENO) {
+        editing?.graphicsDriver ?: if (preferredDriver != DefaultVersion.WRAPPER) {
             "freedreno"
         } else Container.DEFAULT_GRAPHICS_DRIVER
     )

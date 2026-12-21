@@ -188,9 +188,7 @@ public class ContainerSectionFragment extends Fragment {
             description = "DirectX wrapper and DXVK/VKD3D options";
         }
 
-        String defaultGraphicsVersion = GPUInformation.isDriverSupported(DefaultVersion.WRAPPER_ADRENO, requireContext())
-                ? DefaultVersion.WRAPPER_ADRENO
-                : DefaultVersion.WRAPPER;
+        String defaultGraphicsVersion = com.winlator.cmod.core.GameDriverDefaults.gameDriver(requireContext());
         if (!graphicsVersions.contains(defaultGraphicsVersion)) graphicsVersions.add(defaultGraphicsVersion);
         installedGraphicsVersions.add(defaultGraphicsVersion);
 
