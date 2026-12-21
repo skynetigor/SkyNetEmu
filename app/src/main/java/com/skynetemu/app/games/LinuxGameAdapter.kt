@@ -109,6 +109,12 @@ interface LinuxGameAdapter : GameAdapter {
     /** Whether the game's multiplayer companion can run beside [program] (reads the game's files: call off the UI thread). */
     fun multiplayerSupport(context: Context, program: File): MultiplayerSupport = MultiplayerSupport.NotOffered
 
+    /**
+     * Whether the game's streamed real-world map (BeamNG.Earth) can run beside [program]: the same answer type as [multiplayerSupport]
+     * ([MultiplayerSupport.Available] carries the game's folder). Reads the game's files: call off the UI thread.
+     */
+    fun streamedWorldSupport(context: Context, program: File): MultiplayerSupport = MultiplayerSupport.NotOffered
+
     // ---- settings, shaders, editor ----------------------------------------------------------------------------------------------
 
     /** The settings this game adds to the shortcut editor, shown or not. */

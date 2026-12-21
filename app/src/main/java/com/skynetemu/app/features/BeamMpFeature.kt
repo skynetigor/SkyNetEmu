@@ -30,7 +30,7 @@ import java.io.File
  * BeamMP multiplayer for BeamNG.drive: one switch per shortcut starts the BeamMP launcher (an AArch64 build for Android's C library, shipped
  * in the app) beside the game. The switch is the additive shortcut extra [EXTRA]: "1" is on, absent is off; it is written only when the user
  * changes it in the shortcut editor and never rewritten on load. The launcher itself is started and kept alive by
- * `com.skynetemu.app.launch.linux.BeamMpSidecar`; which games and versions qualify is the game adapter's answer
+ * `com.skynetemu.app.launch.linux.Sidecar`; which games and versions qualify is the game adapter's answer
  * (`LinuxGameAdapter.multiplayerSupport`).
  */
 object BeamMpFeature : Feature {
@@ -59,7 +59,7 @@ object BeamMpFeature : Feature {
     override fun extensions(): List<Extension> = emptyList()
 }
 
-/** The Linux path starts the launcher as a sidecar of the session (`BeamMpSidecarComponent`); nothing is added to the game's plan. */
+/** The Linux path starts the launcher as a sidecar of the session (`SidecarComponent`); nothing is added to the game's plan. */
 object LinuxBeamMpIntegration : FeatureIntegration<BeamMpFeature>
 
 /** The Windows path starts the same sidecar beside the Wine session (`WindowsBeamMp`); nothing is added to the game's command. */

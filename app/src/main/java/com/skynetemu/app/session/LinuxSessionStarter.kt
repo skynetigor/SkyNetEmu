@@ -8,8 +8,9 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameAdapters
+import com.skynetemu.app.earth.EarthLaunch
 import com.skynetemu.app.launch.linux.BeamMpLaunch
-import com.skynetemu.app.launch.linux.BeamMpStartException
+import com.skynetemu.app.launch.linux.SidecarStartException
 import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
@@ -209,6 +210,24 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                 is BeamMpLaunch.Outcome.Run -> environment.addComponent(beamMp.component)
             }
         }
+        // BeamNG.Earth (a shortcut with the switch on): its world server starts first and must listen before the game's level asks for it; a server
+        // that cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
+        if (!host.desktopSession && !host.steamClientSession && host.shortcut != null) {
+            when (val earth = EarthLaunch.prepare(activity, host.imageFs!!, linuxContainer!!, host.linuxRuntime, host.shortcut, command)) {
+                EarthLaunch.Outcome.Off -> {}
+                is EarthLaunch.Outcome.Skipped -> {
+                    Log.w("BeamNGEarth", "BeamNG.Earth is on but not started: " + earth.reason)
+                    activity.runOnUiThread {
+                        android.widget.Toast.makeText(activity, "BeamNG.Earth not started: " + earth.reason, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                is EarthLaunch.Outcome.Failed -> {
+                    sidecarFailed(EarthLaunch.LABELS.failureTitle, EarthLaunch.LABELS.failureLead, earth.message)
+                    return
+                }
+                is EarthLaunch.Outcome.Run -> environment.addComponent(earth.component)
+            }
+        }
         environment.addComponent(launcher)
 
         val rendererDriver = host.selectedRendererDriverId()
@@ -223,9 +242,9 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             { launcher.processSnapshot() }, { launcher.crashEvidence() })
         try {
             environment.startEnvironmentComponents()
-        } catch (e: BeamMpStartException) {
+        } catch (e: SidecarStartException) {
             // The environment has been stopped by now; the game was never started.
-            beamMpFailed(e.message ?: "The BeamMP launcher did not start.")
+            sidecarFailed(e.title, e.lead, e.message ?: "The program did not start.")
             return
         }
         host.performanceSession?.setGuestRoot(launcher.pid)
@@ -246,15 +265,19 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
     }
 
     /** The BeamMP launcher could not be started: the game does not start, one dialog says why, and closing it closes the session. */
-    private fun beamMpFailed(message: String) {
+    private fun beamMpFailed(message: String) =
+        sidecarFailed("BeamMP did not start", "The game was not started because the BeamMP launcher could not be started.", message)
+
+    /** A sidecar program (BeamMP's launcher, BeamNG.Earth's server) could not be started: one dialog says why, and closing it closes the session. */
+    private fun sidecarFailed(title: String, lead: String, message: String) {
         val activity = host.activity
-        Log.e("BeamMp", "BeamMP launcher failed: $message")
+        Log.e("BeamMp", "$title: $message")
         host.preloaderDialog?.closeOnUiThread()
         activity.runOnUiThread {
             if (host.exiting || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
             androidx.appcompat.app.AlertDialog.Builder(activity)
-                .setTitle("BeamMP did not start")
-                .setMessage("The game was not started because the BeamMP launcher could not be started.\n\n$message")
+                .setTitle(title)
+                .setMessage("$lead\n\n$message")
                 .setPositiveButton(android.R.string.ok) { _, _ -> host.exit() }
                 .setOnCancelListener { host.exit() }
                 .show()

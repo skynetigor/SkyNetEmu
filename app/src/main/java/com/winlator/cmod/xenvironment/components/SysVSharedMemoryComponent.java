@@ -37,6 +37,7 @@ public class SysVSharedMemoryComponent extends EnvironmentComponent {
             connector = null;
         }
 
-        sysVSharedMemory.deleteAll();
+        // A session that ends before its components start (a sidecar that cannot be prepared) stops this one without it ever having started.
+        if (sysVSharedMemory != null) sysVSharedMemory.deleteAll();
     }
 }

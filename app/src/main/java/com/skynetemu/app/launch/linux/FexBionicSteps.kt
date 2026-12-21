@@ -35,11 +35,15 @@ abstract class FexStep : LaunchStep {
     companion object {
         fun path(parent: String, child: String): String = File(parent, child).path
 
-        /** The FEX configuration file of the session: per Steam game, or the one of a direct launch. */
-        fun configFile(i: FexBionicInputs): String = path(i.directory, if (i.appId != null) i.appId + ".json" else "Direct.json")
+        /** The FEX configuration file of the session: per Steam game, per named sidecar program, or the one of a direct launch. */
+        fun configFile(i: FexBionicInputs): String =
+            path(i.directory, if (i.appId != null) i.appId + ".json" else if (i.configName != null) i.configName + ".json" else "Direct.json")
 
         fun thunkConfigFile(i: FexBionicInputs): String =
-            path(i.directory, if (i.appId != null) "ThunkConfig64-" + i.appId + ".json" else "ThunkConfig64.json")
+            path(i.directory,
+                if (i.appId != null) "ThunkConfig64-" + i.appId + ".json"
+                else if (i.configName != null) "ThunkConfig64-" + i.configName + ".json"
+                else "ThunkConfig64.json")
 
         fun alsaConfigFile(i: FexBionicInputs): String = path(i.directory, "alsa-pulse.conf")
     }

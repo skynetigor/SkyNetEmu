@@ -30,3 +30,31 @@ object BeamMpGameVersion {
         }
     }
 }
+
+/**
+ * The BeamNG.drive versions BeamNG.Earth's world server and mod work with: its changelog lists 0.40.6 as driven and tested and 0.41.0
+ * (0.41.0.0.332972) as loaded with all of its compatibility checks passing (1.11.5 and 1.11.6 beta; driving on 0.41 not tested by its author).
+ * Any patch level of 0.40 and 0.41 is accepted; the mod and the server must be the same Earth version.
+ */
+object EarthGameVersion {
+    private val MINORS = setOf(40, 41)
+
+    /** How the versions are written in the texts. */
+    const val LABEL = "0.40.x or 0.41.x"
+
+    @JvmStatic
+    fun accepts(version: String): Boolean = minor(version) in MINORS
+
+    @JvmStatic
+    fun unsupportedReason(version: String): String? {
+        if (accepts(version)) return null
+        val v = version.trim()
+        return when (val minor = minor(v)) {
+            null -> "BeamNG.Earth works with BeamNG $LABEL only; the version of this game ($v) could not be understood."
+            in 0..39 -> "BeamNG.Earth needs BeamNG $LABEL; this game is $v. Update the game."
+            else -> "BeamNG.Earth does not support BeamNG $v yet; it works with $LABEL only."
+        }
+    }
+
+    private fun minor(version: String): Int? = Regex("^0\\.(\\d+)(\\.|$)").find(version.trim())?.groupValues?.get(1)?.toIntOrNull()
+}

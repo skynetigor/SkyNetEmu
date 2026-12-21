@@ -26,3 +26,19 @@ class BeamMpGameVersionTest {
         assertEquals("0.41.x", BeamMpGameVersion.LABEL)
     }
 }
+
+class EarthGameVersionTest {
+    @Test
+    fun accepts040And041AtAnyPatchLevel() {
+        for (v in listOf("0.40.6.0", "0.40.5", "0.41.0.0", "0.41.2.1", "0.40")) assertTrue(v, EarthGameVersion.accepts(v))
+        assertNull(EarthGameVersion.unsupportedReason("0.41.0.0"))
+    }
+
+    @Test
+    fun rejectsTheRestWithAReason() {
+        for (v in listOf("0.39.4", "0.42.0.0", "0.410.0", "", "x")) assertFalse(v, EarthGameVersion.accepts(v))
+        assertTrue(EarthGameVersion.unsupportedReason("0.39.4")!!.contains("Update the game"))
+        assertTrue(EarthGameVersion.unsupportedReason("0.42.0.0")!!.contains("not support BeamNG 0.42.0.0 yet"))
+        assertTrue(EarthGameVersion.unsupportedReason("x")!!.contains("could not be understood"))
+    }
+}

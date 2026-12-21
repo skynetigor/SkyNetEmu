@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.util.Log
 import com.skynetemu.app.display.DisplayServers
-import com.skynetemu.app.launch.linux.BeamMpStartException
+import com.skynetemu.app.launch.linux.SidecarStartException
 import com.winlator.cmod.SettingsFragment
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
@@ -364,7 +364,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
         host.startGameSessionRecording()
         try {
             environment.startEnvironmentComponents()
-        } catch (e: BeamMpStartException) {
+        } catch (e: SidecarStartException) {
             // The environment has been stopped by now; the game was never started.
             beamMp.failed(e.message ?: "The BeamMP launcher did not start.")
             return

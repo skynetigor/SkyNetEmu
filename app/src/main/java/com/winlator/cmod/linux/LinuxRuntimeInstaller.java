@@ -72,7 +72,7 @@ public final class LinuxRuntimeInstaller {
     /** Finishes or undoes swaps that were cut short. Safe to call at any time. */
     public static void recoverInterruptedSwaps(Context context) {
         if (installing) return;
-        for (String kind : new String[]{LinuxPackages.KIND_RUNTIME, LinuxPackages.KIND_EMULATOR, LinuxPackages.KIND_ROOTFS}) {
+        for (String kind : new String[]{LinuxPackages.KIND_RUNTIME, LinuxPackages.KIND_EMULATOR, LinuxPackages.KIND_ROOTFS, LinuxPackages.KIND_COMPANION}) {
             File[] files = LinuxPackages.baseDir(context, kind).listFiles();
             if (files == null) continue;
             for (File file : files) {
@@ -105,7 +105,13 @@ public final class LinuxRuntimeInstaller {
                 return "Not enough free space: about " + (needed >> 20) + " MB needed";
             }
 
-            if (!download(entry, part, progress)) return "Download failed";
+            if (entry.url.startsWith("file:")) {
+                // A development catalog's package on shared storage (see com.skynetemu.app.earth.EarthServerStore): copied, then checked like a download.
+                if (!com.winlator.cmod.BuildConfig.LINUX_TEST_PROGRAMS || !LinuxPackages.KIND_COMPANION.equals(entry.kind))
+                    return "A local package is for development builds only";
+                if (!FileUtils.copy(new File(java.net.URI.create(entry.url)), part)) return "Cannot read the package";
+            }
+            else if (!download(entry, part, progress)) return "Download failed";
 
             progress.onProgress(Phase.VERIFY, 0);
             if (!entry.sha256.equalsIgnoreCase(sha256(part, progress))) {
