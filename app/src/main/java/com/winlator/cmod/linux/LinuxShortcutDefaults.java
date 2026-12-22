@@ -58,9 +58,8 @@ public final class LinuxShortcutDefaults {
 
         values.put(SCREEN_SIZE, container.getScreenSize());
         values.put("rendererDriverId", container.getRendererDriverId());
-        values.put(FULLSCREEN_STRETCHED, container.isFullscreenStretched()
-                ? ("1".equals(container.getExtra("scaleGameWindow")) ? "2" : "1") : "0");
-        values.put(UPSCALER, com.skynetemu.app.features.UpscalerFeatures.effectiveMode(container.getExtra(UPSCALER, "0")));
+        // How the picture is scaled and the upscaler: the container's, the same rule for a Windows shortcut (DisplayScalingDefaults).
+        values.putAll(com.skynetemu.app.display.DisplayScalingDefaults.shortcutDefaults(container));
         values.put(LinuxTouchMode.EXTRA, LinuxTouchMode.resolve(container, null, null));
         values.put(TOUCHSCREEN, on(container, LinuxSession.EXTRA_TOUCHSCREEN));
         values.put(LinuxSession.EXTRA_KEYBOARD_BUTTON, on(container, LinuxSession.EXTRA_KEYBOARD_BUTTON));

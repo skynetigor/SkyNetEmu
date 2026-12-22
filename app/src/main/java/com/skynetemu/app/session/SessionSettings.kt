@@ -12,8 +12,11 @@ object SessionSettings {
         return if (own.isNotEmpty()) own else container!!.getExtra(name)
     }
 
-    /** A setting for the current session: the Linux rules above for a Linux session, the container's value otherwise. */
+    /**
+     * A setting for the current session: the shortcut's own when it sets one, otherwise the container's, for a Linux and a Windows session
+     * alike (a Windows shortcut has its own scaling and upscaler now). [linuxSession] stays in the signature for the callers.
+     */
     @JvmStatic
-    fun sessionSetting(shortcut: Shortcut?, container: Container?, linuxSession: Boolean, name: String): String =
-        if (linuxSession) linuxSetting(shortcut, container, name) else container!!.getExtra(name)
+    fun sessionSetting(shortcut: Shortcut?, container: Container?, @Suppress("UNUSED_PARAMETER") linuxSession: Boolean, name: String): String =
+        linuxSetting(shortcut, container, name)
 }

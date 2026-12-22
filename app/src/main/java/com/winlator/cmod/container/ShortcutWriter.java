@@ -97,6 +97,9 @@ public final class ShortcutWriter {
             // Frame generation starts as the container's settings and engine, each a value of the shortcut's own, as for a Linux shortcut.
             for (Map.Entry<String, String> entry : com.winlator.cmod.lsfg.LsfgManager.shortcutDefaults(context, container).entrySet())
                 shortcutExtras.putIfAbsent(entry.getKey(), entry.getValue());
+            // Scaling and the upscaler start as the container's too, the same rule a Linux shortcut follows (DisplayScalingDefaults).
+            for (Map.Entry<String, String> entry : com.skynetemu.app.display.DisplayScalingDefaults.shortcutDefaults(container).entrySet())
+                shortcutExtras.putIfAbsent(entry.getKey(), entry.getValue());
             shortcutExtras.put(Shortcut.EXTRA_LIBRARY_ORIGIN, Shortcut.ORIGIN_MANUAL);
             if (architecture == WindowsExecutable.Architecture.ARM64
                     && exe.getName().equalsIgnoreCase("BeamNG.drive.arm64.exe")) {

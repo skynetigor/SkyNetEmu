@@ -422,31 +422,36 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
     public void setOnGameZoomChanged(Runnable listener) { onGameZoomChanged = listener; }
 
     /**
-     * The window to scale up: the biggest mapped window directly under the root that is not a menu or tooltip (override-redirect)
-     * and does not cover the X screen already. A full-screen window under the game (the Steam client) is passed over; when the
-     * only windows are full-screen ones, or none, the screen is shown as it is.
+     * The window to scale up (the rule is {@link com.skynetemu.app.display.GameWindowPicker}, the same for Linux and Windows): a snapshot of the
+     * root's windows, and of the children of a window that may be a Wine virtual desktop, is taken in one step and handed to it.
      */
     private int[] pickGameWindow() {
         final int screenW = xServer.screenInfo.width, screenH = xServer.screenInfo.height;
-        Window[] children;
+        final java.util.List<com.skynetemu.app.display.PickWindow> roots = new java.util.ArrayList<>();
         try {
             // The list is changed by the X server's thread: copy it in one step instead of walking it.
-            children = xServer.windowManager.rootWindow.getChildren().toArray(new Window[0]);
+            for (Window child : xServer.windowManager.rootWindow.getChildren().toArray(new Window[0])) {
+                if (child == null) continue;
+                roots.add(snapshotForPicker(child, child.getWidth() >= screenW && child.getHeight() >= screenH));
+            }
         } catch (RuntimeException e) {
             return gameZoomRect;
         }
-        Window best = null;
-        for (Window child : children) {
-            if (child == null || !child.isMappedTopLevel() || child.attributes.isOverrideRedirect()) continue;
-            if (child.getWidth() < 100 || child.getHeight() < 100) continue;
-            // The Steam client's own windows (its update and login windows) are not the game: they stay as they are.
-            String name = child.getName();
-            if (name.equals("Steam") || name.startsWith("Steam - ") || name.startsWith("Steam Big Picture")) continue;
-            if (child.getWidth() >= screenW && child.getHeight() >= screenH) continue;
-            if (best == null || (long) child.getWidth() * child.getHeight() >= (long) best.getWidth() * best.getHeight()) best = child;
+        return com.skynetemu.app.display.GameWindowPicker.pick(roots, screenW, screenH);
+    }
+
+    /** A window for the picker; the children are copied only when asked (a window that covers the screen may be Wine's desktop). */
+    private static com.skynetemu.app.display.PickWindow snapshotForPicker(Window w, boolean withChildren) {
+        java.util.List<com.skynetemu.app.display.PickWindow> kids = new java.util.ArrayList<>();
+        if (withChildren) {
+            for (Window c : w.getChildren().toArray(new Window[0])) {
+                if (c != null) kids.add(snapshotForPicker(c, false));
+            }
         }
-        if (best == null) return null;
-        return new int[]{best.getX(), best.getY(), best.getWidth(), best.getHeight()};
+        return new com.skynetemu.app.display.PickWindow(w.getX(), w.getY(), w.getWidth(), w.getHeight(),
+            w.attributes.isMapped() && w.isInputOutput() && w.getWidth() > 1 && w.getHeight() > 1,
+            w.attributes.isOverrideRedirect(), String.valueOf(w.getName() == null ? "" : w.getName()),
+            String.valueOf(w.getClassName() == null ? "" : w.getClassName()), kids);
     }
 
     /** Picks the window again after the windows changed (on the render thread) and redraws if it, or its place, is another. */

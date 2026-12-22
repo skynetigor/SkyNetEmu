@@ -133,6 +133,8 @@ import com.winlator.cmod.ui.settings.loadWineRuntimeOptions
 import com.winlator.cmod.ui.settings.localeDisplayValue
 import com.winlator.cmod.ui.settings.normalizeLocaleValue
 import com.winlator.cmod.ui.settings.normalizeResolution
+import com.winlator.cmod.ui.container.ResolutionSetting
+import com.winlator.cmod.ui.container.isValidScreenSize
 import com.winlator.cmod.ui.settings.readConfig
 import com.winlator.cmod.ui.settings.writeConfig
 import com.winlator.cmod.winhandler.WinHandler
@@ -242,7 +244,18 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
     var boxPreset by mutableStateOf(shortcut.getExtra("box64Preset", container.getBox64Preset()))
 
     var controlsProfile by mutableStateOf(shortcut.getExtra("controlsProfile", "0"))
-    var fullscreen by mutableStateOf(shortcut.getExtra("fullscreenStretched", "0") == "1")
+    // How the picture is scaled: the shortcut's own value, else its container's (the same rule as a Linux shortcut), as 0, 1 or 2.
+    var scaling by mutableStateOf(
+        shortcut.getExtra("fullscreenStretched").ifEmpty {
+            com.skynetemu.app.display.DisplayScaling.shortcutValueFor(container.isFullscreenStretched, container.getExtra("scaleGameWindow"))
+        }
+    )
+    // The upscaler (Super Resolution): the shortcut's own mode, else its container's; "" is none.
+    var upscaler by mutableStateOf(
+        com.skynetemu.app.features.UpscalerFeatures.effectiveMode(
+            shortcut.getExtra("graphicsFilterMode").ifEmpty { container.getExtra("graphicsFilterMode", "0") }
+        ) ?: "0"
+    )
     private var inputType by mutableIntStateOf(shortcut.getExtra("inputType", container.getInputType().toString()).toIntOrNull() ?: container.getInputType())
     var exclusive by mutableStateOf(shortcut.getExtra("exclusiveXInput").let { if (it.isBlank()) container.isExclusiveXInput() else it == "1" })
     var xinput by mutableStateOf((inputType and WinHandler.FLAG_INPUT_TYPE_XINPUT.toInt()) != 0)
@@ -472,7 +485,6 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
         return "${container.name} · $runtime" + if (state.nativeArm64) " · ARM64 native" else ""
     }
 
-    val screenEntries = remember { context.resources.getStringArray(R.array.screen_size_entries).toList() }
     val graphicsEntries = remember { context.resources.getStringArray(R.array.graphics_driver_entries).toList() }
     val audioEntries = remember { context.resources.getStringArray(R.array.audio_driver_entries).toList() }
     val wrapperEntries = remember { context.resources.getStringArray(R.array.dxwrapper_entries).toList() }
@@ -612,7 +624,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                 ) {
                     item(category) {
                         ShortcutCategoryV2(
-                            category, state, catalog, screenEntries, graphicsEntries, audioEntries,
+                            category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
                             profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
                             ::installRuntime, ::installDriver, context
@@ -638,7 +650,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                 ) {
                     item(category) {
                         ShortcutCategoryV2(
-                            category, state, catalog, screenEntries, graphicsEntries, audioEntries,
+                            category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
                             profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
                             ::installRuntime, ::installDriver, context
@@ -1021,7 +1033,6 @@ private fun ShortcutCategoryV2(
     category: String,
     s: ShortcutEditorStateV2,
     catalog: SettingsCatalog?,
-    screenEntries: List<String>,
     graphicsEntries: List<String>,
     audioEntries: List<String>,
     wrapperEntries: List<String>,
@@ -1116,8 +1127,13 @@ private fun ShortcutCategoryV2(
                     }
                 }
                 SettingsDivider()
-                SettingToggle("Fullscreen Stretched", s.fullscreen) {
-                    s.fullscreen = it; s.extra("fullscreenStretched", if (it) "1" else null)
+                // The scaling and upscaler rows are the ones a Linux shortcut has too (ScalingSettings).
+                com.winlator.cmod.ui.settings.ScalingChoice(s.scaling, linux = false) {
+                    s.scaling = it; s.extra("fullscreenStretched", it)
+                }
+                SettingsDivider()
+                com.winlator.cmod.ui.settings.UpscalerChoice(s.upscaler, linux = false) {
+                    s.upscaler = it; s.extra("graphicsFilterMode", it)
                 }
             }
             SettingsCard {
@@ -1158,26 +1174,10 @@ private fun ShortcutCategoryV2(
 
         "Video" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard {
-                var customScreenSelected by remember {
-                    mutableStateOf(screenEntries.none { normalizeResolution(it).equals(s.screen, true) })
-                }
-                val screenChoice = if (customScreenSelected) "Custom"
-                else screenEntries.firstOrNull { normalizeResolution(it).equals(s.screen, true) } ?: "Custom"
-                SettingChoice("Screen Size", screenChoice, screenEntries) {
-                    if (it.equals("Custom", true)) {
-                        customScreenSelected = true
-                    } else {
-                        customScreenSelected = false
-                        s.screen = normalizeResolution(it)
-                        s.extra("screenSize", s.screen)
-                    }
-                }
-                if (screenChoice == "Custom") {
-                    SettingsDivider()
-                    SettingText("Custom resolution", s.screen) { value ->
-                        s.screen = value
-                        if (Regex("\\d{2,5}x\\d{2,5}").matches(value.trim())) s.extra("screenSize", normalizeResolution(value))
-                    }
+                // The resolution row a Linux shortcut has: "Native (the device's screen)", the sizes, and Custom. Only a valid size is written.
+                ResolutionSetting(s.screen) { value ->
+                    val size = value.trim()
+                    if (isValidScreenSize(size)) { s.screen = size; s.extra("screenSize", size) }
                 }
                 SettingsDivider()
                 SettingChoice("Renderer", s.renderer, listOf("Vulkan", "EGL", "DisplayX")) {

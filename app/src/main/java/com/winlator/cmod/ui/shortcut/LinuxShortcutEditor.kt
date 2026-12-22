@@ -638,21 +638,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             SettingsCard {
                 ResolutionSetting(size) { size = it }
                 SettingsDivider()
-                SettingMappedChoice(
-                    "Scaling",
-                    fit,
-                    linkedMapOf(
-                        "1" to "Fit to screen (keep proportions)",
-                        "2" to "Scale the game window to the screen (a game smaller than the container)",
-                        "0" to "Original size (1:1)"
-                    )
-                ) { fit = it }
+                // The scaling and upscaler rows are the ones a Windows shortcut has too (ScalingSettings).
+                com.winlator.cmod.ui.settings.ScalingChoice(fit, linux = true) { fit = it }
                 SettingsDivider()
-                SettingMappedChoice(
-                    "Upscaler (needs native output and Fit to screen)",
-                    upscaler,
-                    LinkedHashMap<String, String>().apply { UPSCALER_MODES.forEach { put(it.first, it.second) } }
-                ) { upscaler = it }
+                com.winlator.cmod.ui.settings.UpscalerChoice(upscaler, linux = true) { upscaler = it }
                 for (setting in gameSettingsOnDevice) if (GameAdapters.offers(setting, effective, parsed.args)) {
                     SettingsDivider()
                     SettingMappedChoice(

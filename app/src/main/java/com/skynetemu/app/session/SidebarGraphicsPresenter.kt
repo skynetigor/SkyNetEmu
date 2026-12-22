@@ -6,6 +6,7 @@ import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.skynetemu.app.display.DisplayScaling
 import com.skynetemu.app.features.FrameGenerationFeatures
 import com.skynetemu.app.features.UpscalerFeatures
 import com.skynetemu.core.api.features.UpscalerPlugin
@@ -112,7 +113,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
                     val container = container
                     val shortcut = shortcut
                     if (!isVulkanRenderer && container != null) {
-                        if (linuxSession && shortcut != null) {
+                        if (shortcut != null) {
                             shortcut.putExtra("graphicsFpsPreset", pos.toString())
                             shortcut.saveData()
                         } else {
@@ -130,7 +131,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
             btSaveGraphicsPreset.setOnClickListener {
                 val container = container ?: return@setOnClickListener
                 val shortcut = shortcut
-                if (linuxSession && shortcut != null) {
+                if (shortcut != null) {
                     shortcut.putExtra("graphicsFpsPreset", (spNativeFPS?.selectedItemPosition ?: 0).toString())
                     if (vkRenderer != null) {
                         shortcut.putExtra("graphicsFilterMode",
@@ -171,7 +172,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                     if (swEnableFSR != null && swEnableFSR.isChecked) {
                         vkRenderer.setFilterMode(upscalerMode(pos))
-                        if (linuxSession) vkRenderer.setGameWindowZoom(true)
+                        vkRenderer.setGameWindowZoom(DisplayScaling.windowZoomWanted(upscalerOn = true, configured = host.gameWindowZoomConfigured))
                     }
                 }
 
@@ -196,7 +197,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         }
 
         var savedFilter = if (container != null) container!!.getExtra("graphicsFilterMode") else ""
-        if (shortcut != null && linuxSession && GameProfiles.extra(shortcut, gameProfile, "graphicsFilterMode").isNotEmpty())
+        if (shortcut != null && GameProfiles.extra(shortcut, gameProfile, "graphicsFilterMode").isNotEmpty())
             savedFilter = GameProfiles.extra(shortcut, gameProfile, "graphicsFilterMode")
         val fsrOn = savedFilter.isNotEmpty() && savedFilter.toInt() > 0
         if (swEnableFSR != null) {
@@ -210,11 +211,11 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
                     spUpscalerMode.setSelection(savedPosition)
                 val appliedMode = if (spUpscalerMode != null) upscalerMode(spUpscalerMode.selectedItemPosition) else 2
                 vkRenderer.setFilterMode(appliedMode)
-                // An upscaler has nothing to scale up while a game's window sits 1:1 in a native-size container: scale the window.
-                if (linuxSession) vkRenderer.setGameWindowZoom(true)
+                // An upscaler has nothing to scale up while a game's window sits smaller than the screen: scale the window.
+                vkRenderer.setGameWindowZoom(DisplayScaling.windowZoomWanted(upscalerOn = true, configured = host.gameWindowZoomConfigured))
             }
             swEnableFSR.setOnCheckedChangeListener { _, checked ->
-                if (linuxSession) vkRenderer.setGameWindowZoom(checked || host.gameWindowZoomConfigured)
+                vkRenderer.setGameWindowZoom(DisplayScaling.windowZoomWanted(upscalerOn = checked, configured = host.gameWindowZoomConfigured))
                 spUpscalerMode?.visibility = if (checked) View.VISIBLE else View.GONE
                 vkRenderer.setFilterMode(
                     if (checked) (if (spUpscalerMode != null) upscalerMode(spUpscalerMode.selectedItemPosition) else 2)

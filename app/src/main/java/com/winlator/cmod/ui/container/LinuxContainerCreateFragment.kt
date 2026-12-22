@@ -816,17 +816,18 @@ private fun LinuxContainerEditorBody(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SettingsDivider()
-                SettingToggle("Fit to screen (keep proportions)", stretched) { stretched = it }
-                SettingsDivider()
-                // For a container larger than the game: the game's own window is scaled up, so the upscaler works on its resolution.
-                SettingToggle("Scale the game window to the screen (a game smaller than the container)", scaleWindow) { scaleWindow = it }
+                // One choice for both platforms (ScalingSettings); the container keeps its two flags: "Fit" is on for Fit and for scaling the
+                // game's window (a game smaller than the container: its own window is scaled up, so the upscaler works on its resolution).
+                com.winlator.cmod.ui.settings.ScalingChoice(
+                    com.skynetemu.app.display.DisplayScaling.shortcutValueFor(stretched, if (scaleWindow) "1" else ""), linux = true
+                ) { value ->
+                    val (fit, window) = com.skynetemu.app.display.DisplayScaling.containerFlagsFor(value)
+                    stretched = fit
+                    scaleWindow = window == "1"
+                }
                 SettingsDivider()
                 // The picture is scaled by the Vulkan renderer, which "native" output uses; the CPU-copy output draws with EGL.
-                SettingMappedChoice(
-                    "Upscaler (needs native output and Fit to screen)",
-                    upscaler,
-                    UPSCALER_MODES.associateTo(LinkedHashMap<String, String>()) { it.first to it.second }
-                ) { upscaler = it }
+                com.winlator.cmod.ui.settings.UpscalerChoice(upscaler, linux = true) { upscaler = it }
                 SettingsDivider()
                 SettingToggle("Software Vulkan output (CPU copy, experimental)", softwareOutput) { softwareOutput = it }
                 if (!softwareOutput || bionic) {

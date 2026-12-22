@@ -166,6 +166,8 @@ private class ContainerEditorStateV2(
     )
     var soundFont by mutableStateOf(editing?.getMIDISoundFont().orEmpty())
     var fullscreen by mutableStateOf(editing?.isFullscreenStretched ?: false)
+    // "Scale the game window" (the container's extra scaleGameWindow), the same setting a Linux container has.
+    var scaleWindow by mutableStateOf(editing?.getExtra("scaleGameWindow") == "1")
     var desktopTheme by mutableStateOf(if (editing?.desktopTheme.orEmpty().startsWith("LIGHT", true)) "Light" else "Dark")
     var desktopBackground by mutableStateOf(if (editing?.desktopTheme.orEmpty().contains(",COLOR,", true)) "Solid Color" else "Image")
     var wallpaperStamp by mutableStateOf(
@@ -335,7 +337,7 @@ private class ContainerEditorStateV2(
 
     fun fingerprint(): String = listOf(
         name, screen, audio, oboeProfile, oboeApi, oboeAdaptive, oboeExclusive, hudMode, locale, soundFont,
-        fullscreen, desktopTheme, desktopBackground, wallpaperStamp, mouseWarp, drives,
+        fullscreen, scaleWindow, desktopTheme, desktopBackground, wallpaperStamp, mouseWarp, drives,
         renderer, rendererPresentMode, rendererDriver, filterMode, surfaceFormat, trueDisplayX,
         displayXPerformanceMode, displayXPresentAtRefreshRate, displayXBackPressure,
         displayXPrecisePresentation, graphicsDriver, graphicsConfig,
@@ -397,7 +399,6 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
         }
     }
 
-    val screenEntries = remember { context.resources.getStringArray(R.array.screen_size_entries).toList() }
     val graphicsEntries = remember { context.resources.getStringArray(R.array.graphics_driver_entries).toList() }
     val wrapperEntries = remember { context.resources.getStringArray(R.array.dxwrapper_entries).toList() }
     val audioEntries = remember { context.resources.getStringArray(R.array.audio_driver_entries).toList() }
@@ -502,6 +503,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
         container.setWinComponents(serializeContainerComponentsV2(state.components))
         container.setShowFPS(state.hudMode != 0)
         container.setFullscreenStretched(state.fullscreen)
+        container.putExtra("scaleGameWindow", if (state.scaleWindow) "1" else null)
         container.setExclusiveXInput(state.exclusive)
         var inputType = 0
         if (state.xinput) inputType = inputType or WinHandler.FLAG_INPUT_TYPE_XINPUT.toInt()
@@ -581,6 +583,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                     .put(HudFeature.EXTRA_MODE, state.hudMode.toString())
                     .put("mouseWarpOverride", state.mouseWarp)
                     .put("fileCache", if (state.fileCache) "1" else "0")
+                    .put("scaleGameWindow", if (state.scaleWindow) "1" else "")
                     .put("useDisplayX", if (state.renderer == "DisplayX") "1" else "0")
                     .put("surfaceFormat", state.surfaceFormat)
                     .put("trueDisplayX", if (state.trueDisplayX) "1" else "0")
@@ -672,7 +675,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                 ) {
                     item(category) {
                         ContainerCategoryV2(
-                            category, state, runtimeChoices, arm64, screenEntries, graphicsEntries,
+                            category, state, runtimeChoices, arm64, graphicsEntries,
                             wrapperEntries, audioEntries, localeEntries, soundFonts, gpuNames, fexPresets,
                             boxPresets, catalog, installing, ::installWine, ::installDriver, ::installRuntime
                         )
@@ -695,7 +698,7 @@ internal fun ContainerEditorV2(editId: Int?, onBack: () -> Unit, onCreated: () -
                 ) {
                     item(category) {
                         ContainerCategoryV2(
-                            category, state, runtimeChoices, arm64, screenEntries, graphicsEntries,
+                            category, state, runtimeChoices, arm64, graphicsEntries,
                             wrapperEntries, audioEntries, localeEntries, soundFonts, gpuNames, fexPresets,
                             boxPresets, catalog, installing, ::installWine, ::installDriver, ::installRuntime
                         )
@@ -729,7 +732,6 @@ private fun ContainerCategoryV2(
     s: ContainerEditorStateV2,
     runtimes: List<WineRuntimeOption>,
     arm64: Boolean,
-    screenEntries: List<String>,
     graphicsEntries: List<String>,
     wrapperEntries: List<String>,
     audioEntries: List<String>,
@@ -827,7 +829,14 @@ private fun ContainerCategoryV2(
                     s.soundFont = if (it == "Disabled") "" else it
                 }
                 SettingsDivider()
-                SettingToggle("Fullscreen Stretched", s.fullscreen) { s.fullscreen = it }
+                // The same scaling choice a Linux container has (ScalingSettings): Fit, scale the game window, or the legacy stretch-to-fill.
+                com.winlator.cmod.ui.settings.ScalingChoice(
+                    com.skynetemu.app.display.DisplayScaling.shortcutValueFor(s.fullscreen, if (s.scaleWindow) "1" else ""), linux = false
+                ) { value ->
+                    val (fit, window) = com.skynetemu.app.display.DisplayScaling.containerFlagsFor(value)
+                    s.fullscreen = fit
+                    s.scaleWindow = window == "1"
+                }
             }
             SettingsCard {
                 SettingChoice("Desktop Theme", s.desktopTheme, listOf("Dark", "Light")) { s.desktopTheme = it }
@@ -863,23 +872,9 @@ private fun ContainerCategoryV2(
 
         "Video" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard {
-                var customScreenSelected by remember {
-                    mutableStateOf(screenEntries.none { normalizeResolution(it).equals(s.screen, true) })
-                }
-                val shownScreen = if (customScreenSelected) "Custom"
-                else screenEntries.firstOrNull { normalizeResolution(it).equals(s.screen, true) } ?: "Custom"
-                SettingChoice("Screen Size", shownScreen, screenEntries) {
-                    if (it.equals("Custom", true)) {
-                        customScreenSelected = true
-                    } else {
-                        customScreenSelected = false
-                        s.screen = normalizeResolution(it)
-                    }
-                }
-                if (shownScreen == "Custom") {
-                    SettingsDivider()
-                    SettingText("Custom resolution", s.screen) { s.screen = it }
-                }
+                // The resolution row a Linux container and every shortcut have: "Native (the device's screen)", the sizes, and Custom.
+                // A half-typed custom size is not kept; the last valid one stays.
+                ResolutionSetting(s.screen) { if (isValidScreenSize(it.trim())) s.screen = it.trim() }
                 SettingsDivider()
                 SettingChoice("Renderer", s.renderer, listOf("Vulkan", "EGL", "DisplayX")) {
                     s.renderer = it

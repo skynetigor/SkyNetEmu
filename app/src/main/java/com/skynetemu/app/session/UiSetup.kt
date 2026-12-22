@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import com.skynetemu.app.display.DisplayScaling
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.features.HudFeature
 import com.skynetemu.app.features.HudInputFeatures
@@ -170,42 +171,36 @@ class UiSetup(
 
         val shortcut = host.shortcut
         var shortcutFullscreenStretched: String? = if (shortcut != null) shortcut.getExtra("fullscreenStretched") else null
-        // getExtra gives "" for a value that is not there, never null: a Linux shortcut that says nothing follows its profile and then
-        // the container's "Fit to screen".
-        if (shortcut != null && host.linuxSession && shortcutFullscreenStretched!!.isEmpty()) {
-            shortcutFullscreenStretched = GameProfiles.extra(shortcut, host.gameProfile, "fullscreenStretched")
+        // getExtra gives "" for a value that is not there, never null: a shortcut that says nothing follows its profile (a Linux one) and
+        // then its container's scaling, on both platforms.
+        if (shortcut != null && shortcutFullscreenStretched!!.isEmpty()) {
+            shortcutFullscreenStretched = if (host.linuxSession) GameProfiles.extra(shortcut, host.gameProfile, "fullscreenStretched") else ""
             if (shortcutFullscreenStretched.isEmpty()) shortcutFullscreenStretched = null
         }
 
-        var shouldStretch = false
         // The Steam container is always native size, so the window of nearly every game is smaller than its screen: it is scaled to the
         // screen unless the container says otherwise ("scaleGameWindow" = 0). A container made before this was a default has no value.
         val steamWindowDefault = host.linuxSession && container != null && AppPlatforms.steam().containers().isManaged(container)
                 && container.getExtra("scaleGameWindow").isEmpty()
-        // "2": scale the game's own window to the screen (a game smaller than a native-size container), with the upscaler.
-        var zoomGameWindow = false
+        // How the picture is fitted to the display, for both platforms (the rules and their table tests are in DisplayScaling).
+        val scaling = DisplayScaling.plan(
+            linux = host.linuxSession,
+            shortcutValue = if (shortcut != null) shortcutFullscreenStretched else null,
+            hasContainer = container != null,
+            containerStretched = container != null && container.isFullscreenStretched,
+            containerScaleWindow = container?.getExtra("scaleGameWindow") ?: "",
+            steamDefault = steamWindowDefault,
+        )
 
-        if (shortcut != null && shortcutFullscreenStretched != null) {
-
-            zoomGameWindow = shortcutFullscreenStretched == "2"
-            shouldStretch = shortcutFullscreenStretched == "1" || zoomGameWindow
-        } else if (container != null && (container.isFullscreenStretched || steamWindowDefault)) {
-
-            shouldStretch = true
-            zoomGameWindow = host.linuxSession && ("1" == container.getExtra("scaleGameWindow") || steamWindowDefault)
-        }
-
-        host.gameWindowZoomConfigured = zoomGameWindow
+        host.gameWindowZoomConfigured = scaling.zoomGameWindow
         renderer.setOnGameZoomChanged {
             val view = host.touchpadView!!
             view.post { view.onScreenResized() }
         }
-        if (zoomGameWindow) renderer.setGameWindowZoom(true)
+        if (scaling.zoomGameWindow) renderer.setGameWindowZoom(true)
 
-        // Linux "Fit to screen" uses the renderer's aspect-preserving default.
-        // Fullscreen is the legacy stretch-to-fill transform, not a fit operation.
-        if (shouldStretch && !host.linuxSession) {
-
+        // Linux "Fit to screen" uses the renderer's aspect-preserving default; only the legacy Windows stretch-to-fill toggles the transform.
+        if (scaling.stretchToFill) {
             renderer.toggleFullscreen()
             touchpadView.toggleFullscreen()
         }
