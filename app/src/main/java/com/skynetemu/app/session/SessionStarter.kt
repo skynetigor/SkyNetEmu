@@ -320,9 +320,9 @@ class SessionStarter(
         val container = host.container!!
         // What the game's registry profile says about this shortcut (a Linux one only); the shortcut's own choices win over it.
         host.gameProfile = if (shortcut != null && container.isLinux) GameProfiles.resolve(activity, container, shortcut) else null
-        // A Linux shortcut's own frame generation settings win over its container's for this session.
+        // A shortcut's own frame generation settings win over its container's for this session (a Windows shortcut has them too).
         LsfgManager.endSession()
-        if (shortcut != null && container.isLinux) {
+        if (shortcut != null) {
             linuxSessionStarter.beginFrameGenerationSession()
         }
         // ZeroFG on a Windows session runs in the Vulkan renderer: say so now, before the sidebar is built (the launch arms it).

@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Gamepad
 import androidx.compose.material.icons.outlined.Monitor
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
@@ -90,6 +92,9 @@ import com.winlator.cmod.core.OpenGLDriverDefaults
 import com.winlator.cmod.core.NativeArm64Wrappers
 import com.winlator.cmod.core.StringUtils
 import com.winlator.cmod.core.WineInfo
+import com.skynetemu.app.features.FrameGenerationFeature
+import com.skynetemu.app.features.FrameGenerationFeatures
+import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.fexcore.FEXCorePresetManager
 import com.winlator.cmod.inputcontrols.InputControlsManager
 import com.winlator.cmod.midi.MidiManager
@@ -102,6 +107,7 @@ import com.winlator.cmod.ui.settings.DDrawWrapperChoice
 import com.winlator.cmod.ui.settings.NativeArm64WrapperNote
 import com.winlator.cmod.ui.settings.VersionCatalog
 import com.winlator.cmod.ui.settings.SettingChoice
+import com.winlator.cmod.ui.settings.SettingMappedChoice
 import com.winlator.cmod.ui.settings.SettingDriverChoice
 import com.winlator.cmod.ui.settings.SettingGpuDriverType
 import com.winlator.cmod.ui.settings.shownDriverVersion
@@ -551,6 +557,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
         ShortcutCategoryItemV2("General", Icons.Outlined.Settings),
         if (hasGameSettings) ShortcutCategoryItemV2("Game settings", Icons.Outlined.SportsEsports) else null,
         ShortcutCategoryItemV2("Video", Icons.Outlined.Monitor),
+        if (FrameGenerationFeatures.offered(false)) ShortcutCategoryItemV2("Frame generation", Icons.Outlined.Speed) else null,
         ShortcutCategoryItemV2("Compatibility", Icons.Outlined.Tune),
         ShortcutCategoryItemV2("Input", Icons.Outlined.Gamepad),
         ShortcutCategoryItemV2("Environment", Icons.Outlined.Terminal),
@@ -647,6 +654,128 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
  * The BeamMP switch of a Windows BeamNG shortcut: the extra `beammp` ("1"), written only when the user changes the switch. It can be used for
  * the BeamNG version BeamMP's mod accepts (`BeamMpGameVersion`; read from the game's files off the UI thread); an "on" switch can always be turned off.
  */
+@Composable
+private fun ShortcutFrameGenerationCard(s: ShortcutEditorStateV2, context: Context) {
+    val shortcut = s.shortcut
+    val container = s.container
+    val key = shortcut.file.path
+    // A Windows ARM64 native program cannot load the Lossless Scaling layer (its injection DLL is x64): ZeroFG is its only engine.
+    val nativeArm64 = s.nativeArm64
+    // The shown values are the ones the shortcut really uses: its own, else its container's (as a Linux shortcut's editor shows them).
+    var layer by remember(key) {
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_LAYER).ifEmpty { if (LsfgManager.isContainerLayerEnabled(container)) "1" else "0" })
+    }
+    var multiplier by remember(key) {
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_MULTIPLIER).ifEmpty { LsfgManager.getMultiplier(container).toString() })
+    }
+    var performance by remember(key) {
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE).ifEmpty { if (LsfgManager.isPerformanceMode(context, container)) "1" else "0" })
+    }
+    var present by remember(key) {
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE).ifEmpty { LsfgManager.getPresentMode(context, container) })
+    }
+    var flow by remember(key) {
+        mutableStateOf(shortcut.getExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE).ifEmpty { String.format(java.util.Locale.US, "%.2f", LsfgManager.getFlowScale(context, container)) })
+    }
+    var engine by remember(key) {
+        mutableStateOf(
+            if (nativeArm64) FrameGenerationFeature.ENGINE_ZEROFG
+            else shortcut.getExtra(FrameGenerationFeature.EXTRA_ENGINE).ifEmpty { LsfgManager.getContainerEngine(container) }
+        )
+    }
+    // The engine is written to the shortcut only when the user chose one here: an old shortcut that merely gets opened keeps following its container.
+    var engineChanged by remember(key) { mutableStateOf(false) }
+    val hasDll = remember { LsfgManager.hasDll(context) }
+
+    fun persist() {
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_LAYER, layer)
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_MULTIPLIER, multiplier.ifEmpty { null })
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, performance)
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, present)
+        shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flow.ifEmpty { null })
+        if (engineChanged) shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, engine)
+        shortcut.saveData()
+    }
+
+    val zerofg = engine == FrameGenerationFeature.ENGINE_ZEROFG
+    val generating = layer != "0" && multiplier.isNotEmpty() && multiplier != "0"
+    SettingsCard {
+        // The one switch for frame generation, whatever the engine: Off leaves it out of the pipeline entirely.
+        SettingMappedChoice("Load frame generation", layer, linkedMapOf("1" to "On", "0" to "Off")) { layer = it; persist() }
+        Text(
+            if (layer == "0")
+                "Off: frame generation is left out of the pipeline completely (nothing armed at launch), with any engine. The game's sidebar shows " +
+                    "none of it and cannot turn it on; switch this on and relaunch."
+            else
+                "On: frame generation is loaded, so the game's sidebar can switch the multiplier live (Lossless Scaling needs Lossless.dll). " +
+                    "With the multiplier Off it passes frames through. The engine below only chooses which one runs.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+        )
+        SettingsDivider()
+        if (nativeArm64) {
+            Text(
+                "Engine: ZeroFG. Lossless Scaling loads a layer into the game, which a Windows ARM64 native program cannot take, so ZeroFG (built " +
+                    "into the app's renderer) is the engine here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            )
+        } else {
+            SettingMappedChoice(
+                stringResource(R.string.frame_generation_engine),
+                engine,
+                linkedMapOf(
+                    FrameGenerationFeature.ENGINE_LSFG to stringResource(R.string.frame_generation_engine_lsfg),
+                    FrameGenerationFeature.ENGINE_ZEROFG to stringResource(R.string.frame_generation_engine_zerofg),
+                )
+            ) { engine = it; engineChanged = true; persist() }
+        }
+        SettingsDivider()
+        SettingMappedChoice("Multiplier", multiplier, linkedMapOf("0" to "Off", "2" to "2x", "3" to "3x", "4" to "4x")) { multiplier = it; persist() }
+        if (generating && engine == FrameGenerationFeature.ENGINE_LSFG && !hasDll) {
+            Text(
+                stringResource(R.string.frame_generation_engine_lsfg_needs_dll),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+            )
+        }
+        // ZeroFG runs in the app's Vulkan renderer: with the OpenGL (EGL) or DisplayX output nothing can generate frames.
+        if (generating && zerofg && s.renderer != "Vulkan") {
+            Text(
+                "ZeroFG needs the Vulkan renderer, and this shortcut uses the ${s.renderer} output. Set Video > Renderer to Vulkan, or frame " +
+                    "generation will not run.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+            )
+        }
+        // The flow scale, the performance model and the Lossless.dll import are LSFG's; ZeroFG has neither.
+        if (engine == FrameGenerationFeature.ENGINE_LSFG) {
+            SettingsDivider()
+            SettingMappedChoice(
+                "Flow scale", flow,
+                LinkedHashMap<String, String>().apply { listOf("0.25", "0.50", "0.75", "0.80", "1.00").forEach { put(it, it) } }
+            ) { flow = it; persist() }
+            SettingsDivider()
+            SettingMappedChoice("Performance mode", performance, linkedMapOf("1" to "On", "0" to "Off")) { performance = it; persist() }
+        }
+        SettingsDivider()
+        SettingMappedChoice(
+            "Present mode", present,
+            linkedMapOf(FrameGenerationFeature.PRESENT_MODE_MAILBOX to "Mailbox", FrameGenerationFeature.PRESENT_MODE_FIFO to "FIFO")
+        ) { present = it; persist() }
+    }
+    Text(
+        (if (zerofg) "ZeroFG is built in: it needs no Lossless.dll. " else "") +
+            "Changes made in the game's sidebar, including Off, are kept on the shortcut once it has its own multiplier. Changes take effect on the next launch.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
 @Composable
 private fun ShortcutBeamMpCard(s: ShortcutEditorStateV2, context: Context) {
     var on by remember(s.shortcut.file.path) { mutableStateOf(com.skynetemu.app.features.BeamMpFeatures.enabled(s.shortcut)) }
@@ -919,6 +1048,10 @@ private fun ShortcutCategoryV2(
         // BeamMP for BeamNG.drive: the switch is shown for the game's programs, usable for the version BeamMP accepts (with the reason when it is not).
         "Game settings" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (com.skynetemu.app.features.BeamMpFeatures.isBeamNgWindowsProgram(s.shortcut.path)) ShortcutBeamMpCard(s, context)
+        }
+        // Frame generation of a Windows shortcut: the same settings and rules as a Linux shortcut's.
+        "Frame generation" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ShortcutFrameGenerationCard(s, context)
         }
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard { SettingText("Name", s.name) { s.name = it } }

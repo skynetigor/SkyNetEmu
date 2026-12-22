@@ -88,7 +88,25 @@ internal object LsfgSettings {
      * launch code arms it in the renderer instead of loading the Lossless Scaling guest layer). A Windows container that never chose an
      * engine still means "lsfg" and still loads the guest layer.
      */
-    fun getEngine(container: Container): String = sessionEngine ?: getContainerEngine(container)
+    fun getEngine(container: Container): String =
+        resolveEngine(isNativeArm64(container), sessionEngine, container.getExtra(FrameGenerationFeature.EXTRA_ENGINE, null))
+
+    /**
+     * The engine from its three sources: a Windows ARM64 native program has only ZeroFG; otherwise the session's (a shortcut's) wins over the
+     * stored one (the container's), and a missing or unknown value means "lsfg", what every build before the engine switch did.
+     */
+    @JvmStatic
+    fun resolveEngine(nativeArm64: Boolean, session: String?, stored: String?): String =
+        if (nativeArm64) FrameGenerationFeature.ENGINE_ZEROFG
+        else if (FrameGenerationFeature.ENGINE_ZEROFG == (session ?: stored)) FrameGenerationFeature.ENGINE_ZEROFG
+        else FrameGenerationFeature.ENGINE_LSFG
+
+    /**
+     * A Windows ARM64 native program cannot load the Lossless Scaling guest layer (its injection DLL is x64), so ZeroFG, which runs in the
+     * renderer, is the only engine such a container or shortcut can have.
+     */
+    fun isNativeArm64(container: Container): Boolean =
+        container.getExtra(com.winlator.cmod.core.WineInfo.NATIVE_ARM64_CONTAINER_KEY) == com.winlator.cmod.core.WineInfo.NATIVE_ARM64_CONTAINER_VALUE
 
     /**
      * Whether a Windows session generates frames in the app's Vulkan renderer: the engine is ZeroFG and the output is the Vulkan renderer
@@ -99,7 +117,7 @@ internal object LsfgSettings {
 
     /** The container's stored engine; absent (or unknown) means "lsfg". */
     fun getContainerEngine(container: Container): String =
-        normalizeEngine(container.getExtra(FrameGenerationFeature.EXTRA_ENGINE, null))
+        resolveEngine(isNativeArm64(container), null, container.getExtra(FrameGenerationFeature.EXTRA_ENGINE, null))
 
     fun setEngine(container: Container, engine: String) {
         container.putExtra(FrameGenerationFeature.EXTRA_ENGINE, normalizeEngine(engine))

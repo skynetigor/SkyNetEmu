@@ -65,16 +65,9 @@ public final class LinuxShortcutDefaults {
         values.put(TOUCHSCREEN, on(container, LinuxSession.EXTRA_TOUCHSCREEN));
         values.put(LinuxSession.EXTRA_KEYBOARD_BUTTON, on(container, LinuxSession.EXTRA_KEYBOARD_BUTTON));
         values.put(LinuxSession.EXTRA_AUTO_KEYBOARD, on(container, LinuxSession.EXTRA_AUTO_KEYBOARD));
-        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_MULTIPLIER, String.valueOf(LsfgManager.getMultiplier(container)));
-        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_LAYER, LsfgManager.isContainerLayerEnabled(container) ? "1" : "0");
-        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, LsfgManager.isPerformanceMode(context, container) ? "1" : "0");
-        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE, LsfgManager.getPresentMode(context, container));
-        // A new shortcut copies its container's engine; a container without one gets today's default decided now: LSFG with a Lossless.dll, else ZeroFG.
-        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE,
-                container.getExtra(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE).isEmpty()
-                        ? LsfgManager.defaultEngineForNew(context) : LsfgManager.getContainerEngine(container));
-        values.put(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_FLOW_SCALE,
-                String.format(Locale.US, "%.2f", LsfgManager.getFlowScale(context, container)));
+        // A new shortcut copies its container's frame generation settings and engine; a container without an engine gets today's default
+        // decided now: LSFG with a Lossless.dll, else ZeroFG (the same rule a new Windows shortcut follows).
+        values.putAll(LsfgManager.shortcutDefaults(context, container));
 
         String choice = LinuxEmulator.choice(container);
         values.put(LinuxEmulator.EXTRA_EMULATOR, choice);

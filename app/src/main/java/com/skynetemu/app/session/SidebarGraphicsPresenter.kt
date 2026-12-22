@@ -266,14 +266,17 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         val zeroFgNeedsVulkan = container != null && !container!!.isLinux && !LsfgManager.isHostRenderer()
             && LsfgManager.ENGINE_ZEROFG == LsfgManager.getEngine(container)
         val frameGenOff = rendererFrameGen && !LsfgManager.isLayerEnabled(container)
+        // A Windows ARM64 native program has only ZeroFG (the Lossless Scaling layer cannot be loaded into it): nothing to choose.
         val engineChoice = !frameGenOff && rendererFrameGen && FrameGenerationFeatures.offered(container!!.isLinux)
+            && !LsfgManager.isNativeArm64(container)
         val lsfgArmed = engineChoice || (container != null && FrameGenerationFeatures.offered(container!!.isLinux)
             && !zeroFgNeedsVulkan && LsfgManager.isArmed(activity, container))
         llFrameGenOptions?.visibility = if (frameGenOff) View.GONE else View.VISIBLE
         // What the shown engine allows: the multiplier needs an available engine; the flow scale is LSFG's.
         val updateFrameGenControls = {
             val ready = !engineChoice || LsfgManager.isEngineAvailable(activity, LsfgManager.getEngine(container))
-            val lsfgEngine = !engineChoice || LsfgManager.ENGINE_LSFG == LsfgManager.getEngine(container)
+            val lsfgEngine = if (engineChoice) LsfgManager.ENGINE_LSFG == LsfgManager.getEngine(container)
+                else LsfgManager.ENGINE_ZEROFG != LsfgManager.getEngine(container)
             spFrameGenEngine?.visibility = if (engineChoice) View.VISIBLE else View.GONE
             lblFrameGenEngine?.visibility = if (engineChoice) View.VISIBLE else View.GONE
             spFrameGenFPS?.visibility = if (lsfgArmed && ready) View.VISIBLE else View.GONE
@@ -288,7 +291,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
                         "ZeroFG frame generation needs the Vulkan renderer, and this game is drawn by the OpenGL (native EGL) output. Switch the renderer or the engine in the container's settings, then relaunch."
                     else if (layerOff)
                         "Frame generation is switched off for this game and is not loaded. Turn it on in the " +
-                            (if (shortcut != null && container!!.isLinux) "shortcut's" else "container's") + " Frame generation settings, then relaunch."
+                            (if (shortcut != null) "shortcut's" else "container's") + " Frame generation settings, then relaunch."
                     else if (engineChoice) activity.getString(R.string.frame_generation_engine_lsfg_needs_dll)
                     else "Import Lossless.dll in Settings > Components > Frame Generation, then relaunch."
                 }
@@ -374,7 +377,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
     private fun applyFrameGenerationEngine(engine: String, multiplier: Int, flowScale: Float) {
         val container = container!!
         val shortcut = shortcut
-        val ownSettings = shortcut != null && container.isLinux
+        val ownSettings = shortcut != null && (container.isLinux || LsfgManager.isHostRenderer())
             && GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_MULTIPLIER).isNotEmpty()
         if (ownSettings) {
             shortcut!!.putExtra(LsfgManager.EXTRA_ENGINE, engine)
@@ -387,7 +390,7 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
     private fun applyFrameGeneration(multiplier: Int, flowScale: Float) {
         val container = container!!
         val shortcut = shortcut
-        val ownSettings = shortcut != null && container.isLinux
+        val ownSettings = shortcut != null && (container.isLinux || LsfgManager.isHostRenderer())
             && GameProfiles.extra(shortcut, gameProfile, LsfgManager.EXTRA_MULTIPLIER).isNotEmpty()
         if (ownSettings) {
             shortcut!!.putExtra(LsfgManager.EXTRA_MULTIPLIER, (if (multiplier >= 2) multiplier else LsfgManager.MULTIPLIER_OFF).toString())

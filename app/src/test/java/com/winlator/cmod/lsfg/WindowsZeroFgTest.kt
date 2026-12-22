@@ -34,4 +34,19 @@ class WindowsZeroFgTest {
         assertEquals("", plan.configToml)
         assertEquals("zerofg", plan.engine)
     }
+
+    @Test
+    fun aNativeArm64ProgramHasOnlyZerofg() {
+        assertEquals("zerofg", LsfgSettings.resolveEngine(nativeArm64 = true, session = null, stored = null))
+        assertEquals("zerofg", LsfgSettings.resolveEngine(nativeArm64 = true, session = "lsfg", stored = "lsfg"))
+    }
+
+    @Test
+    fun otherContainersFollowTheSessionThenTheStoredEngineAndDefaultToLsfg() {
+        assertEquals("lsfg", LsfgSettings.resolveEngine(nativeArm64 = false, session = null, stored = null))
+        assertEquals("lsfg", LsfgSettings.resolveEngine(nativeArm64 = false, session = null, stored = "nonsense"))
+        assertEquals("zerofg", LsfgSettings.resolveEngine(nativeArm64 = false, session = null, stored = "zerofg"))
+        assertEquals("zerofg", LsfgSettings.resolveEngine(nativeArm64 = false, session = "zerofg", stored = "lsfg"))
+        assertEquals("lsfg", LsfgSettings.resolveEngine(nativeArm64 = false, session = "lsfg", stored = "zerofg"))
+    }
 }

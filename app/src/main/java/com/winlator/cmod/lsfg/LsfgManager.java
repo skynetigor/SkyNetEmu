@@ -135,8 +135,29 @@ public final class LsfgManager {
 
     public static void setEngine(Container container, String engine) { LsfgSettings.INSTANCE.setEngine(container, engine); }
 
+    /** A Windows ARM64 native container or shortcut: ZeroFG is its only engine (the Lossless Scaling guest layer is x64). */
+    public static boolean isNativeArm64(Container container) { return LsfgSettings.INSTANCE.isNativeArm64(container); }
+
     /** The engine a new shortcut or container starts with: "lsfg" when Lossless.dll is imported, else "zerofg". */
     public static String defaultEngineForNew(Context context) { return LsfgSettings.INSTANCE.defaultEngineForNew(context); }
+
+    /**
+     * The frame generation settings a new shortcut starts with, each as a value of its own (a Linux and a Windows shortcut alike): the
+     * container's settings, and its engine, or for a container without one the default decided now (LSFG with a Lossless.dll, else ZeroFG;
+     * ZeroFG for a Windows ARM64 native program). The container may change later; the shortcut keeps running the way it does today.
+     */
+    public static java.util.Map<String, String> shortcutDefaults(Context context, Container container) {
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put(EXTRA_MULTIPLIER, String.valueOf(getMultiplier(container)));
+        values.put(EXTRA_LAYER, isContainerLayerEnabled(container) ? "1" : "0");
+        values.put(EXTRA_PERFORMANCE_MODE, isPerformanceMode(context, container) ? "1" : "0");
+        values.put(EXTRA_PRESENT_MODE, getPresentMode(context, container));
+        values.put(EXTRA_ENGINE,
+                isNativeArm64(container) || !container.getExtra(EXTRA_ENGINE).isEmpty()
+                        ? getContainerEngine(container) : defaultEngineForNew(context));
+        values.put(EXTRA_FLOW_SCALE, String.format(java.util.Locale.US, "%.2f", getFlowScale(context, container)));
+        return values;
+    }
 
     /** LSFG needs the imported Lossless.dll; ZeroFG is built in. */
     public static boolean isEngineAvailable(Context context, String engine) { return LsfgSettings.INSTANCE.isEngineAvailable(context, engine); }

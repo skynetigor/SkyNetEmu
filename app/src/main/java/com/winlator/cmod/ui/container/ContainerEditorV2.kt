@@ -998,9 +998,7 @@ private fun ContainerCategoryV2(
                 }
             }
             // Shares the editor's Container instance, so saveExisting() persists these extras too.
-            if (!s.nativeArm64) {
-                s.editing?.let { ContainerLsfgCard(it) } ?: ContainerLsfgUnavailableCard()
-            }
+            s.editing?.let { ContainerLsfgCard(it) } ?: ContainerLsfgUnavailableCard()
         }
 
         "Compatibility" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

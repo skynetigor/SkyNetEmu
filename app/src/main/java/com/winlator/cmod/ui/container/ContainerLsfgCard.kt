@@ -54,11 +54,13 @@ internal fun ContainerLsfgCard(container: Container) {
     var presentMode by remember { mutableStateOf(LsfgManager.getPresentModeOverride(container) ?: defaultPresent) }
     val hasDll = remember { LsfgManager.hasDll(context) }
     // Both a Linux and a Windows container offer ZeroFG (it runs in the app's Vulkan renderer); LSFG needs the imported Lossless.dll.
-    val engineChoice = true
+    // A Windows ARM64 native program cannot load the Lossless Scaling layer (its injection DLL is x64): ZeroFG is its only engine.
+    val nativeArm64 = LsfgManager.isNativeArm64(container)
+    val engineChoice = !nativeArm64
     val lsfgLabel = stringResource(R.string.frame_generation_engine_lsfg)
     val zerofgLabel = stringResource(R.string.frame_generation_engine_zerofg)
     var engine by remember { mutableStateOf(LsfgManager.getContainerEngine(container)) }
-    val lsfgEngine = !engineChoice || engine == LsfgManager.ENGINE_LSFG
+    val lsfgEngine = !nativeArm64 && (!engineChoice || engine == LsfgManager.ENGINE_LSFG)
 
     SettingsCard {
         Text(
