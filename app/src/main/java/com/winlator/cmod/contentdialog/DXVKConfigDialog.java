@@ -342,6 +342,8 @@ public class DXVKConfigDialog extends ContentDialog {
     }
 
     private boolean isVersionAllowedForArch(String version, boolean isARM64EC) {
+        // Native ARM64 builds (pure ARM64 DLLs) are for Windows ARM64 containers, which use the new settings screens.
+        if (com.winlator.cmod.core.NativeArm64Wrappers.isNativeName(version)) return false;
         return isARM64EC || !version.toLowerCase().contains("arm64ec");
     }
 

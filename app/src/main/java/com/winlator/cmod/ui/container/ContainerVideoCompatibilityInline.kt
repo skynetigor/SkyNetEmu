@@ -332,10 +332,17 @@ private fun mergeInlineConfig(data: String, updates: Map<String, String>): Strin
     return values.entries.joinToString(",") { "${it.key}=${it.value}" }
 }
 
+/** ARM64EC builds need an ARM64EC runtime; native ARM64 DXVK/VKD3D builds (pure ARM64 DLLs) never belong in these x86_64/ARM64EC lists. */
+private fun allowedVersion(type: ContentProfile.ContentType, version: String, allowArm64: Boolean): Boolean {
+    val wrapper = type == ContentProfile.ContentType.CONTENT_TYPE_DXVK || type == ContentProfile.ContentType.CONTENT_TYPE_VKD3D
+    if (wrapper && com.winlator.cmod.core.NativeArm64Wrappers.isNativeName(version)) return false
+    return allowArm64 || !version.contains("arm64ec", true)
+}
+
 private fun componentVersions(manager: ContentsManager, type: ContentProfile.ContentType, selected: String, allowArm64: Boolean, defaultVersion: String, includeNone: Boolean = false): Array<String> {
     val values = linkedSetOf(defaultVersion)
     manager.getProfiles(type).forEach { profile ->
-        if (allowArm64 || !profile.verName.contains("arm64ec", true)) values.add(profile.verName)
+        if (allowedVersion(type, profile.verName, allowArm64)) values.add(profile.verName)
     }
     if (selected.isNotBlank()) values.add(selected)
     if (includeNone) values.add("None")
@@ -345,7 +352,7 @@ private fun componentVersions(manager: ContentsManager, type: ContentProfile.Con
 private fun installedVersions(manager: ContentsManager, type: ContentProfile.ContentType, selected: String, allowArm64: Boolean, defaultVersion: String, includeNone: Boolean = false): Set<String> {
     val values = linkedSetOf(defaultVersion)
     manager.getInstalledProfiles(type).forEach { profile ->
-        if (allowArm64 || !profile.verName.contains("arm64ec", true)) values.add(profile.verName)
+        if (allowedVersion(type, profile.verName, allowArm64)) values.add(profile.verName)
     }
     if (selected.isNotBlank()) values.add(selected)
     if (includeNone) values.add("None")

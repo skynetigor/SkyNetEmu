@@ -19,6 +19,14 @@ class NativeArm64WrappersTest {
         assertFalse("x86_64", NativeArm64Wrappers.isNativeBuild("1.11.1-sarek", null))
     }
 
+    @Test fun aNativeNameIsHiddenFromTheX86AndArm64EcLists() {
+        assertTrue(NativeArm64Wrappers.isNativeName("1.14.1-sarek-arm64"))
+        assertTrue(NativeArm64Wrappers.isNativeName("3.1.1-AARCH64"))
+        assertFalse(NativeArm64Wrappers.isNativeName("3.1.1-arm64ec"))
+        assertFalse(NativeArm64Wrappers.isNativeName("v3.1.1-gplasync-arm64ec"))
+        assertFalse(NativeArm64Wrappers.isNativeName("1.11.1-sarek"))
+    }
+
     @Test fun anInstalledBuildIsJudgedByItsFilesNotItsName() {
         assertTrue(NativeArm64Wrappers.isNativeBuild("1.0", listOf(Architecture.ARM64, Architecture.ARM64)))
         assertTrue("ARM64X carries an ARM64 view", NativeArm64Wrappers.isNativeBuild("1.0", listOf(Architecture.ARM64X)))

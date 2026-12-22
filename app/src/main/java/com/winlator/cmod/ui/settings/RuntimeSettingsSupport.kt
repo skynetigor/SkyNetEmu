@@ -225,7 +225,10 @@ internal suspend fun loadSettingsCatalog(
             (type == ContentProfile.ContentType.CONTENT_TYPE_VKD3D && !isVkd3dEnabled(value)) ||
                 NativeArm64Wrappers.isNativeBuild(value, installedMachines[value])
         } else { value ->
-            !filterArm || arm64 || !value.contains("arm64ec", ignoreCase = true)
+            // A native ARM64 DXVK/VKD3D build only suits a native ARM64 container (handled above), never x86_64 or ARM64EC.
+            val wrapper = type == ContentProfile.ContentType.CONTENT_TYPE_DXVK || type == ContentProfile.ContentType.CONTENT_TYPE_VKD3D
+            !(filterArm && wrapper && NativeArm64Wrappers.isNativeName(value)) &&
+                (!filterArm || arm64 || !value.contains("arm64ec", ignoreCase = true))
         }
         val all = linkedSetOf<String>()
         bundled.filter { it.isNotBlank() && allowed(it) }.forEach(all::add)

@@ -15,6 +15,14 @@ import java.io.File
 object NativeArm64Wrappers {
     private val nativeName = Regex("(arm64|aarch64)(?!ec)", RegexOption.IGNORE_CASE)
 
+    /**
+     * Whether a DXVK/VKD3D version name says "native ARM64" (not ARM64EC). Such a build holds pure ARM64 DLLs: it is only for a
+     * native Windows ARM64 container and must be hidden from the x86_64 and ARM64EC lists, where it would replace working DLLs
+     * with ones the process cannot load.
+     */
+    @JvmStatic
+    fun isNativeName(version: String): Boolean = nativeName.containsMatchIn(version)
+
     /** Machines a pure ARM64 process can load. ARM64X carries an ARM64 view. */
     @JvmStatic
     fun loadable(architecture: WindowsExecutable.Architecture): Boolean =
@@ -28,7 +36,7 @@ object NativeArm64Wrappers {
     @JvmStatic
     fun isNativeBuild(version: String, installedMachines: List<WindowsExecutable.Architecture>?): Boolean {
         if (installedMachines != null) return installedMachines.isNotEmpty() && installedMachines.all(::loadable)
-        return nativeName.containsMatchIn(version)
+        return isNativeName(version)
     }
 
     private fun isNoVkd3d(version: String) = version.isBlank() || version.equals("None", ignoreCase = true)
