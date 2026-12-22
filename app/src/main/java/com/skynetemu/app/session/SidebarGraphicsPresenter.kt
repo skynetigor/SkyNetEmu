@@ -259,10 +259,16 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
         // reachable without one, and the engine can be switched live (the compositor rebuilds its frame generation on the next frame).
         // A Linux shortcut or container with "Load frame generation" off has none of it in the pipeline, whatever the engine: the whole
         // section is hidden and nothing in it can turn it on during the game (the switch is in the shortcut's or container's settings).
-        val frameGenOff = container != null && container!!.isLinux && !LsfgManager.isLayerEnabled(container)
-        val engineChoice = !frameGenOff && container != null && container!!.isLinux && FrameGenerationFeatures.offered(true)
+        // A Windows session whose frame generation runs in the renderer (ZeroFG, decided at session start) behaves like a Linux one. A Windows
+        // session with the Lossless Scaling guest layer keeps the old behaviour: the layer was injected at launch, so no engine choice.
+        val rendererFrameGen = container != null && (container!!.isLinux || LsfgManager.isHostRenderer())
+        // ZeroFG chosen for a Windows game that is drawn by the OpenGL output: nothing can generate frames there.
+        val zeroFgNeedsVulkan = container != null && !container!!.isLinux && !LsfgManager.isHostRenderer()
+            && LsfgManager.ENGINE_ZEROFG == LsfgManager.getEngine(container)
+        val frameGenOff = rendererFrameGen && !LsfgManager.isLayerEnabled(container)
+        val engineChoice = !frameGenOff && rendererFrameGen && FrameGenerationFeatures.offered(container!!.isLinux)
         val lsfgArmed = engineChoice || (container != null && FrameGenerationFeatures.offered(container!!.isLinux)
-            && LsfgManager.isArmed(activity, container))
+            && !zeroFgNeedsVulkan && LsfgManager.isArmed(activity, container))
         llFrameGenOptions?.visibility = if (frameGenOff) View.GONE else View.VISIBLE
         // What the shown engine allows: the multiplier needs an available engine; the flow scale is LSFG's.
         val updateFrameGenControls = {
@@ -278,7 +284,9 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
                 if (tvFrameGenHint is TextView) {
                     val layerOff = container != null && (engineChoice || LsfgManager.hasDll(activity)) && !LsfgManager.isLayerEnabled(container)
                         && LsfgManager.ENGINE_ZEROFG != LsfgManager.getEngine(container)
-                    tvFrameGenHint.text = if (layerOff)
+                    tvFrameGenHint.text = if (zeroFgNeedsVulkan)
+                        "ZeroFG frame generation needs the Vulkan renderer, and this game is drawn by the OpenGL (native EGL) output. Switch the renderer or the engine in the container's settings, then relaunch."
+                    else if (layerOff)
                         "Frame generation is switched off for this game and is not loaded. Turn it on in the " +
                             (if (shortcut != null && container!!.isLinux) "shortcut's" else "container's") + " Frame generation settings, then relaunch."
                     else if (engineChoice) activity.getString(R.string.frame_generation_engine_lsfg_needs_dll)

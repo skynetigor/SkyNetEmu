@@ -591,8 +591,20 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             }
         }
 
-        // The bundled LSFG injection DLL is x64; native Vulkan needs no PE graphics wrapper.
-        if (nativeArm64Arguments == null) {
+        // ZeroFG runs in the app's Vulkan renderer, so it serves every Windows program, native ARM64 ones included: nothing goes into the
+        // game. It needs that renderer; with the GLES one (DisplayX, or the "native" EGL output) nothing would generate frames, so it is
+        // left out there instead of pacing presents for frames that never come.
+        if (container != null && LsfgManager.ENGINE_ZEROFG.equals(LsfgManager.getEngine(container))) {
+            boolean glesOutput = useDisplayX || (shortcut != null ? shortcut.getRendererNative() : container.isRendererNative());
+            if (LsfgManager.usesHostEngineOnWindows(container, glesOutput)) {
+                LsfgManager.useHostRenderer(true);
+                LsfgManager.prepareLaunch(context, imageFs, container, execEnvVars);
+            } else {
+                LsfgManager.useHostRenderer(false);
+                Log.w("GuestProgramLauncher", "ZeroFG frame generation needs the Vulkan renderer; not armed with this output");
+            }
+        } else if (nativeArm64Arguments == null) {
+            // The bundled LSFG injection DLL is x64; native Vulkan needs no PE graphics wrapper.
             LsfgManager.useHostRenderer(false);
             LsfgManager.prepareLaunch(context, imageFs, container, execEnvVars);
         }

@@ -141,7 +141,16 @@ public final class LsfgManager {
     /** LSFG needs the imported Lossless.dll; ZeroFG is built in. */
     public static boolean isEngineAvailable(Context context, String engine) { return LsfgSettings.INSTANCE.isEngineAvailable(context, engine); }
 
-    /** Linux frame generation runs in the host compositor. Windows keeps the guest layer. */
+    /**
+     * Whether a Windows session generates its frames in the app's Vulkan renderer (ZeroFG, nothing in the game) instead of the Lossless Scaling
+     * guest layer. It needs the Vulkan renderer: with the GLES one ({@code glesOutput}: DisplayX, or the "native" EGL output) nothing would
+     * generate frames. Linux always generates in the renderer.
+     */
+    public static boolean usesHostEngineOnWindows(Container container, boolean glesOutput) {
+        return container != null && LsfgSettings.runsInRenderer(getEngine(container), glesOutput);
+    }
+
+    /** Linux frame generation, and ZeroFG on Windows, run in the host compositor. A Windows game with LSFG keeps the guest layer. */
     public static void useHostRenderer(boolean enabled) {
         hostRenderer = enabled;
     }
@@ -416,6 +425,12 @@ public final class LsfgManager {
     /** @param multiplier written verbatim; 1 keeps the layer resident but passes frames through. */
     private static boolean writeConfig(Context context, Container container, int multiplier) {
         if (ENGINE_ZEROFG.equals(getEngine(container))) {
+            // ZeroFG runs in the Vulkan renderer. A Windows session that was not armed there (a game on the GLES output) has nothing to
+            // generate frames, and a multiplier would only make the X server hold presents for frames that never come.
+            if (!hostRenderer && !container.isLinux()) {
+                Log.w(TAG, "ZeroFG is not armed in this session (needs the Vulkan renderer); multiplier ignored");
+                return true;
+            }
             // ZeroFG: nothing to write; the compositor is told the multiplier and the engine.
             activeEngine = ENGINE_ZEROFG;
             activeMultiplier = multiplier;

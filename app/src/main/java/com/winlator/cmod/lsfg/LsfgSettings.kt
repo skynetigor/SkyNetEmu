@@ -84,10 +84,18 @@ internal object LsfgSettings {
 
     /**
      * The engine of this container's sessions: the session's (a shortcut's), else the container's own, else "lsfg" (what every build before
-     * the engine switch did). Only a Linux container can use ZeroFG; the Windows path keeps the guest layer.
+     * the engine switch did). Both paths can use ZeroFG: it runs in the app's Vulkan renderer, so a Windows session gets it too (the
+     * launch code arms it in the renderer instead of loading the Lossless Scaling guest layer). A Windows container that never chose an
+     * engine still means "lsfg" and still loads the guest layer.
      */
-    fun getEngine(container: Container): String =
-        if (!container.isLinux) FrameGenerationFeature.ENGINE_LSFG else sessionEngine ?: getContainerEngine(container)
+    fun getEngine(container: Container): String = sessionEngine ?: getContainerEngine(container)
+
+    /**
+     * Whether a Windows session generates frames in the app's Vulkan renderer: the engine is ZeroFG and the output is the Vulkan renderer
+     * ([glesOutput]: DisplayX or the "native" EGL output draw with the GLES one, which cannot generate frames).
+     */
+    @JvmStatic
+    fun runsInRenderer(engine: String, glesOutput: Boolean): Boolean = !glesOutput && engine == FrameGenerationFeature.ENGINE_ZEROFG
 
     /** The container's stored engine; absent (or unknown) means "lsfg". */
     fun getContainerEngine(container: Container): String =

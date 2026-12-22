@@ -53,8 +53,8 @@ internal fun ContainerLsfgCard(container: Container) {
     }
     var presentMode by remember { mutableStateOf(LsfgManager.getPresentModeOverride(container) ?: defaultPresent) }
     val hasDll = remember { LsfgManager.hasDll(context) }
-    // Only a Linux container offers ZeroFG; a Windows container keeps the Lossless Scaling layer alone.
-    val engineChoice = container.isLinux
+    // Both a Linux and a Windows container offer ZeroFG (it runs in the app's Vulkan renderer); LSFG needs the imported Lossless.dll.
+    val engineChoice = true
     val lsfgLabel = stringResource(R.string.frame_generation_engine_lsfg)
     val zerofgLabel = stringResource(R.string.frame_generation_engine_zerofg)
     var engine by remember { mutableStateOf(LsfgManager.getContainerEngine(container)) }
@@ -120,7 +120,7 @@ internal fun ContainerLsfgCard(container: Container) {
         }
         Text(
             if (lsfgEngine) "Uses the lsfg-vk Vulkan layer, so it applies to DXVK, VKD3D, Vulkan and Zink games. Defaults are set in Settings > Components > Frame Generation. Changes take effect on the next launch."
-            else "ZeroFG is built in and needs no Lossless.dll. It runs in the compositor, so it works with native output and does not use the Load Frame Generation switch. Changes take effect on the next launch.",
+            else "ZeroFG is built in and needs no Lossless.dll. It runs in the app's Vulkan renderer, so it works for Linux and Windows games alike, but not with the OpenGL (native EGL) or DisplayX output. Changes take effect on the next launch.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)

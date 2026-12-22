@@ -325,6 +325,11 @@ class SessionStarter(
         if (shortcut != null && container.isLinux) {
             linuxSessionStarter.beginFrameGenerationSession()
         }
+        // ZeroFG on a Windows session runs in the Vulkan renderer: say so now, before the sidebar is built (the launch arms it).
+        if (!container.isLinux) {
+            val gles = host.isDisplayXEnabled() || (if (shortcut != null) shortcut.rendererNative else container.isRendererNative)
+            LsfgManager.useHostRenderer(LsfgManager.usesHostEngineOnWindows(container, gles))
+        }
     }
 
     /** CPU affinity, the synced CPU topology value, the first-boot flag. Returns the masks; the activity keeps them. */
