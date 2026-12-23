@@ -8,9 +8,8 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameAdapters
-import com.skynetemu.app.earth.EarthLaunch
-import com.skynetemu.app.launch.linux.BeamMpLaunch
-import com.skynetemu.app.launch.linux.SidecarStartException
+import com.skynetemu.app.games.GameFeatureHost
+import com.skynetemu.app.launch.sidecar.SidecarStartException
 import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
@@ -196,41 +195,21 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
         }
         // BeamNG's browser sometimes cannot reach FEXServer at start (a known flake): the game then waits on a dialog nobody can see.
         launcher.setBrowserFailureCallback { activity.runOnUiThread { onBrowserStartFailed() } }
-        // BeamMP (a shortcut with the switch on): the launcher starts first, so it listens before the game's mod looks for it, and a launcher that
-        // cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
+        // The companions of the game (a game's own features, such as a multiplayer launcher or a world server) start before the game: each is
+        // declared by the game's adapter and runs only for a shortcut that switched it on. One that cannot start ends the launch before the game does.
         if (!host.desktopSession && !host.steamClientSession && host.shortcut != null) {
-            when (val beamMp = BeamMpLaunch.prepare(activity, host.imageFs!!, linuxContainer!!, host.shortcut, command)) {
-                BeamMpLaunch.Outcome.Off -> {}
-                is BeamMpLaunch.Outcome.Skipped -> {
-                    Log.w("BeamMp", "BeamMP is on but not started: " + beamMp.reason)
-                    activity.runOnUiThread {
-                        android.widget.Toast.makeText(activity, "BeamMP not started: " + beamMp.reason, android.widget.Toast.LENGTH_LONG).show()
-                    }
+            val companions = GameFeatureHost.prepareLinux(activity, host.imageFs!!, linuxContainer!!, host.linuxRuntime, host.shortcut!!, command)
+            for (skip in companions.skipped) {
+                Log.w("GameFeature", skip.name + " is on but not started: " + skip.reason)
+                activity.runOnUiThread {
+                    android.widget.Toast.makeText(activity, skip.name + " not started: " + skip.reason, android.widget.Toast.LENGTH_LONG).show()
                 }
-                is BeamMpLaunch.Outcome.Failed -> {
-                    beamMpFailed(beamMp.message)
-                    return
-                }
-                is BeamMpLaunch.Outcome.Run -> environment.addComponent(beamMp.component)
             }
-        }
-        // BeamNG.Earth (a shortcut with the switch on): its world server starts first and must listen before the game's level asks for it; a server
-        // that cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
-        if (!host.desktopSession && !host.steamClientSession && host.shortcut != null) {
-            when (val earth = EarthLaunch.prepare(activity, host.imageFs!!, linuxContainer!!, host.linuxRuntime, host.shortcut, command)) {
-                EarthLaunch.Outcome.Off -> {}
-                is EarthLaunch.Outcome.Skipped -> {
-                    Log.w("BeamNGEarth", "BeamNG.Earth is on but not started: " + earth.reason)
-                    activity.runOnUiThread {
-                        android.widget.Toast.makeText(activity, "BeamNG.Earth not started: " + earth.reason, android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }
-                is EarthLaunch.Outcome.Failed -> {
-                    sidecarFailed(EarthLaunch.LABELS.failureTitle, EarthLaunch.LABELS.failureLead, earth.message)
-                    return
-                }
-                is EarthLaunch.Outcome.Run -> environment.addComponent(earth.component)
+            companions.failure?.let {
+                sidecarFailed(it.title, it.lead, it.message)
+                return
             }
+            companions.components.forEach { environment.addComponent(it) }
         }
         environment.addComponent(launcher)
 
@@ -297,14 +276,10 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             .show()
     }
 
-    /** The BeamMP launcher could not be started: the game does not start, one dialog says why, and closing it closes the session. */
-    private fun beamMpFailed(message: String) =
-        sidecarFailed("BeamMP did not start", "The game was not started because the BeamMP launcher could not be started.", message)
-
-    /** A sidecar program (BeamMP's launcher, BeamNG.Earth's server) could not be started: one dialog says why, and closing it closes the session. */
+    /** A companion program of the game could not be started: one dialog says why, and closing it closes the session. */
     private fun sidecarFailed(title: String, lead: String, message: String) {
         val activity = host.activity
-        Log.e("BeamMp", "$title: $message")
+        Log.e("GameFeature", "$title: $message")
         host.preloaderDialog?.closeOnUiThread()
         activity.runOnUiThread {
             if (host.exiting || activity.isFinishing || activity.isDestroyed) return@runOnUiThread

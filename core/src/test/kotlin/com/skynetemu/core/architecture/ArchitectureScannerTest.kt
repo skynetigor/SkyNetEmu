@@ -79,4 +79,14 @@ class ArchitectureScannerTest {
         val deep = tmp.root.resolve("a/b").apply { mkdirs() }
         assertEquals(tmp.root.canonicalFile, ArchitectureScanner.findRepoRoot(deep)!!.canonicalFile)
     }
+
+    @Test
+    fun findsGameNamesInCodeOutsideTheGamesPackagesAndAllowedFiles() {
+        write("app/src/main/java/com/x/Shared.kt", "package x\n// BeamMP in a comment\n/** Earth in a doc */\nval a = \"BeamMP\"\nfun earth() = 1\nval planet = \"Earthquake\"\n")
+        write("app/src/main/java/com/skynetemu/games/beamng/Own.kt", "val b = \"BeamNG.Earth\"\n")
+        write("app/src/main/java/com/x/Allowed.kt", "val c = \"BeamNG\"\n")
+        val found = ArchitectureScanner.gameNamesOutsideGames(tmp.root.resolve("app/src/main/java"), setOf("com/x/Allowed.kt"))
+        // line 4 (a string) and line 5 (`earth` as a word); comments, `Earthquake`, the games package and the allowed file are not reported
+        assertEquals(listOf("app/com/x/Shared.kt:4", "app/com/x/Shared.kt:5"), found.map { it.location })
+    }
 }

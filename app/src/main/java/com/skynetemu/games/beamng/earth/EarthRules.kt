@@ -1,12 +1,15 @@
-package com.skynetemu.app.earth
+package com.skynetemu.games.beamng.earth
 
 import android.app.ActivityManager
 import android.content.Context
-import com.skynetemu.app.features.BeamMpFeatures
-import com.skynetemu.app.games.GameAdapters
-import com.skynetemu.app.games.MultiplayerSupport
-import com.skynetemu.core.api.features.Support
+import com.skynetemu.app.games.GameEditorBase
+import com.skynetemu.app.games.GameEditorLive
+import com.skynetemu.app.games.GameFeatureHost
+import com.skynetemu.app.games.GameFeatureValues
 import com.skynetemu.games.beamng.BeamNgAdapter
+import com.skynetemu.games.beamng.BeamNgSupport
+import com.skynetemu.games.beamng.multiplayer.BeamMpRules
+import com.skynetemu.core.api.features.Support
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
@@ -25,7 +28,7 @@ import com.winlator.cmod.xenvironment.ImageFs
 import java.io.File
 
 /** BeamNG.Earth's rules and the helpers the editor and the launch ask instead of knowing them. */
-object EarthFeatures {
+object EarthRules {
     /** The map cache sizes the editor offers (GB), and the one a shortcut without a choice gets. */
     val CACHE_CHOICES = listOf(2, 5, 10, 20)
     const val DEFAULT_CACHE_GB = 5
@@ -40,43 +43,28 @@ object EarthFeatures {
     private const val COMPONENT_BYTES = 500L * 1024 * 1024
     private const val HEADROOM_BYTES = 1024L * 1024 * 1024
 
-    /** The switch of a shortcut: "1" in its extra. Reading changes nothing. */
-    @JvmStatic
-    fun enabled(shortcut: Shortcut?): Boolean = shortcut?.getExtra(EarthFeature.EXTRA) == "1"
-
     /** The shortcut's map cache size in GB: its own choice when it is one of [CACHE_CHOICES], else [DEFAULT_CACHE_GB]. */
     @JvmStatic
     fun cacheGb(shortcut: Shortcut?): Int =
         shortcut?.getExtra(EarthFeature.EXTRA_CACHE_GB)?.toIntOrNull()?.takeIf { it in CACHE_CHOICES } ?: DEFAULT_CACHE_GB
+
+    /** The same from the values the editor is changing. */
+    @JvmStatic
+    fun cacheGb(values: GameFeatureValues): Int = values[EarthFeature.EXTRA_CACHE_GB]?.toIntOrNull()?.takeIf { it in CACHE_CHOICES } ?: DEFAULT_CACHE_GB
 
     /** Free internal storage the feature wants before it is turned on: the server when it is not installed yet, the cache, and a margin. */
     @JvmStatic
     fun requiredFreeBytes(cacheGb: Int, componentInstalled: Boolean): Long =
         (if (componentInstalled) 0L else COMPONENT_BYTES) + cacheGb * 1024L * 1024L * 1024L + HEADROOM_BYTES
 
-    /**
-     * What the game's adapter says about BeamNG.Earth for the program the shortcut starts, read from the game's files (call off the UI thread).
-     * A Steam game that is started through the Steam client is not started as a program the server could be paired with.
-     */
-    @JvmStatic
-    fun gameSupport(context: Context, container: Container, shortcut: Shortcut, profile: GameProfiles.Effective?): MultiplayerSupport {
-        val program = BeamMpFeatures.programOf(context, container, shortcut, profile) ?: return MultiplayerSupport.NotOffered
-        val adapter = GameAdapters.forLinuxProgram(program.path) ?: return MultiplayerSupport.NotOffered
-        val support = adapter.streamedWorldSupport(context, program)
-        if (support is MultiplayerSupport.Available && shortcut.isSteamGame && profile?.runsWithoutSteam() != true)
-            return MultiplayerSupport.Unavailable("BeamNG.Earth needs \"Launch without Steam\" to be on in the game profile.")
-        return support
-    }
-
     /** What the device and the shortcut offer, read once (the editor reads them off the UI thread; the launch reads them again). */
     data class Facts(
-        val game: MultiplayerSupport,
+        val game: BeamNgSupport,
         /** The shortcut's effective x86 emulator ([LinuxEmulator.choice]). */
         val emulatorChoice: String,
         /** Whether the shortcut runs on Android's own C library without PRoot (the direct FEX route). */
         val directRoute: Boolean,
         val rootfsInstalled: Boolean,
-        val beamMpOn: Boolean,
         val ramBytes: Long,
         val freeBytes: Long,
         val cacheGb: Int,
@@ -95,12 +83,10 @@ object EarthFeatures {
     @JvmStatic
     fun support(f: Facts): Support {
         when (val game = f.game) {
-            MultiplayerSupport.NotOffered -> return Support.Unsupported("This game has no streamed world.")
-            is MultiplayerSupport.Unavailable -> return Support.Unsupported(game.reason)
-            is MultiplayerSupport.Available -> {}
+            BeamNgSupport.NotOffered -> return Support.Unsupported("This game has no streamed world.")
+            is BeamNgSupport.Unavailable -> return Support.Unsupported(game.reason)
+            is BeamNgSupport.Available -> {}
         }
-        if (f.beamMpOn)
-            return Support.Unsupported("BeamMP is on for this shortcut. BeamNG.Earth and BeamMP cannot run together yet: turn BeamMP off first.")
         if (f.emulatorChoice != LinuxEmulator.FEX)
             return Support.Unsupported("BeamNG.Earth runs its server through FEX (choose FEX as this shortcut's x86 emulator).")
         if (!f.directRoute)
@@ -155,32 +141,53 @@ object EarthFeatures {
     /** The host folder of the `-userpath` a Windows game is started with, or null when it has none (the game profile sets it). */
     @JvmStatic
     fun windowsUserPath(imageFs: ImageFs, container: Container, arguments: List<String>): File? {
-        val at = arguments.indexOf(BeamMpFeatures.USER_PATH_ARGUMENT)
+        val at = arguments.indexOf(BeamMpRules.USER_PATH_ARGUMENT)
         if (at < 0 || at + 1 >= arguments.size) return null
         return GameFolder.unixExePath(imageFs, container, "\"" + arguments[at + 1] + "\"")?.let { File(it) }
     }
 
+    /** A Linux shortcut: the game's answer for the program the shortcut starts; null when the program is not offered the feature. */
+    @JvmStatic
+    fun linuxRead(base: GameEditorBase): EarthRead? {
+        val program = GameFeatureHost.linuxProgramOf(base.context, base.container, base.shortcut, base.profile) ?: return null
+        val game = BeamNgAdapter.linuxStreamedWorldSupport(base.context, program)
+        if (game == BeamNgSupport.NotOffered) return null
+        val (ram, free) = deviceBytes(base.context)
+        return EarthRead(game, EarthServerStore.installed(base.context) != null, ram, free)
+    }
+
+    /** Whether the switch can be turned on, on a Linux shortcut, from what [linuxRead] found and the editor's state now. */
+    @JvmStatic
+    fun linuxSupport(read: EarthRead, live: GameEditorLive, values: GameFeatureValues): Support = support(
+        Facts(read.game, live.emulatorChoice, live.directRoute, live.rootfsInstalled, read.ramBytes, read.freeBytes, cacheGb(values), read.installed)
+    )
+
     /**
-     * Whether the switch can be used on a Windows shortcut (call off the UI thread): the game must be of a version Earth accepts ([EarthGameVersion]),
-     * the server needs the game's user folder (the game profile sets it with `-userpath`), and the app must have a Linux host for the server.
+     * A Windows shortcut: the game must be of a version Earth accepts ([EarthGameVersion]), the server needs the game's user folder (the game
+     * profile sets it with `-userpath`), and the app must have a Linux host for the server.
      */
     @JvmStatic
-    fun windowsSupport(context: Context, container: Container, shortcut: Shortcut): Support {
-        val unix = GameFolder.unixExePath(ImageFs.find(context), container, shortcut.path)
-            ?: return Support.Unsupported("The game's program could not be found.")
-        val game = BeamNgAdapter.windowsStreamedWorldSupport(context, File(unix))
-        if (game is MultiplayerSupport.Available &&
-            BeamMpFeatures.USER_PATH_ARGUMENT !in WindowsLaunchPlan.parseArguments(shortcut.getExtra("execArgs")) &&
-            GameProfiles.resolve(context, container, shortcut)?.userData == null
-        ) return Support.Unsupported("BeamNG.Earth needs the game's user folder: use the BeamNG.drive game profile, which sets it, or add -userpath to the launch options.")
-        (serverHost(context) as? HostResult.Missing)?.let { return Support.Unsupported(it.reason) }
+    fun windowsRead(base: GameEditorBase): EarthRead {
+        val context = base.context
         val (ram, free) = deviceBytes(context)
-        return support(
-            Facts(
-                game = game, emulatorChoice = LinuxEmulator.FEX, directRoute = true, rootfsInstalled = true, beamMpOn = false,
-                ramBytes = ram, freeBytes = free, cacheGb = cacheGb(shortcut), componentInstalled = EarthServerStore.installed(context) != null,
-            )
-        )
+        val installed = EarthServerStore.installed(context) != null
+        val unix = GameFolder.unixExePath(ImageFs.find(context), base.container, base.shortcut.path)
+            ?: return EarthRead(BeamNgSupport.NotOffered, installed, ram, free, "The game's program could not be found.")
+        val game = BeamNgAdapter.windowsStreamedWorldSupport(context, File(unix))
+        val block = when {
+            game is BeamNgSupport.Available &&
+                BeamMpRules.USER_PATH_ARGUMENT !in WindowsLaunchPlan.parseArguments(base.shortcut.getExtra("execArgs")) &&
+                GameProfiles.resolve(context, base.container, base.shortcut)?.userData == null ->
+                "BeamNG.Earth needs the game's user folder: use the BeamNG.drive game profile, which sets it, or add -userpath to the launch options."
+            else -> (serverHost(context) as? HostResult.Missing)?.reason
+        }
+        return EarthRead(game, installed, ram, free, block)
+    }
+
+    @JvmStatic
+    fun windowsSupport(read: EarthRead, values: GameFeatureValues): Support {
+        read.windowsBlock?.let { return Support.Unsupported(it) }
+        return support(Facts(read.game, LinuxEmulator.FEX, true, true, read.ramBytes, read.freeBytes, cacheGb(values), read.installed))
     }
 
     /** Reads the game and the shortcut's route the way the editor does not (a launch has no editor state): from the container and the shortcut. */
@@ -189,3 +196,15 @@ object EarthFeatures {
 
     private fun gb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0))
 }
+
+/**
+ * What the editor reads for BeamNG.Earth (blocking, off the UI thread): what the game's files say, whether the server is installed, the device's
+ * RAM and free storage and, for a Windows shortcut, the first thing that blocks the switch whatever the rest ([windowsBlock]).
+ */
+class EarthRead(
+    val game: BeamNgSupport,
+    val installed: Boolean,
+    val ramBytes: Long,
+    val freeBytes: Long,
+    val windowsBlock: String? = null,
+)

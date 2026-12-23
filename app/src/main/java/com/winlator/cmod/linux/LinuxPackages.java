@@ -12,7 +12,7 @@ public final class LinuxPackages {
     /** A Vulkan driver zip; it is installed by LinuxDriverManager, not unpacked into a folder of its own here. */
     public static final String KIND_DRIVER = "driver";
     /**
-     * A program that runs beside a game, unpacked into a folder of its own and started by the app (BeamNG.Earth's world server). Installed like a
+     * A program that runs beside a game, unpacked into a folder of its own and started by the app (a game feature's server). Installed like a
      * runtime (checked, swapped into place) but never listed or chosen as one: its own code finds it by id.
      */
     public static final String KIND_COMPANION = "companion";

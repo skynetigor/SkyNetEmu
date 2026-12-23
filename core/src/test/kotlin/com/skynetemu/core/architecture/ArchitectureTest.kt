@@ -37,6 +37,18 @@ class ArchitectureTest {
         if (violations.isNotEmpty() && failOnViolations()) fail(report)
     }
 
+    /**
+     * Always a failure (not warn mode): a game's features belong to its adapter, so no code outside `com/skynetemu/games/` and the allow-list
+     * ([ArchitectureScanner.GAME_NAME_ALLOW_LIST]) may name BeamMP, BeamNG or Earth. See `docs/game-features-into-adapters-plan-2026-12-23.md`.
+     */
+    @Test
+    fun gameNamesStayInTheGamePackages() {
+        val root = ArchitectureScanner.findRepoRoot(File(System.getProperty("user.dir") ?: "."))
+        assertNotNull("settings.gradle not found", root)
+        val violations = ArchitectureScanner.gameNamesOutsideGames(File(root!!, "app/src/main/java"))
+        if (violations.isNotEmpty()) fail("Game names outside the games' packages (move the code into the game's adapter):\n" + violations.joinToString("\n") { "  $it" })
+    }
+
     private fun failOnViolations(): Boolean = System.getenv(FAIL_MODE_VARIABLE) == "1"
 
     companion object {

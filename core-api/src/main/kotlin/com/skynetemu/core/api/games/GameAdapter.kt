@@ -4,6 +4,7 @@ import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchStep
 import com.skynetemu.core.api.PlatformId
+import com.skynetemu.core.api.features.FeatureDeclaration
 import com.skynetemu.core.api.routing.AdapterId
 import com.skynetemu.core.api.routing.GameId
 import com.skynetemu.core.api.routing.RouteRule
@@ -52,6 +53,12 @@ interface GameAdapter {
     fun extensions(): List<Extension> = emptyList()
 
     fun policy(): GamePolicy = GamePolicy.None
+
+    /**
+     * The features of this game on [platform] ([GameFeature]s with that platform's integration), in the order they run at launch. Nothing
+     * outside the adapter names them: the app's game-feature host asks here, for the editor and for the launch.
+     */
+    fun featureDeclarations(platform: PlatformId): List<FeatureDeclaration> = emptyList()
 }
 
 /**

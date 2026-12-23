@@ -106,7 +106,7 @@ public final class LinuxRuntimeInstaller {
             }
 
             if (entry.url.startsWith("file:")) {
-                // A development catalog's package on shared storage (see com.skynetemu.app.earth.EarthServerStore): copied, then checked like a download.
+                // A development catalog's package on shared storage (a game feature's server store, see com.skynetemu.games.beamng.earth.EarthServerStore): copied, then checked like a download.
                 if (!com.winlator.cmod.BuildConfig.LINUX_TEST_PROGRAMS || !LinuxPackages.KIND_COMPANION.equals(entry.kind))
                     return "A local package is for development builds only";
                 if (!FileUtils.copy(new File(java.net.URI.create(entry.url)), part)) return "Cannot read the package";

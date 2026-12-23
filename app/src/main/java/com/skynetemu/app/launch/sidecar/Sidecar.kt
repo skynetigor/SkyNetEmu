@@ -1,4 +1,4 @@
-package com.skynetemu.app.launch.linux
+package com.skynetemu.app.launch.sidecar
 
 import android.os.SystemClock
 import android.util.Log
@@ -18,17 +18,17 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The sidecar program could not be started (or did not start listening); the message is for the user and ends the launch before the game starts.
- * [title] and [lead] are the failure dialog's title and its first sentence (BeamMP's wording unless the labels say otherwise).
+ * [title] and [lead] are the failure dialog's title and its first sentence (the program's [SidecarLabels] give them).
  */
 class SidecarStartException(
     message: String,
-    val title: String = "BeamMP did not start",
-    val lead: String = "The game was not started because the BeamMP launcher could not be started.",
+    val title: String,
+    val lead: String,
 ) : RuntimeException(message)
 
 /** What a sidecar's messages say and how long it may take: the part of a [SidecarPlan] that is about the program, not the process. */
 data class SidecarLabels(
-    /** How the program is named in a message ("BeamMP launcher": "The BeamMP launcher stopped right after it started"). */
+    /** How the program is named in a message ("launcher": "The launcher stopped right after it started"). */
     val name: String,
     /** The log tag, and the supervisor thread's name. */
     val tag: String,
@@ -43,8 +43,8 @@ data class SidecarLabels(
     /** A line the program's own log shows when it is stuck, or null; see [Sidecar]. */
     val stuckSignature: String? = null,
     /** The failure dialog's title and first sentence when the program cannot be started. */
-    val failureTitle: String = "BeamMP did not start",
-    val failureLead: String = "The game was not started because the BeamMP launcher could not be started.",
+    val failureTitle: String,
+    val failureLead: String,
 )
 
 /** The sidecar program's command, environment and folders, and the local ports it listens on. */
@@ -62,7 +62,7 @@ data class SidecarPlan(
 )
 
 /**
- * A program that runs beside a game session (BeamMP's launcher, BeamNG.Earth's world server). [start] runs it under the session's process
+ * A program that runs beside a game session (a game's multiplayer launcher, a world server). [start] runs it under the session's process
  * supervisor (so it is stopped with the session and no process is left behind), waits until it listens on its local port and throws
  * [SidecarStartException] when it cannot. After that the sidecar keeps it alive: a program that exits is started again (after three short
  * lives in a row it gives up), and its own log is watched for a stuck signature when the labels name one (see [RESTART_ON_STUCK_SIGNATURE]).
@@ -251,7 +251,7 @@ class Sidecar(
                 labels.noListenHint + "\n\n" + describeFailure())
     }
 
-    /** Files the program must have written once it listens (BeamMP's launcher puts its mod into the game's mods folder first). */
+    /** Files the program must have written once it listens (a launcher that installs a mod into the game's mods folder first). */
     private fun checkModInstalled() {
         val missing = plan.expectedFiles.firstOrNull { !File(it).isFile } ?: return
         throw fail(String.format(labels.missingFileMessage, missing) + "\n\n" + describeFailure())
@@ -373,7 +373,7 @@ class Sidecar(
 class SidecarComponent(
     private val plan: SidecarPlan,
     private val launcherLog: File,
-    /** A step that runs before the program starts and returns how to undo it when the component stops (BeamNG.Earth's FEX server). */
+    /** A step that runs before the program starts and returns how to undo it when the component stops (a FEX server for a program that runs through FEX). */
     private val prelude: ((XEnvironment) -> (() -> Unit))? = null,
 ) : EnvironmentComponent() {
     @Volatile private var sidecar: Sidecar? = null

@@ -1,4 +1,4 @@
-package com.skynetemu.app.earth
+package com.skynetemu.games.beamng.earth
 
 import android.content.Context
 import android.os.Environment

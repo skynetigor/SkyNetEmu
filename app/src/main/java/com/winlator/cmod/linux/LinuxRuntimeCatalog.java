@@ -179,7 +179,7 @@ public final class LinuxRuntimeCatalog {
         }
     }
 
-    /** Blocking. The companion programs (BeamNG.Earth's world server) that can be installed; null when the catalog cannot be read. */
+    /** Blocking. The companion programs (a game feature's server, such as a world server) that can be installed; null when the catalog cannot be read. */
     public static List<Entry> fetchCompanions() {
         String json = skynetCatalog();
         if (json == null) return null;

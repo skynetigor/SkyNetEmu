@@ -5,7 +5,8 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.util.Log
 import com.skynetemu.app.display.DisplayServers
-import com.skynetemu.app.launch.linux.SidecarStartException
+import com.skynetemu.app.games.GameFeatureHost
+import com.skynetemu.app.launch.sidecar.SidecarStartException
 import com.winlator.cmod.SettingsFragment
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
@@ -101,11 +102,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
 
     private var startupSelection: String? = null
 
-    /** BeamMP for a shortcut with the switch on (the launcher beside the game); the arguments are what the game is started with. */
-    private val beamMp = WindowsBeamMp(host)
-
-    /** BeamNG.Earth for a shortcut with the switch on (the world server beside the game, run through FEX). */
-    private val earth = WindowsEarth(host)
+    /** The arguments the game is started with (the game's features read them: a user folder, say). */
     private var gameArguments: List<String> = emptyList()
 
     private val activity: Activity get() = host.activity
@@ -367,11 +364,24 @@ class WindowsEnvironmentSetup(private val host: Host) {
             activity.runOnUiThread { host.onWineProgramExit(launcher, status) }
         }
 
-        // BeamMP (a shortcut with the switch on): the launcher starts first, so it listens before the game's mod looks for it, and a launcher that
-        // cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
-        if (!beamMp.attach(environment, host.windowsLaunchPlan?.executable, gameArguments)) return
-        // BeamNG.Earth (a shortcut with the switch on): its world server starts first too, and must listen before the game's level asks for it.
-        if (!earth.attach(environment, host.windowsLaunchPlan?.executable, gameArguments)) return
+        // The companions of the game (a game's own features, such as a multiplayer launcher or a world server) start first, so each listens before the
+        // game looks for it; one that cannot start ends the launch before the game does. Each runs only for a shortcut that switched it on.
+        val gameShortcut = host.shortcut
+        if (gameShortcut != null && !host.container.isLinux) {
+            val companions = GameFeatureHost.prepareWindows(activity, host.imageFs, host.container, gameShortcut, host.windowsLaunchPlan?.executable, gameArguments)
+            for (skip in companions.skipped) {
+                // The switch is on but cannot apply now (for example the game was updated): the game starts without it.
+                Log.w("GameFeature", skip.name + " is on but not started: " + skip.reason)
+                activity.runOnUiThread {
+                    android.widget.Toast.makeText(activity, skip.name + " not started: " + skip.reason, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            companions.failure?.let {
+                companionFailed(it.title, it.lead, it.message)
+                return
+            }
+            companions.components.forEach { environment.addComponent(it) }
+        }
         environment.addComponent(launcher)
 
         val devInputDir = File(imageFs.rootDir, "dev/input")
@@ -383,8 +393,8 @@ class WindowsEnvironmentSetup(private val host: Host) {
             environment.startEnvironmentComponents()
         } catch (e: SidecarStartException) {
             // The environment has been stopped by now; the game was never started.
-            // The exception carries the dialog's title and first sentence of the sidecar that did not start (BeamMP's launcher or Earth's server).
-            earth.failed(e.title, e.lead, e.message ?: "A companion program did not start.")
+            // The exception carries the dialog's title and first sentence of the companion that did not start.
+            companionFailed(e.title, e.lead, e.message ?: "A companion program did not start.")
             return
         }
         host.setPerformanceGuestRoot(launcher.pid)
@@ -394,6 +404,21 @@ class WindowsEnvironmentSetup(private val host: Host) {
         host.wineRequestHandler?.start()
 
         host.clearDxwrapperConfig()
+    }
+
+    /** A companion program of the game could not be started: the game does not start, one dialog says why, and closing it closes the session. */
+    private fun companionFailed(title: String, lead: String, message: String) {
+        Log.e("GameFeature", "$title: $message")
+        host.preloaderDialog.closeOnUiThread()
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            androidx.appcompat.app.AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setMessage("$lead\n\n$message")
+                .setPositiveButton(android.R.string.ok) { _, _ -> host.exit() }
+                .setOnCancelListener { host.exit() }
+                .show()
+        }
     }
 
     private fun getSelectedOpenGLDriver(): String {

@@ -169,7 +169,7 @@ object LinuxFexBionicDirect {
             val low = LinuxSession.stageAsset(context, "linux-shim", "libskyhostlow.so") ?: throw IOException("Android FEX 32-bit host memory shim unavailable")
             guest[LinuxFexBionicSession.HOST_PRELOAD] = low.path
         }
-        // A sidecar program (see com.skynetemu.app.earth) names its own FEX configuration and may ask for one more preload; a game does neither.
+        // A sidecar program (see com.skynetemu.app.launch.sidecar) names its own FEX configuration and may ask for one more preload; a game does neither.
         val configName = guest.remove(FexBionicInputs.CONFIG_NAME_ENV)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
         val extraShims = guest.remove(FexBionicInputs.EXTRA_SHIMS_ENV)?.split(':')?.filter { it.isNotEmpty() }.orEmpty()
         val shims = ArrayList<String>()

@@ -1,4 +1,4 @@
-package com.skynetemu.app.earth
+package com.skynetemu.games.beamng.earth
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.skynetemu.app.games.GameFeatureCard
+import com.skynetemu.app.games.GameFeatureEnv
 import com.skynetemu.core.api.features.Support
 import com.winlator.cmod.linux.LinuxRuntimeCatalog
 import com.winlator.cmod.linux.LinuxRuntimeInstallTask
@@ -29,12 +31,30 @@ import com.winlator.cmod.ui.settings.SettingsDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** The BeamNG.Earth part of a shortcut's "Game settings", made from what the editor's host gives a feature's card. */
+object EarthCard : GameFeatureCard {
+    @Composable
+    override fun Content(env: GameFeatureEnv) {
+        val read = env.read as? EarthRead
+        EarthSettingsCard(
+            on = env.enabled,
+            cacheGb = EarthRules.cacheGb(env.values),
+            support = env.support,
+            onChanged = { env.setEnabled(it) },
+            onCacheGbChanged = { env.setValue(EarthFeature.EXTRA_CACHE_GB, it.toString()) },
+            componentInstalled = read?.installed ?: false,
+            onInstalled = { env.refresh() },
+            exclusionNote = env.exclusionNote,
+        )
+    }
+}
+
 /**
  * The BeamNG.Earth part of a shortcut's "Game settings": the switch (turning it on with no server downloaded offers the download first), the
  * map cache size, and the honest text about what it costs. [support] is null while the editor is still checking the game.
  */
 @Composable
-fun EarthSettingsCard(
+private fun EarthSettingsCard(
     on: Boolean,
     cacheGb: Int,
     support: Support?,
@@ -43,20 +63,19 @@ fun EarthSettingsCard(
     /** Whether the server component is installed; the dialog's success calls [onInstalled] so the editor reads it again. */
     componentInstalled: Boolean,
     onInstalled: () -> Unit,
-    /** Whether BeamMP is on for the shortcut: turning this switch on turns it off, and the text says so. */
-    otherOn: Boolean = false,
+    /** The sentence that says turning this switch on turns another feature off; empty when none is on. */
+    exclusionNote: String = "",
 ) {
     var offerDownload by remember { mutableStateOf(false) }
     val available = support is Support.Supported
     SettingsCard {
         SettingToggle(
-            "BeamNG.Earth (streamed real-world map)", on,
+            EarthFeature.title, on,
             // A switch that is on can always be turned off, also when the device or the game changed under it.
             enabled = available || on,
             description = when (support) {
                 null -> "Checking the game..."
-                Support.Supported -> "Starts the BeamNG.Earth world server together with the game: drive on the real Earth." +
-                    (if (otherOn) " BeamMP and BeamNG.Earth cannot run together yet: turning this on turns BeamMP off." else "")
+                Support.Supported -> EarthFeature.description + (if (exclusionNote.isEmpty()) "" else " $exclusionNote")
                 is Support.Unsupported -> support.reason
             },
         ) { wanted ->
@@ -66,8 +85,8 @@ fun EarthSettingsCard(
         SettingMappedChoice(
             "BeamNG.Earth map cache",
             cacheGb.toString(),
-            LinkedHashMap<String, String>().apply { EarthFeatures.CACHE_CHOICES.forEach { put(it.toString(), "$it GB") } },
-        ) { onCacheGbChanged(it.toIntOrNull() ?: EarthFeatures.DEFAULT_CACHE_GB) }
+            LinkedHashMap<String, String>().apply { EarthRules.CACHE_CHOICES.forEach { put(it.toString(), "$it GB") } },
+        ) { onCacheGbChanged(it.toIntOrNull() ?: EarthRules.DEFAULT_CACHE_GB) }
     }
     Text(
         "Needs the internet: the map is downloaded while you drive, and the first visit to a place takes minutes. The world server uses about " +

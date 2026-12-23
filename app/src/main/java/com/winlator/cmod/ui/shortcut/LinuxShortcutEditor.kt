@@ -52,13 +52,11 @@ import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.linux.LinuxRootfs
 import com.winlator.cmod.linux.LinuxSession
 import com.winlator.cmod.linux.LinuxShortcutDefaults
-import com.skynetemu.app.earth.EarthFeature
-import com.skynetemu.app.earth.EarthFeatures
-import com.skynetemu.app.earth.EarthServerStore
-import com.skynetemu.app.earth.EarthSettingsCard
-import com.skynetemu.app.features.BeamMpFeature
-import com.skynetemu.app.features.BeamMpFeatures
-import com.skynetemu.app.games.MultiplayerSupport
+import com.skynetemu.app.games.GameEditorLive
+import com.skynetemu.app.games.GameFeatureHost
+import com.skynetemu.app.games.GameFeaturesContent
+import com.skynetemu.app.games.rememberGameFeatureEditor
+import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.api.features.Support
 import com.skynetemu.app.features.FrameGenerationFeature
 import com.skynetemu.app.features.FrameGenerationFeatures
@@ -221,37 +219,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             GameProfileCatalog.game(context, profileIdNow, false) ?: GameProfileCatalog.game(context, profileIdNow, true)
         }
     }
-    // BeamMP: the switch is the shortcut's own extra "beammp" ("1" or absent). It is written only when the user changes it here.
-    var beamMp by remember { mutableStateOf(BeamMpFeatures.enabled(shortcut)) }
-    var beamMpChanged by remember { mutableStateOf(false) }
-    // BeamNG.Earth: the shortcut's extras "beamngearth" and "beamngearthCacheGb", each written only when the user changes it here.
-    var earth by remember { mutableStateOf(EarthFeatures.enabled(shortcut)) }
-    var earthChanged by remember { mutableStateOf(false) }
-    var earthCacheGb by remember { mutableStateOf(EarthFeatures.cacheGb(shortcut)) }
-    var earthCacheChanged by remember { mutableStateOf(false) }
     // What the profile makes of this shortcut as it is being edited, what it would make with the version recognised and with
     // the "without Steam" choice left to the profile.
     val effective = remember(profile, profileVersion, noSteam, gameRoot) {
         profile?.let { GameProfiles.resolve(context, container, shortcut, it, profileVersion, noSteam, gameRoot) }
-    }
-    // What the game's adapter says about BeamMP for the program the shortcut starts (reads the game's files, so off the UI thread).
-    var beamMpGame by remember { mutableStateOf<MultiplayerSupport>(MultiplayerSupport.NotOffered) }
-    LaunchedEffect(effective, shortcut.path, gameRoot) {
-        beamMpGame = withContext(Dispatchers.IO) { BeamMpFeatures.gameSupport(context, container, shortcut, effective) }
-    }
-    // The same for BeamNG.Earth, with what the device has (RAM, free storage) and whether its server is installed (files: off the UI thread too).
-    var earthGame by remember { mutableStateOf<MultiplayerSupport>(MultiplayerSupport.NotOffered) }
-    var earthInstalled by remember { mutableStateOf(false) }
-    var earthInstallTick by remember { mutableStateOf(0) }
-    var earthDevice by remember { mutableStateOf(0L to Long.MAX_VALUE) }
-    LaunchedEffect(effective, shortcut.path, gameRoot) {
-        earthGame = withContext(Dispatchers.IO) { EarthFeatures.gameSupport(context, container, shortcut, effective) }
-    }
-    LaunchedEffect(earthInstallTick) {
-        withContext(Dispatchers.IO) {
-            earthInstalled = EarthServerStore.installed(context) != null
-            earthDevice = EarthFeatures.deviceBytes(context)
-        }
     }
     val detected = remember(profile, gameRoot) {
         profile?.let { GameProfiles.resolve(context, container, shortcut, it, "", "", gameRoot) }
@@ -370,6 +341,16 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var name by remember { mutableStateOf(shortcut.name) }
     val nameClean = Shortcut.cleanName(name)
 
+    // The features of the game the shortcut starts (declared by the game's adapter): what the editor shows and the values it changes. The game's
+    // files are read off the UI thread; each switch is written to the shortcut only when the user changed it, when the editor saves.
+    val gameFeatures = rememberGameFeatureEditor(
+        platform = ProgramRoutes.LINUX,
+        programPath = remember(effective, shortcut.path, gameRoot) { GameFeatureHost.linuxProgramOf(context, container, shortcut, effective)?.path },
+        context = context, container = container, shortcut = shortcut, profile = effective,
+        live = GameEditorLive(effectiveChoice, bionic == "1", rootfsList.isNotEmpty()),
+        linux = true, persistNow = null, reloadKey = gameRoot,
+    )
+
     fun save() {
         // One line: the shortcut file keeps each extra on a line of its own.
         val text = options.replace('\n', ' ').trim()
@@ -394,9 +375,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, lsfgPresent)
         shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
         if (engineChanged) shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, frameGenEngine)
-        if (beamMpChanged) shortcut.putExtra(BeamMpFeature.EXTRA, if (beamMp) "1" else null)
-        if (earthChanged) shortcut.putExtra(EarthFeature.EXTRA, if (earth) "1" else null)
-        if (earthCacheChanged) shortcut.putExtra(EarthFeature.EXTRA_CACHE_GB, earthCacheGb.toString())
+        gameFeatures.state.saveTo(shortcut)
         shortcut.putExtra(GameProfiles.EXTRA_PROFILE, profileId.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
         shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
@@ -776,55 +755,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
-        // The settings that belong to one game (today BeamNG.drive's BeamMP and BeamNG.Earth switches); listed only for a game that has some.
-        if (beamMpGame is MultiplayerSupport.NotOffered && earthGame is MultiplayerSupport.NotOffered) null else EditorCategory(
-            "game_settings", "Game settings",
-            listOfNotNull(
-                if (beamMpGame !is MultiplayerSupport.NotOffered) (if (beamMp) "BeamMP on" else "BeamMP off") else null,
-                if (earthGame !is MultiplayerSupport.NotOffered) (if (earth) "BeamNG.Earth on" else "BeamNG.Earth off") else null,
-            ).joinToString(" · "), false
-        ) {
-            if (beamMpGame !is MultiplayerSupport.NotOffered) {
-                val support = BeamMpFeatures.support(beamMpGame, effectiveChoice)
-                val available = support is Support.Supported
-                SettingsCard {
-                    SettingToggle(
-                        "Multiplayer (BeamMP)", beamMp,
-                        // A switch that is on can always be turned off, also when the game or version changed under it.
-                        enabled = available || beamMp,
-                        description = if (available) "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest." +
-                            (if (earth) " BeamMP and BeamNG.Earth cannot run together yet: turning this on turns BeamNG.Earth off." else "")
-                        else (support as Support.Unsupported).reason
-                    ) {
-                        beamMp = it; beamMpChanged = true
-                        if (it && earth) { earth = false; earthChanged = true }
-                    }
-                }
-                Text(
-                    "Slow on busy servers: the game is CPU-bound with many players. On a RedMagic tablet about 15 FPS with 7 to 9 other cars, " +
-                        "and the first level load can take several minutes. Guest login only; BeamNG ${com.skynetemu.games.beamng.BeamMpGameVersion.LABEL} on Linux (FEX or Box64) only. " +
-                        "The launcher downloads BeamMP's mod into the game's mods folder and activates it there.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (earthGame !is MultiplayerSupport.NotOffered) {
-                val earthSupport = EarthFeatures.support(
-                    EarthFeatures.Facts(
-                        game = earthGame, emulatorChoice = effectiveChoice, directRoute = bionic == "1", rootfsInstalled = rootfsList.isNotEmpty(),
-                        beamMpOn = false, ramBytes = earthDevice.first, freeBytes = earthDevice.second, cacheGb = earthCacheGb,
-                        componentInstalled = earthInstalled,
-                    )
-                )
-                EarthSettingsCard(
-                    on = earth, cacheGb = earthCacheGb, support = earthSupport,
-                    // BeamMP and BeamNG.Earth cannot run together yet: turning one on turns the other off (the card says so).
-                    onChanged = { earth = it; earthChanged = true; if (it && beamMp) { beamMp = false; beamMpChanged = true } },
-                    otherOn = beamMp,
-                    onCacheGbChanged = { earthCacheGb = it; earthCacheChanged = true },
-                    componentInstalled = earthInstalled, onInstalled = { earthInstallTick++ },
-                )
-            }
+        // The features that belong to one game (declared by its adapter); listed only when the game offers some for this program.
+        if (gameFeatures.offered.isEmpty()) null else EditorCategory("game_settings", "Game settings", gameFeatures.summary(), false) {
+            GameFeaturesContent(gameFeatures)
         },
         EditorCategory("performance", "Performance", "${cpuSelected.count { it }} CPU cores", false) {
             SettingsCard {

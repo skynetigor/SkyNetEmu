@@ -33,21 +33,6 @@ class ShortcutSetting(
 )
 
 /**
- * What a game's adapter says about starting the game's multiplayer companion (BeamNG: the BeamMP launcher) for one program, from the program
- * and the game's files as they are.
- */
-sealed interface MultiplayerSupport {
-    /** The game has no multiplayer companion: the editor shows nothing for it. */
-    object NotOffered : MultiplayerSupport
-
-    /** The companion cannot run for this program or version; [reason] is the one line the editor shows beside the disabled switch. */
-    data class Unavailable(val reason: String) : MultiplayerSupport
-
-    /** The companion can run; [gameRoot] is the game's folder (what the companion is pointed at). */
-    data class Available(val gameRoot: File) : MultiplayerSupport
-}
-
-/**
  * A game adapter for the Linux platform: the hooks that need the Linux session's own types (container, launch options, shortcut), which the
  * platform-neutral [GameAdapter] cannot name. Every hook has a default that changes nothing. A few hooks are asked for the game's other
  * platforms too (by [GameRef]); they say so.
@@ -103,17 +88,6 @@ interface LinuxGameAdapter : GameAdapter {
 
     /** The container with the runtime the swapped program needs. */
     fun alternateRuntime(container: Container): Container = container
-
-    // ---- multiplayer companion --------------------------------------------------------------------------------------------------
-
-    /** Whether the game's multiplayer companion can run beside [program] (reads the game's files: call off the UI thread). */
-    fun multiplayerSupport(context: Context, program: File): MultiplayerSupport = MultiplayerSupport.NotOffered
-
-    /**
-     * Whether the game's streamed real-world map (BeamNG.Earth) can run beside [program]: the same answer type as [multiplayerSupport]
-     * ([MultiplayerSupport.Available] carries the game's folder). Reads the game's files: call off the UI thread.
-     */
-    fun streamedWorldSupport(context: Context, program: File): MultiplayerSupport = MultiplayerSupport.NotOffered
 
     // ---- settings, shaders, editor ----------------------------------------------------------------------------------------------
 

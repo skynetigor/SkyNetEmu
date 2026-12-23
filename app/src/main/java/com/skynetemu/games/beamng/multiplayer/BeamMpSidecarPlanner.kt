@@ -1,5 +1,7 @@
-package com.skynetemu.app.launch.linux
+package com.skynetemu.games.beamng.multiplayer
 
+import com.skynetemu.app.launch.sidecar.SidecarLabels
+import com.skynetemu.app.launch.sidecar.SidecarPlan
 import java.io.File
 
 /**
@@ -39,6 +41,8 @@ object BeamMpSidecarPlanner {
         portBusyHint = "Another BeamMP launcher may still be running (close it, or the game that started it) or another app listens on that port.",
         missingFileMessage = "The BeamMP launcher is running, but the BeamMP mod is not in the game's mods folder (%s).",
         stuckSignature = "Connection still alive terminating",
+        failureTitle = "BeamMP did not start",
+        failureLead = "The game was not started because the BeamMP launcher could not be started.",
     )
 
     @JvmStatic
@@ -55,13 +59,4 @@ object BeamMpSidecarPlanner {
         val mod = File(i.userPath, "current/mods/multiplayer/beammp.zip").path
         return SidecarPlan(command, environment, i.workDir, listOf(i.workDir, i.homeDir), listOf(i.port, i.port + 1), listOf(mod), LABELS)
     }
-
-    /** The game's user folder named by a direct program command's arguments (see [GameLaunchCommand.userPath]). */
-    @JvmStatic
-    fun userPath(program: File, arguments: List<String>, containerHome: File, defaultUserPath: File): File =
-        GameLaunchCommand.userPath(program, arguments, containerHome, defaultUserPath)
-
-    /** The program and arguments of a direct program command, or null (see [GameLaunchCommand.directProgram]). */
-    @JvmStatic
-    fun directProgram(command: Array<String>): Pair<String, List<String>>? = GameLaunchCommand.directProgram(command)
 }

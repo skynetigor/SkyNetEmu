@@ -14,7 +14,10 @@ sealed interface Support {
     data class Unsupported(val reason: String) : Support
 }
 
-/** A shared, platform-neutral feature: its logic, its settings schema and its requirements. Never names a path or a game. */
+/**
+ * A shared, platform-neutral feature: its logic, its settings schema and its requirements. A shared feature never names a path or a game;
+ * a feature of one game is a [com.skynetemu.core.api.games.GameFeature], declared by that game's adapter.
+ */
 interface Feature : Plugin {
     /** The feature's typed settings (shorthand for its default settings section). */
     val settings: SettingsSchema

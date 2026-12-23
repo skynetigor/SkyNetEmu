@@ -3,7 +3,7 @@ package com.skynetemu.app.launch.linux
 import java.io.File
 
 /**
- * What a game's direct program command says, read for the companions that run beside the game (BeamMP's launcher, BeamNG.Earth's server):
+ * What a game's direct program command says, read for the companions that run beside the game (a game's own features):
  * which program it starts and which user folder the game is given. Pure.
  */
 object GameLaunchCommand {

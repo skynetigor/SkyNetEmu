@@ -15,6 +15,24 @@ object ArchitectureScanner {
     /** Words that must not appear in `:core-api` and `:core` sources (matched case-insensitively, comments included). */
     val FORBIDDEN_WORDS = listOf("isLinux", "Linux", "Windows", "BeamNG", "CS2", "Steam")
 
+    /** Game names that must not appear in the app's code outside the games' own packages (matched as whole words, case-insensitively). */
+    val GAME_NAMES = Regex("""\b(BeamMP|BeamNG|Earth)\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Files (relative to `app/src/main/java`) outside `com/skynetemu/games/` that still name a game in code: the game registry, which lists the
+     * adapters, and BeamNG leaks that are separate follow-ups (plan `game-features-into-adapters`, section 6). The list only shrinks: a new
+     * game feature belongs to its adapter, so a new entry here is a decision, not a convenience.
+     */
+    val GAME_NAME_ALLOW_LIST: Set<String> = setOf(
+        "com/skynetemu/app/games/GameAdapters.kt",
+        "com/winlator/cmod/ui/onboarding/OnboardingCreateUi.kt",
+        "com/winlator/cmod/core/WindowsLaunchPlan.java",
+        "com/winlator/cmod/container/ShortcutWriter.java",
+        "com/winlator/cmod/linux/LinuxSession.java",
+        "com/winlator/cmod/linux/LinuxEmulatorSetup.java",
+        "com/winlator/cmod/linux/LinuxLiftedUiOverlay.java",
+    )
+
     /** The only Gradle project dependencies each module may have. `null` means any (the composition root). */
     val ALLOWED_EDGES: Map<String, Set<String>?> = mapOf(
         "core-api" to emptySet(),
@@ -43,6 +61,23 @@ object ArchitectureScanner {
             file.readLines().withIndex().flatMap { (index, line) ->
                 FORBIDDEN_WORDS.filter { line.contains(it, ignoreCase = true) }
                     .map { Violation("no-platform-or-game-names", "$label/${file.relativeTo(moduleSources).path}:${index + 1}", "'$it' in: ${line.trim()}") }
+            }
+        }
+
+    /**
+     * Code lines (comment lines excluded) in the app's sources that name a game, outside the games' own packages and the [allowed] files.
+     * [appSources] is `app/src/main/java`.
+     */
+    fun gameNamesOutsideGames(appSources: File, allowed: Set<String> = GAME_NAME_ALLOW_LIST): List<Violation> =
+        sourceFiles(appSources).filter { file ->
+            val relative = file.relativeTo(appSources).path.replace(File.separatorChar, '/')
+            !relative.startsWith("com/skynetemu/games/") && relative !in allowed
+        }.flatMap { file ->
+            file.readLines().withIndex().filter { (_, line) ->
+                val text = line.trim()
+                !(text.startsWith("*") || text.startsWith("//") || text.startsWith("/*")) && GAME_NAMES.containsMatchIn(line)
+            }.map { (index, line) ->
+                Violation("no-game-names-outside-games", "app/${file.relativeTo(appSources).path}:${index + 1}", "game name in: ${line.trim()}")
             }
         }
 
