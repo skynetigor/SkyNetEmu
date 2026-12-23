@@ -6,10 +6,23 @@ import com.skynetemu.app.features.BeamMpFeatures
 import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.games.MultiplayerSupport
 import com.skynetemu.core.api.features.Support
+import com.skynetemu.games.beamng.BeamNgAdapter
 import com.winlator.cmod.container.Container
+import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
+import com.winlator.cmod.core.GameFolder
+import com.winlator.cmod.core.WindowsLaunchPlan
 import com.winlator.cmod.gameprofile.GameProfiles
+import com.winlator.cmod.linux.LinuxBionicSession
+import com.winlator.cmod.linux.LinuxDirectFexBridge
 import com.winlator.cmod.linux.LinuxEmulator
+import com.winlator.cmod.linux.LinuxProot
+import com.winlator.cmod.linux.LinuxRootfs
+import com.winlator.cmod.linux.LinuxRuntime
+import com.winlator.cmod.linux.LinuxSession
+import com.winlator.cmod.linux.LinuxShortcutDefaults
+import com.winlator.cmod.xenvironment.ImageFs
+import java.io.File
 
 /** BeamNG.Earth's rules and the helpers the editor and the launch ask instead of knowing them. */
 object EarthFeatures {
@@ -100,6 +113,74 @@ object EarthFeatures {
         if (f.freeBytes < need)
             return Support.Unsupported("BeamNG.Earth needs ${gb(need)} of free storage (${if (f.componentInstalled) "" else "0.5 GB for the server, "}${f.cacheGb} GB of map cache and 1 GB to spare); this device has ${gb(f.freeBytes)}.")
         return Support.Supported
+    }
+
+    /**
+     * Where the world server runs when the game is a Windows program: the server is a Linux program, so a Windows session borrows the Linux side
+     * of the app. [container] is a Linux container with the settings a shortcut would give the server (FEX on Android's own C library, no PRoot),
+     * [runtime] and [rootfs] the Linux runtime and FEX's x86-64 root filesystem it uses.
+     */
+    class ServerHost(val container: Container, val runtime: LinuxRuntime.Installed, val rootfs: LinuxRootfs.Installed)
+
+    /** [ServerHost] when the app has what the server needs, otherwise the one-line reason it has not. */
+    sealed interface HostResult {
+        class Found(val host: ServerHost) : HostResult
+        class Missing(val reason: String) : HostResult
+    }
+
+    /** Builds the server's host from the app's Linux containers, runtimes and FEX builds (reads files; call off the UI thread). Nothing is saved. */
+    @JvmStatic
+    fun serverHost(context: Context): HostResult {
+        val linux = ContainerManager(context).containers.firstOrNull { it.isLinux }
+            ?: return HostResult.Missing("BeamNG.Earth's server is a Linux program: it needs the app's Linux container (Components, Linux Runtime).")
+        val fex = LinuxEmulator.list(context, LinuxEmulator.FEX).firstOrNull()
+            ?: return HostResult.Missing("BeamNG.Earth's server runs through FEX, which is not installed (Components, Linux emulators).")
+        val rootfs = LinuxRootfs.resolve(context, linux) ?: LinuxRootfs.list(context).firstOrNull()
+            ?: return HostResult.Missing("BeamNG.Earth's server runs in FEX's x86-64 root filesystem, which is not installed (Components, Linux Root filesystem).")
+        val values = LinkedHashMap(LinuxShortcutDefaults.of(context, linux))
+        values[LinuxEmulator.EXTRA_EMULATOR] = LinuxEmulator.FEX
+        values[LinuxEmulator.EXTRA_ID] = fex.id
+        values[LinuxEmulator.EXTRA_ROOTFS] = rootfs.id
+        values[LinuxBionicSession.EXTRA] = "1"
+        values[LinuxSession.EXTRA_NO_PROOT] = "1"
+        values[LinuxDirectFexBridge.EXTRA] = "1"
+        values[LinuxProot.EXTRA] = "runtime"
+        val derived = linux.copyWithExtras(values)
+        val runtime = LinuxRuntime.resolve(context, derived) ?: LinuxRuntime.listInstalled(context).firstOrNull()
+            ?: return HostResult.Missing("The Linux runtime is not installed (Components, Linux Runtime).")
+        derived.setLinuxRuntime(runtime.id)
+        return HostResult.Found(ServerHost(derived, runtime, rootfs))
+    }
+
+    /** The host folder of the `-userpath` a Windows game is started with, or null when it has none (the game profile sets it). */
+    @JvmStatic
+    fun windowsUserPath(imageFs: ImageFs, container: Container, arguments: List<String>): File? {
+        val at = arguments.indexOf(BeamMpFeatures.USER_PATH_ARGUMENT)
+        if (at < 0 || at + 1 >= arguments.size) return null
+        return GameFolder.unixExePath(imageFs, container, "\"" + arguments[at + 1] + "\"")?.let { File(it) }
+    }
+
+    /**
+     * Whether the switch can be used on a Windows shortcut (call off the UI thread): the game must be of a version Earth accepts ([EarthGameVersion]),
+     * the server needs the game's user folder (the game profile sets it with `-userpath`), and the app must have a Linux host for the server.
+     */
+    @JvmStatic
+    fun windowsSupport(context: Context, container: Container, shortcut: Shortcut): Support {
+        val unix = GameFolder.unixExePath(ImageFs.find(context), container, shortcut.path)
+            ?: return Support.Unsupported("The game's program could not be found.")
+        val game = BeamNgAdapter.windowsStreamedWorldSupport(context, File(unix))
+        if (game is MultiplayerSupport.Available &&
+            BeamMpFeatures.USER_PATH_ARGUMENT !in WindowsLaunchPlan.parseArguments(shortcut.getExtra("execArgs")) &&
+            GameProfiles.resolve(context, container, shortcut)?.userData == null
+        ) return Support.Unsupported("BeamNG.Earth needs the game's user folder: use the BeamNG.drive game profile, which sets it, or add -userpath to the launch options.")
+        (serverHost(context) as? HostResult.Missing)?.let { return Support.Unsupported(it.reason) }
+        val (ram, free) = deviceBytes(context)
+        return support(
+            Facts(
+                game = game, emulatorChoice = LinuxEmulator.FEX, directRoute = true, rootfsInstalled = true, beamMpOn = false,
+                ramBytes = ram, freeBytes = free, cacheGb = cacheGb(shortcut), componentInstalled = EarthServerStore.installed(context) != null,
+            )
+        )
     }
 
     /** Reads the game and the shortcut's route the way the editor does not (a launch has no editor state): from the container and the shortcut. */

@@ -11,6 +11,7 @@ import com.skynetemu.app.launch.linux.SidecarStartException
 import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.games.MultiplayerSupport
 import com.skynetemu.core.api.features.Support
+import com.skynetemu.games.beamng.BeamNgAdapter
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.linux.LinuxEmulator
@@ -95,6 +96,49 @@ object EarthLaunch {
         )
         return try {
             start(context, imageFs, container, runtime, installed, rootfs, available.gameRoot, File(userPath, "current"), EarthFeatures.cacheGb(shortcut))
+        } catch (e: IOException) {
+            Outcome.Failed("The BeamNG.Earth server could not be prepared: " + e.message)
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "cannot prepare the server's launch", e)
+            Outcome.Failed("The BeamNG.Earth server could not be prepared: " + (e.cause?.message ?: e.message))
+        }
+    }
+
+    /**
+     * The Windows counterpart of [prepare], for a session that runs BeamNG in Wine. The world server is the same Linux program, started through the
+     * app's FEX planner with the Linux side of the app ([EarthFeatures.serverHost]) while the game runs in Wine; only the game and its user folder are
+     * found differently. [program] is the shortcut's executable, [arguments] the game's final arguments (the profile's `-userpath` included).
+     */
+    @JvmStatic
+    fun prepareWindows(
+        context: Context, imageFs: ImageFs, container: Container, shortcut: Shortcut?, program: File?, arguments: List<String>,
+    ): Outcome {
+        if (!EarthFeatures.enabled(shortcut)) return Outcome.Off
+        if (program == null) return Outcome.Skipped("The game's program could not be found.")
+        val available = when (val game = BeamNgAdapter.windowsStreamedWorldSupport(context, program)) {
+            is MultiplayerSupport.Available -> game
+            is MultiplayerSupport.Unavailable -> return Outcome.Skipped(game.reason)
+            MultiplayerSupport.NotOffered -> return Outcome.Skipped("This program is not a game BeamNG.Earth supports.")
+        }
+        val userPath = EarthFeatures.windowsUserPath(imageFs, container, arguments)
+            ?: return Outcome.Skipped("The game's user folder is not known (the game profile sets it with -userpath).")
+        val host = when (val found = EarthFeatures.serverHost(context)) {
+            is EarthFeatures.HostResult.Missing -> return Outcome.Skipped(found.reason)
+            is EarthFeatures.HostResult.Found -> found.host
+        }
+        val installed = EarthServerStore.installed(context)
+        val (ram, free) = EarthFeatures.deviceBytes(context)
+        val support = EarthFeatures.support(
+            EarthFeatures.Facts(
+                game = available, emulatorChoice = LinuxEmulator.FEX, directRoute = true, rootfsInstalled = true, beamMpOn = BeamMpFeatures.enabled(shortcut),
+                ramBytes = ram, freeBytes = free, cacheGb = EarthFeatures.cacheGb(shortcut), componentInstalled = installed != null,
+            )
+        )
+        if (support is Support.Unsupported) return Outcome.Skipped(support.reason)
+        if (installed == null)
+            return Outcome.Failed("The BeamNG.Earth server is not downloaded. Open this shortcut's Game settings and turn BeamNG.Earth on to download it.")
+        return try {
+            start(context, imageFs, host.container, host.runtime, installed, host.rootfs, available.gameRoot, File(userPath, "current"), EarthFeatures.cacheGb(shortcut))
         } catch (e: IOException) {
             Outcome.Failed("The BeamNG.Earth server could not be prepared: " + e.message)
         } catch (e: RuntimeException) {

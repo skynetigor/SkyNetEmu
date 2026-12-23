@@ -791,11 +791,14 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     SettingToggle(
                         "Multiplayer (BeamMP)", beamMp,
                         // A switch that is on can always be turned off, also when the game or version changed under it.
-                        enabled = (available && !earth) || beamMp,
-                        description = if (earth && !beamMp) "BeamNG.Earth is on for this shortcut. BeamMP and BeamNG.Earth cannot run together yet: turn BeamNG.Earth off first."
-                        else if (available) "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest."
+                        enabled = available || beamMp,
+                        description = if (available) "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest." +
+                            (if (earth) " BeamMP and BeamNG.Earth cannot run together yet: turning this on turns BeamNG.Earth off." else "")
                         else (support as Support.Unsupported).reason
-                    ) { beamMp = it; beamMpChanged = true }
+                    ) {
+                        beamMp = it; beamMpChanged = true
+                        if (it && earth) { earth = false; earthChanged = true }
+                    }
                 }
                 Text(
                     "Slow on busy servers: the game is CPU-bound with many players. On a RedMagic tablet about 15 FPS with 7 to 9 other cars, " +
@@ -809,13 +812,15 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 val earthSupport = EarthFeatures.support(
                     EarthFeatures.Facts(
                         game = earthGame, emulatorChoice = effectiveChoice, directRoute = bionic == "1", rootfsInstalled = rootfsList.isNotEmpty(),
-                        beamMpOn = beamMp, ramBytes = earthDevice.first, freeBytes = earthDevice.second, cacheGb = earthCacheGb,
+                        beamMpOn = false, ramBytes = earthDevice.first, freeBytes = earthDevice.second, cacheGb = earthCacheGb,
                         componentInstalled = earthInstalled,
                     )
                 )
                 EarthSettingsCard(
                     on = earth, cacheGb = earthCacheGb, support = earthSupport,
-                    onChanged = { earth = it; earthChanged = true },
+                    // BeamMP and BeamNG.Earth cannot run together yet: turning one on turns the other off (the card says so).
+                    onChanged = { earth = it; earthChanged = true; if (it && beamMp) { beamMp = false; beamMpChanged = true } },
+                    otherOn = beamMp,
                     onCacheGbChanged = { earthCacheGb = it; earthCacheChanged = true },
                     componentInstalled = earthInstalled, onInstalled = { earthInstallTick++ },
                 )

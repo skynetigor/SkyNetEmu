@@ -1,6 +1,7 @@
 package com.skynetemu.app.features
 
 import com.skynetemu.app.earth.earthLinuxDeclarations
+import com.skynetemu.app.earth.earthWindowsDeclarations
 import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.features.FeatureRegistry
 
@@ -17,7 +18,7 @@ object AppFeatures {
             ProgramRoutes.LINUX to UpscalerFeatures.linuxDeclarations + FrameGenerationFeatures.linuxDeclarations +
                 HudInputFeatures.linuxDeclarations + BeamMpFeatures.linuxDeclarations + earthLinuxDeclarations,
             ProgramRoutes.WINDOWS to UpscalerFeatures.windowsDeclarations + FrameGenerationFeatures.windowsDeclarations +
-                HudInputFeatures.windowsDeclarations + BeamMpFeatures.windowsDeclarations,
+                HudInputFeatures.windowsDeclarations + BeamMpFeatures.windowsDeclarations + earthWindowsDeclarations,
         )
     )
 }

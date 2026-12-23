@@ -788,26 +788,43 @@ private fun ShortcutFrameGenerationCard(s: ShortcutEditorStateV2, context: Conte
     )
 }
 
+/**
+ * The Game settings of a Windows BeamNG shortcut: the BeamMP switch (extra `beammp`) and the BeamNG.Earth switch (extras `beamngearth` and
+ * `beamngearthCacheGb`), each written only when the user changes it. BeamMP and BeamNG.Earth cannot run together yet, so turning one on turns the
+ * other off. Each can be used for the game versions its mod accepts (read from the game's files off the UI thread); an "on" switch can always be turned off.
+ */
 @Composable
-private fun ShortcutBeamMpCard(s: ShortcutEditorStateV2, context: Context) {
-    var on by remember(s.shortcut.file.path) { mutableStateOf(com.skynetemu.app.features.BeamMpFeatures.enabled(s.shortcut)) }
-    val support by produceState<com.skynetemu.core.api.features.Support?>(null, s.shortcut.file.path, s.shortcut.path) {
+private fun ShortcutGameSettingsCard(s: ShortcutEditorStateV2, context: Context) {
+    val key = s.shortcut.file.path
+    var beamMp by remember(key) { mutableStateOf(com.skynetemu.app.features.BeamMpFeatures.enabled(s.shortcut)) }
+    var earth by remember(key) { mutableStateOf(com.skynetemu.app.earth.EarthFeatures.enabled(s.shortcut)) }
+    var earthCacheGb by remember(key) { mutableStateOf(com.skynetemu.app.earth.EarthFeatures.cacheGb(s.shortcut)) }
+    var earthInstallTick by remember(key) { mutableStateOf(0) }
+    val support by produceState<com.skynetemu.core.api.features.Support?>(null, key, s.shortcut.path) {
         value = withContext(Dispatchers.IO) { com.skynetemu.app.features.BeamMpFeatures.windowsSupport(context, s.container, s.shortcut) }
+    }
+    val earthSupport by produceState<com.skynetemu.core.api.features.Support?>(null, key, s.shortcut.path, earthCacheGb, earthInstallTick) {
+        value = withContext(Dispatchers.IO) { com.skynetemu.app.earth.EarthFeatures.windowsSupport(context, s.container, s.shortcut) }
+    }
+    val earthInstalled by produceState(false, earthInstallTick) {
+        value = withContext(Dispatchers.IO) { com.skynetemu.app.earth.EarthServerStore.installed(context) != null }
     }
     val available = support is com.skynetemu.core.api.features.Support.Supported
     SettingsCard {
         SettingToggle(
-            "Multiplayer (BeamMP)", on,
-            enabled = available || on,
+            "Multiplayer (BeamMP)", beamMp,
+            enabled = available || beamMp,
             description = when (val result = support) {
                 null -> "Checking the game version..."
                 is com.skynetemu.core.api.features.Support.Supported ->
-                    "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest."
+                    "Starts the BeamMP launcher together with the game, so you can join BeamMP servers as a guest." +
+                        (if (earth) " BeamMP and BeamNG.Earth cannot run together yet: turning this on turns BeamNG.Earth off." else "")
                 is com.skynetemu.core.api.features.Support.Unsupported -> result.reason
             }
         ) {
-            on = it
+            beamMp = it
             s.extra(com.skynetemu.app.features.BeamMpFeature.EXTRA, if (it) "1" else null)
+            if (it && earth) { earth = false; s.extra(com.skynetemu.app.earth.EarthFeature.EXTRA, null) }
         }
     }
     Text(
@@ -816,6 +833,17 @@ private fun ShortcutBeamMpCard(s: ShortcutEditorStateV2, context: Context) {
             "the game's mods folder and activates it there.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    com.skynetemu.app.earth.EarthSettingsCard(
+        on = earth, cacheGb = earthCacheGb, support = earthSupport,
+        onChanged = {
+            earth = it
+            s.extra(com.skynetemu.app.earth.EarthFeature.EXTRA, if (it) "1" else null)
+            if (it && beamMp) { beamMp = false; s.extra(com.skynetemu.app.features.BeamMpFeature.EXTRA, null) }
+        },
+        onCacheGbChanged = { earthCacheGb = it; s.extra(com.skynetemu.app.earth.EarthFeature.EXTRA_CACHE_GB, it.toString()) },
+        componentInstalled = earthInstalled, onInstalled = { earthInstallTick++ },
+        otherOn = beamMp,
     )
 }
 
@@ -1058,7 +1086,7 @@ private fun ShortcutCategoryV2(
         }
         // BeamMP for BeamNG.drive: the switch is shown for the game's programs, usable for the version BeamMP accepts (with the reason when it is not).
         "Game settings" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (com.skynetemu.app.features.BeamMpFeatures.isBeamNgWindowsProgram(s.shortcut.path)) ShortcutBeamMpCard(s, context)
+            if (com.skynetemu.app.features.BeamMpFeatures.isBeamNgWindowsProgram(s.shortcut.path)) ShortcutGameSettingsCard(s, context)
         }
         // Frame generation of a Windows shortcut: the same settings and rules as a Linux shortcut's.
         "Frame generation" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

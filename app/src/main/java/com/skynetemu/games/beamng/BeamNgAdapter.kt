@@ -168,12 +168,23 @@ object BeamNgAdapter : LinuxGameAdapter {
      * program's own folder (the root program) or the one above it (`Bin64`, `BinArm64` and their variants). Reads files: call off the UI thread.
      */
     @JvmStatic
-    fun windowsMultiplayerSupport(context: Context, program: File): MultiplayerSupport {
+    fun windowsMultiplayerSupport(context: Context, program: File): MultiplayerSupport =
+        windowsCompanionSupport(context, program, "BeamMP", BeamMpGameVersion::unsupportedReason)
+
+    /**
+     * The same for BeamNG.Earth on a Windows build ([EarthGameVersion]): its world server is a Linux program that runs beside the Wine session
+     * (through FEX), so again only the game version matters. Reads files: call off the UI thread.
+     */
+    @JvmStatic
+    fun windowsStreamedWorldSupport(context: Context, program: File): MultiplayerSupport =
+        windowsCompanionSupport(context, program, "BeamNG.Earth", EarthGameVersion::unsupportedReason)
+
+    private fun windowsCompanionSupport(context: Context, program: File, companion: String, rule: (String) -> String?): MultiplayerSupport {
         if (program.name.lowercase() !in WINDOWS_PROGRAMS) return MultiplayerSupport.NotOffered
         val folder = program.parentFile ?: return MultiplayerSupport.NotOffered
         val root = listOfNotNull(folder, folder.parentFile).firstOrNull { File(it, "integrity.json").isFile }
-            ?: return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so BeamMP cannot be offered.")
-        return versionSupport(context, root)
+            ?: return MultiplayerSupport.Unavailable("The game version could not be read (integrity.json), so $companion cannot be offered.")
+        return versionSupport(context, root, companion, rule)
     }
 
     /**

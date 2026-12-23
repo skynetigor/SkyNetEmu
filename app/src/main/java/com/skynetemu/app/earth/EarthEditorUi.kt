@@ -43,6 +43,8 @@ fun EarthSettingsCard(
     /** Whether the server component is installed; the dialog's success calls [onInstalled] so the editor reads it again. */
     componentInstalled: Boolean,
     onInstalled: () -> Unit,
+    /** Whether BeamMP is on for the shortcut: turning this switch on turns it off, and the text says so. */
+    otherOn: Boolean = false,
 ) {
     var offerDownload by remember { mutableStateOf(false) }
     val available = support is Support.Supported
@@ -53,7 +55,8 @@ fun EarthSettingsCard(
             enabled = available || on,
             description = when (support) {
                 null -> "Checking the game..."
-                Support.Supported -> "Starts the BeamNG.Earth world server together with the game: drive on the real Earth."
+                Support.Supported -> "Starts the BeamNG.Earth world server together with the game: drive on the real Earth." +
+                    (if (otherOn) " BeamMP and BeamNG.Earth cannot run together yet: turning this on turns BeamMP off." else "")
                 is Support.Unsupported -> support.reason
             },
         ) { wanted ->

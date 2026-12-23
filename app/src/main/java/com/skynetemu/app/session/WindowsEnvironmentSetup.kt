@@ -103,6 +103,9 @@ class WindowsEnvironmentSetup(private val host: Host) {
 
     /** BeamMP for a shortcut with the switch on (the launcher beside the game); the arguments are what the game is started with. */
     private val beamMp = WindowsBeamMp(host)
+
+    /** BeamNG.Earth for a shortcut with the switch on (the world server beside the game, run through FEX). */
+    private val earth = WindowsEarth(host)
     private var gameArguments: List<String> = emptyList()
 
     private val activity: Activity get() = host.activity
@@ -367,6 +370,8 @@ class WindowsEnvironmentSetup(private val host: Host) {
         // BeamMP (a shortcut with the switch on): the launcher starts first, so it listens before the game's mod looks for it, and a launcher that
         // cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
         if (!beamMp.attach(environment, host.windowsLaunchPlan?.executable, gameArguments)) return
+        // BeamNG.Earth (a shortcut with the switch on): its world server starts first too, and must listen before the game's level asks for it.
+        if (!earth.attach(environment, host.windowsLaunchPlan?.executable, gameArguments)) return
         environment.addComponent(launcher)
 
         val devInputDir = File(imageFs.rootDir, "dev/input")
@@ -378,7 +383,8 @@ class WindowsEnvironmentSetup(private val host: Host) {
             environment.startEnvironmentComponents()
         } catch (e: SidecarStartException) {
             // The environment has been stopped by now; the game was never started.
-            beamMp.failed(e.message ?: "The BeamMP launcher did not start.")
+            // The exception carries the dialog's title and first sentence of the sidecar that did not start (BeamMP's launcher or Earth's server).
+            earth.failed(e.title, e.lead, e.message ?: "A companion program did not start.")
             return
         }
         host.setPerformanceGuestRoot(launcher.pid)
