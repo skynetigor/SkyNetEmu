@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:ellipsize="end"
+            android:ellipsize="middle"
             android:textColor="?attr/ingameSidebarOnSurface"
             android:textSize="14sp" />
 
@@ -36,14 +36,17 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="?attr/ingameSidebarOnSurfaceVariant"
             android:textSize="11sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/TVMemoryUsage"
-        android:layout_width="72dp"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:visibility="gone"
         android:gravity="end"
         android:maxLines="1"
         android:textColor="?attr/ingameSidebarOnSurfaceVariant"

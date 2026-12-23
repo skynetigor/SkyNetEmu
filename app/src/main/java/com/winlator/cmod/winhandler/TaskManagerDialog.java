@@ -153,8 +153,8 @@ public class TaskManagerDialog extends ContentDialog implements OnGetProcessInfo
                 int childCount = container.getChildCount();
                 View itemView = index < childCount ? container.getChildAt(index) : inflater.inflate(R.layout.process_info_list_item, container, false);
                 ((TextView)itemView.findViewById(R.id.TVName)).setText(processInfo.name+(processInfo.wow64Process ? " *32" : ""));
-                ((TextView)itemView.findViewById(R.id.TVPID)).setText(String.valueOf(processInfo.pid));
-                ((TextView)itemView.findViewById(R.id.TVMemoryUsage)).setText(processInfo.getFormattedMemoryUsage());
+                // The row has no separate memory column (the name has its width): the memory follows the PID.
+                ((TextView)itemView.findViewById(R.id.TVPID)).setText(processInfo.pid + "  \u00b7  " + processInfo.getFormattedMemoryUsage());
                 itemView.findViewById(R.id.BTMenu).setOnClickListener((v) -> showListItemMenu(v, processInfo));
 
                 XServer xServer = activity.getXServer();

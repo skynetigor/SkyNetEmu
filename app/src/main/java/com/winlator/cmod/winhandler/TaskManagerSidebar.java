@@ -48,7 +48,9 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
         if (empty != null) empty.setTextColor(sidebarSecondary());
 
         View newTask = rootView.findViewById(R.id.BTTaskNewTask);
-        if (newTask != null) {
+        // "New task" starts a Windows program through winhandler.exe: a Linux session has no such helper.
+        if (newTask != null && activity.linuxSession) newTask.setVisibility(View.GONE);
+        else if (newTask != null) {
             newTask.setVisibility(View.VISIBLE);
             if (newTask instanceof ViewGroup) tintTextChildren((ViewGroup) newTask, sidebarPrimary());
             newTask.setOnClickListener(v ->
@@ -121,7 +123,7 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                activity.getWinHandler().listProcesses();
+                requestProcessList();
                 activity.runOnUiThread(() -> {
                     updateCPUInfoView();
                     updateMemoryInfoView();
@@ -139,7 +141,19 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
     }
 
     public void updateNow() {
-        activity.getWinHandler().listProcesses();
+        requestProcessList();
+    }
+
+    /** A Wine session asks winhandler.exe (the answer arrives in [onGetProcessInfo]); a Linux session reads its own process tree from /proc. */
+    private void requestProcessList() {
+        if (!activity.linuxSession) {
+            activity.getWinHandler().listProcesses();
+            return;
+        }
+        java.util.List<ProcessInfo> processes = LinuxProcessList.list(
+                new java.io.File("/proc"), android.os.Process.myPid(), android.os.Process.myUid());
+        if (processes.isEmpty()) onGetProcessInfo(0, 0, null);
+        for (int i = 0; i < processes.size(); i++) onGetProcessInfo(i, processes.size(), processes.get(i));
     }
 
     @Override
@@ -167,9 +181,9 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
 
                 ((TextView) itemView.findViewById(R.id.TVName)).setText(
                         processInfo.name + (processInfo.wow64Process ? " *32" : ""));
-                ((TextView) itemView.findViewById(R.id.TVPID)).setText("PID: " + processInfo.pid);
-                ((TextView) itemView.findViewById(R.id.TVMemoryUsage)).setText(
-                        processInfo.getFormattedMemoryUsage());
+                // The memory sits beside the PID so the name has the row's width (long names such as BeamNG.drive.x64 are told apart).
+                ((TextView) itemView.findViewById(R.id.TVPID)).setText(
+                        "PID: " + processInfo.pid + "  \u00b7  " + processInfo.getFormattedMemoryUsage());
 
                 itemView.findViewById(R.id.BTMenu)
                         .setOnClickListener(v -> showListItemMenu(v, processInfo));
@@ -201,6 +215,7 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) listItemMenu.setForceShowIcon(true);
 
         listItemMenu.inflate(R.menu.process_popup_menu);
+        if (activity.linuxSession) listItemMenu.getMenu().removeItem(R.id.bring_to_front);
         listItemMenu.setOnMenuItemClickListener(menuItem -> {
             int itemId = menuItem.getItemId();
             final WinHandler winHandler = activity.getWinHandler();
@@ -209,8 +224,12 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
             } else if (itemId == R.id.bring_to_front) {
                 winHandler.bringToFront(processInfo.name);
             } else if (itemId == R.id.process_end) {
-                ContentDialog.confirm(activity, R.string.do_you_want_to_end_this_process,
-                        () -> winHandler.killProcess(processInfo.name));
+                ContentDialog.confirm(activity, R.string.do_you_want_to_end_this_process, () -> {
+                    if (activity.linuxSession) {
+                        ProcessHelper.killProcess(processInfo.pid);
+                        updateNow();
+                    } else winHandler.killProcess(processInfo.name);
+                });
             }
             return true;
         });
@@ -230,8 +249,9 @@ public class TaskManagerSidebar implements OnGetProcessInfoListener {
         }
         cpuListView.setCheckedCPUList(cpuList);
         dialog.setOnConfirmCallback(() -> {
-            WinHandler winHandler = activity.getWinHandler();
-            winHandler.setProcessAffinity(processInfo.pid, ProcessHelper.getAffinityMask(cpuListView.getCheckedCPUList()));
+            int mask = ProcessHelper.getAffinityMask(cpuListView.getCheckedCPUList());
+            if (activity.linuxSession) ProcessHelper.setProcessAffinity(processInfo.pid, mask);
+            else activity.getWinHandler().setProcessAffinity(processInfo.pid, mask);
             updateNow();
         });
         dialog.show();
