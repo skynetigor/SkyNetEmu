@@ -193,6 +193,15 @@ class SessionHost(private val host: SessionHostContext) {
     }
 
     /** Ends the session: stops the environment and, on a worker thread, waits for the teardown, then restarts the application. */
+    /** Set by [relaunch]: the intent the session starts again once it has been torn down (instead of the library). */
+    @Volatile private var relaunchIntent: android.content.Intent? = null
+
+    /** Ends the session like [exit], then starts [intent] (the same game again) in a fresh process. */
+    fun relaunch(intent: android.content.Intent) {
+        relaunchIntent = intent
+        exit()
+    }
+
     fun exit() {
         if (!host.exiting.compareAndSet(false, true)) return
         if (host.xServerView != null) host.xServerView!!.setDisplayRateActive(false)
@@ -253,7 +262,11 @@ class SessionHost(private val host: SessionHostContext) {
             if (host.performanceSession != null) host.performanceSession!!.awaitRestore()
             Telemetry.flushNow(1500)
             host.preloaderDialog!!.closeOnUiThread()
-            host.activity.runOnUiThread { AppUtils.restartApplication(host.activity.applicationContext) }
+            val again = relaunchIntent
+            host.activity.runOnUiThread {
+                if (again != null) AppUtils.restartInto(host.activity.applicationContext, again)
+                else AppUtils.restartApplication(host.activity.applicationContext)
+            }
         }
     }
 

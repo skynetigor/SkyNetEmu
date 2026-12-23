@@ -246,6 +246,7 @@ object ActivitySessionHosts {
         override fun restoreStoredShowControls() = a.sidebarInputPresenter.restoreStoredShowControls()
         override fun showProgramExitDialog(message: String) = a.showProgramExitDialog(message)
         override fun exit() = a.exit()
+        override fun relaunch(intent: android.content.Intent) = a.relaunch(intent)
     }
 
     class SidebarMouseAdapter(private val a: XServerDisplayActivity) : SidebarMouseHost {

@@ -67,6 +67,14 @@ public abstract class AppUtils {
         restartApplication(context, 0);
     }
 
+    /** Starts [target] in a fresh task and ends this process, so the new session starts with nothing left of this one. */
+    public static void restartInto(Context context, Intent target) {
+        Intent intent = new Intent(target);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(intent);
+        Runtime.getRuntime().exit(0);
+    }
+
     public static void restartApplication(Context context, int selectedMenuItemId) {
         Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         Intent mainIntent = Intent.makeRestartActivityTask(intent.getComponent());

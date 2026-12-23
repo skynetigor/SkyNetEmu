@@ -45,8 +45,22 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     private final com.winlator.cmod.core.ProgramOutput rawOutput = new com.winlator.cmod.core.ProgramOutput();
     private final com.winlator.cmod.telemetry.LinuxLaunchOutput diagnosticOutput = new com.winlator.cmod.telemetry.LinuxLaunchOutput();
     private final com.winlator.cmod.telemetry.LinuxProcessTracker processes;
+    /** BeamNG's embedded browser (CEF) could not start: the game then waits on an error dialog the X server cannot draw (a black screen). */
+    private static final String BROWSER_START_FAILED = "CefInitialize failed";
+    private volatile Runnable browserFailureCallback;
+    private final java.util.concurrent.atomic.AtomicBoolean browserFailureReported = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** [callback] runs once, on the output reader's thread, when the program reports that its browser failed to start. */
+    public void setBrowserFailureCallback(Runnable callback) {
+        this.browserFailureCallback = callback;
+    }
+
     private final Callback<String> outputCallback = line -> {
         rawOutput.append(line);
+        if (line != null && line.contains(BROWSER_START_FAILED) && browserFailureReported.compareAndSet(false, true)) {
+            Runnable callback = browserFailureCallback;
+            if (callback != null) callback.run();
+        }
         if (line != null && line.startsWith("Vulkan probe box64=") && line.length() <= 300)
             venusProbe = line;
         if (com.winlator.cmod.telemetry.Telemetry.isEnabled()) diagnosticOutput.append(line);

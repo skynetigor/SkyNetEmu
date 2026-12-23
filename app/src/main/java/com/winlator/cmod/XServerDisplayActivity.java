@@ -487,6 +487,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         sessionHost.exit();
     }
 
+    /** Ends the session and starts [intent] again once it is torn down (a game whose browser failed to start). */
+    public void relaunch(android.content.Intent intent) {
+        sessionHost.relaunch(intent);
+    }
+
     @Override
     protected void onDestroy() {
         sessionHost.onDestroy();

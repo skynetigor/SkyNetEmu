@@ -87,6 +87,8 @@ interface LinuxSessionStarterHost {
     fun restoreStoredShowControls()
     fun showProgramExitDialog(message: String)
     fun exit()
+    /** Ends the session and starts [intent] again in a fresh process. */
+    fun relaunch(intent: android.content.Intent)
 }
 
 /**
@@ -192,6 +194,8 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                 host.handler!!.postDelayed({ onProgramExit(launcher, status) }, 500)
             }
         }
+        // BeamNG's browser sometimes cannot reach FEXServer at start (a known flake): the game then waits on a dialog nobody can see.
+        launcher.setBrowserFailureCallback { activity.runOnUiThread { onBrowserStartFailed() } }
         // BeamMP (a shortcut with the switch on): the launcher starts first, so it listens before the game's mod looks for it, and a launcher that
         // cannot start ends the launch before the game does. Nothing is added for a shortcut without the switch.
         if (!host.desktopSession && !host.steamClientSession && host.shortcut != null) {
@@ -262,6 +266,35 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                 }, 3000)
             }
         }
+    }
+
+    /**
+     * The game's embedded browser failed to start (`CefInitialize failed`: its helper processes could not reach FEXServer). The game does not recover
+     * and shows its error in a window the X server cannot draw, so the screen stays black. The session is restarted at once, up to [MAX_BROWSER_RETRIES]
+     * times (the failure is random and a restart almost always works); after that one dialog offers a restart or the library.
+     */
+    private fun onBrowserStartFailed() {
+        val activity = host.activity
+        if (host.exiting || activity.isFinishing || activity.isDestroyed) return
+        val retries = activity.intent.getIntExtra(EXTRA_BROWSER_RETRIES, 0)
+        Log.w("LinuxSession", "The game's browser failed to start (CefInitialize failed), earlier automatic restarts: $retries")
+        val again = android.content.Intent(activity.intent).putExtra(EXTRA_BROWSER_RETRIES, retries + 1)
+        if (retries < MAX_BROWSER_RETRIES) {
+            android.widget.Toast.makeText(activity,
+                "The game's browser did not start (a known start-up problem). Restarting the game (" + (retries + 1) + " of " + MAX_BROWSER_RETRIES + ")...",
+                android.widget.Toast.LENGTH_LONG).show()
+            host.relaunch(again)
+            return
+        }
+        host.preloaderDialog?.closeOnUiThread()
+        androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle("The game did not start")
+            .setMessage("The game's browser could not start, also after $MAX_BROWSER_RETRIES automatic restarts. This is a random start-up problem; " +
+                "starting the game again usually works.")
+            .setPositiveButton("Start again") { _, _ -> host.relaunch(android.content.Intent(activity.intent).putExtra(EXTRA_BROWSER_RETRIES, 0)) }
+            .setNegativeButton("Close") { _, _ -> host.exit() }
+            .setOnCancelListener { host.exit() }
+            .show()
     }
 
     /** The BeamMP launcher could not be started: the game does not start, one dialog says why, and closing it closes the session. */
@@ -457,6 +490,10 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
     }
 
     companion object {
+        /** The session intent's count of automatic restarts after a browser start failure. */
+        private const val EXTRA_BROWSER_RETRIES = "skynet.browserRetries"
+        private const val MAX_BROWSER_RETRIES = 2
+
         /** One line of the "LinuxStartup" log: the stage reached and the boot time. */
         @JvmStatic
         fun stage(name: String) {
