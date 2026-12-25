@@ -77,8 +77,49 @@ internal data class DriverOption(
     val id: String,
     val label: String,
     val installed: Boolean,
-    val remoteUrl: String? = null
+    val remoteUrl: String? = null,
+    /** How the driver stands against this device's GPU. A driver that does not fit is hidden by the choice list until "Show all drivers" is used. */
+    val fit: com.winlator.cmod.contents.DriverFit = com.winlator.cmod.contents.DriverFit.FITS,
+    /** A line under the driver in the list ("not tested on your GPU"); empty for a driver tagged for the GPU. */
+    val note: String = ""
 )
+
+/**
+ * Marks drivers with how they fit this device's GPU: the registry's tags (by the download URL, which an installed driver keeps as its source, or the
+ * name), then the bundled Auto mapping, then the name. [remote] is the registry list (empty when it was not loaded: installed drivers are then judged
+ * by the mapping and the name only).
+ */
+internal class DriverFitter(
+    context: Context,
+    private val remote: List<com.winlator.cmod.contents.RemoteDriverCatalog.Entry>,
+    /** The screen renderer's driver: it has to import the game's frames, which only the drivers of the bundled Auto mapping are known to do. */
+    private val forRenderer: Boolean = false
+) {
+    val gpu: com.winlator.cmod.contents.GpuClass = run {
+        runCatching { GpuDriverType.forDevice(context) }
+        com.winlator.cmod.contents.DriverCompatibility.gpuClass(com.winlator.cmod.core.GpuIdentity.identified())
+    }
+    private val mapping = runCatching { com.winlator.cmod.contents.RendererDriverCatalog.load(context) }.getOrNull().orEmpty()
+
+    fun annotate(option: DriverOption, sourceUrl: String? = null): DriverOption {
+        val url = sourceUrl ?: option.remoteUrl
+        val entry = remote.firstOrNull { (url != null && it.url == url) || it.name.equals(option.id, true) || it.name.equals(option.label, true) }
+        val mapped = mapping.firstOrNull { url != null && it.url == url }
+        // Only the registry's own tags rule a driver out. The Auto mapping says which driver is the pick for a GPU, not that the others fail there:
+        // it can say a driver fits (and was tested), never that it does not.
+        val tags = if (entry != null && entry.gpus.isNotEmpty()) entry.tags() else null
+        val tested = mapped != null && gpu.model.isNotEmpty() && mapped.testedGpus.contains(gpu.model)
+        if (forRenderer) {
+            val known = mapped != null && gpu.model.isNotEmpty() && mapped.gpus.contains(gpu.model) && mapped.dmaBufImport
+            val fit = if (known) com.winlator.cmod.contents.DriverFit.FITS else com.winlator.cmod.contents.DriverFit.NO
+            return option.copy(fit = fit, note = if (known && tested) "tested on your GPU" else "")
+        }
+        val mappedForThisGpu = mapped != null && gpu.model.isNotEmpty() && mapped.gpus.contains(gpu.model)
+        val fit = if (mappedForThisGpu && tags == null) com.winlator.cmod.contents.DriverFit.FITS
+            else com.winlator.cmod.contents.DriverCompatibility.fit(gpu, tags, option.id)
+        return option.copy(fit = fit, note = com.winlator.cmod.contents.DriverCompatibility.note(fit, tested))
+    }
+}
 internal data class WineRuntimeOption(
     val id: String,
     val label: String,
@@ -248,6 +289,8 @@ internal suspend fun loadSettingsCatalog(
     val systemDriver = GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM
     val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf("auto" to "Auto (match GPU)", "system" to "System")
     val driverOptions = linkedMapOf<String, DriverOption>()
+    val remoteEntries = if (systemDriver) emptyList() else runCatching { RemoteDriverCatalog.load(context) }.getOrNull().orEmpty()
+    val fitter = DriverFitter(context, remoteEntries)
     // The catalog's pick for this GPU, resolved at launch (the renderer driver list has the same entry); where the container starts.
     if (!systemDriver) driverOptions["auto"] = DriverOption("auto", "Auto (match GPU)", true)
 
@@ -261,16 +304,18 @@ internal suspend fun loadSettingsCatalog(
             .filter { it.isNotBlank() }
             .joinToString(" ")
             .ifBlank { id }
-        rendererDrivers[id] = label
-        driverOptions[id.lowercase()] = DriverOption(id, label, true)
+        val annotated = fitter.annotate(DriverOption(id, label, true), adreno.getDriverSourceUrl(id).takeIf { it.isNotBlank() })
+        // The screen renderer's list has no "show all" switch: a driver that does not fit this GPU is left out of it.
+        if (annotated.fit != com.winlator.cmod.contents.DriverFit.NO) rendererDrivers[id] = label
+        driverOptions[id.lowercase()] = annotated
     }
-    if (!systemDriver) runCatching { RemoteDriverCatalog.load(context) }.getOrNull().orEmpty().forEach { remote ->
+    if (!systemDriver) remoteEntries.forEach { remote ->
         val alreadyInstalled = driverOptions.values.any {
             it.id.equals(remote.name, ignoreCase = true) || it.label.equals(remote.name, ignoreCase = true)
         }
         if (!alreadyInstalled) {
             driverOptions["remote:${remote.name}:${remote.url}"] =
-                DriverOption(remote.name, remote.name, false, remote.url)
+                fitter.annotate(DriverOption(remote.name, remote.name, false, remote.url))
         }
     }
     if (!systemDriver && selectedDriver.isNotBlank() && driverOptions.values.none { it.id.equals(selectedDriver, ignoreCase = true) }) {
@@ -728,7 +773,10 @@ internal fun SettingDownloadChoice(
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     LaunchedEffect(selected) { expanded = false; search = "" }
+    var showAll by remember { mutableStateOf(false) }
     val selectedOption = options.firstOrNull { it.id.equals(selected, ignoreCase = true) }
+    // A driver that does not fit this device's GPU is not offered until "Show all drivers"; the selected one stays, labelled.
+    val hiddenCount = options.count { it.fit == com.winlator.cmod.contents.DriverFit.NO && !it.id.equals(selected, ignoreCase = true) }
     Box(Modifier.fillMaxWidth()) {
         Surface(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
             Row(
@@ -738,7 +786,8 @@ internal fun SettingDownloadChoice(
                 Column(Modifier.weight(1f)) {
                     Text(settingFieldLabel(label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        selectedOption?.label ?: selected,
+                        (selectedOption?.label ?: selected) +
+                            (if (selectedOption?.fit == com.winlator.cmod.contents.DriverFit.NO) " (does not fit this GPU)" else ""),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -761,7 +810,8 @@ internal fun SettingDownloadChoice(
                 singleLine = true,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
             )
-            val filtered = options.filter { it.label.contains(search, ignoreCase = true) || it.id.contains(search, ignoreCase = true) }
+            val visible = options.filter { showAll || it.fit != com.winlator.cmod.contents.DriverFit.NO || it.id.equals(selected, ignoreCase = true) }
+            val filtered = visible.filter { it.label.contains(search, ignoreCase = true) || it.id.contains(search, ignoreCase = true) }
             if (filtered.isEmpty()) Text("No matching $things", modifier = Modifier.padding(16.dp))
             filtered.forEach { option ->
                 val busy = "$busyPrefix:${option.remoteUrl ?: option.id}" in installing
@@ -770,7 +820,11 @@ internal fun SettingDownloadChoice(
                     text = {
                         Column {
                             Text(option.label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (option.installed) 1f else .52f))
-                            if (!option.installed) Text(if (busy) "Downloading…" else "Download", style = MaterialTheme.typography.labelSmall)
+                            val line = listOf(
+                                if (!option.installed) (if (busy) "Downloading…" else "Download") else "",
+                                option.note
+                            ).filter { it.isNotEmpty() }.joinToString(" · ")
+                            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     trailingIcon = {
@@ -785,6 +839,13 @@ internal fun SettingDownloadChoice(
                             onInstall(option)
                         }
                     }
+                )
+            }
+            if (hiddenCount > 0 || showAll) {
+                DropdownMenuItem(
+                    text = { Text(if (showAll) "Hide drivers that do not fit this GPU" else "Show all drivers ($hiddenCount hidden)",
+                        style = MaterialTheme.typography.labelLarge) },
+                    onClick = { showAll = !showAll }
                 )
             }
         }
@@ -870,22 +931,25 @@ internal fun CpuSelectorRow(
 
 /** Android renderer packages from Components, including bundled and already installed drivers. */
 internal suspend fun loadAdrenoDriverOptions(
-    context: Context, selectedDriver: String = "", includeRemote: Boolean = true
+    context: Context, selectedDriver: String = "", includeRemote: Boolean = true, forRenderer: Boolean = false
 ): List<DriverOption> = withContext(Dispatchers.IO) {
     val adreno = AdrenotoolsManager(context)
     val options = linkedMapOf("auto" to DriverOption("auto", "Auto (match GPU)", true), "system" to DriverOption("system", "System", true))
     val sources = mutableSetOf<String>()
+    val remoteEntries = if (includeRemote) RemoteDriverCatalog.load(context) else emptyList()
+    val fitter = DriverFitter(context, remoteEntries, forRenderer)
     runCatching { adreno.enumerateRendererDrivers() }.getOrNull().orEmpty().forEach { id ->
         val label = listOf(adreno.getDriverName(id), adreno.getDriverVersion(id))
             .filter { it.isNotBlank() }.joinToString(" ").ifBlank { id }
-        options[id.lowercase()] = DriverOption(id, label, true)
-        adreno.getDriverSourceUrl(id).takeIf { it.isNotBlank() }?.let(sources::add)
+        val source = adreno.getDriverSourceUrl(id)
+        options[id.lowercase()] = fitter.annotate(DriverOption(id, label, true), source.takeIf { it.isNotBlank() })
+        source.takeIf { it.isNotBlank() }?.let(sources::add)
     }
-    if (includeRemote) RemoteDriverCatalog.load(context).forEach { remote ->
+    remoteEntries.forEach { remote ->
         val installed = remote.url in sources || options.values.any {
             it.id.equals(remote.name, ignoreCase = true) || it.label.equals(remote.name, ignoreCase = true)
         }
-        if (!installed) options["remote:${remote.url}"] = DriverOption(remote.name, remote.name, false, remote.url)
+        if (!installed) options["remote:${remote.url}"] = fitter.annotate(DriverOption(remote.name, remote.name, false, remote.url))
     }
     if (selectedDriver.isNotBlank() && options.values.none { it.id.equals(selectedDriver, ignoreCase = true) }) {
         options["selected:${selectedDriver.lowercase()}"] =

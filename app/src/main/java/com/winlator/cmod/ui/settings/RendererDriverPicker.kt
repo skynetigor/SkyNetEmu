@@ -20,10 +20,10 @@ internal class RendererDriverPickerState {
     var install: (DriverOption) -> Unit = {}
 }
 
-/** Keep downloads and selection alive when the editor switches categories. */
+/** Keep downloads and selection alive when the editor switches categories. [forRenderer]: the list is for the screen renderer's driver (see DriverFitter). */
 @Composable
 internal fun rememberRendererDriverPicker(
-    selected: String, onSelected: (String) -> Unit
+    selected: String, forRenderer: Boolean = false, onSelected: (String) -> Unit
 ): RendererDriverPickerState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -35,8 +35,8 @@ internal fun rememberRendererDriverPicker(
     val select by rememberUpdatedState(onSelected)
     LaunchedEffect(Unit) {
         if (systemDriver) { state.loading = false; return@LaunchedEffect }
-        state.options = loadAdrenoDriverOptions(context, selected, includeRemote = false)
-        val remote = loadAdrenoDriverOptions(context, selected)
+        state.options = loadAdrenoDriverOptions(context, selected, includeRemote = false, forRenderer = forRenderer)
+        val remote = loadAdrenoDriverOptions(context, selected, forRenderer = forRenderer)
         // An install may finish while the registry is loading: retain its actual installed ID.
         val installed = state.options.filter { it.installed }
         state.options = installed + remote.filter { candidate ->

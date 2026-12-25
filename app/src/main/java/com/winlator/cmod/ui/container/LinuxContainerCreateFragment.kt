@@ -404,7 +404,7 @@ private fun LinuxContainerEditorBody(
             else if (gameTurnip.equals("System", ignoreCase = true)) "system"
             else gameTurnip.ifEmpty { editing?.rendererDriverId ?: "auto" })
     }
-    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId) { rendererDriverId = it }
+    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId, forRenderer = true) { rendererDriverId = it }
     var emulator by remember { mutableStateOf(editing?.let { LinuxEmulator.choice(it) } ?: if (steam != null) LinuxEmulator.BOX64 else LinuxEmulator.NONE) }
     var emulatorId by remember { mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_ID) ?: steam?.defaults?.emulator ?: "") }
     var emulatorPreset by remember {

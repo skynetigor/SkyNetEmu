@@ -34,13 +34,23 @@ public final class RemoteDriverCatalog {
         public final String url;
         /** "stable", "prerelease" or null. */
         public final String channel;
+        /** What the registry says the driver is for: Adreno models ("840") or generations ("8xx"); empty when the entry is untagged. */
+        public final List<String> gpus;
+        /** The GPU family the entry is for ("adreno" when it does not say). */
+        public final String family;
 
-        Entry(String id, String repository, String name, String url, String channel) {
+        Entry(String id, String repository, String name, String url, String channel, List<String> gpus, String family) {
             this.id = id;
             this.repository = repository;
             this.name = name;
             this.url = url;
             this.channel = channel;
+            this.gpus = gpus;
+            this.family = family;
+        }
+
+        public DriverTags tags() {
+            return new DriverTags(gpus, family);
         }
     }
 
@@ -66,8 +76,15 @@ public final class RemoteDriverCatalog {
                     Matcher m = GITHUB_REPO.matcher(url);
                     source = m.find() ? m.group(1) : "";
                 }
+                ArrayList<String> gpus = new ArrayList<>();
+                JSONArray models = object.optJSONArray("gpus");
+                for (int g = 0; models != null && g < models.length(); g++) {
+                    String model = models.optString(g, "").trim();
+                    if (!model.isEmpty()) gpus.add(model);
+                }
+                String family = object.optString("family", "").trim();
                 result.add(new Entry(object.optString("id", url), source, name, url,
-                        ContentsManager.normalizeChannel(object.optString("channel", ""))));
+                        ContentsManager.normalizeChannel(object.optString("channel", "")), gpus, family.isEmpty() ? "adreno" : family));
             }
         } catch (Exception ignored) {
         }

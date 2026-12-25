@@ -210,7 +210,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     }
     val gpuNames = remember { loadShortcutGpuNamesV2(context) }
     val gameDriverPicker = rememberRendererDriverPicker(gameDriverShown()) { chooseTurnip(it) }
-    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId.ifEmpty { "auto" }) { rendererDriverId = it }
+    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId.ifEmpty { "auto" }, forRenderer = true) { rendererDriverId = it }
     var driverId by remember { mutableStateOf(shortcut.getExtra(LinuxDriverManager.EXTRA_DRIVER)) }
     var gpuMemory by remember { mutableStateOf(LinuxGpuMemory.resolve(shortcut.getExtra("graphicsDriverConfig"), shortcut.getExtra(LinuxGpuMemory.EXTRA))) }
     var glDriver by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_GL_DRIVER)) }

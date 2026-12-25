@@ -26,7 +26,7 @@ public final class RendererDriverCatalog {
 
     public static final class Entry {
         public final String id, url, sha256;
-        public final List<String> gpus;
+        public final List<String> gpus, testedGpus;
         public final int minApi, maxApi, priority;
         public final boolean dmaBufImport;
         Entry(JSONObject object) {
@@ -37,6 +37,9 @@ public final class RendererDriverCatalog {
             gpus = new ArrayList<>();
             JSONArray models = object.optJSONArray("gpus");
             for (int i = 0; models != null && i < models.length(); i++) gpus.add(models.optString(i).toLowerCase(Locale.ROOT));
+            testedGpus = new ArrayList<>();
+            JSONArray tested = object.optJSONArray("testedGpus");
+            for (int i = 0; tested != null && i < tested.length(); i++) testedGpus.add(tested.optString(i).toLowerCase(Locale.ROOT));
         }
         public boolean matches(String renderer, int api, boolean requireDmaBuf) {
             return gpus.contains(adrenoModel(renderer)) && api >= minApi && api <= maxApi && (!requireDmaBuf || dmaBufImport);
