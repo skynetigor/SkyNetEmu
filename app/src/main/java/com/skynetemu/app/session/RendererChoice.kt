@@ -39,6 +39,15 @@ interface RendererChoiceHost {
  * `setupUI` did it), and the failure dialog. Moved out of XServerDisplayActivity as it was.
  */
 class RendererChoice(private val host: RendererChoiceHost) {
+    companion object {
+        /**
+         * The renderer driver of a bionic Linux session: the one the shortcut itself names, else Auto. The container's value is not used (an old
+         * container may hold a driver that cannot take the game's buffers); a shortcut saved by the editor holds "auto" unless the user chose another.
+         */
+        @JvmStatic
+        fun bionicChoice(own: String?): String = if (own.isNullOrBlank()) RendererDriverCatalog.AUTO else own
+    }
+
     /** The driver that "auto" resolved to; null until the resolution thread has run (or when the choice was not "auto"). */
     var resolvedRendererDriverId: String? = null
         private set
@@ -57,7 +66,7 @@ class RendererChoice(private val host: RendererChoiceHost) {
 
     fun selectedRendererDriverId(): String? {
         if (resolvedRendererDriverId != null) return resolvedRendererDriverId
-        if (hasOwnRenderer()) return RendererDriverCatalog.AUTO
+        if (hasOwnRenderer()) return bionicChoice(host.shortcut?.getExtra("rendererDriverId"))
         val shortcut = host.shortcut
         val container = host.container
         var id: String? = if (shortcut != null) shortcut.rendererDriverId

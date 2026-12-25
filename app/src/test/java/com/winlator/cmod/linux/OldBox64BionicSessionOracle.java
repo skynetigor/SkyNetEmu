@@ -313,14 +313,35 @@ public final class OldBox64BionicSessionOracle {
         if (com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM) driverId = "System";
         AdrenotoolsManager drivers = new AdrenotoolsManager(context);
         if (driverId != null && !driverId.isEmpty() && !"System".equals(driverId)) drivers.setDriverById(env, imageFs, driverId);
-        env.put("WRAPPER_VK_VERSION", "1.3.289");
+        // 2026-12-25: the wrapper's variables follow the Windows mapping (WrapperEnvironment, which the Windows launch also uses). Written out by hand
+        // here, on purpose, so this comparison does not depend on that code; a JVM test has no GPU, so the device is "not Qualcomm".
+        env.put("WRAPPER_VK_VERSION", valueOr(graphics.get("vulkanVersion"), "1.3") + ".289");
+        String blacklist = graphics.get("blacklistedExtensions");
+        env.put("WRAPPER_EXTENSION_BLACKLIST", blacklist == null ? "" : blacklist);
+        String gpuName = valueOr(graphics.get("gpuName"), "Device");
+        if (!"Device".equals(gpuName)) {
+            env.put("WRAPPER_DEVICE_NAME", gpuName);
+            env.put("WRAPPER_DEVICE_ID", com.winlator.cmod.contentdialog.WineD3DConfigDialog.getDeviceIdFromGPUName(context, gpuName));
+            env.put("WRAPPER_VENDOR_ID", com.winlator.cmod.contentdialog.WineD3DConfigDialog.getVendorIdFromGPUName(context, gpuName));
+        }
+        String presentMode = valueOr(graphics.get("presentMode"), "mailbox");
+        if (presentMode.contains("immediate")) env.put("WRAPPER_MAX_IMAGE_COUNT", "1");
+        env.put("MESA_VK_WSI_PRESENT_MODE", presentMode);
         env.put("WRAPPER_RESOURCE_TYPE", valueOr(graphics.get("resourceType"), "auto"));
+        if ("1".equals(valueOr(graphics.get("syncFrame"), "0"))) env.put("MESA_VK_WSI_DEBUG", "forcesync");
         env.put("WRAPPER_DISABLE_PRESENT_WAIT", valueOr(graphics.get("disablePresentWait"), "0"));
-        // The wrapper emulates BCn textures in software unless told otherwise; the Wine path maps the graphics config's choice the same way.
-        // Without a choice ("auto" or none) the Linux sessions keep emulating partially, as they always did.
-        String bcn = graphics.get("bcnEmulation");
-        env.put("WRAPPER_EMULATE_BCN", "none".equals(bcn) ? "0" : "partial".equals(bcn) ? "1" : "full".equals(bcn) ? "2" : "1");
-        env.put("MESA_VK_WSI_PRESENT_MODE", valueOr(graphics.get("presentMode"), "mailbox"));
+        String bcn = valueOr(graphics.get("bcnEmulation"), "auto");
+        boolean compute = "compute".equals(valueOr(graphics.get("bcnEmulationType"), "compute"));
+        if ("auto".equals(bcn)) {
+            if (compute) { env.put("ENABLE_BCN_COMPUTE", "1"); env.put("BCN_COMPUTE_AUTO", "1"); }
+            env.put("WRAPPER_EMULATE_BCN", "3");
+        } else if ("full".equals(bcn)) {
+            if (compute) { env.put("ENABLE_BCN_COMPUTE", "1"); env.put("BCN_COMPUTE_AUTO", "0"); }
+            env.put("WRAPPER_EMULATE_BCN", "2");
+        } else {
+            env.put("WRAPPER_EMULATE_BCN", "none".equals(bcn) ? "0" : "1");
+        }
+        env.put("WRAPPER_USE_BCN_CACHE", valueOr(graphics.get("bcnEmulationCache"), "0"));
         return env;
     }
 

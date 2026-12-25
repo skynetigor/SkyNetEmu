@@ -2,6 +2,8 @@ package com.skynetemu.app.launch.linux
 
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.display.GuestDisplayEnv
+import com.skynetemu.app.launch.WrapperEnvironment
+import com.skynetemu.app.launch.WrapperEnvironmentFacts
 import com.skynetemu.core.api.LaunchContext
 import com.skynetemu.core.api.LaunchPhase
 import com.skynetemu.core.api.LaunchPlanBuilder
@@ -38,11 +40,15 @@ data class NativeEnvironmentFacts(
     val sysvshmLibrary: String?,
     /** The ICD file written for the wrapper, null when there is no wrapper library or the write failed. */
     val wrapperIcd: String?,
-    /** The container's graphics driver config, parsed (`version`, `resourceType`, `disablePresentWait`, `bcnEmulation`, `presentMode`). */
+    /** The container's graphics driver config, parsed: `version` picks the driver, the rest is what `WrapperEnvironment` maps. */
     val graphics: Map<String, String>,
     /** The device has no Adreno GPU (`GpuDriverType.SYSTEM`): the Turnip choice is ignored. */
     val systemDriver: Boolean,
     val driver: AdrenotoolsDriverFacts?,
+    /** Whether the device GPU is a Qualcomm one; asked only when the BCn compute path is chosen. */
+    val qualcomm: () -> Boolean = { false },
+    /** The device id and vendor id a GPU name stands for; asked only when a GPU name is chosen. */
+    val gpuIdentity: (String) -> Pair<String, String> = { "" to "" },
 )
 
 /**
@@ -51,6 +57,9 @@ data class NativeEnvironmentFacts(
  */
 object NativeEnvironment {
     const val STEP_ID = "native-environment"
+
+    /** The patch number of the Vulkan version of the wrapper's ICD file (`api_version` 1.3.289). */
+    const val WRAPPER_VK_PATCH = "289"
 
     /** The driver id the container's config selects once the device's own driver rules are applied; null or "System" means none. */
     @JvmStatic
@@ -65,8 +74,6 @@ object NativeEnvironment {
     @JvmStatic
     fun wrapperIcdJson(wrapperLibrary: String): String =
         "{\n  \"ICD\": {\n    \"api_version\": \"1.3.289\",\n    \"library_path\": \"" + wrapperLibrary + "\"\n  },\n  \"file_format_version\": \"1.0.0\"\n}\n"
-
-    private fun valueOr(value: String?, fallback: String): String = if (value == null || value.isEmpty()) fallback else value
 
     /** Writes the entries through [plan] (the active writer owns them). */
     @JvmStatic
@@ -101,13 +108,13 @@ object NativeEnvironment {
             plan.setEnv("ADRENOTOOLS_DRIVER_NAME", it.libraryName)
             it.redirectDir?.let { dir -> plan.setEnv("ADRENOTOOLS_REDIRECT_DIR", dir) }
         }
-        plan.setEnv("WRAPPER_VK_VERSION", "1.3.289")
-        plan.setEnv("WRAPPER_RESOURCE_TYPE", valueOr(f.graphics["resourceType"], "auto"))
-        plan.setEnv("WRAPPER_DISABLE_PRESENT_WAIT", valueOr(f.graphics["disablePresentWait"], "0"))
-        // The wrapper emulates BCn textures in software unless told otherwise; "auto" or no choice keeps the partial emulation.
-        val bcn = f.graphics["bcnEmulation"]
-        plan.setEnv("WRAPPER_EMULATE_BCN", if ("none" == bcn) "0" else if ("partial" == bcn) "1" else if ("full" == bcn) "2" else "1")
-        plan.setEnv("MESA_VK_WSI_PRESENT_MODE", valueOr(f.graphics["presentMode"], "mailbox"))
+        // The wrapper's variables from the driver config, the same mapping a Windows session uses. Linux keeps the Vulkan patch number of its ICD
+        // file and its own memory budget layer (the limit is not handed to the wrapper).
+        val wrapper = WrapperEnvironment.entries(WrapperEnvironmentFacts(
+            config = f.graphics, vulkanPatch = WRAPPER_VK_PATCH, spoofGpuName = true, limitMemory = false, dri3Disabled = false,
+            qualcomm = f.qualcomm, gpuIdentity = f.gpuIdentity,
+        ))
+        for ((name, value) in wrapper) plan.setEnv(name, value)
     }
 
     /** The environment as an ordered map, planned on its own (for the code that still wants an `EnvVars`). */

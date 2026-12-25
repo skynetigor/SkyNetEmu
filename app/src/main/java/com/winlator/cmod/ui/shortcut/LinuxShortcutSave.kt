@@ -37,7 +37,7 @@ internal class LinuxShortcutValues(
     val emulatorChoice: String, val emulatorId: String, val emulatorPreset: String, val rootfsId: String, val fexPreset: String,
     val cross86Preset: String, val fexThunks: String, val fexGl32: String, val glVendor: String,
     val tuSysmem: String, val isolateGameGpu: String,
-    val rendererDriverId: String, val driverId: String, val androidGraphicsConfig: String, val gpuMemory: String,
+    val rendererDriverId: String, val rendererPresentMode: String, val rendererFilterMode: String, val driverId: String, val androidGraphicsConfig: String, val gpuMemory: String,
     val glDriver: String, val vulkanPresent: String, val keyboardButton: String, val autoKeyboard: String,
 )
 
@@ -51,6 +51,8 @@ internal object LinuxShortcutSave {
     const val SIM_TOUCH = "simTouchScreen"
     const val CONTAINER_CONFIG = "containerConfig"
     const val RENDERER_DRIVER = "rendererDriverId"
+    const val RENDERER_PRESENT_MODE = "rendererPresentMode"
+    const val RENDERER_FILTER_MODE = "rendererFilterMode"
     const val GRAPHICS_DRIVER_CONFIG = "graphicsDriverConfig"
 
     /**
@@ -100,8 +102,10 @@ internal object LinuxShortcutSave {
         out[LinuxFex.EXTRA_GL_VENDOR] = v.glVendor.ifEmpty { null }
         out[LinuxEmulatorSetup.EXTRA_TU_SYSMEM] = v.tuSysmem.ifEmpty { null }
         out[LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU] = v.isolateGameGpu
-        // On bionic the renderer's driver is chosen at launch (RendererChoice), whatever the game's Turnip is.
-        out[RENDERER_DRIVER] = if (v.bionic == "1") "auto" else v.rendererDriverId
+        // The screen renderer's driver: the user's own choice; empty is Auto (on bionic it is written as auto, as before). RendererChoice reads it.
+        out[RENDERER_DRIVER] = v.rendererDriverId.ifEmpty { if (v.bionic == "1") "auto" else "" }
+        out[RENDERER_PRESENT_MODE] = v.rendererPresentMode.ifEmpty { null }
+        out[RENDERER_FILTER_MODE] = v.rendererFilterMode.ifEmpty { null }
         out[LinuxDriverManager.EXTRA_DRIVER] = v.driverId.ifEmpty { null }
         out[GRAPHICS_DRIVER_CONFIG] = v.androidGraphicsConfig.ifEmpty { null }
         out[LinuxGpuMemory.EXTRA] = v.gpuMemory

@@ -43,7 +43,7 @@ class ShortcutSettingsCatalogTest {
                 touch = "", steamClient = "", steamOffline = "", upscaler = "", gameSettings = emptyMap(), multiplier = "", lsfgLayer = "", lsfgPerformance = "",
                 lsfgPresent = "", flowScale = "", engineChanged = true, frameGenEngine = "", profileId = "", profileVersion = "", noSteam = "", gameRoot = "",
                 bionic = "", directFex = "", presetId = "", emulatorChoice = "", emulatorId = "", emulatorPreset = "", rootfsId = "", fexPreset = "",
-                cross86Preset = "", fexThunks = "", fexGl32 = "", glVendor = "", tuSysmem = "", isolateGameGpu = "", rendererDriverId = "", driverId = "",
+                cross86Preset = "", fexThunks = "", fexGl32 = "", glVendor = "", tuSysmem = "", isolateGameGpu = "", rendererDriverId = "", rendererPresentMode = "", rendererFilterMode = "", driverId = "",
                 androidGraphicsConfig = "", gpuMemory = "", glDriver = "", vulkanPresent = "", keyboardButton = "", autoKeyboard = "",
             )
         ).keys

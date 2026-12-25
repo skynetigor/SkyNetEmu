@@ -172,15 +172,31 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     // The Android (adrenotools) driver of a bionic session: the "version" of the shortcut's graphics driver config, the setting
     // the Windows editor writes. Empty leaves the container's own config.
     var androidGraphicsConfig by remember { mutableStateOf(shortcut.getExtra("graphicsDriverConfig")) }
-    var rendererDriverId by remember { mutableStateOf(shortcut.getRendererDriverId()) }
-    // On bionic the Turnip driver is the game's alone (the screen renderer picks its own, see RendererChoice). "auto" leaves the game's
-    // driver to the container, "system" is the phone's own.
+    // The screen renderer's own settings: the shortcut's own value only ("" follows Auto or the container; saving writes nothing for an empty one).
+    var rendererDriverId by remember { mutableStateOf(shortcut.getExtra("rendererDriverId")) }
+    var rendererPresentMode by remember { mutableStateOf(shortcut.getExtra("rendererPresentMode")) }
+    var rendererFilterMode by remember { mutableStateOf(shortcut.getExtra("rendererFilterMode")) }
+    // The game's Turnip driver is the "version" of the shortcut's graphics driver config, the setting the Windows editor writes. The screen
+    // renderer picks its own driver (see RendererChoice). Auto follows the container: the shortcut then carries the container's version.
+    val containerGraphics = remember { GraphicsDriverConfigDialog.parseGraphicsDriverConfig(container.getGraphicsDriverConfig()) }
+    val gameDriverShown: () -> String = {
+        val own = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig)["version"].orEmpty()
+        if (own.isEmpty() || own == containerGraphics["version"].orEmpty()) "auto" else if (own.equals("System", ignoreCase = true)) "system" else own
+    }
     val chooseTurnip: (String) -> Unit = { id ->
-        androidGraphicsConfig = if (id.equals("auto", ignoreCase = true)) "" else {
-            val config = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(
-                androidGraphicsConfig.ifEmpty { container.getGraphicsDriverConfig() })
+        val own = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig)
+        if (id.equals("auto", ignoreCase = true)) {
+            // Back to the container's driver. The rows the user set stay; with none set the shortcut has no config of its own again.
+            own.remove("version")
+            if (own.isEmpty() || own.keys.all { it.isEmpty() }) androidGraphicsConfig = ""
+            else {
+                own["version"] = containerGraphics["version"].orEmpty()
+                androidGraphicsConfig = GraphicsDriverConfigDialog.toGraphicsDriverConfig(own)
+            }
+        } else {
+            val config = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig.ifEmpty { container.getGraphicsDriverConfig() })
             config["version"] = if (id.equals("system", ignoreCase = true)) "System" else id
-            GraphicsDriverConfigDialog.toGraphicsDriverConfig(config)
+            androidGraphicsConfig = GraphicsDriverConfigDialog.toGraphicsDriverConfig(config)
         }
     }
     // The rows of the Android graphics wrapper's config. A shortcut with no config of its own follows its container's, so the first change makes a copy of the
@@ -192,16 +208,15 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         config[key] = value
         androidGraphicsConfig = GraphicsDriverConfigDialog.toGraphicsDriverConfig(config)
     }
-    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId) { id ->
-        if (bionic == "1") chooseTurnip(id) else rendererDriverId = id
-    }
+    val gpuNames = remember { loadShortcutGpuNamesV2(context) }
+    val gameDriverPicker = rememberRendererDriverPicker(gameDriverShown()) { chooseTurnip(it) }
+    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId.ifEmpty { "auto" }) { rendererDriverId = it }
     var driverId by remember { mutableStateOf(shortcut.getExtra(LinuxDriverManager.EXTRA_DRIVER)) }
     var gpuMemory by remember { mutableStateOf(LinuxGpuMemory.resolve(shortcut.getExtra("graphicsDriverConfig"), shortcut.getExtra(LinuxGpuMemory.EXTRA))) }
     var glDriver by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_GL_DRIVER)) }
     var vulkanPresent by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT)) }
     var keyboardButton by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_KEYBOARD_BUTTON)) }
     var autoKeyboard by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_AUTO_KEYBOARD)) }
-    val linuxDriverPicker = rememberLinuxDriverPicker(driverId) { driverId = it }
     // Read again when a build has been downloaded from this screen.
     var boxInstallTick by remember { mutableStateOf(0) }
     val boxBuilds = remember(boxInstallTick) { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
@@ -314,6 +329,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[LinuxSession.EXTRA_VULKAN_PRESENT]?.let { vulkanPresent = it }
         values[LinuxGpuMemory.EXTRA]?.let { gpuMemory = LinuxGpuMemory.normalize(it) }
         values["rendererDriverId"]?.let { rendererDriverId = it }
+        values["rendererPresentMode"]?.let { rendererPresentMode = it }
+        values["rendererFilterMode"]?.let { rendererFilterMode = it }
         // glibc or bionic (a Steam game's; any other program is always on bionic where it can be).
         values[LinuxSession.EXTRA_NO_PROOT]?.let { noProot = it }
         values[com.winlator.cmod.linux.LinuxBionicSession.EXTRA]?.let { bionic = it }
@@ -373,7 +390,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             emulatorChoice = emulatorChoice, emulatorId = emulatorId, emulatorPreset = emulatorPreset, rootfsId = rootfsId, fexPreset = fexPreset,
             cross86Preset = cross86Preset, fexThunks = fexThunks, fexGl32 = fexGl32, glVendor = glVendor,
             tuSysmem = tuSysmem, isolateGameGpu = isolateGameGpu,
-            rendererDriverId = rendererDriverId, driverId = driverId, androidGraphicsConfig = LinuxGpuMemory.withMaxDeviceMemory(androidGraphicsConfig, gpuMemory), gpuMemory = gpuMemory,
+            rendererDriverId = rendererDriverId, rendererPresentMode = rendererPresentMode, rendererFilterMode = rendererFilterMode, driverId = driverId, androidGraphicsConfig = LinuxGpuMemory.withMaxDeviceMemory(androidGraphicsConfig, gpuMemory), gpuMemory = gpuMemory,
             glDriver = glDriver, vulkanPresent = vulkanPresent, keyboardButton = keyboardButton, autoKeyboard = autoKeyboard,
         ))
         for ((key, value) in writes) shortcut.putExtra(key, value)
@@ -617,74 +634,31 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             GameFeaturesContent(gameFeatures)
         },
         EditorCategory("video", "Video", graphicsSummary, !sizeValid) {
+            // The rows of the Windows editor's Video section, in its order and under its names. A Linux session is always Android-libc (bionic)
+            // without proot, so every row applies: the driver rows are mapped by WrapperEnvironment, the same code a Windows session uses.
+            val nativeOutput = com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, vulkanPresent.ifEmpty { "native" }) == "native"
             SettingsCard {
                 ResolutionSetting(size) { size = it }
-                for (setting in gameSettingsOnDevice) if (GameAdapters.offers(setting, effective, parsed.args)) {
+                SettingsDivider()
+                com.winlator.cmod.ui.settings.FpsLimitRow(fps) { fps = it }
+                if (nativeOutput) {
+                    // The Vulkan renderer draws a native game's window; the software output has the EGL renderer, which has none of these.
                     SettingsDivider()
-                    SettingMappedChoice(
-                        setting.title,
-                        gameSettings[setting.extra] ?: setting.default,
-                        setting.choices
-                    ) { gameSettings[setting.extra] = it }
-                    Text(setting.note,
+                    SettingMappedChoice("Present Mode", rendererPresentMode.ifEmpty { shortcut.getRendererPresentMode() },
+                        linkedMapOf("mailbox" to "mailbox", "fifo" to "fifo")) { rendererPresentMode = it }
+                    SettingsDivider()
+                    RendererDriverPicker(rendererDriverId.ifEmpty { "auto" }, rendererDriverPicker, "Renderer Driver") { rendererDriverId = it }
+                    Text("Auto is the driver that can take the game's frames without a copy. Another one is your own choice: the game stops with a message when it cannot.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    SettingsDivider()
+                    SettingMappedChoice("Texture Filter", rendererFilterMode.ifEmpty { shortcut.getRendererFilterMode().toString() },
+                        linkedMapOf("0" to "Bilinear", "1" to "Nearest neighbor", "2" to "Snapdragon Super Resolution",
+                            "3" to "AMD FidelityFX Super Resolution", "4" to "Lanczos 2 (16-tap)", "5" to "Color Boost")) { rendererFilterMode = it }
                 }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Turnip without tiled rendering (TU_DEBUG=sysmem)",
-                    tuSysmem,
-                    linkedMapOf("1" to "On", "0" to "Off")
-                ) { tuSysmem = it }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Isolate Steam game GPU settings (experimental)",
-                    isolateGameGpu,
-                    linkedMapOf("0" to "Off (current behavior)", "1" to "On")
-                ) { isolateGameGpu = it }
-                Text("Do not inherit the running Steam launcher's TU_DEBUG. This game's sysmem setting and explicit variables still apply. Direct launches already use a fresh environment.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                SettingsDivider()
-                if (bionic == "1") {
-                    // The game's driver; the Linux (glibc) driver does not apply to bionic.
-                    val gameTurnip = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig)["version"].orEmpty()
-                    val shown = if (gameTurnip.isEmpty()) "auto"
-                        else if (gameTurnip.equals("System", ignoreCase = true)) "system" else gameTurnip
-                    if (gpuSystem) com.winlator.cmod.ui.settings.SettingGpuDriverType()
-                    RendererDriverPicker(if (gpuSystem) "system" else shown, rendererDriverPicker, "Vulkan Driver") { chooseTurnip(it) }
-                    Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
-                        else "The Turnip build the game uses (bionic runs without the Linux driver). The screen renderer always uses the " +
-                        "driver recommended for your GPU. Auto picks the game's for your GPU too. Restart the game to apply.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                } else {
-                    LinuxDriverPicker(driverId, linuxDriverPicker) { driverId = it }
-                }
-                SettingsDivider()
-                SettingMappedChoice("Max Device Memory", gpuMemory, linkedMapOf(
-                    "0" to "Default (driver)", "512" to "512 MB", "1024" to "1 GB", "2048" to "2 GB",
-                    "4096" to "4 GB", "8192" to "8 GB", "12288" to "12 GB", "16384" to "16 GB"
-                )) { gpuMemory = it }
-                Text("Graphics memory reported to Vulkan games and Zink. Uses shared phone RAM; does not limit total game RAM. Restart the game to apply.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                if (bionic == "1") {
-                    // The rows of the Windows editor that the Linux bionic launch also applies (NativeEnvironment reads these four keys of the config). The
-                    // others of that group (Vulkan version, GPU name, disabled extensions, sync frame, BCN type and cache) are not read there, so they are not shown.
-                    SettingsDivider()
-                    SettingMappedChoice("Driver Present Mode", graphicsConfigValue("presentMode", "mailbox"),
-                        linkedMapOf("mailbox" to "mailbox", "fifo" to "fifo", "immediate" to "immediate", "relaxed" to "relaxed")) { setGraphicsConfig("presentMode", it) }
-                    SettingsDivider()
-                    SettingToggle("Disable Present Wait", graphicsConfigValue("disablePresentWait", "0") == "1") { setGraphicsConfig("disablePresentWait", if (it) "1" else "0") }
-                    SettingsDivider()
-                    SettingMappedChoice("Resource Type", graphicsConfigValue("resourceType", "auto"),
-                        linkedMapOf("auto" to "auto", "dmabuf" to "dmabuf", "ahb" to "ahb", "opaque" to "opaque")) { setGraphicsConfig("resourceType", it) }
-                    SettingsDivider()
-                    SettingMappedChoice("BCN Emulation", graphicsConfigValue("bcnEmulation", "auto"),
-                        linkedMapOf("none" to "none", "partial" to "partial", "full" to "full", "auto" to "auto")) { setGraphicsConfig("bcnEmulation", it) }
-                }
-                SettingsDivider()
+            }
+            SettingsCard {
+                if (gpuSystem) com.winlator.cmod.ui.settings.SettingGpuDriverType()
                 SettingMappedChoice(
                     "OpenGL Driver",
                     glDriver,
@@ -694,12 +668,81 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     )
                 ) { glDriver = it }
                 SettingsDivider()
-                com.winlator.cmod.ui.settings.FpsLimitRow(fps) { fps = it }
-                // Vulkan output is not asked: the device decides (native where a Turnip build exists), a stored value is still honoured.
-                if (com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, vulkanPresent.ifEmpty { "native" }) == "native" && bionic != "1") {
+                // The game's driver; a Linux session has no other.
+                RendererDriverPicker(if (gpuSystem) "system" else gameDriverShown(), gameDriverPicker, "Vulkan Driver") { chooseTurnip(it) }
+                Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
+                    else "The Turnip build the game uses. The screen renderer has its own driver (Renderer Driver). Auto follows the environment's. Restart the game to apply.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                val effectiveDriver = graphicsConfigValue("version", "auto")
+                SettingsDivider()
+                ShortcutVulkanExtensionsV2(context, effectiveDriver, graphicsConfigValue("blacklistedExtensions", "")) { setGraphicsConfig("blacklistedExtensions", it) }
+                if (!gpuSystem && com.winlator.cmod.ui.settings.isTurnipDriver(effectiveDriver)) {
                     SettingsDivider()
-                    RendererDriverPicker(rendererDriverId, rendererDriverPicker, "Renderer Driver") { rendererDriverId = it }
+                    // Stored as the Windows editor stores it (TU_DEBUG / TU_AUTOTUNE_ALGO in the environment variables); the older
+                    // "Turnip without tiled rendering" switch of a Linux shortcut still counts as Sysmem until the user picks a mode.
+                    val legacySysmem = tuSysmem == "1"
+                    val shownMode = com.winlator.cmod.ui.settings.renderingModeOf(envVars).let { if (it == "None" && legacySysmem) "Sysmem" else it }
+                    SettingMappedChoice("Rendering Mode", shownMode,
+                        LinkedHashMap<String, String>().apply { com.winlator.cmod.ui.settings.RENDERING_MODES.forEach { put(it, it) } }) { mode ->
+                        envVars = com.winlator.cmod.ui.settings.withRenderingMode(envVars, mode)
+                        tuSysmem = if (tuSysmem.isEmpty()) "" else "0"
+                    }
                 }
+                SettingsDivider()
+                SettingMappedChoice("Vulkan Version", graphicsConfigValue("vulkanVersion", "1.3"),
+                    linkedMapOf("1.1" to "1.1", "1.2" to "1.2", "1.3" to "1.3")) { setGraphicsConfig("vulkanVersion", it) }
+                SettingsDivider()
+                SettingMappedChoice("GPU Name", graphicsConfigValue("gpuName", "Device"),
+                    LinkedHashMap<String, String>().apply { gpuNames.forEach { put(it, it) } }) { setGraphicsConfig("gpuName", it) }
+                SettingsDivider()
+                SettingMappedChoice("Max Device Memory", gpuMemory, linkedMapOf(
+                    "0" to "Default (driver)", "512" to "512 MB", "1024" to "1 GB", "2048" to "2 GB",
+                    "4096" to "4 GB", "8192" to "8 GB", "12288" to "12 GB", "16384" to "16 GB"
+                )) { gpuMemory = it }
+                Text("Graphics memory reported to Vulkan games and Zink. Uses shared phone RAM; does not limit total game RAM. Restart the game to apply.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                SettingsDivider()
+                SettingMappedChoice("Driver Present Mode", graphicsConfigValue("presentMode", "mailbox"),
+                    linkedMapOf("mailbox" to "mailbox", "fifo" to "fifo", "immediate" to "immediate", "relaxed" to "relaxed")) { setGraphicsConfig("presentMode", it) }
+                SettingsDivider()
+                SettingToggle("Sync Frame", graphicsConfigValue("syncFrame", "0") == "1") { setGraphicsConfig("syncFrame", if (it) "1" else "0") }
+                SettingsDivider()
+                SettingToggle("Disable Present Wait", graphicsConfigValue("disablePresentWait", "0") == "1") { setGraphicsConfig("disablePresentWait", if (it) "1" else "0") }
+                SettingsDivider()
+                SettingMappedChoice("Resource Type", graphicsConfigValue("resourceType", "auto"),
+                    linkedMapOf("auto" to "auto", "dmabuf" to "dmabuf", "ahb" to "ahb", "opaque" to "opaque")) { setGraphicsConfig("resourceType", it) }
+                SettingsDivider()
+                SettingMappedChoice("BCN Emulation", graphicsConfigValue("bcnEmulation", "auto"),
+                    linkedMapOf("none" to "none", "partial" to "partial", "full" to "full", "auto" to "auto")) { setGraphicsConfig("bcnEmulation", it) }
+                SettingsDivider()
+                SettingMappedChoice("BCN Emulation Type", graphicsConfigValue("bcnEmulationType", "compute"),
+                    linkedMapOf("software" to "software", "compute" to "compute")) { setGraphicsConfig("bcnEmulationType", it) }
+                SettingsDivider()
+                SettingToggle("BCN Emulation Cache", graphicsConfigValue("bcnEmulationCache", "0") == "1") { setGraphicsConfig("bcnEmulationCache", if (it) "1" else "0") }
+            }
+            // Linux only: the graphics rows the games' adapters add, and the Steam game isolation.
+            SettingsCard {
+                for (setting in gameSettingsOnDevice) if (GameAdapters.offers(setting, effective, parsed.args)) {
+                    SettingMappedChoice(
+                        setting.title,
+                        gameSettings[setting.extra] ?: setting.default,
+                        setting.choices
+                    ) { gameSettings[setting.extra] = it }
+                    Text(setting.note,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    SettingsDivider()
+                }
+                SettingMappedChoice(
+                    "Isolate Steam game GPU settings (experimental)",
+                    isolateGameGpu,
+                    linkedMapOf("0" to "Off (current behavior)", "1" to "On")
+                ) { isolateGameGpu = it }
+                Text("Do not inherit the running Steam launcher's TU_DEBUG. This game's sysmem setting and explicit variables still apply. Direct launches already use a fresh environment.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         },
         if (!FrameGenerationFeatures.offered(true)) null else EditorCategory("framegen", "Frame generation", frameGenerationSummary, false) {
@@ -967,7 +1010,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
 
     // As in the Windows shortcut editor: the groups in a rail (chips in portrait), saved when the screen is left.
     fun leave() {
-        if (rendererDriverPicker.installing.isNotEmpty() || linuxDriverPicker.installing.isNotEmpty()) {
+        if (rendererDriverPicker.installing.isNotEmpty() || gameDriverPicker.installing.isNotEmpty()) {
             android.widget.Toast.makeText(context, "Wait for the driver download to finish.", android.widget.Toast.LENGTH_SHORT).show()
         } else if (sizeValid) save()
         else android.widget.Toast.makeText(context, "Fix the screen size first.", android.widget.Toast.LENGTH_SHORT).show()

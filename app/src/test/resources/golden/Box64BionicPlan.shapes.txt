@@ -8,7 +8,7 @@ arguments (6):
   3 -nosteam   [bionic-command@COMMAND:0]
   4 -gfx   [bionic-command@COMMAND:0]
   5 vk   [bionic-command@COMMAND:0]
-environment (43):
+environment (47):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -32,10 +32,14 @@ environment (43):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [box64-session-env@ENVIRONMENT:30]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [box64-session-env@ENVIRONMENT:30]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   BOX64_DYNAREC_SAFEFLAGS=1   [box64-session-env@ENVIRONMENT:30]
   BOX64_MAXCPU=8   [box64-session-env@ENVIRONMENT:30]
   BOX64_LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so   [box64-session-env@ENVIRONMENT:30]
@@ -76,7 +80,7 @@ effects (19):
   [gpu-memory-layer@ENVIRONMENT:40] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
   [gpu-memory-layer@ENVIRONMENT:40] write /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic/VkLayer_skynet_gpu_memory.json (302 chars)
       {"file_format_version":"1.2.0","layer":{"name":"VK_LAYER_SKYNET_gpu_memory","description":"SkyNet reported GPU memory budget","type":"GLOBAL","api_version":"1.3.0","library_path":"/data/user/0/com.winlator.cmod.dev/files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so","implementation_version":"1"}}
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3742 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3851 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64
@@ -106,10 +110,14 @@ effects (19):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV BOX64_DYNAREC_SAFEFLAGS=1
       ENV BOX64_MAXCPU=8
       ENV BOX64_LD_PRELOAD=/data/user/0/com.winlator.cmod.dev/files/linux-shim/libskyshim_x64.so
@@ -150,7 +158,7 @@ arguments (9):
   6 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game   [bionic-command@COMMAND:0]
   7 -novid   [bionic-command@COMMAND:0]
   8 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/save   [bionic-command@COMMAND:0]
-environment (40):
+environment (44):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -174,10 +182,14 @@ environment (40):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
@@ -214,7 +226,7 @@ effects (19):
       
   [cef-resource-links@PREPARE_FILES:30] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/icudtl.dat -> bin/icudtl.dat
   [cef-resource-links@PREPARE_FILES:30] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/v8_context_snapshot.bin -> bin/v8_context_snapshot.bin
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3570 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3679 chars)
       ARG /system/bin/sh
       ARG -c
       ARG "$@" 2>&1 | grep -B3 foo; echo "piped" >&2
@@ -247,10 +259,14 @@ effects (19):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_GPU_MEMORY_MB=0
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
       ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
@@ -295,7 +311,7 @@ arguments (3):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
   1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
   2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game   [bionic-command@COMMAND:0]
-environment (37):
+environment (41):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -319,10 +335,14 @@ environment (37):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
@@ -346,7 +366,7 @@ effects (10):
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3213 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3322 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game
@@ -373,10 +393,14 @@ effects (10):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_GPU_MEMORY_MB=0
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
       ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
@@ -400,7 +424,7 @@ arguments (3):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
   1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
   2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64   [bionic-command@COMMAND:0]
-environment (37):
+environment (41):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -424,10 +448,14 @@ environment (37):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
@@ -451,7 +479,7 @@ effects (10):
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3321 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3430 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64
@@ -478,10 +506,14 @@ effects (10):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_GPU_MEMORY_MB=0
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
       ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh

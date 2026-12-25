@@ -11,7 +11,7 @@ class LinuxShortcutSaveTest {
     private fun values(
         options: String = "", envVars: String = "", nonSteam: Boolean = false, noProot: String = "", cpu: List<Boolean> = listOf(true, true),
         touch: String = "native", hud: String = "0", bionic: String = "0", engineChanged: Boolean = false, size: String = " 1280x720 ",
-        rendererDriverId: String = "auto", gameSettings: Map<String, String?> = emptyMap(),
+        rendererDriverId: String = "auto", rendererPresentMode: String = "", rendererFilterMode: String = "", gameSettings: Map<String, String?> = emptyMap(),
     ) = LinuxShortcutValues(
         options = options, envVars = envVars, runtimeId = "bannerlator-r9", nonSteam = nonSteam, noProot = noProot, cpuSelected = cpu,
         fps = "0", hud = hud, size = size, fit = "1", touch = touch, steamClient = "", steamOffline = "1", upscaler = "",
@@ -19,17 +19,17 @@ class LinuxShortcutSaveTest {
         engineChanged = engineChanged, frameGenEngine = "zerofg", profileId = "", profileVersion = "", noSteam = "", gameRoot = "",
         bionic = bionic, directFex = "1", presetId = "", emulatorChoice = "fex", emulatorId = "fex-2611", emulatorPreset = "", rootfsId = "", fexPreset = "",
         cross86Preset = "", fexThunks = "1", fexGl32 = "1", glVendor = "nvidia", tuSysmem = "0", isolateGameGpu = "0",
-        rendererDriverId = rendererDriverId, driverId = "", androidGraphicsConfig = "", gpuMemory = "0", glDriver = "zink", vulkanPresent = "native",
+        rendererDriverId = rendererDriverId, rendererPresentMode = rendererPresentMode, rendererFilterMode = rendererFilterMode, driverId = "", androidGraphicsConfig = "", gpuMemory = "0", glDriver = "zink", vulkanPresent = "native",
         keyboardButton = "1", autoKeyboard = "1",
     )
 
-    /** The keys the editor wrote on 2026-12-25 for a Steam game, one by one. A change to this list is a change to what an old shortcut or app reads. */
+    /** The keys the editor writes for a Steam game, one by one (the two renderer keys after rendererDriverId were added on 2026-12-25 with the Video parity). A change to this list is a change to what an old shortcut or app reads. */
     private val frozenKeys = listOf(
         "launchOptions", "envVars", "linuxRuntime", "linuxNoProot", "cpuList", "graphicsFpsPreset", "hudMode", "screenSize", "fullscreenStretched",
         "linuxTouchMode", "simTouchScreen", "steamMinimal", "steamOffline", "graphicsFilterMode", "lsfgMultiplier", "lsfgLayer", "lsfgPerformanceMode",
         "lsfgPresentMode", "lsfgFlowScale", "gameProfile", "gameProfileVersion", "noSteam", "gameRoot", "linuxBionic", "linuxDirectFex", "containerConfig",
         "linuxEmulator", "linuxEmulatorId", "linuxEmulatorPreset", "linuxRootfsId", "linuxFexPreset", "linuxCross86Preset", "linuxFexThunks", "linuxFexGl32",
-        "linuxGlVendor", "linuxTuSysmem", "linuxIsolateGameGpu", "rendererDriverId", "linuxVulkanDriver", "graphicsDriverConfig", "linuxGpuMemoryMB",
+        "linuxGlVendor", "linuxTuSysmem", "linuxIsolateGameGpu", "rendererDriverId", "rendererPresentMode", "rendererFilterMode", "linuxVulkanDriver", "graphicsDriverConfig", "linuxGpuMemoryMB",
         "linuxGlDriver", "linuxVulkanPresent", "linuxKeyboardButton", "linuxAutoKeyboard", "linuxOwnSettings",
     )
 
@@ -78,9 +78,19 @@ class LinuxShortcutSaveTest {
     }
 
     @Test
-    fun aBionicSessionAlwaysWritesAutoAsTheRendererDriver() {
-        assertEquals("auto", LinuxShortcutSave.writes(values(bionic = "1", rendererDriverId = "DD-Turnip v0.1.1"))["rendererDriverId"])
+    fun theRendererDriverIsTheUsersChoiceAndAutoWhenThereIsNone() {
+        assertEquals("auto", LinuxShortcutSave.writes(values(bionic = "1", rendererDriverId = ""))["rendererDriverId"])
+        assertEquals("DD-Turnip v0.1.1", LinuxShortcutSave.writes(values(bionic = "1", rendererDriverId = "DD-Turnip v0.1.1"))["rendererDriverId"])
         assertEquals("DD-Turnip v0.1.1", LinuxShortcutSave.writes(values(bionic = "0", rendererDriverId = "DD-Turnip v0.1.1"))["rendererDriverId"])
+        assertEquals("", LinuxShortcutSave.writes(values(bionic = "0", rendererDriverId = ""))["rendererDriverId"])
+    }
+
+    @Test
+    fun theRendererPresentModeAndFilterAreWrittenOnlyWhenTheShortcutHasThem() {
+        val none = LinuxShortcutSave.writes(values())
+        assertNull(none["rendererPresentMode"]); assertNull(none["rendererFilterMode"])
+        val set = LinuxShortcutSave.writes(values(rendererPresentMode = "fifo", rendererFilterMode = "2"))
+        assertEquals("fifo", set["rendererPresentMode"]); assertEquals("2", set["rendererFilterMode"])
     }
 
     @Test

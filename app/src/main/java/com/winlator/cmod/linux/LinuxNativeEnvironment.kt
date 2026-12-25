@@ -6,8 +6,10 @@ import com.skynetemu.app.launch.linux.NativeEnvironment
 import com.skynetemu.app.launch.linux.NativeEnvironmentFacts
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog
+import com.winlator.cmod.contentdialog.WineD3DConfigDialog
 import com.winlator.cmod.contents.AdrenotoolsManager
 import com.winlator.cmod.core.EnvVars
+import com.winlator.cmod.core.GPUInformation
 import com.winlator.cmod.core.GpuDriverType
 import com.winlator.cmod.SettingsFragment
 import com.winlator.cmod.xenvironment.ImageFs
@@ -46,7 +48,18 @@ object LinuxNativeEnvironment {
             graphics = LinkedHashMap(graphics),
             systemDriver = systemDriver,
             driver = driver,
+            qualcomm = { deviceIsQualcomm() },
+            gpuIdentity = { name ->
+                WineD3DConfigDialog.getDeviceIdFromGPUName(context, name) to WineD3DConfigDialog.getVendorIdFromGPUName(context, name)
+            },
         )
+    }
+
+    /** The device GPU's vendor is Qualcomm (the BCn compute path has no use there). A JVM without the native library (a host test) has no GPU: no. */
+    private fun deviceIsQualcomm(): Boolean = try {
+        GPUInformation.getVendorID(null, null) == 0x5143
+    } catch (e: LinkageError) {
+        false
     }
 
     /** What `AdrenotoolsManager.setDriverById` would put into the environment, read without putting it (reads only). */

@@ -295,14 +295,7 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
         (shortcut.getExtra(HudFeature.EXTRA_MODE, container.getExtra(HudFeature.EXTRA_MODE, if (container.isShowFPS) "2" else "0")).toIntOrNull() ?: 0).let(HudInputFeatures::normalizeHudMode)
     )
     var dxvkHud by mutableStateOf(!envValue(envVars, "DXVK_HUD").isNullOrBlank())
-    var renderingMode by mutableStateOf(
-        when {
-            envValue(envVars, "TU_AUTOTUNE_ALGO").equals("profiled", true) -> "Autotuner Profiled"
-            envValue(envVars, "TU_DEBUG")?.split(',')?.any { it.equals("gmem", true) } == true -> "Gmem"
-            envValue(envVars, "TU_DEBUG")?.split(',')?.any { it.equals("sysmem", true) } == true -> "Sysmem"
-            else -> "None"
-        }
-    )
+    var renderingMode by mutableStateOf(com.winlator.cmod.ui.settings.renderingModeOf(envVars))
     val components = mutableStateMapOf<String, Int>().apply {
         putAll(parseShortcutComponentsV2(shortcut.getExtra("wincomponents", container.getWinComponents())))
     }
@@ -413,14 +406,7 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
 
     fun applyRenderingMode(mode: String) {
         renderingMode = mode
-        var next = envPut(envVars, "TU_DEBUG", null)
-        next = envPut(next, "TU_AUTOTUNE_ALGO", null)
-        next = when (mode) {
-            "Sysmem" -> envPut(next, "TU_DEBUG", "sysmem")
-            "Gmem" -> envPut(next, "TU_DEBUG", "gmem")
-            "Autotuner Profiled" -> envPut(next, "TU_AUTOTUNE_ALGO", "profiled")
-            else -> next
-        }
+        val next = com.winlator.cmod.ui.settings.withRenderingMode(envVars, mode)
         setEnvironment(next)
     }
 
@@ -1242,7 +1228,7 @@ private fun ShortcutCategoryV2(
                 }
                 if (isTurnipDriver(s.driverVersion)) {
                     SettingsDivider()
-                    SettingChoice("Rendering Mode", s.renderingMode, listOf("None", "Sysmem", "Gmem", "Autotuner Profiled")) { s.applyRenderingMode(it) }
+                    SettingChoice("Rendering Mode", s.renderingMode, com.winlator.cmod.ui.settings.RENDERING_MODES) { s.applyRenderingMode(it) }
                 }
                 SettingsDivider()
                 SettingChoice("Vulkan Version", s.vulkanVersion, listOf("1.1", "1.2", "1.3")) { s.vulkanVersion = it; s.graphics("vulkanVersion", it) }
@@ -1511,7 +1497,7 @@ private fun ExecArgumentsEditorV2(value: String, showDirectXPresets: Boolean, on
 }
 
 @Composable
-private fun ShortcutVulkanExtensionsV2(context: Context, driver: String, blacklisted: String, onChanged: (String) -> Unit) {
+internal fun ShortcutVulkanExtensionsV2(context: Context, driver: String, blacklisted: String, onChanged: (String) -> Unit) {
     val extensions = remember(driver) { runCatching { GPUInformation.enumerateExtensions(driver, context).toList().sorted() }.getOrDefault(emptyList()) }
     if (extensions.isEmpty()) {
         SettingText("Disabled Vulkan Extensions", blacklisted, 2) { onChanged(it.replace(" ", "")) }
@@ -1552,7 +1538,7 @@ private fun ShortcutVulkanExtensionsV2(context: Context, driver: String, blackli
     }
 }
 
-private fun loadShortcutGpuNamesV2(context: Context): List<String> {
+internal fun loadShortcutGpuNamesV2(context: Context): List<String> {
     val result = linkedSetOf("Device")
     runCatching {
         val data = FileUtils.readString(context, "gpu_cards.json")

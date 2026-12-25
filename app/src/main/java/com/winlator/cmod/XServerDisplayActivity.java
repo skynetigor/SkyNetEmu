@@ -596,8 +596,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     }
 
     public boolean isDisplayXEnabled() {
-        if (shortcut != null) return shortcut.getUseDisplayX();
-        return container != null && container.getUseDisplayX();
+        boolean stored = shortcut != null ? shortcut.getUseDisplayX() : container != null && container.getUseDisplayX();
+        return com.skynetemu.app.session.RendererPolicy.displayX(linuxSession, stored);
     }
 
     private String getSelectedSurfaceFormat() {

@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.util.Log
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameFeatureHost
+import com.skynetemu.app.launch.WrapperEnvironment
+import com.skynetemu.app.launch.WrapperEnvironmentFacts
 import com.skynetemu.app.launch.sidecar.SidecarStartException
 import com.winlator.cmod.SettingsFragment
 import com.winlator.cmod.container.Container
@@ -521,11 +523,6 @@ class WindowsEnvironmentSetup(private val host: Host) {
             WineD3DConfigDialog.setEnvVars(activity, dxwrapperConfig, envVars)
         }
 
-        val useDRI3 = host.preferences.getBoolean("use_dri3", true)
-        if (!useDRI3) {
-            envVars.put("MESA_VK_WSI_DEBUG", "sw")
-        }
-
         envVars.put("VK_ICD_FILENAMES", imageFs.shareDir.toString() + "/vulkan/icd.d/wrapper_icd.aarch64.json")
 
         val graphicsRuntimeMarker = File(rootDir,
@@ -548,69 +545,23 @@ class WindowsEnvironmentSetup(private val host: Host) {
             adrenotoolsManager.setDriverById(envVars, imageFs, adrenoToolsDriverId)
         }
 
-        var vulkanVersion = graphicsDriverConfig["vulkanVersion"]
+        // The wrapper's environment from the driver config: one mapping for Windows and Linux (WrapperEnvironment).
         // Guard the patch lookup: an unavailable driver id makes getVulkanVersion() return a
         // non-x.y.z string, and a bare [2] would crash the whole activity.
         val vulkanVersionParts = GPUInformation.getVulkanVersion(adrenoToolsDriverId, activity).split("\\.".toRegex()).toTypedArray()
         val vulkanVersionPatch = if (vulkanVersionParts.size > 2) vulkanVersionParts[2] else "0"
-        vulkanVersion = "$vulkanVersion.$vulkanVersionPatch"
-        envVars.put("WRAPPER_VK_VERSION", vulkanVersion)
-
-        val blacklistedExtensions = graphicsDriverConfig["blacklistedExtensions"]
-        envVars.put("WRAPPER_EXTENSION_BLACKLIST", blacklistedExtensions)
-
-        val gpuName = graphicsDriverConfig["gpuName"]!!
-        val dxvkVersion = dxwrapperConfig.get("version")
-        if (gpuName != "Device" && dxvkVersion != "1.11.1-sarek") {
-            envVars.put("WRAPPER_DEVICE_NAME", gpuName)
-            envVars.put("WRAPPER_DEVICE_ID", WineD3DConfigDialog.getDeviceIdFromGPUName(activity, gpuName))
-            envVars.put("WRAPPER_VENDOR_ID", WineD3DConfigDialog.getVendorIdFromGPUName(activity, gpuName))
-        }
-
-        val maxDeviceMemory = graphicsDriverConfig["maxDeviceMemory"]
-        if (maxDeviceMemory != null && Integer.parseInt(maxDeviceMemory) > 0)
-            envVars.put("WRAPPER_VMEM_MAX_SIZE", maxDeviceMemory)
-
-        val presentMode = graphicsDriverConfig["presentMode"]!!
-        if (presentMode.contains("immediate")) {
-            envVars.put("WRAPPER_MAX_IMAGE_COUNT", "1")
-        }
-        envVars.put("MESA_VK_WSI_PRESENT_MODE", presentMode)
-
-        val resourceType = graphicsDriverConfig["resourceType"]
-        envVars.put("WRAPPER_RESOURCE_TYPE", resourceType)
-
-        val syncFrame = graphicsDriverConfig["syncFrame"]!!
-        if (syncFrame == "1")
-            envVars.put("MESA_VK_WSI_DEBUG", "forcesync")
-
-        val disablePresentWait = graphicsDriverConfig["disablePresentWait"]
-        envVars.put("WRAPPER_DISABLE_PRESENT_WAIT", disablePresentWait)
-
-        val bcnEmulation = graphicsDriverConfig["bcnEmulation"]
-        val bcnEmulationType = graphicsDriverConfig["bcnEmulationType"]!!
-
-        when (bcnEmulation) {
-            "auto" -> {
-                if (bcnEmulationType == "compute" && GPUInformation.getVendorID(null, null) != 0x5143) {
-                    envVars.put("ENABLE_BCN_COMPUTE", "1")
-                    envVars.put("BCN_COMPUTE_AUTO", "1")
-                }
-                envVars.put("WRAPPER_EMULATE_BCN", "3")
-            }
-            "full" -> {
-                if (bcnEmulationType == "compute" && GPUInformation.getVendorID(null, null) != 0x5143) {
-                    envVars.put("ENABLE_BCN_COMPUTE", "1")
-                    envVars.put("BCN_COMPUTE_AUTO", "0")
-                }
-                envVars.put("WRAPPER_EMULATE_BCN", "2")
-            }
-            "none" -> envVars.put("WRAPPER_EMULATE_BCN", "0")
-            else -> envVars.put("WRAPPER_EMULATE_BCN", "1")
-        }
-
-        val bcnEmulationCache = graphicsDriverConfig["bcnEmulationCache"]
-        envVars.put("WRAPPER_USE_BCN_CACHE", bcnEmulationCache)
+        val wrapperEntries = WrapperEnvironment.entries(WrapperEnvironmentFacts(
+            config = graphicsDriverConfig,
+            vulkanPatch = vulkanVersionPatch,
+            spoofGpuName = dxwrapperConfig.get("version") != "1.11.1-sarek",
+            limitMemory = true,
+            dri3Disabled = !host.preferences.getBoolean("use_dri3", true),
+            qualcomm = { GPUInformation.getVendorID(null, null) == 0x5143 },
+            gpuIdentity = { name ->
+                WineD3DConfigDialog.getDeviceIdFromGPUName(activity, name) to WineD3DConfigDialog.getVendorIdFromGPUName(activity, name)
+            },
+        ))
+        for ((name, value) in wrapperEntries) envVars.put(name, value)
 
         if (host.xServer.surfaceFormat == Drawable.HAL_PIXEL_FORMAT_RGBA_8888) {
             envVars.put("WRAPPER_SURFACE_FORMAT", "rgba8")

@@ -25,9 +25,11 @@ internal class ShortcutSetting(
     val windowsKeys: List<String> = emptyList(),
     val hidden: Boolean = false,
     val note: String = "",
+    /** A value inside `graphicsDriverConfig` that both systems read: the key is the Windows one, and the row is a Linux row too. */
+    val inGraphicsConfig: Boolean = false,
 ) {
     val systems: Set<ShortcutSystem> get() = buildSet {
-        if (linuxKeys.isNotEmpty() || id in LINUX_ONLY_WITHOUT_KEY) add(ShortcutSystem.LINUX)
+        if (linuxKeys.isNotEmpty() || id in LINUX_ONLY_WITHOUT_KEY || inGraphicsConfig) add(ShortcutSystem.LINUX)
         if (windowsKeys.isNotEmpty()) add(ShortcutSystem.WINDOWS)
     }
 
@@ -40,7 +42,7 @@ internal class ShortcutSetting(
 internal object ShortcutSettingsCatalog {
     private const val G = "graphicsDriverConfig"
     private fun s(id: String, name: String, section: ShortcutSection, linux: List<String> = emptyList(), windows: List<String> = emptyList(),
-                  hidden: Boolean = false, note: String = "") = ShortcutSetting(id, name, section, linux, windows, hidden, note)
+                  hidden: Boolean = false, note: String = "", config: Boolean = false) = ShortcutSetting(id, name, section, linux, windows, hidden, note, config)
 
     /** The rows of the Linux editor, by Windows section. Windows-only rows are added to the catalog when the Windows editor takes its names from it. */
     val all: List<ShortcutSetting> = listOf(
@@ -61,13 +63,28 @@ internal object ShortcutSettingsCatalog {
         // Video
         s("screen.size", "Resolution", ShortcutSection.VIDEO, linux = listOf("screenSize"), windows = listOf("screenSize")),
         s("gpu.driver", "Vulkan Driver", ShortcutSection.VIDEO, linux = listOf("linuxVulkanDriver", G), windows = listOf(G),
-            note = "Windows shows its Driver Version row under this name: the Vulkan (Turnip) build in graphicsDriverConfig; a Linux session without bionic keeps its own driver pick"),
+            note = "Windows shows its Driver Version row under this name: the Vulkan (Turnip) build in graphicsDriverConfig. linuxVulkanDriver is the old glibc pick: kept, no longer shown"),
         s("gpu.glDriver", "OpenGL Driver", ShortcutSection.VIDEO, linux = listOf("linuxGlDriver"), windows = listOf("graphicsDriver"),
             note = "Windows shows its Graphics Driver row under this name (Zink or Freedreno); Linux has Zink or software"),
-        s("gpu.rendererDriver", "Renderer Driver", ShortcutSection.VIDEO, linux = listOf("rendererDriverId"), windows = listOf("rendererDriverId")),
+        s("gpu.rendererDriver", "Renderer Driver", ShortcutSection.VIDEO, linux = listOf("rendererDriverId"), windows = listOf("rendererDriverId"),
+            note = "Linux: the shortcut's own choice, Auto when it has none (never its container's)"),
+        s("gpu.rendererPresentMode", "Present Mode", ShortcutSection.VIDEO, linux = listOf("rendererPresentMode"), windows = listOf("rendererPresentMode"),
+            note = "the screen renderer's present mode (mailbox or fifo); the Windows frame generation card has a row of the same name"),
+        s("gpu.textureFilter", "Texture Filter", ShortcutSection.VIDEO, linux = listOf("rendererFilterMode"), windows = listOf("rendererFilterMode")),
+        s("gpu.extensions", "Vulkan Extensions", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "blacklistedExtensions"),
+        s("gpu.renderingMode", "Rendering Mode", ShortcutSection.VIDEO, linux = listOf("linuxTuSysmem"), windows = listOf("envVars"),
+            note = "Windows stores TU_DEBUG / TU_AUTOTUNE_ALGO in the environment variables; a Linux shortcut writes them there too and still reads linuxTuSysmem (the old switch) as Sysmem"),
+        s("gpu.vulkanVersion", "Vulkan Version", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "vulkanVersion"),
+        s("gpu.gpuName", "GPU Name", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "gpuName"),
         s("gpu.memory", "Max Device Memory", ShortcutSection.VIDEO, linux = listOf("linuxGpuMemoryMB"), windows = listOf(G),
-            note = "Windows stores maxDeviceMemory inside graphicsDriverConfig; Linux moves to the same key later (C2b), keeping linuxGpuMemoryMB as a fallback"),
-        s("gpu.tuSysmem", "Turnip without tiled rendering (TU_DEBUG=sysmem)", ShortcutSection.VIDEO, linux = listOf("linuxTuSysmem")),
+            note = "maxDeviceMemory inside graphicsDriverConfig on both; linuxGpuMemoryMB is the older Linux key, read as a fallback"),
+        s("gpu.driverPresentMode", "Driver Present Mode", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "presentMode"),
+        s("gpu.syncFrame", "Sync Frame", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "syncFrame"),
+        s("gpu.disablePresentWait", "Disable Present Wait", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "disablePresentWait"),
+        s("gpu.resourceType", "Resource Type", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "resourceType"),
+        s("gpu.bcn", "BCN Emulation", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "bcnEmulation"),
+        s("gpu.bcnType", "BCN Emulation Type", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "bcnEmulationType"),
+        s("gpu.bcnCache", "BCN Emulation Cache", ShortcutSection.VIDEO, windows = listOf(G), config = true, note = "bcnEmulationCache"),
         s("gpu.isolate", "Isolate Steam game GPU settings (experimental)", ShortcutSection.VIDEO, linux = listOf("linuxIsolateGameGpu")),
         s("gpu.vulkanOutput", "Vulkan output", ShortcutSection.VIDEO, linux = listOf("linuxVulkanPresent"), hidden = true,
             note = "hidden: the device decides (native where a Turnip build exists); a stored value is still honored"),

@@ -267,7 +267,7 @@ class LinuxBionicPlansTest {
         // no wrapper ICD, no SysV shared memory library
         val bare = NativeEnvironment.environment(native().copy(wrapperIcd = null, sysvshmLibrary = null))
         assertNull(bare["VK_ICD_FILENAMES"]); assertNull(bare["LD_PRELOAD"])
-        assertEquals("1", NativeEnvironment.environment(native(mapOf("bcnEmulation" to "auto")))["WRAPPER_EMULATE_BCN"])
+        assertEquals("3", NativeEnvironment.environment(native(mapOf("bcnEmulation" to "auto")))["WRAPPER_EMULATE_BCN"])
         assertEquals("0", NativeEnvironment.environment(native(mapOf("bcnEmulation" to "none")))["WRAPPER_EMULATE_BCN"])
         assertEquals(":135", NativeEnvironment.environment(native())["DISPLAY"])
     }

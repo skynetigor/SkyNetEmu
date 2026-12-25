@@ -145,9 +145,8 @@ class WindowEvents(private val host: WindowEventsHost, private val frameRatingTr
         GpuDriverType.linuxVulkanPresent(host.activity, host.linuxSetting(LinuxSession.EXTRA_VULKAN_PRESENT))
 
     fun useEglRenderer(): Boolean {
-        if (host.isDisplayXEnabled()) return false
-        if (host.linuxSession && !isLinuxNativeOutput()) return true
         val shortcut = host.shortcut
-        return if (shortcut != null) shortcut.rendererNative else host.container.let { it != null && it.rendererNative }
+        val storedNative = if (shortcut != null) shortcut.rendererNative else host.container.let { it != null && it.rendererNative }
+        return RendererPolicy.egl(host.linuxSession, isLinuxNativeOutput(), host.isDisplayXEnabled(), storedNative)
     }
 }

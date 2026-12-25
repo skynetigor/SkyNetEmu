@@ -8,7 +8,7 @@ arguments (6):
   3 -nogfxbindless   [beamng-arguments@COMMAND:10]
   4 -lua   [beamng-arguments@COMMAND:10]
   5 extensions.load('skynetwebui')   [beamng-arguments@COMMAND:10]
-environment (53):
+environment (57):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -32,10 +32,14 @@ environment (53):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_UP=1   [lifted-session-env@ENVIRONMENT:20]
   SKY_UP_SCALE=0.7   [lifted-session-env@ENVIRONMENT:20]
   SKY_UP_MODE=fsr   [lifted-session-env@ENVIRONMENT:20]
@@ -69,7 +73,7 @@ effects (3):
   [gpu-memory-layer@ENVIRONMENT:40] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
   [gpu-memory-layer@ENVIRONMENT:40] write /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic/VkLayer_skynet_gpu_memory.json (302 chars)
       {"file_format_version":"1.2.0","layer":{"name":"VK_LAYER_SKYNET_gpu_memory","description":"SkyNet reported GPU memory budget","type":"GLOBAL","api_version":"1.3.0","library_path":"/data/user/0/com.winlator.cmod.dev/files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so","implementation_version":"1"}}
-  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3848 chars)
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3957 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64
       ARG -nosteam
@@ -99,10 +103,14 @@ effects (3):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_UP=1
       ENV SKY_UP_SCALE=0.7
       ENV SKY_UP_MODE=fsr
@@ -163,7 +171,7 @@ arguments (7):
   4 -nogfxbindless   [beamng-arguments@COMMAND:10]
   5 -lua   [beamng-arguments@COMMAND:10]
   6 extensions.load('skynetwebui')   [beamng-arguments@COMMAND:10]
-environment (42):
+environment (46):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -187,10 +195,14 @@ environment (42):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_DLOPEN_DENY=libasound   [beamng-environment@ENVIRONMENT:30]
   SKY_PIN=auto   [beamng-environment@ENVIRONMENT:30]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
@@ -210,7 +222,7 @@ childEnvironment (0):
 preload (0):
 childPreload (0):
 effects (1):
-  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3334 chars)
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3443 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.39.4/BinLinuxArm64/BeamNG.drive.x64
       ARG -nosfx
@@ -241,10 +253,14 @@ effects (1):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_DLOPEN_DENY=libasound
       ENV SKY_PIN=auto
       ENV SKY_GPU_MEMORY_MB=0
@@ -278,7 +294,7 @@ arguments (6):
   3 mine()   [lifted-command@COMMAND:0]
   4 -nosteam   [beamng-arguments@COMMAND:10]
   5 -nogfxbindless   [beamng-arguments@COMMAND:10]
-environment (45):
+environment (49):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -302,10 +318,14 @@ environment (45):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_UP=1   [lifted-session-env@ENVIRONMENT:20]
   SKY_UP_SCALE=0.7   [lifted-session-env@ENVIRONMENT:20]
   SKY_UP_MODE=fsr   [lifted-session-env@ENVIRONMENT:20]
@@ -328,7 +348,7 @@ childEnvironment (0):
 preload (0):
 childPreload (0):
 effects (1):
-  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3336 chars)
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (3445 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinuxArm64/BeamNG.drive.x64
       ARG -lua
@@ -358,10 +378,14 @@ effects (1):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_UP=1
       ENV SKY_UP_SCALE=0.7
       ENV SKY_UP_MODE=fsr
@@ -394,7 +418,7 @@ workingDirectory: /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-ho
 arguments (2):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [lifted-command@COMMAND:0]
   1 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/app   [lifted-command@COMMAND:0]
-environment (39):
+environment (43):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -418,10 +442,14 @@ environment (39):
   WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib   [native-environment@ENVIRONMENT:0]
   WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache   [native-environment@ENVIRONMENT:0]
   WRAPPER_VK_VERSION=1.3.289   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EXTENSION_BLACKLIST=   [native-environment@ENVIRONMENT:0]
+  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
   WRAPPER_RESOURCE_TYPE=auto   [native-environment@ENVIRONMENT:0]
   WRAPPER_DISABLE_PRESENT_WAIT=0   [native-environment@ENVIRONMENT:0]
-  WRAPPER_EMULATE_BCN=1   [native-environment@ENVIRONMENT:0]
-  MESA_VK_WSI_PRESENT_MODE=mailbox   [native-environment@ENVIRONMENT:0]
+  ENABLE_BCN_COMPUTE=1   [native-environment@ENVIRONMENT:0]
+  BCN_COMPUTE_AUTO=1   [native-environment@ENVIRONMENT:0]
+  WRAPPER_EMULATE_BCN=3   [native-environment@ENVIRONMENT:0]
+  WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   TZ=UTC   [lifted-session-env@ENVIRONMENT:20]
   WRAPPER_X=y   [lifted-session-env@ENVIRONMENT:20]
   FEX_NOT_THIS=1   [lifted-session-env@ENVIRONMENT:20]
@@ -438,7 +466,7 @@ childEnvironment (0):
 preload (0):
 childPreload (0):
 effects (1):
-  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (2809 chars)
+  [launch-dump@COMMAND:20] best-effort write /storage/emulated/0/Winlator/logs/linux-lifted-bionic-launch.txt (2918 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/lifted/app
       ENV HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home
@@ -464,10 +492,14 @@ effects (1):
       ENV WRAPPER_LAYER_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/lib
       ENV WRAPPER_CACHE_PATH=/data/user/0/com.winlator.cmod.dev/files/imagefs/usr/var/cache
       ENV WRAPPER_VK_VERSION=1.3.289
+      ENV WRAPPER_EXTENSION_BLACKLIST=
+      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
       ENV WRAPPER_RESOURCE_TYPE=auto
       ENV WRAPPER_DISABLE_PRESENT_WAIT=0
-      ENV WRAPPER_EMULATE_BCN=1
-      ENV MESA_VK_WSI_PRESENT_MODE=mailbox
+      ENV ENABLE_BCN_COMPUTE=1
+      ENV BCN_COMPUTE_AUTO=1
+      ENV WRAPPER_EMULATE_BCN=3
+      ENV WRAPPER_USE_BCN_CACHE=0
       ENV TZ=UTC
       ENV WRAPPER_X=y
       ENV FEX_NOT_THIS=1
