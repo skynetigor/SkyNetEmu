@@ -352,58 +352,23 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     )
 
     fun save() {
-        // One line: the shortcut file keeps each extra on a line of its own.
-        val text = options.replace('\n', ' ').trim()
-        shortcut.putExtra(LinuxLaunchOptions.EXTRA, text.ifEmpty { null })
-        shortcut.putExtra(LinuxLaunchOptions.EXTRA_ENV_VARS, envVars.trim().ifEmpty { null })
-        shortcut.putExtra(LinuxShortcutDefaults.RUNTIME, runtimeId)
-        if (!nonSteam) shortcut.putExtra(LinuxSession.EXTRA_NO_PROOT, noProot.ifEmpty { null })
-        shortcut.putExtra("cpuList", cpuSelected.indices.filter { cpuSelected[it] }.joinToString(","))
-        shortcut.putExtra("graphicsFpsPreset", fps)
-        shortcut.putExtra(HudFeature.EXTRA_MODE, hud)
-        shortcut.putExtra(SIZE, size.trim().ifEmpty { null })
-        shortcut.putExtra(FIT, fit.ifEmpty { null })
-        shortcut.putExtra("linuxTouchMode", touch)
-        shortcut.putExtra("simTouchScreen", if (touch == "native") "1" else "0")
-        shortcut.putExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_MINIMAL, steamClient.ifEmpty { null })
-        shortcut.putExtra(com.winlator.cmod.linux.LinuxSession.EXTRA_STEAM_OFFLINE, steamOffline.ifEmpty { null })
-        shortcut.putExtra(UPSCALER, upscaler.ifEmpty { null })
-        GameAdapters.shortcutSettings().forEach { setting -> shortcut.putExtra(setting.extra, gameSettings[setting.extra]?.takeIf { it in setting.stored }) }
-        shortcut.putExtra(FrameGenerationFeature.EXTRA_MULTIPLIER, multiplier.ifEmpty { null })
-        shortcut.putExtra(FrameGenerationFeature.EXTRA_LAYER, lsfgLayer)
-        shortcut.putExtra(FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, lsfgPerformance)
-        shortcut.putExtra(FrameGenerationFeature.EXTRA_PRESENT_MODE, lsfgPresent)
-        shortcut.putExtra(FrameGenerationFeature.EXTRA_FLOW_SCALE, flowScale.ifEmpty { null })
-        if (engineChanged) shortcut.putExtra(FrameGenerationFeature.EXTRA_ENGINE, frameGenEngine)
+        val writes = LinuxShortcutSave.writes(LinuxShortcutValues(
+            options = options, envVars = envVars, runtimeId = runtimeId, nonSteam = nonSteam, noProot = noProot,
+            cpuSelected = cpuSelected.toList(), fps = fps, hud = hud, size = size, fit = fit, touch = touch,
+            steamClient = steamClient, steamOffline = steamOffline, upscaler = upscaler,
+            gameSettings = GameAdapters.shortcutSettings().associate { setting -> setting.extra to gameSettings[setting.extra]?.takeIf { it in setting.stored } },
+            multiplier = multiplier, lsfgLayer = lsfgLayer, lsfgPerformance = lsfgPerformance, lsfgPresent = lsfgPresent, flowScale = flowScale,
+            engineChanged = engineChanged, frameGenEngine = frameGenEngine,
+            profileId = profileId, profileVersion = profileVersion, noSteam = noSteam, gameRoot = gameRoot,
+            bionic = bionic, directFex = directFex, presetId = presetId,
+            emulatorChoice = emulatorChoice, emulatorId = emulatorId, emulatorPreset = emulatorPreset, rootfsId = rootfsId, fexPreset = fexPreset,
+            cross86Preset = cross86Preset, fexThunks = fexThunks, fexGl32 = fexGl32, glVendor = glVendor,
+            tuSysmem = tuSysmem, isolateGameGpu = isolateGameGpu,
+            rendererDriverId = rendererDriverId, driverId = driverId, androidGraphicsConfig = androidGraphicsConfig, gpuMemory = gpuMemory,
+            glDriver = glDriver, vulkanPresent = vulkanPresent, keyboardButton = keyboardButton, autoKeyboard = autoKeyboard,
+        ))
+        for ((key, value) in writes) shortcut.putExtra(key, value)
         gameFeatures.state.saveTo(shortcut)
-        shortcut.putExtra(GameProfiles.EXTRA_PROFILE, profileId.ifEmpty { null })
-        shortcut.putExtra(GameProfiles.EXTRA_VERSION, profileVersion.ifEmpty { null })
-        shortcut.putExtra(GameProfiles.EXTRA_NO_STEAM, noSteam.ifEmpty { null })
-        shortcut.putExtra(GameProfiles.EXTRA_ROOT, gameRoot.trim().ifEmpty { null })
-        if (!nonSteam) shortcut.putExtra(com.winlator.cmod.linux.LinuxBionicSession.EXTRA, bionic.ifEmpty { null })
-        shortcut.putExtra(com.winlator.cmod.linux.LinuxDirectFexBridge.EXTRA, directFex.ifEmpty { null })
-        shortcut.putExtra("containerConfig", presetId.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_EMULATOR, emulatorChoice.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_ID, emulatorId.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_PRESET, emulatorPreset.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_ROOTFS, rootfsId.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_FEX_PRESET, fexPreset.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_CROSS86_PRESET, cross86Preset.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, fexThunks.ifEmpty { null })
-        shortcut.putExtra(LinuxFex.EXTRA_GL_32, fexGl32.ifEmpty { null })
-        shortcut.putExtra(LinuxFex.EXTRA_GL_VENDOR, glVendor.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, tuSysmem.ifEmpty { null })
-        shortcut.putExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, isolateGameGpu)
-        // On bionic the renderer's driver is chosen at launch (RendererChoice), whatever the game's Turnip is.
-        shortcut.setRendererDriverId(if (bionic == "1") "auto" else rendererDriverId)
-        shortcut.putExtra(LinuxDriverManager.EXTRA_DRIVER, driverId.ifEmpty { null })
-        shortcut.putExtra("graphicsDriverConfig", androidGraphicsConfig.ifEmpty { null })
-        shortcut.putExtra(LinuxGpuMemory.EXTRA, gpuMemory)
-        shortcut.putExtra(LinuxSession.EXTRA_GL_DRIVER, glDriver.ifEmpty { null })
-        shortcut.putExtra(LinuxSession.EXTRA_VULKAN_PRESENT, vulkanPresent.ifEmpty { null })
-        shortcut.putExtra(LinuxSession.EXTRA_KEYBOARD_BUTTON, keyboardButton.ifEmpty { null })
-        shortcut.putExtra(LinuxSession.EXTRA_AUTO_KEYBOARD, autoKeyboard.ifEmpty { null })
-        shortcut.putExtra(LinuxShortcutDefaults.EXTRA_OWN, "1")
         performanceTuning.saveTo(shortcut)
         shortcut.saveData()
         // After the settings are written to the file under its old name.
@@ -427,10 +392,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         ?: if (profileId == GameProfiles.NONE) "None (turned off)" else "None"
 
     val categories = listOfNotNull(
-        EditorCategory("performance_tuning", "Performance tuning", "Override global defaults", false) {
-            com.winlator.cmod.ui.settings.PerformanceTuningGameCard(performanceTuning)
-        },
-        EditorCategory("game", "Game profile", gameSummary, false) {
+        EditorCategory("general", "General", shortcut.path, false) {
+            SettingsCard { SettingText("Name", name) { name = it } }
             SettingsCard {
                 SettingMappedChoice(
                     "Game",
@@ -574,53 +537,79 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        },
-        // A Steam game has launch options in Steam too (the game's properties); these are applied by the launcher that starts the game, after Steam's.
-        EditorCategory("launch", "Launch options", listOfNotNull(
-            options.takeIf { it.isNotBlank() },
-            if (parsed.env.isNotEmpty()) "${parsed.env.size} variables" else null
-        ).joinToString(" · ").ifBlank { "None" }, false) {
-            SettingsCard { SettingText("Launch options (NAME=value %command% -windowed)", options, minLines = 2) { options = it } }
-            Text(
-                (if (throughSteam) "Applied when Steam starts the game, on top of the options set in Steam. They reach a game that needs an x86 emulator; " +
-                    "a game that runs natively is started by Steam itself. " else "") +
-                "Like Steam's: variables before %command%, the program's arguments after it " +
-                    "(MANGOHUD=1 BOX64_LOG=1 %command% -windowed -width 1280). A wrapper may stand between them " +
-                    "(taskset -c 4-7 %command%). Without %command%, leading NAME=value words are variables and the " +
-                    "rest are arguments. Quote a word that holds a space.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text("Environment variables", style = MaterialTheme.typography.titleSmall)
-            Text(
-                "Variables set here override the container, emulator preset, game profile and assignments in Launch options. " +
-                    "Remove a variable to use the default again.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            EnvironmentVariablesEditor(
-                value = envVars,
-                onChanged = { envVars = it },
-                showManagedWarning = false
-            )
-            if (options.isNotBlank() || envVars.isNotBlank()) {
-                SettingsCard {
-                    PreviewRow("Variables", parsed.env.entries.joinToString("\n") { "${it.key}=${it.value}" })
-                    SettingsDivider()
-                    PreviewRow("Wrapper", parsed.wrapper.joinToString(" "))
-                    SettingsDivider()
-                    PreviewRow("Arguments", parsed.args.joinToString("\n"))
-                }
-            }
-        },
-        EditorCategory("graphics", "Graphics", graphicsSummary, !sizeValid) {
+            if (shortcut.isSteamGame) {
             SettingsCard {
-                ResolutionSetting(size) { size = it }
+                SettingMappedChoice(
+                    "Launch without Steam",
+                    noSteam,
+                    linkedMapOf(
+                        "" to "Game profile default (${if (profileDefault?.noSteam == true) "On" else "Off"})",
+                        "1" to "On",
+                        "0" to "Off"
+                    )
+                ) { noSteam = it }
                 SettingsDivider()
-                // The scaling and upscaler rows are the ones a Windows shortcut has too (ScalingSettings).
+                SettingMappedChoice(
+                    "Steam client",
+                    steamClient,
+                    linkedMapOf(
+                        "" to "Minimal: no Steam window, saves memory (once you are signed in)",
+                        "0" to "Whole client: its window stays open"
+                    )
+                ) { steamClient = it }
+                SettingsDivider()
+                SettingMappedChoice(
+                    "Offline mode",
+                    steamOffline,
+                    linkedMapOf(
+                        "" to "As the client has it (your own Steam setting)",
+                        "1" to "On: Steam is offline while this game runs",
+                        "0" to "Off: Steam is online while this game runs"
+                    )
+                ) { steamOffline = it }
+            }
+            Text(
+                "Launch without Steam: on, the Steam client is not started at all. " + (noSteamHint ?: "") +
+                    "The game has no Steam features then (friends, achievements, cloud saves), and a game that needs the client to run will not start.\n\n" +
+                    "Steam client: to start a game the client needs neither its window nor the web helper that draws it, which takes " +
+                    "most of its memory. The minimal start works once you have signed in with \"Remember me\"; until then the " +
+                    "whole client opens so that you can.\n\n" +
+                    "Offline mode: sets the client's own offline mode (the one under Steam > Go Offline) for this game's session only, so a game that " +
+                    "was installed and signed in once starts without the network. Your own Steam setting is put back before the next start of " +
+                    "anything else, and the Steam client started on its own and other games are not affected. \"As the client has it\" uses " +
+                    "your own setting. It does nothing when the game starts without Steam.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            }
+            SettingsCard {
+                SettingMappedChoice("Environment", runtimeId, LinkedHashMap<String, String>().apply {
+                    runtimes.forEach { put(it.id, it.name) }
+                    if (runtimeId.isNotEmpty() && runtimeId !in this) put(runtimeId, "$runtimeId (not installed)")
+                }) { runtimeId = it }
+            }
+            SettingsCard {
                 com.winlator.cmod.ui.settings.ScalingChoice(fit, linux = true) { fit = it }
                 SettingsDivider()
                 com.winlator.cmod.ui.settings.UpscalerChoice(upscaler, linux = true) { upscaler = it }
+                SettingsDivider()
+                SettingMappedChoice("Winlator HUD", if (hud == "0") "0" else "2", linkedMapOf("0" to "Off", "2" to "Modern")) { hud = it }
+            }
+            SettingsCard {
+                PreviewRow("Path", shortcut.path)
+                SettingsDivider()
+                PreviewRow("Container", container.name)
+                SettingsDivider()
+                PreviewRow("Runs under", "Linux · $emulator")
+            }
+        },
+        // The features that belong to one game (declared by its adapter); listed only when the game offers some for this program.
+        if (gameFeatures.offered.isEmpty()) null else EditorCategory("game_settings", "Game settings", gameFeatures.summary(), false) {
+            GameFeaturesContent(gameFeatures)
+        },
+        EditorCategory("video", "Video", graphicsSummary, !sizeValid) {
+            SettingsCard {
+                ResolutionSetting(size) { size = it }
                 for (setting in gameSettingsOnDevice) if (GameAdapters.offers(setting, effective, parsed.args)) {
                     SettingsDivider()
                     SettingMappedChoice(
@@ -654,7 +643,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     val shown = if (gameTurnip.isEmpty()) "auto"
                         else if (gameTurnip.equals("System", ignoreCase = true)) "system" else gameTurnip
                     if (gpuSystem) com.winlator.cmod.ui.settings.SettingGpuDriverType()
-                    RendererDriverPicker(if (gpuSystem) "system" else shown, rendererDriverPicker, if (gpuSystem) "Vulkan driver" else "Turnip driver") { chooseTurnip(it) }
+                    RendererDriverPicker(if (gpuSystem) "system" else shown, rendererDriverPicker, "Vulkan Driver") { chooseTurnip(it) }
                     Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
                         else "The Turnip build the game uses (bionic runs without the Linux driver). The screen renderer always uses the " +
                         "driver recommended for your GPU. Auto picks the game's for your GPU too. Restart the game to apply.",
@@ -664,7 +653,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     LinuxDriverPicker(driverId, linuxDriverPicker) { driverId = it }
                 }
                 SettingsDivider()
-                SettingMappedChoice("Max GPU memory", gpuMemory, linkedMapOf(
+                SettingMappedChoice("Max Device Memory", gpuMemory, linkedMapOf(
                     "0" to "Default (driver)", "512" to "512 MB", "1024" to "1 GB", "2048" to "2 GB",
                     "4096" to "4 GB", "8192" to "8 GB", "12288" to "12 GB", "16384" to "16 GB"
                 )) { gpuMemory = it }
@@ -673,7 +662,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 SettingsDivider()
                 SettingMappedChoice(
-                    "OpenGL driver",
+                    "OpenGL Driver",
                     glDriver,
                     linkedMapOf(
                         "zink" to "Zink on Turnip (OpenGL 4.6 over Vulkan, accelerated)",
@@ -681,17 +670,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     )
                 ) { glDriver = it }
                 SettingsDivider()
-                SettingMappedChoice(
-                    "Vulkan output",
-                    vulkanPresent,
-                    linkedMapOf(
-                        "native" to "Native (dma-buf, needed for upscalers and frame generation)",
-                        "sw" to "Software (CPU copy, experimental)"
-                    )
-                ) { vulkanPresent = it }
-                if (vulkanPresent == "native" && bionic != "1") {
+                SettingMappedChoice("FPS limit", fps, linkedMapOf("0" to "Off", "1" to "30 FPS", "2" to "60 FPS", "3" to "90 FPS", "4" to "120 FPS")) { fps = it }
+                // Vulkan output is not asked: the device decides (native where a Turnip build exists), a stored value is still honoured.
+                if (com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, vulkanPresent.ifEmpty { "native" }) == "native" && bionic != "1") {
                     SettingsDivider()
-                    RendererDriverPicker(rendererDriverId, rendererDriverPicker) { rendererDriverId = it }
+                    RendererDriverPicker(rendererDriverId, rendererDriverPicker, "Renderer Driver") { rendererDriverId = it }
                 }
             }
         },
@@ -755,114 +738,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
-        // The features that belong to one game (declared by its adapter); listed only when the game offers some for this program.
-        if (gameFeatures.offered.isEmpty()) null else EditorCategory("game_settings", "Game settings", gameFeatures.summary(), false) {
-            GameFeaturesContent(gameFeatures)
-        },
-        EditorCategory("performance", "Performance", "${cpuSelected.count { it }} CPU cores", false) {
-            SettingsCard {
-                CpuSelectorRow("CPU cores", cpuSelected) { index, checked ->
-                    if (checked || cpuSelected.count { it } > 1) cpuSelected[index] = checked
-                }
-                SettingsDivider()
-                SettingMappedChoice("FPS limit", fps, linkedMapOf("0" to "Off", "1" to "30 FPS", "2" to "60 FPS", "3" to "90 FPS", "4" to "120 FPS")) { fps = it }
-                SettingsDivider()
-                SettingMappedChoice("HUD", if (hud == "0") "0" else "2", linkedMapOf("0" to "Off", "2" to "Modern")) { hud = it }
-            }
-        },
-        EditorCategory(
-            "input", "Input",
-            touch,
-            false
-        ) {
-            SettingsCard {
-                SettingMappedChoice(
-                    context.getString(com.winlator.cmod.R.string.input_mode),
-                    touch,
-                    linkedMapOf(
-                        "native" to context.getString(com.winlator.cmod.R.string.input_mode_native),
-                        "touchpad" to context.getString(com.winlator.cmod.R.string.input_mode_touchpad),
-                        "mouse" to context.getString(com.winlator.cmod.R.string.input_mode_mouse)
-                    )
-                ) { touch = it }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Keyboard button on the screen",
-                    keyboardButton,
-                    linkedMapOf("1" to "On", "0" to "Off")
-                ) { keyboardButton = it }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Open the keyboard when a text field is tapped",
-                    autoKeyboard,
-                    linkedMapOf("1" to "On", "0" to "Off")
-                ) { autoKeyboard = it }
-            }
-        },
-        if (!shortcut.isSteamGame) null else EditorCategory(
-            "steam", "Steam client",
-            (if (noSteamOn) "not started" else if (steamClient == "0") "the whole client" else "minimal (no window)") +
-                (if (!noSteamOn && steamOffline == "1") ", offline" else ""),
-            false
-        ) {
-            SettingsCard {
-                SettingMappedChoice(
-                    "Launch without Steam",
-                    noSteam,
-                    linkedMapOf(
-                        "" to "Game profile default (${if (profileDefault?.noSteam == true) "On" else "Off"})",
-                        "1" to "On",
-                        "0" to "Off"
-                    )
-                ) { noSteam = it }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Steam client",
-                    steamClient,
-                    linkedMapOf(
-                        "" to "Minimal: no Steam window, saves memory (once you are signed in)",
-                        "0" to "Whole client: its window stays open"
-                    )
-                ) { steamClient = it }
-                SettingsDivider()
-                SettingMappedChoice(
-                    "Offline mode",
-                    steamOffline,
-                    linkedMapOf(
-                        "" to "As the client has it (your own Steam setting)",
-                        "1" to "On: Steam is offline while this game runs",
-                        "0" to "Off: Steam is online while this game runs"
-                    )
-                ) { steamOffline = it }
-            }
-            Text(
-                "Launch without Steam: on, the Steam client is not started at all. " + (noSteamHint ?: "") +
-                    "The game has no Steam features then (friends, achievements, cloud saves), and a game that needs the client to run will not start.\n\n" +
-                    "Steam client: to start a game the client needs neither its window nor the web helper that draws it, which takes " +
-                    "most of its memory. The minimal start works once you have signed in with \"Remember me\"; until then the " +
-                    "whole client opens so that you can.\n\n" +
-                    "Offline mode: sets the client's own offline mode (the one under Steam > Go Offline) for this game's session only, so a game that " +
-                    "was installed and signed in once starts without the network. Your own Steam setting is put back before the next start of " +
-                    "anything else, and the Steam client started on its own and other games are not affected. \"As the client has it\" uses " +
-                    "your own setting. It does nothing when the game starts without Steam.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
         // A Steam game's emulator is applied by the launcher that starts the game, so it can differ from the client's session.
-        EditorCategory(
-            "emulation", "Runtime and emulation",
-            emulator,
-            emulatorProblem
-        ) {
+        EditorCategory("compatibility", "Compatibility", emulator, emulatorProblem) {
             SettingsCard {
-                SettingMappedChoice("Linux runtime", runtimeId, LinkedHashMap<String, String>().apply {
-                    runtimes.forEach { put(it.id, it.name) }
-                    if (runtimeId.isNotEmpty() && runtimeId !in this) put(runtimeId, "$runtimeId (not installed)")
-                }) { runtimeId = it }
-                SettingsDivider()
                 SettingMappedChoice(
-                    "x86 emulator",
+                    "Emulator",
                     effectiveChoice,
                     linkedMapOf(
                         LinuxEmulator.NONE to "None (ARM64 programs only)",
@@ -898,7 +778,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         LinuxEmulatorBuildPicker("Cross86 build", emulatorId, emulatorPicker) { emulatorId = it }
                         SettingsDivider()
                         SettingMappedChoice(
-                            "Cross86 preset",
+                            "Cross86 Preset",
                             cross86Preset,
                             LinkedHashMap<String, String>().apply { putAll(com.winlator.cmod.linux.Cross86Presets.CHOICES) }
                         ) { cross86Preset = it }
@@ -942,7 +822,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         }
                         SettingsDivider()
                         SettingMappedChoice(
-                            "FEX preset",
+                            "FEXCore Preset",
                             fexPreset,
                             LinkedHashMap<String, String>().apply { putAll(fexPresets) }
                         ) { fexPreset = it }
@@ -966,7 +846,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         ) { glVendor = it }
                     } else {
                         SettingMappedChoice(
-                            "Box64 preset",
+                            "Box64 Preset",
                             emulatorPreset,
                             LinkedHashMap<String, String>().apply { putAll(boxPresets) }
                         ) { emulatorPreset = it }
@@ -984,14 +864,79 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
-        EditorCategory("program", "Program", shortcut.path, false) {
-            SettingsCard { SettingText("Name", name) { name = it } }
+        EditorCategory(
+            "input", "Input",
+            touch,
+            false
+        ) {
             SettingsCard {
-                PreviewRow("Path", shortcut.path)
+                SettingMappedChoice(
+                    context.getString(com.winlator.cmod.R.string.input_mode),
+                    touch,
+                    linkedMapOf(
+                        "native" to context.getString(com.winlator.cmod.R.string.input_mode_native),
+                        "touchpad" to context.getString(com.winlator.cmod.R.string.input_mode_touchpad),
+                        "mouse" to context.getString(com.winlator.cmod.R.string.input_mode_mouse)
+                    )
+                ) { touch = it }
                 SettingsDivider()
-                PreviewRow("Container", container.name)
+                SettingMappedChoice(
+                    "Keyboard button on the screen",
+                    keyboardButton,
+                    linkedMapOf("1" to "On", "0" to "Off")
+                ) { keyboardButton = it }
                 SettingsDivider()
-                PreviewRow("Runs under", "Linux · $emulator")
+                SettingMappedChoice(
+                    "Open the keyboard when a text field is tapped",
+                    autoKeyboard,
+                    linkedMapOf("1" to "On", "0" to "Off")
+                ) { autoKeyboard = it }
+            }
+        },
+        EditorCategory("environment", "Environment", if (parsed.env.isNotEmpty()) "${parsed.env.size} variables" else "None", false) {
+            Text(
+                "Variables set here override the container, emulator preset, game profile and assignments in Launch options. " +
+                    "Remove a variable to use the default again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            EnvironmentVariablesEditor(
+                value = envVars,
+                onChanged = { envVars = it },
+                showManagedWarning = false
+            )
+        },
+        EditorCategory("performance_tuning", "Performance tuning", "Override global defaults", false) {
+            com.winlator.cmod.ui.settings.PerformanceTuningGameCard(performanceTuning)
+        },
+        EditorCategory("advanced", "Advanced", listOfNotNull(
+            options.takeIf { it.isNotBlank() },
+            if (parsed.env.isNotEmpty()) "${parsed.env.size} variables" else null
+        ).joinToString(" · ").ifBlank { "None" }, false) {
+            SettingsCard { SettingText("Exec Arguments", options, minLines = 2) { options = it } }
+            Text(
+                (if (throughSteam) "Applied when Steam starts the game, on top of the options set in Steam. They reach a game that needs an x86 emulator; " +
+                    "a game that runs natively is started by Steam itself. " else "") +
+                "Like Steam's: variables before %command%, the program's arguments after it " +
+                    "(MANGOHUD=1 BOX64_LOG=1 %command% -windowed -width 1280). A wrapper may stand between them " +
+                    "(taskset -c 4-7 %command%). Without %command%, leading NAME=value words are variables and the " +
+                    "rest are arguments. Quote a word that holds a space.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SettingsCard {
+                CpuSelectorRow("Processor Affinity", cpuSelected) { index, checked ->
+                    if (checked || cpuSelected.count { it } > 1) cpuSelected[index] = checked
+                }
+            }
+            if (options.isNotBlank() || envVars.isNotBlank()) {
+                SettingsCard {
+                    PreviewRow("Variables", parsed.env.entries.joinToString("\n") { "${it.key}=${it.value}" })
+                    SettingsDivider()
+                    PreviewRow("Wrapper", parsed.wrapper.joinToString(" "))
+                    SettingsDivider()
+                    PreviewRow("Arguments", parsed.args.joinToString("\n"))
+                }
             }
         }
     )

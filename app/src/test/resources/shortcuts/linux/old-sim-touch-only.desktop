@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Old touch
+Exec=/root/tools/touch
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxOwnSettings=1
+simTouchScreen=0
+screenSize=1280x720
+fullscreenStretched=1

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Bionic software output
+Exec=steam://rungameid/730
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxOwnSettings=1
+linuxBionic=1
+linuxNoProot=1
+linuxDirectFex=1
+linuxVulkanPresent=sw
+linuxGpuMemoryMB=4096
+graphicsDriverConfig=vulkanVersion=1.3;version=System;blacklistedExtensions=;maxDeviceMemory=2048;presentMode=mailbox
+rendererDriverId=auto

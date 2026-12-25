@@ -1,0 +1,50 @@
+[Desktop Entry]
+Name=Shadow of the Tomb Raider
+Exec=steam://rungameid/750920
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxOwnSettings=1
+linuxSettingsVersion=3
+linuxGpuMemoryMB=2048
+linuxRuntime=bannerlator-r9
+envVars=SKY_TRACE=/storage/emulated/0/Winlator/skytrace.txt SKY_TRACE_ALL=1
+cpuList=0,1,2,3,4,5,6,7
+graphicsFpsPreset=0
+hudMode=2
+linuxNoProot=1
+linuxDirectFex=1
+screenSize=1280x800
+rendererDriverId=auto
+fullscreenStretched=0
+graphicsFilterMode=0
+linuxTouchMode=native
+simTouchScreen=1
+linuxKeyboardButton=1
+linuxAutoKeyboard=1
+lsfgMultiplier=0
+lsfgLayer=1
+lsfgPerformanceMode=1
+lsfgPresentMode=mailbox
+frameGenEngine=zerofg
+lsfgFlowScale=0.80
+linuxEmulator=fex
+linuxEmulatorId=fex-2610
+linuxEmulatorPreset=COMPATIBILITY
+linuxRootfsId=rootfs-ubuntu-24-04-2026-08-11
+linuxFexPreset=PERFORMANCE
+linuxFexThunks=1
+linuxFexGl32=1
+linuxGlVendor=nvidia
+linuxTuSysmem=0
+linuxIsolateGameGpu=0
+linuxProotMode=runtime
+linuxVulkanDriver=turnip-v26.3.0-20261011-a8xx-linux
+linuxGlDriver=zink
+linuxVulkanPresent=native
+linuxBionic=1
+gameProfile=shadow-of-the-tomb-raider
+containerConfig=shadow-of-the-tomb-raider-linux-fex-bionic
+nativeFpsLimit=30
+experimentalFrameCoordination=0

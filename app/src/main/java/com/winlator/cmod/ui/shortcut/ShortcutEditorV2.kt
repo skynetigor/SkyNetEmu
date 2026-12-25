@@ -181,6 +181,8 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
 
     var name by mutableStateOf(shortcut.name)
     var screen by mutableStateOf(normalizeResolution(shortcut.getExtra("screenSize", container.getScreenSize())))
+    // The FPS limit the in-game panel also sets (the shortcut's own, else its container's): the same row and key as a Linux shortcut's.
+    var fps by mutableStateOf(shortcut.getExtra("graphicsFpsPreset", container.getExtra("graphicsFpsPreset")).ifBlank { "0" })
     var renderer by mutableStateOf(if (shortcut.getUseDisplayX()) "DisplayX" else if (shortcut.getRendererNative()) "EGL" else "Vulkan")
     var presentMode by mutableStateOf(shortcut.getRendererPresentMode())
     var rendererDriver by mutableStateOf(shortcut.getRendererDriverId())
@@ -1157,6 +1159,10 @@ private fun ShortcutCategoryV2(
                     if (isValidScreenSize(size)) { s.screen = size; s.extra("screenSize", size) }
                 }
                 SettingsDivider()
+                SettingMappedChoice("FPS limit", s.fps, linkedMapOf("0" to "Off", "1" to "30 FPS", "2" to "60 FPS", "3" to "90 FPS", "4" to "120 FPS")) {
+                    s.fps = it; s.extra("graphicsFpsPreset", it)
+                }
+                SettingsDivider()
                 SettingChoice("Renderer", s.renderer, listOf("Vulkan", "EGL", "DisplayX")) {
                     s.renderer = it
                     s.surfaceFormat = if (it == "DisplayX") "rgba8" else "bgra8"
@@ -1179,7 +1185,7 @@ private fun ShortcutCategoryV2(
                         s.saveRenderer()
                     }
                     SettingsDivider()
-                    SettingToggle("Performance mode", s.displayXPerformanceMode) {
+                    SettingToggle("Renderer performance mode", s.displayXPerformanceMode) {
                         s.displayXPerformanceMode = it
                         s.saveRenderer()
                     }

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Old Steam game
+Exec=steam://rungameid/203160
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxOwnSettings=1
+linuxSettingsVersion=2
+linuxNoProot=0
+linuxBionic=0
+linuxEmulator=fex
+launchOptions=FEX_TSOENABLED=1 %command% -windowed
+steamMinimal=0

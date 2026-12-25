@@ -1,0 +1,54 @@
+[Desktop Entry]
+Name=Counter-Strike 2
+Exec=steam://rungameid/730
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxOwnSettings=1
+linuxSettingsVersion=3
+linuxGpuMemoryMB=0
+linuxRuntime=bannerlator-r9
+graphicsFpsPreset=0
+hudMode=2
+linuxNoProot=1
+linuxDirectFex=1
+screenSize=native
+rendererDriverId=auto
+fullscreenStretched=2
+graphicsFilterMode=3
+linuxTouchMode=mouse
+simTouchScreen=0
+linuxKeyboardButton=1
+linuxAutoKeyboard=1
+lsfgMultiplier=0
+lsfgLayer=1
+lsfgPerformanceMode=1
+lsfgPresentMode=mailbox
+frameGenEngine=zerofg
+lsfgFlowScale=0.80
+linuxRootfsId=rootfs-ubuntu-24-04-2026-08-11
+linuxFexPreset=EXTREME
+linuxFexThunks=1
+linuxFexGl32=1
+linuxGlVendor=nvidia
+linuxTuSysmem=0
+linuxIsolateGameGpu=0
+linuxProotMode=runtime
+linuxVulkanDriver=turnip-v26.3.0-20261011-a8xx-linux
+linuxGlDriver=zink
+linuxVulkanPresent=native
+linuxBionic=1
+perfPriority=1
+gameProfile=counter-strike-2
+containerConfig=counter-strike-2-linux-fex-bionic
+graphicsDriverConfig=gpuName=Device;maxDeviceMemory=0;bcnEmulationType=compute;presentMode=mailbox;bcnEmulationCache=0;disablePresentWait=0;blacklistedExtensions=;syncFrame=0;vulkanVersion=1.3;version=DD-Turnip v0.1.1;bcnEmulation=auto;resourceType=auto
+graphicsSharpness=50
+graphicsPostFXMode=0
+graphicsColorMode=0
+perfPrimeCores=1
+cpuList=0,1,2,3,4,5,6,7
+linuxEmulator=cross86
+linuxEmulatorId=cross86-c250de8-r2
+launchOptions=-windowed -width 1920 -height 1200
+steamOffline=0

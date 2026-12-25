@@ -1,0 +1,49 @@
+[Desktop Entry]
+Name=Dead Island Definitive Edition
+Exec=steam://rungameid/383150
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxOwnSettings=1
+linuxSettingsVersion=3
+linuxGpuMemoryMB=0
+linuxRuntime=bannerlator-r9
+cpuList=0,1,2,3,4,5,6,7
+graphicsFpsPreset=0
+hudMode=2
+linuxNoProot=1
+linuxDirectFex=1
+screenSize=1280x720
+rendererDriverId=auto
+fullscreenStretched=1
+graphicsFilterMode=0
+linuxTouchMode=native
+simTouchScreen=1
+linuxKeyboardButton=1
+linuxAutoKeyboard=1
+lsfgMultiplier=0
+lsfgLayer=1
+lsfgPerformanceMode=1
+lsfgPresentMode=mailbox
+frameGenEngine=zerofg
+lsfgFlowScale=0.80
+linuxEmulator=fex
+linuxEmulatorId=fex-2610
+linuxEmulatorPreset=COMPATIBILITY
+linuxRootfsId=rootfs-ubuntu-24-04-2026-08-11
+linuxFexPreset=PERFORMANCE
+linuxFexThunks=1
+linuxFexGl32=1
+linuxGlVendor=nvidia
+linuxTuSysmem=1
+linuxIsolateGameGpu=0
+linuxProotMode=runtime
+linuxVulkanDriver=turnip-v26.3.0-20261011-a8xx-linux
+linuxGlDriver=zink
+linuxVulkanPresent=native
+linuxBionic=1
+gameProfile=dead-island-definitive-edition
+envVars=FEX_TSOENABLED=1 FEX_X87REDUCEDPRECISION=0
+containerConfig=dead-island-definitive-edition-linux-fex-bionic
+steamOffline=1

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Old program
+Exec=/root/tools/hello
+Type=Application
+container_id:1
+
+[Extra Data]
+linuxRuntime=bannerlator-r9
+launchOptions=-windowed
