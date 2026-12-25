@@ -1116,10 +1116,8 @@ private fun ShortcutCategoryV2(
                 }
             }
             SettingsCard {
-                val hudEntries = listOf("Off", "Modern")
-                val hudLabel = if (s.winlatorHudMode == 0) "Off" else "Modern"
-                SettingChoice("Winlator HUD", hudLabel, hudEntries) {
-                    s.winlatorHudMode = if (it == "Modern") 2 else 0
+                com.winlator.cmod.ui.settings.HudRow(if (s.winlatorHudMode == 0) "0" else "2") { picked ->
+                    s.winlatorHudMode = if (picked == "0") 0 else 2
                     s.extra(HudFeature.EXTRA_MODE, s.winlatorHudMode.toString())
                 }
                 if (!s.nativeArm64) {
@@ -1159,9 +1157,7 @@ private fun ShortcutCategoryV2(
                     if (isValidScreenSize(size)) { s.screen = size; s.extra("screenSize", size) }
                 }
                 SettingsDivider()
-                SettingMappedChoice("FPS limit", s.fps, linkedMapOf("0" to "Off", "1" to "30 FPS", "2" to "60 FPS", "3" to "90 FPS", "4" to "120 FPS")) {
-                    s.fps = it; s.extra("graphicsFpsPreset", it)
-                }
+                com.winlator.cmod.ui.settings.FpsLimitRow(s.fps) { s.fps = it; s.extra("graphicsFpsPreset", it) }
                 SettingsDivider()
                 SettingChoice("Renderer", s.renderer, listOf("Vulkan", "EGL", "DisplayX")) {
                     s.renderer = it
@@ -1430,7 +1426,7 @@ private fun ShortcutCategoryV2(
             SettingsCard {
                 SettingToggle("Sync CPU Topology", s.syncCpu) { s.syncCpu = it; s.saveCpu() }
                 SettingsDivider()
-                CpuSelectorRow("Processor Affinity", s.cpu) { index, checked -> s.cpu[index] = checked; s.saveCpu() }
+                com.winlator.cmod.ui.settings.ProcessorAffinityRow(s.cpu) { index, checked -> s.cpu[index] = checked; s.saveCpu() }
             }
             SettingsCard {
                 SettingChoice("Sharpness Effect", s.sharpnessEffect, listOf("None", "CAS", "DLS")) {

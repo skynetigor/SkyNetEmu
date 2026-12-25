@@ -183,6 +183,15 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             GraphicsDriverConfigDialog.toGraphicsDriverConfig(config)
         }
     }
+    // The rows of the Android graphics wrapper's config. A shortcut with no config of its own follows its container's, so the first change makes a copy of the
+    // container's config with that one value changed (as choosing a driver does); until then the config stays empty and automatic.
+    fun graphicsConfigValue(key: String, default: String): String =
+        GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig.ifEmpty { container.getGraphicsDriverConfig() })[key].orEmpty().ifEmpty { default }
+    fun setGraphicsConfig(key: String, value: String) {
+        val config = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(androidGraphicsConfig.ifEmpty { container.getGraphicsDriverConfig() })
+        config[key] = value
+        androidGraphicsConfig = GraphicsDriverConfigDialog.toGraphicsDriverConfig(config)
+    }
     val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId) { id ->
         if (bionic == "1") chooseTurnip(id) else rendererDriverId = id
     }
@@ -593,7 +602,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 SettingsDivider()
                 com.winlator.cmod.ui.settings.UpscalerChoice(upscaler, linux = true) { upscaler = it }
                 SettingsDivider()
-                SettingMappedChoice("Winlator HUD", if (hud == "0") "0" else "2", linkedMapOf("0" to "Off", "2" to "Modern")) { hud = it }
+                com.winlator.cmod.ui.settings.HudRow(hud) { hud = it }
             }
             SettingsCard {
                 PreviewRow("Path", shortcut.path)
@@ -660,6 +669,21 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 Text("Graphics memory reported to Vulkan games and Zink. Uses shared phone RAM; does not limit total game RAM. Restart the game to apply.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                if (bionic == "1") {
+                    // The rows of the Windows editor that the Linux bionic launch also applies (NativeEnvironment reads these four keys of the config). The
+                    // others of that group (Vulkan version, GPU name, disabled extensions, sync frame, BCN type and cache) are not read there, so they are not shown.
+                    SettingsDivider()
+                    SettingMappedChoice("Driver Present Mode", graphicsConfigValue("presentMode", "mailbox"),
+                        linkedMapOf("mailbox" to "mailbox", "fifo" to "fifo", "immediate" to "immediate", "relaxed" to "relaxed")) { setGraphicsConfig("presentMode", it) }
+                    SettingsDivider()
+                    SettingToggle("Disable Present Wait", graphicsConfigValue("disablePresentWait", "0") == "1") { setGraphicsConfig("disablePresentWait", if (it) "1" else "0") }
+                    SettingsDivider()
+                    SettingMappedChoice("Resource Type", graphicsConfigValue("resourceType", "auto"),
+                        linkedMapOf("auto" to "auto", "dmabuf" to "dmabuf", "ahb" to "ahb", "opaque" to "opaque")) { setGraphicsConfig("resourceType", it) }
+                    SettingsDivider()
+                    SettingMappedChoice("BCN Emulation", graphicsConfigValue("bcnEmulation", "auto"),
+                        linkedMapOf("none" to "none", "partial" to "partial", "full" to "full", "auto" to "auto")) { setGraphicsConfig("bcnEmulation", it) }
+                }
                 SettingsDivider()
                 SettingMappedChoice(
                     "OpenGL Driver",
@@ -670,7 +694,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     )
                 ) { glDriver = it }
                 SettingsDivider()
-                SettingMappedChoice("FPS limit", fps, linkedMapOf("0" to "Off", "1" to "30 FPS", "2" to "60 FPS", "3" to "90 FPS", "4" to "120 FPS")) { fps = it }
+                com.winlator.cmod.ui.settings.FpsLimitRow(fps) { fps = it }
                 // Vulkan output is not asked: the device decides (native where a Turnip build exists), a stored value is still honoured.
                 if (com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, vulkanPresent.ifEmpty { "native" }) == "native" && bionic != "1") {
                     SettingsDivider()
@@ -925,7 +949,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SettingsCard {
-                CpuSelectorRow("Processor Affinity", cpuSelected) { index, checked ->
+                com.winlator.cmod.ui.settings.ProcessorAffinityRow(cpuSelected) { index, checked ->
                     if (checked || cpuSelected.count { it } > 1) cpuSelected[index] = checked
                 }
             }
