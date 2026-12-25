@@ -119,6 +119,11 @@ public final class LinuxEmulatorSetup {
     }
 
     private static Container session(Container copy, Shortcut shortcut) {
+        // The GPU memory budget is the Windows editor's Max Device Memory when the shortcut has one (maxDeviceMemory in its graphics driver config),
+        // else the older key of Linux shortcuts, which the copy already carries.
+        String config = shortcut.getExtra("graphicsDriverConfig");
+        if (!"0".equals(LinuxGpuMemory.normalize(LinuxGpuMemory.configValue(config, "maxDeviceMemory"))))
+            copy.putExtra(LinuxGpuMemory.EXTRA, LinuxGpuMemory.resolve(config, shortcut.getExtra(LinuxGpuMemory.EXTRA)));
         String runtime = shortcut.getExtra(LinuxShortcutDefaults.RUNTIME);
         if (!runtime.isEmpty()) copy.setLinuxRuntime(runtime);
         String variables = shortcut.getExtra(LinuxLaunchOptions.EXTRA_ENV_VARS);

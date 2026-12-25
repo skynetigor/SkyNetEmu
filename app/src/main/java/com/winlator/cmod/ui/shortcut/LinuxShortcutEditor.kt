@@ -187,7 +187,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         if (bionic == "1") chooseTurnip(id) else rendererDriverId = id
     }
     var driverId by remember { mutableStateOf(shortcut.getExtra(LinuxDriverManager.EXTRA_DRIVER)) }
-    var gpuMemory by remember { mutableStateOf(LinuxGpuMemory.normalize(shortcut.getExtra(LinuxGpuMemory.EXTRA))) }
+    var gpuMemory by remember { mutableStateOf(LinuxGpuMemory.resolve(shortcut.getExtra("graphicsDriverConfig"), shortcut.getExtra(LinuxGpuMemory.EXTRA))) }
     var glDriver by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_GL_DRIVER)) }
     var vulkanPresent by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT)) }
     var keyboardButton by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_KEYBOARD_BUTTON)) }
@@ -364,7 +364,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             emulatorChoice = emulatorChoice, emulatorId = emulatorId, emulatorPreset = emulatorPreset, rootfsId = rootfsId, fexPreset = fexPreset,
             cross86Preset = cross86Preset, fexThunks = fexThunks, fexGl32 = fexGl32, glVendor = glVendor,
             tuSysmem = tuSysmem, isolateGameGpu = isolateGameGpu,
-            rendererDriverId = rendererDriverId, driverId = driverId, androidGraphicsConfig = androidGraphicsConfig, gpuMemory = gpuMemory,
+            rendererDriverId = rendererDriverId, driverId = driverId, androidGraphicsConfig = LinuxGpuMemory.withMaxDeviceMemory(androidGraphicsConfig, gpuMemory), gpuMemory = gpuMemory,
             glDriver = glDriver, vulkanPresent = vulkanPresent, keyboardButton = keyboardButton, autoKeyboard = autoKeyboard,
         ))
         for ((key, value) in writes) shortcut.putExtra(key, value)

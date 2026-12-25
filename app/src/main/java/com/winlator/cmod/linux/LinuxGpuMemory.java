@@ -27,6 +27,48 @@ public final class LinuxGpuMemory {
         }
     }
 
+    /** The value of [key] in a graphics driver config (`key=value;key=value`), or null. */
+    public static String configValue(String config, String key) {
+        if (config == null) return null;
+        for (String token : config.split(";")) {
+            int at = token.indexOf('=');
+            if (at > 0 && token.substring(0, at).trim().equals(key)) return token.substring(at + 1).trim();
+        }
+        return null;
+    }
+
+    /**
+     * The budget a shortcut asks for, in MB, as the Windows editor's "Max Device Memory" stores it: {@code maxDeviceMemory} inside the shortcut's graphics
+     * driver config when it is above 0, else the older {@link #EXTRA} of Linux shortcuts (so a shortcut that only has the old key keeps its budget).
+     * A value that is not one of the choices counts as 0 (the driver's own).
+     */
+    public static String resolve(String graphicsDriverConfig, String legacy) {
+        String fromConfig = normalize(configValue(graphicsDriverConfig, "maxDeviceMemory"));
+        return "0".equals(fromConfig) ? normalize(legacy) : fromConfig;
+    }
+
+    /**
+     * The config with {@code maxDeviceMemory} set to [value], for a shortcut that already has a config (an empty config means "the container's, automatic"
+     * and is left empty: writing a key into it would turn that into a copy of the container's). A config without the key gets it only for a value above 0.
+     */
+    public static String withMaxDeviceMemory(String config, String value) {
+        if (config == null || config.trim().isEmpty()) return config == null ? "" : config;
+        String v = normalize(value);
+        boolean has = configValue(config, "maxDeviceMemory") != null;
+        if (!has && "0".equals(v)) return config;
+        StringBuilder out = new StringBuilder();
+        boolean replaced = false;
+        for (String token : config.split(";")) {
+            if (token.trim().isEmpty()) continue;
+            if (out.length() > 0) out.append(';');
+            int at = token.indexOf('=');
+            if (at > 0 && token.substring(0, at).trim().equals("maxDeviceMemory")) { out.append("maxDeviceMemory=").append(v); replaced = true; }
+            else out.append(token);
+        }
+        if (!replaced) { if (out.length() > 0) out.append(';'); out.append("maxDeviceMemory=").append(v); }
+        return out.toString();
+    }
+
     public static String normalizeQueues(String value) {
         if (value == null) return "0";
         try {
