@@ -92,7 +92,8 @@ private fun EarthSettingsCard(
         "Needs the internet: the map is downloaded while you drive, and the first visit to a place takes minutes. The world server uses about " +
             "3 to 4 GB of RAM beside the game and a lot of processor time, so the game runs slower than usual. The map cache is kept on this device " +
             "up to the size above. In the game choose Freeroam, then BeamNG.Earth. The server is the open-source BeamNG.Earth project; usage " +
-            "statistics are always off. BeamNG.Earth and BeamMP cannot run together yet.",
+            "statistics are always off. BeamNG.Earth and BeamMP cannot run together yet. Turning BeamNG.Earth off removes its mod from the game's " +
+            "mods folder at the next start (the downloaded server and the map cache stay); turning it on installs the mod again.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

@@ -4,14 +4,12 @@ import android.content.Context
 import android.util.Log
 import com.skynetemu.app.games.CompanionOutcome
 import com.skynetemu.app.games.GameLaunchFacts
-import com.skynetemu.app.launch.linux.GameLaunchCommand
 import com.skynetemu.app.launch.sidecar.SidecarComponent
 import com.skynetemu.core.api.features.Support
 import com.skynetemu.games.beamng.BeamNgAdapter
 import com.skynetemu.games.beamng.BeamNgSupport
-import com.winlator.cmod.container.Container
+import com.skynetemu.games.beamng.BeamNgUserFolder
 import com.winlator.cmod.core.FileUtils
-import com.winlator.cmod.core.GameFolder
 import com.winlator.cmod.linux.LinuxEmulator
 import com.winlator.cmod.xenvironment.ImageFs
 import java.io.File
@@ -33,9 +31,7 @@ object BeamMpLaunch {
         val support = BeamMpRules.linuxSupport(game, LinuxEmulator.choice(facts.container))
         if (support is Support.Unsupported) return CompanionOutcome.Skipped(support.reason)
         val available = game as? BeamNgSupport.Available ?: return CompanionOutcome.Skipped("BeamMP is not available for this game.")
-        val home = facts.container.linuxHomeDir
-        val userPath = GameLaunchCommand.userPath(facts.program, facts.arguments, home, File(home, ".local/share/BeamNG/BeamNG.drive"))
-        return start(facts.context, facts.imageFs, available.gameRoot, userPath)
+        return start(facts.context, facts.imageFs, available.gameRoot, BeamNgUserFolder.linux(facts))
     }
 
     /**
@@ -49,17 +45,9 @@ object BeamMpLaunch {
             is BeamNgSupport.Unavailable -> return CompanionOutcome.Skipped(game.reason)
             BeamNgSupport.NotOffered -> return CompanionOutcome.Skipped("This program is not a game BeamMP supports.")
         }
-        val userPath = windowsUserPath(facts.imageFs, facts.container, facts.arguments)
+        val userPath = BeamNgUserFolder.windows(facts)
             ?: return CompanionOutcome.Skipped("The game's user folder is not known (the game profile sets it with -userpath).")
         return start(facts.context, facts.imageFs, available.gameRoot, userPath)
-    }
-
-    /** The host folder of the `-userpath` a Windows game is started with (a Windows path of the container's drives), or null when it has none. */
-    private fun windowsUserPath(imageFs: ImageFs, container: Container, arguments: List<String>): File? {
-        val at = arguments.indexOf(BeamMpRules.USER_PATH_ARGUMENT)
-        if (at < 0 || at + 1 >= arguments.size) return null
-        val host = GameFolder.unixExePath(imageFs, container, "\"" + arguments[at + 1] + "\"") ?: return null
-        return File(host)
     }
 
     /** Stages the launcher and builds its plan for the game folder [gameRoot] and the game's user folder [userPath]. */

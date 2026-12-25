@@ -8,6 +8,7 @@ import com.skynetemu.app.games.GameEditorLive
 import com.skynetemu.app.games.GameFeatureHost
 import com.skynetemu.app.games.GameFeatureValues
 import com.skynetemu.app.games.GameLaunchFacts
+import com.skynetemu.app.games.RetireOutcome
 import com.skynetemu.app.launch.sidecar.SidecarLabels
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.PluginId
@@ -20,7 +21,10 @@ import com.skynetemu.core.api.features.Support
 import com.skynetemu.core.api.games.GameFeature
 import com.skynetemu.games.beamng.BeamMpGameVersion
 import com.skynetemu.games.beamng.BeamNgAdapter
+import com.skynetemu.games.beamng.BeamNgRetire
 import com.skynetemu.games.beamng.BeamNgSupport
+import com.skynetemu.games.beamng.BeamNgUserFolder
+import com.skynetemu.games.beamng.ModFootprint
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.core.GameFolder
@@ -71,7 +75,17 @@ object BeamMpFeature : GameFeature {
 /** BeamMP's rules: what the game's version, the emulator and the game's user folder allow. */
 object BeamMpRules {
     /** The game argument that names the user folder (BeamNG's `-userpath`). */
-    const val USER_PATH_ARGUMENT = "-userpath"
+    const val USER_PATH_ARGUMENT = BeamNgUserFolder.ARGUMENT
+
+    /**
+     * What the BeamMP launcher leaves in the game's user folder: its mod `mods/multiplayer/beammp.zip` and the server mods it downloads into
+     * `mods/multiplayer`, and the registry entries that activate them. The mod's own settings (`settings/BeamMP`: the user's data) stay.
+     */
+    val FOOTPRINT = ModFootprint(
+        files = listOf("mods/multiplayer/beammp.zip"),
+        looseFilesIn = listOf("mods/multiplayer"),
+        registryPaths = listOf("/mods/multiplayer/"),
+    )
 
     /**
      * Whether the switch can be used on Linux: the game's answer, and an x86 emulator (FEX or Box64) to run the game with (the launcher itself is
@@ -112,9 +126,12 @@ object BeamMpLinux : CompanionIntegration {
 
     override val footnote = "Slow on busy servers: the game is CPU-bound with many players. On a RedMagic tablet about 15 FPS with 7 to 9 other cars, " +
         "and the first level load can take several minutes. Guest login only; BeamNG ${BeamMpGameVersion.LABEL} on Linux (FEX or Box64) only. " +
-        "The launcher downloads BeamMP's mod into the game's mods folder and activates it there."
+        "The launcher downloads BeamMP's mod into the game's mods folder and activates it there. Turning it off removes the mod from the " +
+        "game's mods folder at the next start; turning it on installs it again."
 
     override fun prepare(facts: GameLaunchFacts): CompanionOutcome = BeamMpLaunch.prepareLinux(facts)
+
+    override fun retire(facts: GameLaunchFacts): RetireOutcome = BeamNgRetire.linux(facts, BeamMpRules.FOOTPRINT)
 
     override fun read(base: GameEditorBase): Any? {
         val program = GameFeatureHost.linuxProgramOf(base.context, base.container, base.shortcut, base.profile) ?: return null
@@ -131,9 +148,12 @@ object BeamMpWindows : CompanionIntegration {
 
     override val footnote = "Slow on busy servers: the game is CPU-bound with many players (about 15 FPS with 7 to 9 other cars on a RedMagic tablet with the " +
         "Linux version; not measured yet for Windows). Guest login only; BeamNG ${BeamMpGameVersion.LABEL} only. The launcher downloads BeamMP's mod into " +
-        "the game's mods folder and activates it there."
+        "the game's mods folder and activates it there. Turning it off removes the mod from the game's mods folder at the next start; turning it on " +
+        "installs it again."
 
     override fun prepare(facts: GameLaunchFacts): CompanionOutcome = BeamMpLaunch.prepareWindows(facts)
+
+    override fun retire(facts: GameLaunchFacts): RetireOutcome = BeamNgRetire.windows(facts, BeamMpRules.FOOTPRINT)
 
     /** The whole answer is read here (it needs the game's files): the editor shows it as it is. */
     override fun read(base: GameEditorBase): Any? = BeamMpRules.windowsSupport(base.context, base.container, base.shortcut)

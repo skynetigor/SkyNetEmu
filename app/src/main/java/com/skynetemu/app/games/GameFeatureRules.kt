@@ -14,6 +14,11 @@ object GameFeatureRules {
         return features.subList(0, index).firstOrNull { it.id in feature.exclusiveWith && isOn(it) }
     }
 
+    /** The features of a game whose components are removed in a launch: every declared feature that is not [running] in it. */
+    @JvmStatic
+    fun toRetire(features: List<GameFeature>, running: Set<com.skynetemu.core.api.PluginId>): List<GameFeature> =
+        features.filter { it.id !in running }
+
     /** The features that turning [feature] on turns off: the ones it excludes that are on now. */
     @JvmStatic
     fun toTurnOff(feature: GameFeature, features: List<GameFeature>, isOn: (GameFeature) -> Boolean): List<GameFeature> =

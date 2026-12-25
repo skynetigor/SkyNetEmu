@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import com.skynetemu.app.games.CompanionOutcome
 import com.skynetemu.app.games.GameLaunchFacts
-import com.skynetemu.app.launch.linux.GameLaunchCommand
 import com.skynetemu.app.launch.sidecar.SidecarComponent
 import com.skynetemu.app.launch.sidecar.SidecarLabels
 import com.skynetemu.app.launch.sidecar.SidecarPlan
@@ -12,6 +11,7 @@ import com.skynetemu.app.launch.sidecar.SidecarStartException
 import com.skynetemu.core.api.features.Support
 import com.skynetemu.games.beamng.BeamNgAdapter
 import com.skynetemu.games.beamng.BeamNgSupport
+import com.skynetemu.games.beamng.BeamNgUserFolder
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.linux.LinuxEmulator
@@ -71,11 +71,9 @@ object EarthLaunch {
             return CompanionOutcome.Failed("The BeamNG.Earth server is not downloaded. Open this shortcut's Game settings and turn BeamNG.Earth on to download it.")
         if (rootfs == null) return CompanionOutcome.Failed("FEX's x86-64 root filesystem is not installed (Components, Linux Root filesystem).")
 
-        val userPath = GameLaunchCommand.userPath(
-            facts.program, facts.arguments, container.linuxHomeDir, File(container.linuxHomeDir, ".local/share/BeamNG/BeamNG.drive"),
-        )
+        val userPath = BeamNgUserFolder.linux(facts)
         return guarded {
-            start(context, facts.imageFs, container, runtime, installed, rootfs, available.gameRoot, File(userPath, "current"), EarthRules.cacheGb(facts.shortcut))
+            start(context, facts.imageFs, container, runtime, installed, rootfs, available.gameRoot, BeamNgUserFolder.current(userPath), EarthRules.cacheGb(facts.shortcut))
         }
     }
 
@@ -92,7 +90,7 @@ object EarthLaunch {
             is BeamNgSupport.Unavailable -> return CompanionOutcome.Skipped(game.reason)
             BeamNgSupport.NotOffered -> return CompanionOutcome.Skipped("This program is not a game BeamNG.Earth supports.")
         }
-        val userPath = EarthRules.windowsUserPath(facts.imageFs, facts.container, facts.arguments)
+        val userPath = BeamNgUserFolder.windows(facts)
             ?: return CompanionOutcome.Skipped("The game's user folder is not known (the game profile sets it with -userpath).")
         val host = when (val found = EarthRules.serverHost(context)) {
             is EarthRules.HostResult.Missing -> return CompanionOutcome.Skipped(found.reason)
@@ -110,7 +108,7 @@ object EarthLaunch {
         if (installed == null)
             return CompanionOutcome.Failed("The BeamNG.Earth server is not downloaded. Open this shortcut's Game settings and turn BeamNG.Earth on to download it.")
         return guarded {
-            start(context, facts.imageFs, host.container, host.runtime, installed, host.rootfs, available.gameRoot, File(userPath, "current"), EarthRules.cacheGb(facts.shortcut))
+            start(context, facts.imageFs, host.container, host.runtime, installed, host.rootfs, available.gameRoot, BeamNgUserFolder.current(userPath), EarthRules.cacheGb(facts.shortcut))
         }
     }
 

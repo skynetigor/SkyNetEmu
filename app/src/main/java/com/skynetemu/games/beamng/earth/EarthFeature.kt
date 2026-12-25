@@ -7,6 +7,7 @@ import com.skynetemu.app.games.GameEditorLive
 import com.skynetemu.app.games.GameFeatureCard
 import com.skynetemu.app.games.GameFeatureValues
 import com.skynetemu.app.games.GameLaunchFacts
+import com.skynetemu.app.games.RetireOutcome
 import com.skynetemu.app.launch.sidecar.SidecarLabels
 import com.skynetemu.core.api.Extension
 import com.skynetemu.core.api.PluginId
@@ -17,6 +18,7 @@ import com.skynetemu.core.api.SettingScope
 import com.skynetemu.core.api.SettingsSchema
 import com.skynetemu.core.api.features.Support
 import com.skynetemu.core.api.games.GameFeature
+import com.skynetemu.games.beamng.BeamNgRetire
 
 /**
  * BeamNG.Earth for BeamNG.drive: a streamed, 1:1 real-world map. The game gets a level (a mod installed into its user folder) and a world
@@ -75,6 +77,7 @@ object EarthLinux : CompanionIntegration {
     override val card: GameFeatureCard = EarthCard
 
     override fun prepare(facts: GameLaunchFacts): CompanionOutcome = EarthLaunch.prepareLinux(facts)
+    override fun retire(facts: GameLaunchFacts): RetireOutcome = BeamNgRetire.linux(facts, EarthRules.FOOTPRINT)
     override fun read(base: GameEditorBase): Any? = EarthRules.linuxRead(base)
     override fun support(read: Any, live: GameEditorLive, values: GameFeatureValues): Support = EarthRules.linuxSupport(read as EarthRead, live, values)
 }
@@ -86,6 +89,7 @@ object EarthWindows : CompanionIntegration {
     override val card: GameFeatureCard = EarthCard
 
     override fun prepare(facts: GameLaunchFacts): CompanionOutcome = EarthLaunch.prepareWindows(facts)
+    override fun retire(facts: GameLaunchFacts): RetireOutcome = BeamNgRetire.windows(facts, EarthRules.FOOTPRINT)
     override fun read(base: GameEditorBase): Any? = EarthRules.windowsRead(base)
     override fun support(read: Any, live: GameEditorLive, values: GameFeatureValues): Support = EarthRules.windowsSupport(read as EarthRead, values)
 }

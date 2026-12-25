@@ -8,7 +8,8 @@ import com.skynetemu.app.games.GameFeatureHost
 import com.skynetemu.app.games.GameFeatureValues
 import com.skynetemu.games.beamng.BeamNgAdapter
 import com.skynetemu.games.beamng.BeamNgSupport
-import com.skynetemu.games.beamng.multiplayer.BeamMpRules
+import com.skynetemu.games.beamng.BeamNgUserFolder
+import com.skynetemu.games.beamng.ModFootprint
 import com.skynetemu.core.api.features.Support
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
@@ -29,6 +30,18 @@ import java.io.File
 
 /** BeamNG.Earth's rules and the helpers the editor and the launch ask instead of knowing them. */
 object EarthRules {
+    /**
+     * What the BeamNG.Earth server leaves in the game's user folder, as found on the tablet (2026-12-25): the unpacked mod `mods/unpacked/beamng_earth`
+     * (about 210 MB, with the textures generated at install; shared by the Linux and Windows shortcuts), and in each system's own user folder the level it
+     * writes (`levels/beamng_earth`), the generated tiles and textures (`temp/beamngEarth`, about 800 MB after a session) and the mod's working files
+     * (`temp/beamngearth`), plus the registry entry of the mod (its path ends in a slash). The mod's settings files (`settings/beamngearth*.json`, such
+     * as the last position and the places), the server's own download and its map cache are the user's data or belong to the app, and stay.
+     */
+    val FOOTPRINT = ModFootprint(
+        trees = listOf("mods/unpacked/beamng_earth", "levels/beamng_earth", "temp/beamngEarth", "temp/beamngearth"),
+        registryPaths = listOf("/mods/unpacked/beamng_earth"),
+    )
+
     /** The map cache sizes the editor offers (GB), and the one a shortcut without a choice gets. */
     val CACHE_CHOICES = listOf(2, 5, 10, 20)
     const val DEFAULT_CACHE_GB = 5
@@ -138,14 +151,6 @@ object EarthRules {
         return HostResult.Found(ServerHost(derived, runtime, rootfs))
     }
 
-    /** The host folder of the `-userpath` a Windows game is started with, or null when it has none (the game profile sets it). */
-    @JvmStatic
-    fun windowsUserPath(imageFs: ImageFs, container: Container, arguments: List<String>): File? {
-        val at = arguments.indexOf(BeamMpRules.USER_PATH_ARGUMENT)
-        if (at < 0 || at + 1 >= arguments.size) return null
-        return GameFolder.unixExePath(imageFs, container, "\"" + arguments[at + 1] + "\"")?.let { File(it) }
-    }
-
     /** A Linux shortcut: the game's answer for the program the shortcut starts; null when the program is not offered the feature. */
     @JvmStatic
     fun linuxRead(base: GameEditorBase): EarthRead? {
@@ -176,7 +181,7 @@ object EarthRules {
         val game = BeamNgAdapter.windowsStreamedWorldSupport(context, File(unix))
         val block = when {
             game is BeamNgSupport.Available &&
-                BeamMpRules.USER_PATH_ARGUMENT !in WindowsLaunchPlan.parseArguments(base.shortcut.getExtra("execArgs")) &&
+                BeamNgUserFolder.ARGUMENT !in WindowsLaunchPlan.parseArguments(base.shortcut.getExtra("execArgs")) &&
                 GameProfiles.resolve(context, base.container, base.shortcut)?.userData == null ->
                 "BeamNG.Earth needs the game's user folder: use the BeamNG.drive game profile, which sets it, or add -userpath to the launch options."
             else -> (serverHost(context) as? HostResult.Missing)?.reason

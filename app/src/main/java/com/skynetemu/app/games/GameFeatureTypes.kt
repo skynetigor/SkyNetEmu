@@ -30,6 +30,16 @@ sealed interface CompanionOutcome {
 }
 
 /**
+ * What retiring a feature's components from the game came to: [removed] describes each thing that went, [failed] each thing that could not be
+ * removed (it stays as it was). Both empty means there was nothing to remove.
+ */
+data class RetireOutcome(val removed: List<String> = emptyList(), val failed: List<String> = emptyList()) {
+    companion object {
+        @JvmField val NONE = RetireOutcome()
+    }
+}
+
+/**
  * What a launch knows when it asks a game feature to prepare: the session's context and container, the shortcut, and the game's program
  * with the arguments it is started with (the host has read both from the session's command; a game feature never parses it).
  */
@@ -106,6 +116,14 @@ interface CompanionIntegration : FeatureIntegration<GameFeature> {
 
     /** Starts nothing: returns what the launch should do. Called only for a shortcut whose switch is on. */
     fun prepare(facts: GameLaunchFacts): CompanionOutcome
+
+    /**
+     * Removes what the feature installed into the game (a mod in the game's folders) when the feature does not run in this launch: its switch is
+     * off, or it is on but excluded or unavailable. Called before the game starts, on every launch of the game, so the game never loads the
+     * component of a feature that is not running; the feature puts it back itself the next time it runs. Idempotent and cheap when there is nothing
+     * to remove. A failure is reported, never thrown, and never stops the launch.
+     */
+    fun retire(facts: GameLaunchFacts): RetireOutcome = RetireOutcome.NONE
 
     /** Reads the game's files and the device for the editor (blocking: off the UI thread); null when the game does not offer the feature for this program. */
     fun read(base: GameEditorBase): Any?

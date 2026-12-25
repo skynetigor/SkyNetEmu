@@ -5,6 +5,7 @@ import com.skynetemu.app.launch.linux.GameLaunchCommand
 import com.skynetemu.app.launch.sidecar.SidecarComponent
 import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.core.api.PlatformId
+import com.skynetemu.core.api.PluginId
 import com.skynetemu.core.api.features.FeatureDeclaration
 import com.skynetemu.core.api.games.GameAdapter
 import com.skynetemu.core.api.games.GameFeature
@@ -34,8 +35,19 @@ class CompanionsResult(
     /** Features that are on but did not start: the feature's name and the reason (shown to the user, the game starts without them). */
     val skipped: List<Skip> = emptyList(),
     val failure: Failure? = null,
+    /** Features whose components were removed from the game because they do not run in this launch (or could not be). */
+    val retired: List<Retired> = emptyList(),
 ) {
     class Skip(val name: String, val reason: String)
+
+    /** The result of retiring one feature's components: the names of what was removed and of what could not be. */
+    class Retired(val name: String, val removed: List<String>, val failed: List<String>)
+
+    /** The messages to log and show for the retired features (one per feature that had something to remove or could not remove it). */
+    fun retireNotices(): List<String> = retired.map {
+        if (it.failed.isNotEmpty()) "${it.name} mod could not be removed from the game: ${it.failed.first()}"
+        else "${it.name} mod removed from the game: ${it.name} is not used in this session."
+    }
 
     /** A companion that cannot start: the dialog's title and first sentence, and the message. */
     class Failure(val title: String, val lead: String, val message: String)
@@ -104,9 +116,6 @@ object GameFeatureHost {
     @JvmStatic
     fun isEnabled(feature: GameFeature, shortcut: Shortcut?): Boolean = shortcut?.getExtra(enabledExtra(feature)) == "1"
 
-    /** Whether any game feature of any game is switched on for the shortcut (so a launch of a shortcut with nothing on reads nothing else). */
-    private fun anyEnabled(shortcut: Shortcut): Boolean = enabledFeatures(shortcut).isNotEmpty()
-
     private fun enabledFeatures(shortcut: Shortcut): List<GameFeature> =
         GameAdapters.registry.all().flatMap { adapter ->
             listOf(ProgramRoutes.LINUX, ProgramRoutes.WINDOWS).flatMap { declarationsOf(adapter, it) }
@@ -115,14 +124,14 @@ object GameFeatureHost {
     // ---- the launch ---------------------------------------------------------------------------------------------------------------
 
     /**
-     * A Linux session: starts the companions of the game the session's [command] runs. [container] is the container the session is built for.
-     * Nothing is read for a shortcut that has no game feature switched on.
+     * A Linux session: starts the companions of the game the session's [command] runs, and removes the components of the game's features that do
+     * not run in it. [container] is the container the session is built for. A program that is no known game, or a shortcut with no game feature
+     * switched on, costs only the lookup of its adapter.
      */
     @JvmStatic
     fun prepareLinux(
         context: Context, imageFs: ImageFs, container: Container, runtime: LinuxRuntime.Installed?, shortcut: Shortcut, command: Array<String>,
     ): CompanionsResult {
-        if (!anyEnabled(shortcut)) return CompanionsResult()
         val direct = GameLaunchCommand.directProgram(command) ?: return skippedAll(shortcut, NO_PROGRAM_REASON)
         val program = LinuxSession.hostFile(context, container, direct.first) ?: return skippedAll(shortcut, PROGRAM_NOT_FOUND)
         val adapter = adapterFor(ProgramRoutes.LINUX, program.path)
@@ -135,7 +144,6 @@ object GameFeatureHost {
     fun prepareWindows(
         context: Context, imageFs: ImageFs, container: Container, shortcut: Shortcut, program: File?, arguments: List<String>,
     ): CompanionsResult {
-        if (!anyEnabled(shortcut)) return CompanionsResult()
         if (program == null) return skippedAll(shortcut, PROGRAM_NOT_FOUND)
         val adapter = adapterFor(ProgramRoutes.WINDOWS, program.path)
             ?: return skippedAll(shortcut) { "This program is not a game ${it.name} supports." }
@@ -151,6 +159,7 @@ object GameFeatureHost {
     private fun run(declarations: List<DeclaredGameFeature>, facts: GameLaunchFacts): CompanionsResult {
         val components = ArrayList<SidecarComponent>()
         val skipped = ArrayList<CompanionsResult.Skip>()
+        val running = HashSet<PluginId>()
         for ((index, entry) in declarations.withIndex()) {
             val feature = entry.feature
             if (!isEnabled(feature, facts.shortcut)) continue
@@ -162,12 +171,26 @@ object GameFeatureHost {
             when (val outcome = entry.integration.prepare(facts)) {
                 CompanionOutcome.Off -> {}
                 is CompanionOutcome.Skipped -> skipped.add(CompanionsResult.Skip(feature.name, outcome.reason))
-                is CompanionOutcome.Run -> components.add(outcome.component)
+                is CompanionOutcome.Run -> { components.add(outcome.component); running.add(feature.id) }
                 is CompanionOutcome.Failed -> return CompanionsResult(
                     components, skipped, CompanionsResult.Failure(entry.integration.labels.failureTitle, entry.integration.labels.failureLead, outcome.message))
             }
         }
-        return CompanionsResult(components, skipped)
+        return CompanionsResult(components, skipped, retired = retire(declarations, running, facts))
+    }
+
+    /** Removes the components of every declared feature that does not run in this launch, so the game never loads them. Never throws. */
+    private fun retire(declarations: List<DeclaredGameFeature>, running: Set<PluginId>, facts: GameLaunchFacts): List<CompanionsResult.Retired> {
+        val notRunning = GameFeatureRules.toRetire(declarations.map { it.feature }, running).map { it.id }.toSet()
+        return declarations.filter { it.feature.id in notRunning }.mapNotNull { entry ->
+            val outcome = try {
+                entry.integration.retire(facts)
+            } catch (e: RuntimeException) {
+                RetireOutcome(failed = listOf(e.message ?: e.javaClass.simpleName))
+            }
+            if (outcome.removed.isEmpty() && outcome.failed.isEmpty()) null
+            else CompanionsResult.Retired(entry.feature.name, outcome.removed, outcome.failed)
+        }
     }
 
     // ---- the shortcut editor --------------------------------------------------------------------------------------------------

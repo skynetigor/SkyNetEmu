@@ -57,4 +57,11 @@ class GameFeatureRulesTest {
         )
         assertEquals("Beta and Alpha cannot run together yet: turning this on turns Alpha off.", GameFeatureRules.turnOffNote(b, a))
     }
+
+    @Test
+    fun everyFeatureThatDoesNotRunIsRetired() {
+        assertEquals(listOf(b, c), GameFeatureRules.toRetire(all, setOf(a.id)))
+        assertEquals(all, GameFeatureRules.toRetire(all, emptySet()))
+        assertEquals(emptyList<GameFeature>(), GameFeatureRules.toRetire(all, setOf(a.id, b.id, c.id)))
+    }
 }

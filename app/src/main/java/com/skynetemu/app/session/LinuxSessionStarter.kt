@@ -205,6 +205,10 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
                     android.widget.Toast.makeText(activity, skip.name + " not started: " + skip.reason, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
+            for (notice in companions.retireNotices()) {
+                Log.i("GameFeature", notice)
+                activity.runOnUiThread { android.widget.Toast.makeText(activity, notice, android.widget.Toast.LENGTH_LONG).show() }
+            }
             companions.failure?.let {
                 sidecarFailed(it.title, it.lead, it.message)
                 return
