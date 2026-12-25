@@ -161,9 +161,10 @@ public final class LinuxSession {
             command.add("/usr/bin/env");
             for (Map.Entry<String, String> e : options.env.entrySet()) command.add(e.getKey() + "=" + e.getValue());
             command.addAll(options.wrapper);
-            // A version download needs the Steam servers: a game's "Offline mode" may have left the client offline, and an offline client never
-            // signs in (the download would wait for it for good).
-            if (steamDownload) LinuxSteamOffline.apply(container, "0");
+            // A version download needs the Steam servers, and an offline client never signs in (the download would wait for it for good): it is
+            // online for this session only.
+            // The Steam client started on its own never inherits a game's offline choice: apply() puts the user's own setting back first.
+            LinuxSteamOffline.apply(container, steamDownload ? "0" : null);
             // A version download types into the client's console, which needs the desktop client, not Big Picture.
             command.addAll(java.util.Arrays.asList(steamCommand("", false, !steamDownload)));
             command.addAll(options.args);

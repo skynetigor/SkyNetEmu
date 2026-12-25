@@ -829,9 +829,9 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     "Offline mode",
                     steamOffline,
                     linkedMapOf(
-                        "" to "As the client has it",
-                        "1" to "On: the game starts with Steam offline",
-                        "0" to "Off: the game starts with Steam online"
+                        "" to "As the client has it (your own Steam setting)",
+                        "1" to "On: Steam is offline while this game runs",
+                        "0" to "Off: Steam is online while this game runs"
                     )
                 ) { steamOffline = it }
             }
@@ -841,9 +841,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     "Steam client: to start a game the client needs neither its window nor the web helper that draws it, which takes " +
                     "most of its memory. The minimal start works once you have signed in with \"Remember me\"; until then the " +
                     "whole client opens so that you can.\n\n" +
-                    "Offline mode: sets the client's own offline mode before it starts (the one under Steam > Go Offline), so a game that was " +
-                    "installed and signed in once starts without the network. \"As the client has it\" leaves whatever the client was left with. " +
-                    "It does nothing when the game starts without Steam.",
+                    "Offline mode: sets the client's own offline mode (the one under Steam > Go Offline) for this game's session only, so a game that " +
+                    "was installed and signed in once starts without the network. Your own Steam setting is put back before the next start of " +
+                    "anything else, and the Steam client started on its own and other games are not affected. \"As the client has it\" uses " +
+                    "your own setting. It does nothing when the game starts without Steam.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
