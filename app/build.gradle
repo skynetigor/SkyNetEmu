@@ -172,7 +172,8 @@ android {
 
     kotlinOptions {
         jvmTarget = '17'
-        freeCompilerArgs += ['-opt-in=androidx.compose.material3.ExperimentalMaterial3Api']
+        // JavaSteam is compiled with a newer Kotlin than this build's: only the Java adapter touches it, but the stdlib it brings is newer too.
+        freeCompilerArgs += ['-opt-in=androidx.compose.material3.ExperimentalMaterial3Api', '-Xskip-metadata-version-check']
     }
 
     // The debug build is a separate app (com.winlator.cmod.dev2) next to the release build.
@@ -295,6 +296,13 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.8.8'
     implementation 'org.conscrypt:conscrypt-android:2.5.2'
     implementation 'org.bouncycastle:bcprov-jdk15on:1.68'
+    // Steam sign-in (the account of the app-driven Steam client): GameNative's fork of JavaSteam, vendored (vendor/maven/README.md). The protobuf
+    // runtime is pinned to the version it ships; okio is the version it needs (okhttp 4.9.3 above asks for an older one).
+    implementation 'io.github.joshuatam:javasteam:1.8.0.1-26-20260801.180149-1'
+    implementation 'com.google.protobuf:protobuf-java:4.31.1'
+    implementation 'com.squareup.okio:okio:3.16.0'
+    // The sign-in QR code (Apache-2.0): only its encoder is used.
+    implementation 'com.google.zxing:core:3.5.3'
     implementation 'org.openjsse:openjsse:1.1.7'
     implementation 'androidx.core:core:1.0.1'
     implementation 'com.github.bumptech.glide:glide:4.11.0'

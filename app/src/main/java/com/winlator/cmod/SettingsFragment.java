@@ -464,7 +464,9 @@ public class SettingsFragment extends Fragment {
                 steamSummary(context),
                 steamReady(context),
                 gameProfilesSummary(context),
-                preferences.getBoolean(com.winlator.cmod.telemetry.Telemetry.PREF_ENABLED, false)
+                preferences.getBoolean(com.winlator.cmod.telemetry.Telemetry.PREF_ENABLED, false),
+                com.skynetemu.app.steamaccount.SteamAccounts.visible(context),
+                com.skynetemu.app.steamaccount.SteamAccounts.summary(context)
         );
     }
 
@@ -543,6 +545,11 @@ public class SettingsFragment extends Fragment {
                 Intent intent = new Intent(requireContext(), com.winlator.cmod.ui.settings.ContainersSettingsActivity.class);
                 intent.putExtra(com.winlator.cmod.ui.settings.ContainersSettingsActivity.EXTRA_START, "steam");
                 startActivity(intent);
+            }
+
+            @Override
+            public void onOpenSteamAccount() {
+                com.skynetemu.app.steamaccount.SteamSignInDialog.show(requireContext(), SettingsFragment.this::refreshCompose);
             }
 
             @Override

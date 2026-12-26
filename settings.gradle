@@ -16,6 +16,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // GameNative's fork of JavaSteam (Steam sign-in, library, downloads), pinned and vendored in this repo: see vendor/maven/README.md.
+        maven {
+            url = uri("${rootDir}/vendor/maven")
+            content { includeGroup 'io.github.joshuatam' }
+        }
     }
 }
 

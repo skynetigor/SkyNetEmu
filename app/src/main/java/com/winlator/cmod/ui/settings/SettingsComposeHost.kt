@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -124,7 +125,10 @@ data class SettingsModel(
     val steamReady: Boolean,
     /** Where the game profiles of the registry came from, for the "Game profiles" group. */
     val gameProfilesSummary: String,
-    val telemetry: Boolean
+    val telemetry: Boolean,
+    /** The "Steam account" row (the app's own Steam sign-in): shown when the feature is on, with one line about who is signed in. */
+    val steamAccountVisible: Boolean,
+    val steamAccountSummary: String
 )
 
 @Stable
@@ -146,6 +150,7 @@ interface SettingsCallbacks {
     fun onReinstallImageFs()
     fun onPresetAction(kind: String, id: String, action: String)
     fun onOpenSteam()
+    fun onOpenSteamAccount()
     fun onRefreshGameProfiles()
     fun onClearRegistryCache()
 }
@@ -214,6 +219,9 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
         EditorCategory("environments", "Environments", "Containers, Steam and components", !model.steamReady) {
             NavigationRow(Icons.Outlined.Dns, "Containers", "Create and manage Windows and Linux environments") {
                 context.startActivity(Intent(context, ContainersSettingsActivity::class.java))
+            }
+            if (model.steamAccountVisible) {
+                NavigationRow(Icons.Outlined.AccountCircle, "Steam account", model.steamAccountSummary, callbacks::onOpenSteamAccount)
             }
             NavigationRow(
                 Icons.Outlined.SportsEsports, "Steam",
