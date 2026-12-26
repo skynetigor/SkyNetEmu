@@ -734,6 +734,17 @@ class WindowsEnvironmentSetup(private val host: Host) {
         return " " + WindowsLaunchPlan.serializeArguments(args.subList(before, args.size))
     }
 
+    /** The game's folder as Windows names it: [exeDir] when it already is a DOS path, else the plan's executable mapped onto the container's drives; null when it is on none. */
+    private fun dosFolderOf(exeDir: String): String? {
+        if (Regex("^[A-Za-z]:\\\\.*").matches(exeDir)) return exeDir
+        val exe = host.windowsLaunchPlan?.executable?.parentFile ?: return null
+        return try {
+            WindowsLaunchPlan.reverseHostPath(imageFs, container, exe).trimEnd('\\')
+        } catch (e: RuntimeException) {
+            null
+        }
+    }
+
     private fun getWineStartCommand(): String {
         val envVars = host.overrideEnvVars
 
@@ -775,6 +786,19 @@ class WindowsEnvironmentSetup(private val host: Host) {
                 }
 
                 args += "/dir " + StringUtils.escapeDOSPath(exeDir) + " \"" + filename + "\"" + execArgs
+                // A game that uses the app's own Steam sign-in starts through a batch file that starts the Steam host first (see SteamAppClientLaunch).
+                if (com.skynetemu.app.steamhost.SteamAppClientLaunch.enabled(sc)) {
+                    val dosDir = dosFolderOf(exeDir)
+                    val prepared = if (dosDir == null) com.skynetemu.app.steamhost.SteamAppClientLaunch.Refusal("The game's folder has no drive letter in this container.")
+                    else com.skynetemu.app.steamhost.SteamAppClientLaunch.prepare(activity, container, sc, dosDir, filename, execArgs.trim())
+                    when (prepared) {
+                        is com.skynetemu.app.steamhost.SteamAppClientLaunch.Prepared -> return "winhandler.exe " + prepared.winhandlerArguments
+                        is com.skynetemu.app.steamhost.SteamAppClientLaunch.Refusal -> {
+                            Log.w("SteamAppClient", prepared.message)
+                            activity.runOnUiThread { android.widget.Toast.makeText(activity, "Steam sign-in not used: " + prepared.message, android.widget.Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                }
             }
         } else {
             if (envVars.has("EXTRA_EXEC_ARGS")) {

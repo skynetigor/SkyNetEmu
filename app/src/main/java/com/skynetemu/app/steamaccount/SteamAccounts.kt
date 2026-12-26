@@ -31,6 +31,15 @@ object SteamAccounts {
 
     private fun store(context: Context) = SteamAccountStore(File(folder(context), "account.bin"), KeystoreCipher())
 
+    /** The signed-in account with its login token, or null. For the host program only: never show or log it. */
+    fun account(context: Context): SteamAccount? = try { store(context.applicationContext).load() } catch (e: Exception) { null }
+
+    /** Valve's Windows client library that the host program uses (48 MB, downloaded once, checked against pinned hashes). */
+    fun runtime(context: Context): com.skynetemu.app.steamhost.SteamRuntimeInstaller =
+        com.skynetemu.app.steamhost.SteamRuntimeInstaller(File(context.applicationContext.filesDir, "steam-runtime/win")) { url, target, progress ->
+            com.skynetemu.app.steamhost.SteamRuntimeDownload.fetch(url, target, progress)
+        }
+
     private fun log(context: Context) = SteamSessionLog(File(folder(context), "session.log"))
 
     /** The line under "Steam account" in Settings. */

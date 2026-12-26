@@ -40,6 +40,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -60,6 +62,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -396,6 +399,7 @@ private fun SignedInCard(s: SignInState.SignedIn, model: SteamSignInModel, onClo
         CheckState.Unknown -> Hint("The session could not be checked just now.")
     }
     Hint("Your password is not stored here.")
+    RuntimeRow()
     if (s.busy) Waiting("Signing out…")
     Actions {
         TextButton(onClick = onClose) { Text("Close") }
@@ -413,6 +417,48 @@ private fun SignedInCard(s: SignInState.SignedIn, model: SteamSignInModel, onClo
             confirmButton = { TextButton(onClick = { model.confirmSignOut() }) { Text("Sign out") } },
             dismissButton = { TextButton(onClick = { model.dismissSignOut() }) { Text("Cancel") } },
         )
+    }
+}
+
+/** The part of Valve's Windows client that lets a game find the signed-in Steam (see SteamWindowsRuntime): shown installed, or offered to install. */
+@Composable
+private fun RuntimeRow() {
+    val context = LocalContext.current
+    val installer = remember { SteamAccounts.runtime(context) }
+    var installed by remember { mutableStateOf(installer.isInstalled()) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var phase by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Windows runtime", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        when {
+            installed -> {
+                Hint("Installed. Windows games can start with this Steam sign-in.")
+                // Steam lets one device play at a time: the newest wins. Offline mode would avoid this and is not available yet.
+                Hint("A game started this way puts your account online on this device. If a game is running on another device of yours, it stops.")
+            }
+            progress != null -> {
+                Hint("$phase…")
+                LinearProgressIndicator(progress = { progress ?: 0f }, modifier = Modifier.fillMaxWidth())
+            }
+            else -> {
+                Hint("Windows games need a small part of Valve's Steam client to find your sign-in: ${installer.downloadSize / 1_000_000} MB, downloaded once from Valve.")
+                OutlinedButton(onClick = {
+                    error = null
+                    progress = 0f
+                    Thread {
+                        try {
+                            installer.install { f, p -> progress = f; phase = p }
+                            installed = true
+                        } catch (e: java.io.IOException) {
+                            error = e.message ?: "The download did not work."
+                        }
+                        progress = null
+                    }.start()
+                }) { Text("Install") }
+            }
+        }
+        error?.let { ErrorLine(it) }
     }
 }
 
