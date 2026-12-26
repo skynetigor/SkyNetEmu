@@ -56,14 +56,20 @@ public final class LinuxSteamGames {
         public final File library;
         /** Where that library is for the guest (a folder on shared storage is /sdcard/... there). */
         public final String libraryGuest;
+        /**
+         * Steam installed only the Windows files of this game (it has no Linux build; Steam fetched the Windows depots to run it with its Proton):
+         * the client starts it through Proton, which needs a prefix that can hold symlinks. False when that is not known.
+         */
+        public final boolean windowsOnly;
 
-        Game(String appId, String name, String installDir, long buildId, File library, String libraryGuest) {
+        Game(String appId, String name, String installDir, long buildId, File library, String libraryGuest, boolean windowsOnly) {
             this.appId = appId;
             this.name = name;
             this.installDir = installDir;
             this.buildId = buildId;
             this.library = library;
             this.libraryGuest = libraryGuest;
+            this.windowsOnly = windowsOnly;
         }
 
         /** The folder steamapps/common of the game's library, as the guest sees it, with a closing slash. */
@@ -196,12 +202,42 @@ public final class LinuxSteamGames {
     /** The games Steam has installed, by app id. */
     public static Map<String, Game> installed(Container container) {
         Map<String, Game> games = new HashMap<>();
+        File appcache = new File(steamRoot(container), "appcache");
         // The container's own library first: a game that is in both stays the one Steam installed there.
-        readLibrary(games, steamRoot(container), OWN_LIBRARY_GUEST);
+        readLibrary(games, steamRoot(container), OWN_LIBRARY_GUEST, appcache);
         File shared = sharedLibrary(container);
-        readLibrary(games, shared, shared.getPath());
-        for (Map.Entry<String, File> extra : registeredLibraries(container).entrySet()) readLibrary(games, extra.getValue(), extra.getKey());
+        readLibrary(games, shared, shared.getPath(), appcache);
+        for (Map.Entry<String, File> extra : registeredLibraries(container).entrySet()) readLibrary(games, extra.getValue(), extra.getKey(), appcache);
         return games;
+    }
+
+    private static final Object STORE_LOCK = new Object();
+    private static String storeKey;
+    private static SteamAppInfo.Store storeCache;
+
+    /**
+     * Steam's app info (what each depot is for), read again only when the client changed it: the folder is a few hundred small files and
+     * {@link #installed} is asked often. Null when the client has not written any yet.
+     */
+    private static SteamAppInfo.Store appInfo(File appcache) {
+        synchronized (STORE_LOCK) {
+            File folder = new File(appcache, "appinfo");
+            long newest = new File(appcache, "appinfo.vdf").lastModified();
+            File[] files = folder.listFiles();
+            if (files != null) for (File f : files) newest = Math.max(newest, f.lastModified());
+            String key = appcache.getPath() + "|" + newest + "|" + (files == null ? 0 : files.length);
+            if (key.equals(storeKey)) return storeCache;
+            SteamAppInfo.Store store = null;
+            try {
+                store = SteamAppInfo.openCache(appcache);
+            }
+            catch (java.io.IOException | RuntimeException e) {
+                Log.w(TAG, "Cannot read Steam's app info: " + e);
+            }
+            storeKey = key;
+            storeCache = store;
+            return store;
+        }
     }
 
     /**
@@ -234,7 +270,7 @@ public final class LinuxSteamGames {
         return guest.startsWith("/") ? new File(guest) : null;
     }
 
-    private static void readLibrary(Map<String, Game> games, File library, String libraryGuest) {
+    private static void readLibrary(Map<String, Game> games, File library, String libraryGuest, File appcache) {
         File[] manifests = new File(library, "steamapps").listFiles((dir, name) ->
                 name.startsWith("appmanifest_") && name.endsWith(".acf"));
         if (manifests == null) return;
@@ -263,7 +299,9 @@ public final class LinuxSteamGames {
             if ((flags & 4) == 0 || TOOL_APPS.contains(appId)) continue;
             String lower = name.toLowerCase();
             if (lower.equals("fex") || lower.equals("fex-emu") || lower.startsWith("proton") || lower.startsWith("steam linux runtime") || lower.startsWith("steamworks")) continue;
-            if (!games.containsKey(appId)) games.put(appId, new Game(appId, name.trim(), installDir, buildId, library, libraryGuest));
+            if (games.containsKey(appId)) continue;
+            boolean windowsOnly = SteamGamePlatform.detect(text, appInfo(appcache), Long.parseLong(appId)) == SteamGamePlatform.Platform.WINDOWS;
+            games.put(appId, new Game(appId, name.trim(), installDir, buildId, library, libraryGuest, windowsOnly));
         }
     }
 

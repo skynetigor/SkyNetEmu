@@ -410,6 +410,9 @@ public class XClientRequestHandler implements RequestHandler {
                 case ClientOpcodes.LIST_FONTS:
                     FontRequests.listFonts(client, inputStream, outputStream);
                     break;
+                case ClientOpcodes.LIST_FONTS_WITH_INFO:
+                    FontRequests.listFontsWithInfo(client, inputStream, outputStream);
+                    break;
                 case ClientOpcodes.POLY_TEXT_8:
                 case ClientOpcodes.POLY_TEXT_16:
                     try (XLock lock = client.xServer.lock(XServer.Lockable.DRAWABLE_MANAGER, XServer.Lockable.GRAPHIC_CONTEXT_MANAGER)) {

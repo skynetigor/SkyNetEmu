@@ -34,6 +34,7 @@ public abstract class ClientOpcodes {
     public static final byte QUERY_FONT = 47;
     public static final byte QUERY_TEXT_EXTENTS = 48;
     public static final byte LIST_FONTS = 49;
+    public static final byte LIST_FONTS_WITH_INFO = 50;
     public static final byte CREATE_PIXMAP = 53;
     public static final byte FREE_PIXMAP = 54;
     public static final byte CREATE_GC = 55;

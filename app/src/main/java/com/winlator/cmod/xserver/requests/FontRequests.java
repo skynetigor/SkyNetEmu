@@ -120,6 +120,51 @@ public abstract class FontRequests {
         }
     }
 
+    /**
+     * ListFontsWithInfo: one reply for every matching font, with its metrics, then a last reply whose name is empty. Xlib asks it while it sets
+     * up an input method or a font set (Wine's X11 driver does at start-up); an error answer there ends in the client's error handler.
+     */
+    public static void listFontsWithInfo(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
+        int maxNames = inputStream.readUnsignedShort();
+        int patternLength = inputStream.readUnsignedShort();
+        String pattern = inputStream.readString8(patternLength);
+        List<String> names = XFont.list(pattern, Math.max(1, maxNames));
+        try (XStreamLock lock = outputStream.lock()) {
+            for (int i = 0; i < names.size(); i++) {
+                String name = names.get(i);
+                XFont font = XFont.open(name);
+                int pad = -name.length() & 3;
+                outputStream.writeByte(RESPONSE_CODE_SUCCESS);
+                outputStream.writeByte((byte) name.length());
+                outputStream.writeShort(client.getSequenceNumber());
+                outputStream.writeInt(7 + (name.length() + pad) / 4);
+                writeCharInfo(outputStream, font);           // min bounds
+                outputStream.writePad(4);
+                writeCharInfo(outputStream, font);           // max bounds
+                outputStream.writePad(4);
+                outputStream.writeShort((short) 0);          // min char
+                outputStream.writeShort((short) 255);        // max char
+                outputStream.writeShort((short) 32);         // default char
+                outputStream.writeShort((short) 0);          // properties
+                outputStream.writeByte((byte) 0);            // left to right
+                outputStream.writeByte((byte) 0);            // min byte 1
+                outputStream.writeByte((byte) 0);            // max byte 1
+                outputStream.writeByte((byte) 1);            // all characters exist
+                outputStream.writeShort((short) font.ascent);
+                outputStream.writeShort((short) font.descent);
+                outputStream.writeInt(names.size() - 1 - i); // replies still to come
+                outputStream.write(name.getBytes(com.winlator.cmod.xserver.XServer.LATIN1_CHARSET));
+                if (pad > 0) outputStream.writePad(pad);
+            }
+            // The last reply: no name, nothing else.
+            outputStream.writeByte(RESPONSE_CODE_SUCCESS);
+            outputStream.writeByte((byte) 0);
+            outputStream.writeShort(client.getSequenceNumber());
+            outputStream.writeInt(7);
+            outputStream.writePad(52);
+        }
+    }
+
     // ---- Text ----------------------------------------------------------------------------------------------------
 
     /** PolyText8 / PolyText16: strings with a shift between them and possibly a change of font; no background. */
