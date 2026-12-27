@@ -187,6 +187,13 @@ public class ShortcutsFragment extends Fragment {
         return kotlin.Unit.INSTANCE;
     };
 
+    /** The library is left for another tab: its search (the text and the open field) is not kept for the way back. */
+    public void resetSearch() {
+        libraryState.remove("searching");
+        if (libraryController != null) libraryController.setSearchQuery("");
+        else libraryState.remove("query");
+    }
+
     @Override
     public void onStart() {
         super.onStart();

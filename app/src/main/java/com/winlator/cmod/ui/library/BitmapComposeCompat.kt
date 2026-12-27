@@ -49,6 +49,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -165,6 +169,16 @@ internal fun LibraryRoot(
     val scope = rememberCoroutineScope()
     var movingFocus by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
+    // The search field is open (kept in the session state, so a rotation keeps it and a visit to another tab can clear it).
+    var searching by remember { mutableStateOf(sessionState.getBoolean("searching", false)) }
+    LaunchedEffect(searching) { sessionState.putBoolean("searching", searching) }
+    // Switching to another filter tab starts a new search: the text is cleared and the field closes.
+    val resetSearch = { searching = false; searchFocused = false; if (query.isNotEmpty()) onQueryChanged("") }
+    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var searchBounds by remember { mutableStateOf(Rect.Zero) }
+    val currentQuery by rememberUpdatedState(query)
+    val searchKeyboard = LocalSoftwareKeyboardController.current
+    val searchFocusManager = LocalFocusManager.current
     var resumeRevision by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -184,7 +198,22 @@ internal fun LibraryRoot(
         anchor = bounds
         menu = item
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        .onGloballyPositioned { rootCoordinates = it }
+        // A touch anywhere but on the search field takes the focus off it (and puts the keyboard away), and closes the field when it is empty; the touch itself goes on to whatever it hit.
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (searching && !searchBounds.contains(down.position)) {
+                    if (searchFocused) {
+                        searchFocusManager.clearFocus()
+                        searchKeyboard?.hide()
+                    }
+                    // An empty search is not kept open: the field goes back to the search button.
+                    if (currentQuery.isEmpty()) searching = false
+                }
+            }
+        }) {
         val wide = UiNavigationPolicy.usesLibraryRail(maxWidth.value)
         DisposableEffect(activity, wide) {
             activity?.setBottomNavigationVisible(true)
@@ -196,7 +225,7 @@ internal fun LibraryRoot(
                 Surface(Modifier.width(176.dp).fillMaxHeight()) {
                     Column(Modifier.fillMaxHeight().padding(8.dp).verticalScroll(rememberScrollState())) {
                         filters.forEach { option ->
-                            TextButton(onClick = { filterName = option.name }, modifier = Modifier.fillMaxWidth()
+                            TextButton(onClick = { if (option != filter) resetSearch(); filterName = option.name }, modifier = Modifier.fillMaxWidth()
                                 .then(if (option == filter) Modifier.focusRequester(railFocus) else Modifier),
                                 colors = ButtonDefaults.textButtonColors(
                                     containerColor = if (option == filter) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
@@ -213,11 +242,13 @@ internal fun LibraryRoot(
                 LibraryHeader(activity, grid, size, query, cb::onGridViewChanged, { value ->
                     size = value
                     prefs.edit().putString("icon_size", value.name).apply()
-                }, onQueryChanged, { searchFocused = it })
+                }, onQueryChanged, { searchFocused = it }, searching, { searching = it }, { field ->
+                    searchBounds = rootCoordinates?.takeIf { it.isAttached && field.isAttached }?.localBoundingBoxOf(field) ?: Rect.Zero
+                })
                 if (!wide) {
                     ScrollableTabRow(selectedTabIndex = filters.indexOf(filter), edgePadding = 8.dp) {
                         filters.forEach { option ->
-                            Tab(selected = option == filter, onClick = { filterName = option.name },
+                            Tab(selected = option == filter, onClick = { if (option != filter) resetSearch(); filterName = option.name },
                                 icon = { LibraryFilterIcon(option) },
                                 text = { Text(libraryFilterLabel(option)) })
                         }
@@ -370,9 +401,8 @@ private fun LibraryFilterIcon(filter: LibraryFilter) {
 private fun LibraryHeader(
     activity: MainActivity?, cards: Boolean, size: LibraryIconSize, query: String,
     onCards: (Boolean) -> Unit, onSize: (LibraryIconSize) -> Unit, onQuery: (String) -> Unit,
-    onSearchFocus: (Boolean) -> Unit
+    onSearchFocus: (Boolean) -> Unit, searching: Boolean, onSearching: (Boolean) -> Unit, onSearchPlaced: (LayoutCoordinates) -> Unit
 ) {
-    var searching by rememberSaveable { mutableStateOf(false) }
     // Set by a tap on the search button only: a field restored after a rotation does not pull the keyboard up again.
     var focusSearch by remember { mutableStateOf(false) }
     val showField = searching || query.isNotEmpty()
@@ -384,13 +414,14 @@ private fun LibraryHeader(
             Text(stringResource(R.string.library), style = MaterialTheme.typography.titleLarge)
             if (showField) {
                 // The search field takes the row between the title and the menu; its cross clears the search and brings the button back.
-                LibrarySearchField(query, onQuery, focusSearch, onSearchFocus, Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    onQuery(""); searching = false; focusSearch = false
+                LibrarySearchField(query, onQuery, focusSearch, onSearchFocus,
+                    Modifier.weight(1f).padding(horizontal = 12.dp).onGloballyPositioned(onSearchPlaced)) {
+                    onQuery(""); onSearching(false); focusSearch = false
                 }
                 LaunchedEffect(focusSearch) { if (focusSearch) focusSearch = false }
             } else {
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { searching = true; focusSearch = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.library_search)) }
+                IconButton(onClick = { onSearching(true); focusSearch = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.library_search)) }
             }
             Box {
                 IconButton(onClick = { section = ""; expanded = true }) {

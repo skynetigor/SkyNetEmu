@@ -404,6 +404,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         FragmentManager fragmentManager = getSupportFragmentManager();
+        // Leaving the library for another tab ends its search; it is not waiting there when you come back.
+        Fragment shown = fragmentManager.findFragmentById(R.id.FLFragmentContainer);
+        if (shown instanceof ShortcutsFragment && item.getItemId() != R.id.main_menu_shortcuts) ((ShortcutsFragment) shown).resetSearch();
         if (item.getItemId() == R.id.main_menu_shortcuts) {
             for (int index = 0; index < fragmentManager.getBackStackEntryCount(); index++) {
                 if ("library_destination".equals(fragmentManager.getBackStackEntryAt(index).getName())) {
@@ -509,6 +512,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     public void navigateToMainDestination(int menuItemId) {
         Fragment current = getSupportFragmentManager().findFragmentById(R.id.FLFragmentContainer);
         if (current instanceof ShortcutsFragment) {
+            ((ShortcutsFragment) current).resetSearch();
             Fragment destination = null;
             if (menuItemId == R.id.main_menu_settings) destination = new SettingsFragment();
             else if (menuItemId == R.id.main_menu_containers) destination = new ContainersFragment();
