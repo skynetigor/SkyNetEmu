@@ -21,7 +21,9 @@ final class SteamClientScript {
                         + "if [ ! -x \"$H/steamhost\" ]; then echo 'SkyNetEmu Steam host is missing' >&2; exit 1; fi; "
                         + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
                         + "mkdir -p \"$HOME/.steam\"; ln -sfn \"$H/x64\" \"$HOME/.steam/sdk64\"; ln -sfn \"$H/x86\" \"$HOME/.steam/sdk32\"; ln -sfn \"$H/arm64\" \"$HOME/.steam/sdkarm64\"; "
-                        + "rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; sky_stage host_start; "
+                        + "rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; "
+                        // what an earlier session left in shared memory (the library's object with the games) may stay locked
+                        + "rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; sky_stage host_start; "
                         + "( cd \"$H\" && exec env SKY_INPUT_DIR=/nonexistent SDL_JOYSTICK_DISABLE=1 SDL_GAMECONTROLLER_IGNORE_DEVICES=all LD_LIBRARY_PATH=\"$H/arm64\" "
                         + "./steamhost \"$H/arm64\" \"$H\" ${6:-} ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
                         + "for i in $(seq 1 90); do [ -e \"$H/ready\" ] && break; [ -e \"$H/failed\" ] && break; sleep 1; done; "
