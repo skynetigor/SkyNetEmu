@@ -1,0 +1,44 @@
+package com.skynetemu.app.steamhost
+
+import android.content.Context
+import android.util.Log
+import com.skynetemu.app.steamaccount.SteamAccounts
+import com.winlator.cmod.container.Container
+import com.winlator.cmod.container.Shortcut
+import java.io.IOException
+
+/**
+ * A Linux Steam game that uses the app's own Steam sign-in (shortcut extra `steamAppClient=1`, `steamOffline=1` for a host that starts offline): instead of
+ * the Steam client, the session runs the app's Steam host beside the game (see SteamClientScript's `--host` branch). This stages what that needs in the
+ * container's home: the host program, Valve's client libraries and the login.
+ */
+object SteamLinuxLaunch {
+    private const val TAG = "SteamAppClient"
+
+    @JvmStatic
+    fun enabled(shortcut: Shortcut?): Boolean = shortcut != null && shortcut.getExtra(SteamAppClientLaunch.EXTRA) == "1"
+
+    @JvmStatic
+    fun offline(shortcut: Shortcut): Boolean = shortcut.getExtra(SteamAppClientLaunch.EXTRA_OFFLINE) == "1"
+
+    /** Stages the host in the container's home. Returns null when ready, else why the game cannot use the sign-in (shown to the person). */
+    @JvmStatic
+    fun prepare(context: Context, container: Container, shortcut: Shortcut): String? {
+        if (!SteamAccounts.visible(context)) return "The app's Steam sign-in is not turned on."
+        val account = SteamAccounts.account(context) ?: return "Sign in to Steam first (Settings, Environments, Steam account)."
+        val runtime = SteamAccounts.linuxRuntime(context)
+        if (!runtime.isInstalled()) return "The Linux Steam runtime is not installed (Settings, Environments, Steam account)."
+        return try {
+            val files = LinkedHashMap<String, java.io.File>()
+            for (f in SteamLinuxRuntime.HOST.files + SteamLinuxRuntime.GAMES.files) files[f.path] = runtime.file(f.path)
+            val folder = SteamLinuxHostFiles.stage(container.linuxHomeDir, files) { context.assets.open("steam/steamhost-linux-arm64").use { it.readBytes() } }
+            // An offline host is never given the token.
+            SteamHostFiles.writeLogin(folder, account.accountName, account.steamId, if (offline(shortcut)) null else account.refreshToken)
+            Log.i(TAG, "Linux host staged in ${folder.path}" + if (offline(shortcut)) " (offline)" else "")
+            null
+        } catch (e: IOException) {
+            Log.w(TAG, "cannot stage the Linux host", e)
+            "The Steam sign-in could not be prepared: " + (e.message ?: e.javaClass.simpleName)
+        }
+    }
+}

@@ -5,7 +5,9 @@ log_dir="${SKY_STEAM_LOG_DIR:-/storage/emulated/0/Winlator/logs}"
 mkdir -p "$log_dir" || exit 1
 log="$log_dir/steam-game-launch.log"
 exec >> "$log" 2>&1
-unset LD_PRELOAD
+# Under proot the preload is proot's own and the game must not get it. Without proot (SKY_PATHMAP is the path table libskypath reads) the
+# preload is libskypath itself, which translates every guest path of this script and of the programs it starts: it stays.
+[ -n "${SKY_PATHMAP:-}" ] || unset LD_PRELOAD
 result_dir="$HOME/.skynet/steam-results"
 mkdir -p "$result_dir" || exit 1
 app_id="${SteamAppId:-${STEAM_COMPAT_APP_ID:-}}"
@@ -172,7 +174,8 @@ if [ -n "$legacy64" ] && [ "$game32" != 1 ]; then
 fi
 # A 32-bit game finds Steam's client library at ~/.steam/sdk32 (the session links sdk64 for 64-bit ones).
 steam_root="${XDG_DATA_HOME:-$HOME/.local/share}/Steam"
-if [ -f "$steam_root/linux32/steamclient.so" ]; then
+# (Not with the app's own Steam host, whose 32-bit client library is the link the session made.)
+if [ -z "${SKY_STEAM_HOST:-}" ] && [ -f "$steam_root/linux32/steamclient.so" ]; then
     mkdir -p "$HOME/.steam"
     ln -sfn "$steam_root/linux32" "$HOME/.steam/sdk32"
 fi
@@ -361,13 +364,27 @@ if { [ "$app_id" = 391220 ] || [ "$app_id" = 750920 ] || [ "$app_id" = 383150 ] 
 fi
 # A start script on shared storage has no execute permission and the mount is noexec, so the kernel refuses to run it; its interpreter
 # only has to read it.
-if [ -f "${cmd[0]}" ] && [ ! -x "${cmd[0]}" ] && [ "$(head -c 2 "${cmd[0]}" 2>/dev/null)" = "#!" ]; then
-    sky_interpreter=$(head -n 1 "${cmd[0]}" | tr -d '\r' | sed -e 's/^#![[:space:]]*//')
+# (Shell built-ins read the first line: without proot an external program started here can end with a SIGSYS.)
+sky_first_line=""
+# (Without proot the test for the execute bit is left out too: bash's own check of a file that lacks it ends in a SIGSYS; a script that
+# has the bit is run through its interpreter as well, which is the same.)
+if [ -f "${cmd[0]}" ] && { [ -n "${SKY_PATHMAP:-}" ] || [ ! -x "${cmd[0]}" ]; }; then
+    IFS= read -r sky_first_line < "${cmd[0]}" 2>/dev/null || true
+fi
+if [ "${sky_first_line:0:2}" = "#!" ]; then
+    sky_interpreter=${sky_first_line//$'\r'/}
+    sky_interpreter=${sky_interpreter#\#\!}
+    sky_interpreter=${sky_interpreter#"${sky_interpreter%%[![:space:]]*}"}
     # shellcheck disable=SC2206
     cmd=($sky_interpreter "${cmd[@]}")
 fi
 [ "${#sky_wrap[@]}" -gt 0 ] && cmd=("${sky_wrap[@]}" "${cmd[@]}")
 [ "${#sky_args[@]}" -gt 0 ] && cmd=("${cmd[@]}" "${sky_args[@]}")
+# Without proot nothing runs an x86-64 program for the kernel (proot's emulator option did): Box64 is started with the program.
+if [ -n "${SKY_PATHMAP:-}" ] && [ -n "${SKY_X86_EMULATOR:-}" ] && [ -f "${cmd[0]}" ] &&
+        [ "$(od -An -tx1 -j18 -N2 "${cmd[0]}" 2>/dev/null | tr -d ' \n')" = 3e00 ]; then
+    cmd=("$SKY_X86_EMULATOR" "${cmd[@]}")
+fi
 {
     echo "args: $*"
     echo "run: ${cmd[*]}"

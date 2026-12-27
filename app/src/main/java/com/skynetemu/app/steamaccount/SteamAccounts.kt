@@ -40,6 +40,12 @@ object SteamAccounts {
             com.skynetemu.app.steamhost.SteamRuntimeDownload.fetch(url, target, progress)
         }
 
+    /** Valve's Linux client libraries for the Linux host and the games (96 MB downloaded once, 164 MB on disk). */
+    fun linuxRuntime(context: Context): com.skynetemu.app.steamhost.SteamLinuxRuntimeInstaller =
+        com.skynetemu.app.steamhost.SteamLinuxRuntimeInstaller(File(context.applicationContext.filesDir, "steam-runtime/linux")) { url, target, progress ->
+            com.skynetemu.app.steamhost.SteamRuntimeDownload.fetch(url, target, progress)
+        }
+
     private fun log(context: Context) = SteamSessionLog(File(folder(context), "session.log"))
 
     /** The line under "Steam account" in Settings. */

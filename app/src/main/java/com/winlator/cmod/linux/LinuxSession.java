@@ -186,6 +186,22 @@ public final class LinuxSession {
                 LinuxUserData.apply(container, profile, options);
                 return directCommand(context, container, profile.executableGuest, options);
             }
+            if (com.skynetemu.app.steamhost.SteamLinuxLaunch.enabled(shortcut)) {
+                // The app's own Steam sign-in: the game starts through the compatibility launcher beside the app's Steam host, with no Steam client.
+                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, appId);
+                // Debug builds only: a program of the guest to run in place of the game (a test program that asks for Steam and plays no game).
+                String override = shortcut.getExtra("steamAppClientProgram");
+                if (!override.isEmpty() && com.winlator.cmod.core.AppUtils.isDebugBuild(context)) program = override;
+                File host = program == null ? null : hostFile(context, container, program);
+                if (host == null || !host.isFile()) {
+                    return refusal(program == null ? "It is not clear which file starts this game. Turn off the app's Steam sign-in for it."
+                            : "The game's program " + program + " is not there.");
+                }
+                String why = com.skynetemu.app.steamhost.SteamLinuxLaunch.prepare(context, container, shortcut);
+                if (why != null) return refusal(why);
+                LinuxSteamFiles.writeLaunchOptions(container, appId, options);
+                return com.skynetemu.app.launch.linux.SteamClientPlanner.commandWithHost(appId, program, com.skynetemu.app.steamhost.SteamLinuxLaunch.offline(shortcut));
+            }
             if (noSteamRequested(shortcut, profile)) {
                 // Without the Steam client, for a game that has no "no Steam" argument of its own: the compatibility launcher starts the game's
                 // program as the client would have, with its emulator, libraries and launch options.

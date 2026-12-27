@@ -84,7 +84,7 @@ class SteamHostTest {
         assertEquals(1, downloads)
         assertEquals(1f, seen.last(), 0f)
         assertTrue(File(folder, "steamclient64.dll").readBytes().contentEquals(files["steamclient64.dll"]!!))
-        assertFalse(File(folder, "package.part").exists())
+        assertEquals(0, folder.listFiles { f -> f.name.endsWith(".part") }!!.size)
         installer.install()
         assertEquals(1, downloads)
     }
@@ -100,7 +100,7 @@ class SteamHostTest {
         try { installer.install(); fail() } catch (e: IOException) { assertTrue(e.message!!.contains("not the one this app expects")) }
         assertFalse(installer.isInstalled())
         assertFalse(File(folder, "steamclient64.dll").exists())
-        assertFalse(File(folder, "package.part").exists())
+        assertEquals(0, folder.listFiles { f -> f.name.endsWith(".part") }!!.size)
     }
 
     @Test
@@ -189,5 +189,61 @@ class SteamHostTest {
         assertFalse(bat.contains("SteamAppId"))
         assertTrue(bat.contains("cd /d \"D:\\ab\""))
         assertTrue(bat.contains("\r\n\"x.exe\"\r\n"))
+    }
+}
+
+class SteamLinuxHostTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test
+    fun theLinuxRuntimeIsTwoPinnedPackagesOfOneManifestAndEveryFileHasAFolder() {
+        val files = SteamLinuxRuntime.HOST.files + SteamLinuxRuntime.GAMES.files
+        assertEquals(5, files.size)
+        assertEquals(files.size, files.map { it.path }.toSet().size)
+        assertEquals(
+            setOf("arm64/steamclient.so", "arm64/libtier0_s.so", "arm64/libvstdlib_s.so", "x64/steamclient.so", "x86/steamclient.so"),
+            files.map { it.path }.toSet(),
+        )
+        for (f in files) { assertEquals(64, f.sha256.length); assertTrue(f.size > 0) }
+        assertTrue(SteamLinuxRuntime.HOST.url.startsWith("https://client-update.steamstatic.com/"))
+        assertTrue(SteamLinuxRuntime.GAMES.url.startsWith("https://client-update.steamstatic.com/"))
+    }
+
+    @Test
+    fun twoPackagesInstallIntoOneFolderEachWithItsOwnMarker() {
+        val hostFiles = mapOf("steamrtarm64/steamclient.so" to ByteArray(3000) { it.toByte() }, "steamrtarm64/libtier0_s.so" to ByteArray(500) { 1 })
+        val gameFiles = mapOf("linux64/steamclient.so" to ByteArray(4000) { 2 })
+        val hostVz = File(tmp.root, "h.vz").also { it.writeBytes(makeVz(hostFiles)) }
+        val gameVz = File(tmp.root, "g.vz").also { it.writeBytes(makeVz(gameFiles)) }
+        fun pin(vz: File, files: Map<String, ByteArray>, to: (String) -> String) = PinnedPackage(
+            url = "https://example.invalid/" + vz.name, sha256 = SteamWindowsRuntime.sha256(vz), size = vz.length(), label = files.keys.first(),
+            files = files.map { (n, d) -> RuntimeFile(n, d.size.toLong(), java.security.MessageDigest.getInstance("SHA-256").digest(d).joinToString("") { "%02x".format(it) }, to(n)) },
+        )
+        val folder = File(tmp.root, "rt")
+        var downloads = 0
+        val one = SteamRuntimeInstaller(folder, pin(hostVz, hostFiles) { "arm64/" + it.substringAfter('/') }, ".installed-host") { url, t, _ -> downloads++; hostVz.copyTo(t, true) }
+        val two = SteamRuntimeInstaller(folder, pin(gameVz, gameFiles) { "x64/" + it.substringAfter('/') }, ".installed-games") { url, t, _ -> downloads++; gameVz.copyTo(t, true) }
+        one.install(); assertTrue(one.isInstalled()); assertFalse(two.isInstalled())
+        two.install(); assertTrue(two.isInstalled()); assertTrue(one.isInstalled())
+        assertEquals(2, downloads)
+        assertTrue(File(folder, "arm64/steamclient.so").readBytes().contentEquals(hostFiles["steamrtarm64/steamclient.so"]!!))
+        assertTrue(File(folder, "x64/steamclient.so").readBytes().contentEquals(gameFiles["linux64/steamclient.so"]!!))
+        assertEquals(0, folder.listFiles { f -> f.name.endsWith(".part") }!!.size)
+    }
+
+    @Test
+    fun stagingPutsTheHostAndTheLibrariesInTheContainersHomeAndClearsTheLastSession() {
+        val installed = File(tmp.root, "installed").also { it.mkdirs() }
+        val libs = mapOf("arm64/steamclient.so" to 2000, "x64/steamclient.so" to 3000, "x86/steamclient.so" to 4000)
+            .mapValues { (p, n) -> File(installed, p.replace('/', '_')).also { it.writeBytes(ByteArray(n)) } }
+        val home = File(tmp.root, "home")
+        val folder = File(SteamLinuxHostFiles.folderIn(home).path).also { it.mkdirs() }
+        for (stale in listOf("host.status", "ready", "failed", "stop.txt", "login.dat")) File(folder, stale).writeText("old")
+        val staged = SteamLinuxHostFiles.stage(home, libs) { "ELF".toByteArray() }
+        assertEquals(folder, staged)
+        assertEquals(3000L, File(folder, "x64/steamclient.so").length())
+        assertEquals("ELF", File(folder, "steamhost").readText())
+        assertTrue(File(folder, "steamhost").canExecute())
+        for (stale in listOf("host.status", "ready", "failed", "stop.txt", "login.dat")) assertFalse(stale, File(folder, stale).exists())
     }
 }

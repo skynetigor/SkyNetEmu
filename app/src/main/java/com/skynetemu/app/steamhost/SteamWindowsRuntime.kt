@@ -4,8 +4,8 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-/** One file of Valve's Windows client that the host needs: its name inside the package, its size and its SHA-256. */
-class RuntimeFile(val name: String, val size: Long, val sha256: String)
+/** One file of Valve's client that the host needs: its name inside the package, its size and its SHA-256, and where it goes in the runtime folder ([path], the name when not given). */
+class RuntimeFile(val name: String, val size: Long, val sha256: String, val path: String = name)
 
 /** The one Valve package this build of the app trusts, with what is taken out of it. Nothing is followed from Valve's live manifest: see [SteamWindowsRuntime]. */
 class PinnedPackage(val url: String, val sha256: String, val size: Long, val files: List<RuntimeFile>, val label: String)
@@ -56,14 +56,16 @@ object SteamWindowsRuntime {
 class SteamRuntimeInstaller(
     private val folder: File,
     private val pinned: PinnedPackage = SteamWindowsRuntime.PINNED,
+    /** The marker file that says this package is installed; each package of one folder has its own. */
+    private val markerName: String = ".installed",
     private val download: (url: String, target: File, progress: (Long, Long) -> Unit) -> Unit,
 ) {
-    private val marker get() = File(folder, ".installed")
+    private val marker get() = File(folder, markerName)
 
     fun isInstalled(): Boolean =
-        marker.isFile && marker.readText() == pinned.label && pinned.files.all { File(folder, it.name).let { f -> f.isFile && f.length() == it.size } }
+        marker.isFile && marker.readText() == pinned.label && pinned.files.all { File(folder, it.path).let { f -> f.isFile && f.length() == it.size } }
 
-    fun file(name: String): File = File(folder, name)
+    fun file(path: String): File = File(folder, path)
 
     /** Total bytes that [install] downloads. */
     val downloadSize: Long get() = pinned.size
@@ -74,7 +76,7 @@ class SteamRuntimeInstaller(
         if (isInstalled()) return
         folder.mkdirs()
         marker.delete()
-        val packageFile = File(folder, "package.part")
+        val packageFile = File(folder, "$markerName.package.part")
         try {
             if (!(packageFile.isFile && packageFile.length() == pinned.size && SteamWindowsRuntime.sha256(packageFile) == pinned.sha256)) {
                 progress(0f, "Downloading")
@@ -86,12 +88,12 @@ class SteamRuntimeInstaller(
                 }
             }
             progress(0.92f, "Unpacking")
-            val wanted = pinned.files.associate { it.name to File(folder, it.name) }
+            val wanted = pinned.files.associate { it.name to File(folder, it.path) }
             val found = VzPackage.extract(packageFile, wanted)
             for (file in pinned.files) {
-                val target = File(folder, file.name)
+                val target = File(folder, file.path)
                 if (file.name !in found || target.length() != file.size || SteamWindowsRuntime.sha256(target) != file.sha256) {
-                    for (f in pinned.files) File(folder, f.name).delete()
+                    for (f in pinned.files) File(folder, f.path).delete()
                     throw IOException("The unpacked file ${file.name} is not the one this app expects. Nothing was installed.")
                 }
             }
@@ -105,7 +107,7 @@ class SteamRuntimeInstaller(
 
     fun remove() {
         marker.delete()
-        for (f in pinned.files) File(folder, f.name).delete()
-        File(folder, "package.part").delete()
+        for (f in pinned.files) File(folder, f.path).delete()
+        File(folder, "$markerName.package.part").delete()
     }
 }

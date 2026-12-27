@@ -116,3 +116,40 @@ object SteamLaunchScript {
         return lines.joinToString("\r\n", postfix = "\r\n")
     }
 }
+
+/**
+ * The Linux host's folder inside a container's home (`~/.skynet/steamhost`, `/root/.skynet/steamhost` for the guest): the host program, the runtime
+ * libraries in the folders `~/.steam/sdk*` will point to, and the files the host and the app exchange (the same contract as [SteamHostFiles]).
+ */
+object SteamLinuxHostFiles {
+    const val FOLDER = ".skynet/steamhost"
+    const val HOST = "steamhost"
+
+    fun folderIn(home: File) = File(home, FOLDER)
+
+    /**
+     * Makes the folder ready: the host program (executable), the runtime files (copied only when missing or of another size) and no leftovers of a session
+     * before. [runtimeFiles] pairs a path in the folder (`x64/steamclient.so`) with the installed file.
+     */
+    @Throws(IOException::class)
+    fun stage(home: File, runtimeFiles: Map<String, File>, hostBinary: () -> ByteArray): File {
+        val folder = folderIn(home)
+        folder.mkdirs()
+        for ((path, source) in runtimeFiles) {
+            val target = File(folder, path)
+            target.parentFile?.mkdirs()
+            if (!target.isFile || target.length() != source.length()) {
+                val temp = File(target.parentFile, target.name + ".part")
+                source.copyTo(temp, overwrite = true)
+                temp.setExecutable(true, true)
+                if (!temp.renameTo(target)) throw IOException("Cannot copy $path")
+            }
+        }
+        val exe = File(folder, HOST)
+        val bytes = hostBinary()
+        if (!exe.isFile || exe.length() != bytes.size.toLong() || !exe.readBytes().contentEquals(bytes)) exe.writeBytes(bytes)
+        exe.setExecutable(true, false)
+        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat")) File(folder, name).delete()
+        return folder
+    }
+}

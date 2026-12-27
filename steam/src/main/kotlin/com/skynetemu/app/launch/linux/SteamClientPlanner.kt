@@ -43,6 +43,12 @@ data class SteamClientInputs(
      * it (the way the client would have) and starts no client. Null: the client starts the game.
      */
     val program: String? = null,
+    /**
+     * With [program]: the app's own Steam host (a small program that signs the account in with Valve's client library) runs beside the game instead of the
+     * client, and [offline] starts it without going online. The game starts through the same compatibility launcher.
+     */
+    val host: Boolean = false,
+    val offline: Boolean = false,
 )
 
 /**
@@ -56,6 +62,9 @@ object SteamClientPlanner {
     /** The word after the third flag that says the game starts without the client; the game's program follows it. */
     const val NO_CLIENT = "--no-client"
 
+    /** The word that says the app's Steam host runs beside the game (the program follows it, then `--offline` when the host starts offline). */
+    const val HOST = "--host"
+
     @JvmStatic
     fun contributions(i: SteamClientInputs): List<Contribution> = listOf(
         steamStep("steam-client-command", LaunchPhase.COMMAND, 0) { _, plan ->
@@ -67,8 +76,9 @@ object SteamClientPlanner {
             plan.addArgument(if (i.minimal) "1" else "0")
             plan.addArgument(if (i.bigPicture) "1" else "0")
             if (i.program != null) {
-                plan.addArgument(NO_CLIENT)
+                plan.addArgument(if (i.host) HOST else NO_CLIENT)
                 plan.addArgument(i.program)
+                if (i.host && i.offline) plan.addArgument("--offline")
             }
         },
     )
@@ -80,6 +90,11 @@ object SteamClientPlanner {
     @JvmStatic
     fun command(appId: String, minimal: Boolean, bigPicture: Boolean): Array<String> =
         plan(SteamClientInputs(appId, minimal, bigPicture)).arguments.toTypedArray()
+
+    /** The command of a session that runs [program] of the game [appId] through the compatibility launcher beside the app's Steam host, with no Steam client. */
+    @JvmStatic
+    fun commandWithHost(appId: String, program: String, offline: Boolean): Array<String> =
+        plan(SteamClientInputs(appId, minimal = false, bigPicture = false, program = program, host = true, offline = offline)).arguments.toTypedArray()
 
     /** The command of a session that runs [program] of the game [appId] through the compatibility launcher, with no Steam client. */
     @JvmStatic

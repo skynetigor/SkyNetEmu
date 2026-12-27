@@ -399,7 +399,7 @@ private fun SignedInCard(s: SignInState.SignedIn, model: SteamSignInModel, onClo
         CheckState.Unknown -> Hint("The session could not be checked just now.")
     }
     Hint("Your password is not stored here.")
-    RuntimeRow()
+    RuntimeRows()
     if (s.busy) Waiting("Signing out…")
     Actions {
         TextButton(onClick = onClose) { Text("Close") }
@@ -420,35 +420,32 @@ private fun SignedInCard(s: SignInState.SignedIn, model: SteamSignInModel, onClo
     }
 }
 
-/** The part of Valve's Windows client that lets a game find the signed-in Steam (see SteamWindowsRuntime): shown installed, or offered to install. */
+/** What the card needs from a runtime (Valve's client libraries, downloaded once): whether it is there, how big the download is, and how to install it. */
+private class RuntimeAccess(val isInstalled: () -> Boolean, val downloadMb: () -> Long, val install: ((Float, String) -> Unit) -> Unit)
+
+/** One runtime of Valve's Steam client libraries (see SteamWindowsRuntime): shown installed, or offered to install. */
 @Composable
-private fun RuntimeRow() {
-    val context = LocalContext.current
-    val installer = remember { SteamAccounts.runtime(context) }
-    var installed by remember { mutableStateOf(installer.isInstalled()) }
+private fun RuntimeRow(title: String, why: String, installedText: String, access: RuntimeAccess) {
+    var installed by remember { mutableStateOf(access.isInstalled()) }
     var progress by remember { mutableStateOf<Float?>(null) }
     var phase by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Windows runtime", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         when {
-            installed -> {
-                Hint("Installed. Windows games can start with this Steam sign-in.")
-                // Steam lets one device play at a time: the newest wins. Offline mode would avoid this and is not available yet.
-                Hint("A game started this way puts your account online on this device. If a game is running on another device of yours, it stops.")
-            }
+            installed -> Hint(installedText)
             progress != null -> {
                 Hint("$phase…")
                 LinearProgressIndicator(progress = { progress ?: 0f }, modifier = Modifier.fillMaxWidth())
             }
             else -> {
-                Hint("Windows games need a small part of Valve's Steam client to find your sign-in: ${installer.downloadSize / 1_000_000} MB, downloaded once from Valve.")
+                Hint("$why ${access.downloadMb()} MB, downloaded once from Valve.")
                 OutlinedButton(onClick = {
                     error = null
                     progress = 0f
                     Thread {
                         try {
-                            installer.install { f, p -> progress = f; phase = p }
+                            access.install { f, p -> progress = f; phase = p }
                             installed = true
                         } catch (e: java.io.IOException) {
                             error = e.message ?: "The download did not work."
@@ -460,6 +457,27 @@ private fun RuntimeRow() {
         }
         error?.let { ErrorLine(it) }
     }
+}
+
+@Composable
+private fun RuntimeRows() {
+    val context = LocalContext.current
+    val windows = remember { SteamAccounts.runtime(context) }
+    val linux = remember { SteamAccounts.linuxRuntime(context) }
+    RuntimeRow(
+        "Windows runtime",
+        "Windows games need a small part of Valve's Steam client to find your sign-in:",
+        "Installed. Windows games can start with this Steam sign-in.",
+        RuntimeAccess({ windows.isInstalled() }, { windows.downloadSize / 1_000_000 }, { p -> windows.install { f, t -> p(f, t) } }),
+    )
+    RuntimeRow(
+        "Linux runtime",
+        "Linux games need a small part of Valve's Steam client to find your sign-in:",
+        "Installed. Linux games can start with this Steam sign-in.",
+        RuntimeAccess({ linux.isInstalled() }, { linux.downloadSize / 1_000_000 }, { p -> linux.install { f, t -> p(f, t) } }),
+    )
+    // Steam lets one device play at a time: the newest wins. Offline mode would avoid this and is not available yet.
+    Hint("A game started this way puts your account online on this device. If a game is running on another device of yours, it stops.")
 }
 
 private fun relative(atMillis: Long): String {

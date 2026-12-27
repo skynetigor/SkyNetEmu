@@ -12,6 +12,24 @@ final class SteamClientScript {
                         + "log_dir=\"${SKY_STEAM_LOG_DIR:-/storage/emulated/0/Winlator/logs}\"; "
                         + "mkdir -p \"$log_dir\" || exit 1; exec >\"$log_dir/linux-steam.log\" 2>&1; "
                         + "echo \"== steam start $(date) uid=$(id -u) home=$HOME\"; "
+                        // The app's own Steam host instead of the client ($4 is --host, $5 the game's program, $6 maybe --offline): a small program that signs the account in
+                        // with Valve's client library and registers as the running Steam; the games' copies of steamclient.so find it through ~/.steam/sdk*. The game
+                        // starts through the same compatibility launcher as without the client. The host takes no gamepad (its library stalls on one) and ends when the
+                        // game does; it never logs the account off.
+                        + "if [ \"$4\" = --host ]; then "
+                        + "H=\"$HOME/.skynet/steamhost\"; sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
+                        + "if [ ! -x \"$H/steamhost\" ]; then echo 'SkyNetEmu Steam host is missing' >&2; exit 1; fi; "
+                        + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
+                        + "mkdir -p \"$HOME/.steam\"; ln -sfn \"$H/x64\" \"$HOME/.steam/sdk64\"; ln -sfn \"$H/x86\" \"$HOME/.steam/sdk32\"; ln -sfn \"$H/arm64\" \"$HOME/.steam/sdkarm64\"; "
+                        + "rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; sky_stage host_start; "
+                        + "( cd \"$H\" && exec env SKY_INPUT_DIR=/nonexistent SDL_JOYSTICK_DISABLE=1 SDL_GAMECONTROLLER_IGNORE_DEVICES=all LD_LIBRARY_PATH=\"$H/arm64\" "
+                        + "./steamhost \"$H/arm64\" \"$H\" ${6:-} ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
+                        + "for i in $(seq 1 90); do [ -e \"$H/ready\" ] && break; [ -e \"$H/failed\" ] && break; sleep 1; done; "
+                        + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; "
+                        + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\" SKY_STEAM_HOST=1; "
+                        + "echo \"== game start: app=$1 program=$5\"; sky_stage game_start; "
+                        + "cd \"${5%/*}\" 2>/dev/null; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; sky_stage game_exit_$code; "
+                        + "touch \"$H/stop.txt\"; for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 $hostpid 2>/dev/null || break; sleep 1; done; kill $hostpid 2>/dev/null; exit $code; fi; "
                         // The runtime ships gawk (what awk links to) without the execute bit, and the installer needs awk.
                         + "chmod 755 /usr/bin/gawk; "
                         + "sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
