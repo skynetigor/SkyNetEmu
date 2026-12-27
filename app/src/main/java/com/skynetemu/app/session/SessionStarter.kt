@@ -368,8 +368,12 @@ class SessionStarter(
     fun resolveWindowsLaunch(): Boolean {
         if (!host.linuxSession) {
             val container = host.container!!
-            val wineVersion = container.wineVersion
-            host.wineInfo = WineInfo.fromIdentifier(activity, host.contentsManager, wineVersion)
+            // The shortcut's own Proton/Wine when it chose one that is installed and fits the environment, else the container's.
+            val runtime = com.skynetemu.app.setup.WindowsRuntime.forShortcut(activity, host.contentsManager!!, container, host.shortcut)
+            com.skynetemu.app.setup.WindowsRuntime.fallbackMessage(runtime)?.let { Toast.makeText(activity, it, Toast.LENGTH_LONG).show() }
+            Log.i("SessionStarter", "Wine ${runtime.version} (" + (if (runtime.fromShortcut) "chosen for the shortcut" else "the environment's" +
+                (if (runtime.fallback != com.skynetemu.app.setup.RuntimeFallback.NONE) ", ${runtime.requested} not used: ${runtime.fallback}" else "")) + ")")
+            host.wineInfo = WineInfo.fromIdentifier(activity, host.contentsManager, runtime.version)
 
             host.imageFs!!.setWinePath(host.wineInfo!!.path)
             try {
