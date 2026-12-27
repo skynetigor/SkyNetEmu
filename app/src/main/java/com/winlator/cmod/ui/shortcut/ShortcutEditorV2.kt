@@ -464,7 +464,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
         }
     }
 
-    val runtimeOptions by produceState<List<WineRuntimeOption>>(emptyList()) {
+    val runtimeOptions by produceState<List<WineRuntimeOption>>(emptyList(), state.revision) {
         value = loadWineRuntimeOptions(context)
     }
     fun environmentLabel(container: Container): String {
@@ -1052,14 +1052,19 @@ private fun RunnerCard(
         com.skynetemu.app.setup.EnvironmentKind.WINDOWS_ARM64EC -> "FEX"
         else -> "native ARM64"
     }
-    class Entry(val label: String, val option: WineRuntimeOption, val kind: com.skynetemu.app.setup.EnvironmentKind)
+    class Entry(val label: String, val option: WineRuntimeOption, val kind: com.skynetemu.app.setup.EnvironmentKind, val steam: com.skynetemu.app.setup.SteamHostSupport.Status)
+    // A game the app installed from Steam needs the Steam host to work with the build.
+    val needsSteam = s.shortcut.getExtra("steamAppClient") == "1"
     val entries = remember(options, s.revision, program, containerKind) {
         options.mapNotNull { option ->
             val served = if (option.installed) com.skynetemu.app.setup.WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, option.id))
                 else guessKinds(option.id)
             val kind = if (containerKind in served && setup.canRun(program, containerKind)) containerKind
                 else setup.windowsEnvironments(program).firstOrNull { it in served }
-            kind?.let { Entry(option.label + " · " + emulatorName(it) + if (option.installed) "" else " · download", option, it) }
+            kind?.let {
+                val steam = com.skynetemu.app.setup.SteamHostSupport.status(option.id, it)
+                Entry(option.label + " · " + emulatorName(it) + (if (needsSteam) com.skynetemu.app.setup.SteamHostSupport.note(steam) else "") + (if (option.installed) "" else " · download"), option, it, steam)
+            }
         }
     }
     val containerLabel = options.firstOrNull { it.id == container.wineVersion }?.label ?: container.wineVersion
@@ -1067,11 +1072,13 @@ private fun RunnerCard(
     val current = com.skynetemu.app.setup.WindowsRuntime.forShortcut(context, contents, container, s.shortcut)
     val currentLabel = if (!current.fromShortcut) defaultLabel else entries.firstOrNull { it.option.id == current.version }?.label ?: current.version
     var pending by remember { mutableStateOf<Entry?>(null) }
+    var steamWarning by remember { mutableStateOf<Entry?>(null) }
     SettingsCard {
         SettingChoice("Proton / Wine", currentLabel, listOf(defaultLabel) + entries.map { it.label }) { picked ->
             if (picked == defaultLabel) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, null); s.revision++; return@SettingChoice }
             val entry = entries.firstOrNull { it.label == picked } ?: return@SettingChoice
-            if (entry.kind != containerKind) pending = entry
+            if (needsSteam && entry.steam == com.skynetemu.app.setup.SteamHostSupport.Status.FAILS) steamWarning = entry
+            else if (entry.kind != containerKind) pending = entry
             else if (entry.option.installed) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, entry.option.id); s.revision++ }
             else installBuild(entry.option) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
         }
@@ -1083,6 +1090,22 @@ private fun RunnerCard(
             "Applies to this game only. A build of the other kind (Box64 or FEX) moves the game to that environment.",
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    steamWarning?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { steamWarning = null },
+            title = { Text("Steam does not work with this build") },
+            text = { Text("${entry.option.label} cannot run the Steam part of this game (it was seen to fail), so the game will say that Steam must be running. Use it anyway?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    steamWarning = null
+                    if (entry.kind != containerKind) pending = entry
+                    else if (entry.option.installed) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, entry.option.id); s.revision++ }
+                    else installBuild(entry.option) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
+                }) { Text("Use it anyway") }
+            },
+            dismissButton = { TextButton(onClick = { steamWarning = null }) { Text("Cancel") } }
         )
     }
     pending?.let { entry ->

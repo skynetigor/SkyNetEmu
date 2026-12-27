@@ -533,6 +533,8 @@ public class ShortcutsFragment extends Fragment {
     }
 
     public void loadShortcutsList() {
+        // A container may have been made since this screen opened (a game moved to a new environment): read the containers again.
+        if (getContext() != null) manager = new ContainerManager(getContext());
         ArrayList<Shortcut> shortcuts = manager.loadShortcuts();
         allShortcuts.clear();
         if (shortcuts != null) {
