@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -238,14 +239,21 @@ internal fun LibraryRoot(
                     }
                     val showAddGame = filter == LibraryFilter.Custom
                     val ids = (if (showAddGame) listOf(ADD_GAME_TILE) else emptyList()) + visible.map { it.shortcutPath }
+                    // The Steam tab is in two titled sections, "Installed" and then "Owned" (the games not installed); every other filter is one plain grid.
+                    val installedCount = if (steamTab) visible.count { it.ownedAppId == 0L } else 0
+                    val sections = if (steamTab) listOf("Installed" to (0 until installedCount), "Owned" to (installedCount until visible.size)).filter { !it.second.isEmpty() }
+                        else emptyList()
+                    val layout = remember(sections, ids.size, columns, steamTab) {
+                        LibraryGridLayout(if (steamTab) sections.map { it.second.count() } else listOf(ids.size), columns, titled = steamTab)
+                    }
                     val moveFocus: (Int, Int) -> Boolean = { index, code ->
-                        val target = UiNavigationPolicy.gridTarget(index, ids.size, columns, code, wide)
+                        val target = layout.target(index, code, wide)
                         if (target < 0) false else {
                             if (target != index && !movingFocus) {
                                 movingFocus = true
                                 scope.launch {
                                     try {
-                                        gridState.scrollToItem(target)
+                                        gridState.scrollToItem(layout.lazyIndex(target))
                                         pendingFocus = ids[target]
                                     } finally { movingFocus = false }
                                 }
@@ -255,8 +263,8 @@ internal fun LibraryRoot(
                     }
                     val gridEdges: (Int) -> Modifier = { index ->
                         Modifier.focusProperties {
-                            if (index % columns == 0) left = if (wide) railFocus else FocusRequester.Cancel
-                            if (index % columns == columns - 1 || index == ids.lastIndex) right = FocusRequester.Cancel
+                            if (layout.column(index) == 0) left = if (wide) railFocus else FocusRequester.Cancel
+                            if (layout.lastInRow(index)) right = FocusRequester.Cancel
                         }
                     }
                     val onFocused: (String) -> Unit = { path ->
@@ -268,7 +276,7 @@ internal fun LibraryRoot(
                             inputMode.requestInputMode(InputMode.Keyboard)
                             val path = selectedShortcutPath.value.takeIf { it in ids } ?: ids.first()
                             val index = ids.indexOf(path)
-                            gridState.scrollToItem(index)
+                            gridState.scrollToItem(layout.lazyIndex(index))
                             pendingFocus = path
                         }
                     }
@@ -302,8 +310,7 @@ internal fun LibraryRoot(
                                     moveFocus = { moveFocus(0, it) },
                                     onClick = { activity?.addGame() })
                             }
-                            itemsIndexed(visible, key = { _, item -> item.id }) { index, item ->
-                                val gridIndex = index + if (showAddGame) 1 else 0
+                            val tileAt: @Composable (Int, LibraryItem) -> Unit = { gridIndex, item ->
                                 LibraryTile(item, grid, size, cb, pendingFocus == item.shortcutPath,
                                     gridEdges(gridIndex),
                                     customBackground = background.kind != LibraryBackgroundKind.Theme,
@@ -311,6 +318,14 @@ internal fun LibraryRoot(
                                     onFocused = { onFocused(item.shortcutPath) },
                                     showMenu = { bounds -> showMenu(item, bounds) },
                                     moveFocus = { moveFocus(gridIndex, it) })
+                            }
+                            if (steamTab) {
+                                for ((title, range) in sections) {
+                                    item(key = "section:$title", span = { GridItemSpan(maxLineSpan) }) { LibrarySectionTitle(title, visible.subList(range.first, range.last + 1).count { !it.steamClient }) }
+                                    itemsIndexed(visible.subList(range.first, range.last + 1), key = { _, item -> item.id }) { local, item -> tileAt(range.first + local, item) }
+                                }
+                            } else {
+                                itemsIndexed(visible, key = { _, item -> item.id }) { index, item -> tileAt(index + if (showAddGame) 1 else 0, item) }
                             }
                         }
                     }
@@ -321,6 +336,15 @@ internal fun LibraryRoot(
     }
     menu?.let { selected ->
         LibraryItemMenu(selected, anchor, cb) { menu = null }
+    }
+}
+
+/** The title row of a section of the grid ("Installed", "Owned"): the name and how many games are in it. */
+@Composable
+private fun LibrarySectionTitle(title: String, count: Int) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+        Text("  $count", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = .6f))
     }
 }
 
