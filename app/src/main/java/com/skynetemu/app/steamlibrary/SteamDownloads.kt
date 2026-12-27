@@ -16,23 +16,45 @@ import java.util.concurrent.Executors
  * when something needs it and closed when nothing does.
  */
 object SteamLibraryHub {
+    /** How long the connection stays open after its last user: a page that closes it and the install that opens it a moment later share one logon (Steam drops a quick reconnect). */
+    private const val LINGER_MILLIS = 90_000L
     private var session: SteamLibrarySession? = null
     private var users = 0
+    private var generation = 0
+    private val timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "steam-hub-linger").apply { isDaemon = true } }
 
     /** The shared session (opened now, which takes seconds: not on the main thread). Every call is paired with [release]. */
     @Synchronized
     @Throws(IOException::class)
     fun acquire(context: Context): SteamLibrarySession {
         val account = SteamAccounts.account(context) ?: throw IOException("You are not signed in to Steam.")
-        val open = session ?: SteamLibrarySession.open(account.accountName, account.refreshToken).also { session = it }
+        generation++
+        val open = session ?: openWithRetry(account.accountName, account.refreshToken).also { session = it }
         users++
         return open
+    }
+
+    /** One more try after a short wait: Steam sometimes drops the first connection made right after another one closed. */
+    private fun openWithRetry(name: String, token: String): SteamLibrarySession = try {
+        SteamLibrarySession.open(name, token)
+    } catch (e: IOException) {
+        if (e.message?.startsWith("Cannot reach") != true) throw e
+        Thread.sleep(4000)
+        SteamLibrarySession.open(name, token)
     }
 
     @Synchronized
     fun release() {
         if (users > 0) users--
         if (users == 0) {
+            val mine = ++generation
+            timer.schedule({ closeIfIdle(mine) }, LINGER_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+    }
+
+    @Synchronized
+    private fun closeIfIdle(expected: Int) {
+        if (users == 0 && generation == expected) {
             session?.close()
             session = null
         }

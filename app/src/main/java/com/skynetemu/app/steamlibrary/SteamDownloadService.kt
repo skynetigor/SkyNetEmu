@@ -21,6 +21,14 @@ class SteamDownloadService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        // The channel is made here, not assumed: a fresh install has none yet (the activity makes it only at some points), and a foreground notification on a missing
+        // channel kills the app ("Bad notification for startForeground").
+        val manager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        manager.createNotificationChannel(android.app.NotificationChannel(MainActivity.NOTIFICATION_CHANNEL_ID, "Winlator", android.app.NotificationManager.IMPORTANCE_LOW))
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL) {
             SteamDownloads.cancel()
