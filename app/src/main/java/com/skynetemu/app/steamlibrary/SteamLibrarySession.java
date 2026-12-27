@@ -56,6 +56,7 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine {
     private final CallbackManager manager = new CallbackManager(client);
     private final SteamUser user = client.getHandler(SteamUser.class);
     private final SteamApps apps = client.getHandler(SteamApps.class);
+    private final in.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud cloud = client.getHandler(in.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud.class);
     private final CompletableFuture<Void> connected = new CompletableFuture<>();
     private final CompletableFuture<LoggedOnCallback> loggedOn = new CompletableFuture<>();
     private final CompletableFuture<List<License>> licenses = new CompletableFuture<>();
@@ -169,6 +170,22 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine {
             }
         }
         return out;
+    }
+
+    /** What the account has in Steam Cloud for an app: one line per file (name, size, time, platforms, which root), for diagnostics. */
+    public java.util.List<String> cloudFiles(int appId) throws IOException {
+        try {
+            in.dragonbra.javasteam.steam.handlers.steamcloud.AppFileChangeList list = cloud.getAppFileListChange(appId, 0L).get(QUERY_SECONDS, TimeUnit.SECONDS);
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            lines.add("change=" + list.getCurrentChangeNumber() + " files=" + list.getFiles().size() + " prefixes=" + list.getPathPrefixes() + " machines=" + list.getMachineNames());
+            for (in.dragonbra.javasteam.steam.handlers.steamcloud.AppFileInfo f : list.getFiles()) {
+                lines.add(f.getFilename() + " size=" + f.getRawFileSize() + " time=" + f.getTimestamp() + " platforms=" + f.getPlatformsToSync()
+                        + " prefix=" + (f.getHasPathPrefixIndex() ? list.getPathPrefixes().get(f.getPathPrefixIndex()) : "-") + " persist=" + f.getPersistState());
+            }
+            return lines;
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new IOException("Steam Cloud did not answer: " + e);
+        }
     }
 
     public SteamAppInfo appInfo(long appId) throws IOException {
