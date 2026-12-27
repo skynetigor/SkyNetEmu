@@ -11,6 +11,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -366,13 +373,25 @@ private fun LibraryHeader(
     onSearchFocus: (Boolean) -> Unit
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
+    // Set by a tap on the search button only: a field restored after a rotation does not pull the keyboard up again.
+    var focusSearch by remember { mutableStateOf(false) }
+    val showField = searching || query.isNotEmpty()
     var expanded by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf("") }
     var orientationRevision by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.library), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            IconButton(onClick = { searching = !searching }) { Icon(Icons.Outlined.Search, stringResource(R.string.library_search)) }
+            Text(stringResource(R.string.library), style = MaterialTheme.typography.titleLarge)
+            if (showField) {
+                // The search field takes the row between the title and the menu; its cross clears the search and brings the button back.
+                LibrarySearchField(query, onQuery, focusSearch, onSearchFocus, Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    onQuery(""); searching = false; focusSearch = false
+                }
+                LaunchedEffect(focusSearch) { if (focusSearch) focusSearch = false }
+            } else {
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { searching = true; focusSearch = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.library_search)) }
+            }
             Box {
                 IconButton(onClick = { section = ""; expanded = true }) {
                     Icon(Icons.Outlined.MoreVert, stringResource(R.string.library_more))
@@ -407,9 +426,43 @@ private fun LibraryHeader(
                 }
             }
         }
-        if (searching || query.isNotEmpty()) OutlinedTextField(query, onQuery,
-            Modifier.fillMaxWidth().onFocusChanged { onSearchFocus(it.isFocused) },
-            singleLine = true, label = { Text(stringResource(R.string.library_search)) })
+    }
+}
+
+/** The search field of the library header: one row high, focused (and the keyboard up) when it appears after a tap, and a cross on its right that clears and closes it. */
+@Composable
+private fun LibrarySearchField(
+    query: String, onQuery: (String) -> Unit, requestFocus: Boolean, onFocus: (Boolean) -> Unit, modifier: Modifier, onClose: () -> Unit
+) {
+    val requester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The field is composed in the same pass as the tap that asked for it, so focus can be requested at once.
+    LaunchedEffect(Unit) {
+        if (requestFocus) {
+            requester.requestFocus()
+            keyboard?.show()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { onFocus(false) } }
+    Surface(modifier.height(44.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text(stringResource(R.string.library_search), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f),
+                    style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                BasicTextField(
+                    value = query, onValueChange = onQuery, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged { onFocus(it.isFocused) },
+                )
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.library_search_clear)) }
+        }
     }
 }
 

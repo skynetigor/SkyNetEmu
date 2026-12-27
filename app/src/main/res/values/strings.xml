@@ -19,6 +19,7 @@
     <string name="library_add_game">Add game</string>
     <string name="library_open_steam">Open Steam</string>
     <string name="library_search">Search games</string>
+    <string name="library_search_clear">Clear search</string>
     <string name="library_change_view">Change view</string>
     <string name="library_more">More options</string>
     <string name="library_no_games">No games yet</string>
