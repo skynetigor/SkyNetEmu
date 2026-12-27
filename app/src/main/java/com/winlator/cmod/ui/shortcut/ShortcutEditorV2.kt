@@ -508,6 +508,22 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
         }
     }
 
+    /** Installs a Wine/Proton build (a Proton package or a content profile), and says so while it runs; [done] gets its identifier. */
+    fun installBuild(option: WineRuntimeOption, done: (String) -> Unit) {
+        val key = "wine:${option.id}"
+        if (key in state.installing) return
+        state.installing = state.installing + key
+        scope.launch {
+            val installed = com.winlator.cmod.ui.settings.installWineRuntimeComponent(context, option)
+            state.installing = state.installing - key
+            if (installed == null) Toast.makeText(context, "Unable to install ${option.label}", Toast.LENGTH_LONG).show()
+            else {
+                done(installed)
+                state.revision++
+            }
+        }
+    }
+
     fun installDriver(option: DriverOption) {
         val key = "driver:${option.remoteUrl ?: option.id}"
         if (key in state.installing) return
@@ -640,7 +656,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                             category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
                             profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
-                            ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner
+                            ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner, ::installBuild
                         )
                     }
                 }
@@ -666,7 +682,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                             category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
                             profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
-                            ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner
+                            ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner, ::installBuild
                         )
                     }
                 }
@@ -1017,7 +1033,7 @@ private fun ShortcutNavItemV2(label: String, icon: ImageVector, selected: Boolea
 private fun RunnerCard(
     s: ShortcutEditorStateV2,
     options: List<WineRuntimeOption>,
-    installRuntime: (String, String, (String) -> Unit) -> Unit,
+    installBuild: (WineRuntimeOption, (String) -> Unit) -> Unit,
     changeRunner: (com.skynetemu.app.setup.EnvironmentKind, String) -> Unit,
     context: Context
 ) {
@@ -1057,7 +1073,11 @@ private fun RunnerCard(
             val entry = entries.firstOrNull { it.label == picked } ?: return@SettingChoice
             if (entry.kind != containerKind) pending = entry
             else if (entry.option.installed) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, entry.option.id); s.revision++ }
-            else installRuntime(entry.option.type, entry.option.version) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
+            else installBuild(entry.option) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
+        }
+        if (s.installing.any { it.startsWith("wine:") }) {
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp))
+            Text("Downloading and installing the build…", modifier = Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.bodySmall)
         }
         Text(
             "Applies to this game only. A build of the other kind (Box64 or FEX) moves the game to that environment.",
@@ -1074,7 +1094,7 @@ private fun RunnerCard(
                 TextButton(onClick = {
                     pending = null
                     if (entry.option.installed) changeRunner(entry.kind, entry.option.id)
-                    else installRuntime(entry.option.type, entry.option.version) { installed -> changeRunner(entry.kind, installed) }
+                    else installBuild(entry.option) { installed -> changeRunner(entry.kind, installed) }
                 }) { Text("Move") }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } }
@@ -1116,7 +1136,8 @@ private fun ShortcutCategoryV2(
     installDriver: (DriverOption) -> Unit,
     context: Context,
     runtimeOptions: List<WineRuntimeOption>,
-    changeRunner: (com.skynetemu.app.setup.EnvironmentKind, String) -> Unit
+    changeRunner: (com.skynetemu.app.setup.EnvironmentKind, String) -> Unit,
+    installBuild: (WineRuntimeOption, (String) -> Unit) -> Unit
 ) {
     when (category) {
         "Performance tuning" -> {
@@ -1140,7 +1161,7 @@ private fun ShortcutCategoryV2(
         }
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard { SettingText("Name", s.name) { s.name = it } }
-            RunnerCard(s, runtimeOptions, installRuntime, changeRunner, context)
+            RunnerCard(s, runtimeOptions, installBuild, changeRunner, context)
             SettingsCard {
                 val currentLabel = environmentLabel(s.container)
                 if (containers.size > 1) {
