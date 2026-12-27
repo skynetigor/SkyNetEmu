@@ -80,11 +80,17 @@ public final class SteamAppInfo {
     public final long appId;
     public final String name;
     public final String installDir;
+    /** The store type ("Game", "DLC", "Tool", "Application", ...), empty when unknown. */
+    public final String type;
+    /** The platforms the store page lists for the app (`common.oslist`, lower case, comma separated), empty when it lists none. */
+    public final String appOsList;
     public final List<Depot> depots;
     public final Map<String, Branch> branches;
 
-    private SteamAppInfo(long appId, String name, String installDir, List<Depot> depots, Map<String, Branch> branches) {
+    private SteamAppInfo(long appId, String name, String installDir, String type, String appOsList, List<Depot> depots, Map<String, Branch> branches) {
         this.appId = appId;
+        this.type = type;
+        this.appOsList = appOsList;
         this.name = name;
         this.installDir = installDir;
         this.depots = Collections.unmodifiableList(depots);
@@ -240,6 +246,24 @@ public final class SteamAppInfo {
         return newest > file.lastModified();
     }
 
+    /** The app data from a tree of maps and strings (what Steam's product info service sends, as a tree instead of appinfo.vdf's bytes). */
+    public static SteamAppInfo fromTree(long appId, Map<String, Object> app) {
+        return parse(appId, app);
+    }
+
+    public List<String> osList() {
+        List<String> result = new ArrayList<>();
+        for (String name : new String[]{"windows", "linux"}) {
+            for (Depot depot : depots) {
+                if (depot.fromApp == 0 && depot.dlcAppId == 0 && !depot.osList.isEmpty() && depot.forPlatform(name)) {
+                    result.add(name);
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
     private static SteamAppInfo parse(long appId, Map<String, Object> app) {
         Map<String, Object> depotNode = SteamVdf.map(app, "depots");
         List<Depot> depots = new ArrayList<>();
@@ -261,7 +285,7 @@ public final class SteamAppInfo {
         }
         Map<String, Object> common = SteamVdf.map(app, "common");
         Map<String, Object> config = SteamVdf.map(app, "config");
-        return new SteamAppInfo(appId, SteamVdf.string(common, "name", ""), SteamVdf.string(config, "installdir", ""), depots, branches);
+        return new SteamAppInfo(appId, SteamVdf.string(common, "name", ""), SteamVdf.string(config, "installdir", ""), SteamVdf.string(common, "type", ""), SteamVdf.string(common, "oslist", "").toLowerCase(Locale.ROOT), depots, branches);
     }
 
     private static Depot depot(long id, Map<String, Object> node) {

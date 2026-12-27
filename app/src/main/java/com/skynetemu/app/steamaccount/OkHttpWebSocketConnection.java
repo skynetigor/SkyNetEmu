@@ -27,7 +27,7 @@ import okio.ByteString;
  *
  * The protocol is the library's: one binary frame is one Steam message, at {@code wss://host:port/cmsocket/}.
  */
-final class OkHttpWebSocketConnection extends Connection {
+public final class OkHttpWebSocketConnection extends Connection {
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
             .readTimeout(0, TimeUnit.MILLISECONDS)         // a Steam connection is quiet between heartbeats
             .pingInterval(30, TimeUnit.SECONDS)

@@ -299,6 +299,7 @@ dependencies {
     // Steam sign-in (the account of the app-driven Steam client): GameNative's fork of JavaSteam, vendored (vendor/maven/README.md). The protobuf
     // runtime is pinned to the version it ships; okio is the version it needs (okhttp 4.9.3 above asks for an older one).
     implementation 'io.github.joshuatam:javasteam:1.8.0.1-26-20260801.180149-1'
+    implementation 'io.github.joshuatam:javasteam-depotdownloader:1.8.0.1-26-20260801.180149-1'
     implementation 'com.google.protobuf:protobuf-java:4.31.1'
     implementation 'com.squareup.okio:okio:3.16.0'
     // The sign-in QR code (Apache-2.0): only its encoder is used.

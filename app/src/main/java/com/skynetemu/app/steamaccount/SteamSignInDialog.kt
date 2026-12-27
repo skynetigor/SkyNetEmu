@@ -401,8 +401,10 @@ private fun SignedInCard(s: SignInState.SignedIn, model: SteamSignInModel, onClo
     Hint("Your password is not stored here.")
     RuntimeRows()
     if (s.busy) Waiting("Signing out…")
+    val context = LocalContext.current
     Actions {
         TextButton(onClick = onClose) { Text("Close") }
+        OutlinedButton(onClick = { com.skynetemu.app.steamlibrary.SteamLibraryDialog.show(context) }, enabled = !s.busy) { Text("Library") }
         Button(
             onClick = { model.requestSignOut() },
             enabled = !s.busy,
