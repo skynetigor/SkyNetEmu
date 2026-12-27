@@ -99,6 +99,10 @@ if [ -n "${cs2_sniper_libs:-}" ] && [ -n "${BOX64_LD_LIBRARY_PATH:-}" ]; then
     # Box64 stands in its native pango, fontconfig, freetype and cairo for libraries of those names; the game's patched ones must run.
     export BOX64_EMULATED_LIBS="libpango-1.0.so.0:libpangoft2-1.0.so.0:libfontconfig.so.1:libfreetype.so.6:libcairo.so${BOX64_EMULATED_LIBS:+:$BOX64_EMULATED_LIBS}"
 fi
+# Valve's scout runtime: the Steam client's own copy, or the one the app downloaded into its library (the app's Steam host runs with no client).
+sky_scout_path="${XDG_DATA_HOME:-$HOME/.local/share}/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime"
+[ -d "$sky_scout_path" ] || ! [ -d /sdcard/SkyNetEmu/SteamLibrary/steamapps/common/SteamLinuxRuntime/steam-runtime ] ||
+    sky_scout_path=/sdcard/SkyNetEmu/SteamLibrary/steamapps/common/SteamLinuxRuntime/steam-runtime
 # The Steam runtime wraps every x86 game, 32-bit or 64-bit: what the game needs depends on the class of its executables
 # (game32 = it has 32-bit ones and no 64-bit one).
 game32=""
@@ -126,8 +130,10 @@ if [ "$game32" = 1 ]; then
     done
     # The runtime's 32-bit libraries that the root filesystem does not have (SDL2_image, for one), linked into one folder.
     extra="$HOME/.skynet/lib32/$app_id"
+    # Made anew each time: the runtime may have moved or changed since the links were made.
+    rm -rf "$extra"
     mkdir -p "$extra" || fail "Cannot prepare 32-bit runtime library directory."
-    scout="${scout:-${XDG_DATA_HOME:-$HOME/.local/share}/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime}"
+    scout="${scout:-$sky_scout_path}"
     for d in "$scout/lib/i386-linux-gnu" "$scout/usr/lib/i386-linux-gnu"; do
         for f in "$d"/*.so*; do
             [ -e "$f" ] || continue
@@ -161,7 +167,7 @@ esac
 if [ -n "$legacy64" ] && [ "$game32" != 1 ]; then
     # Keep only required legacy SONAMEs on the path, not scout's libc/libgcc alongside modern Mesa.
     extra="$HOME/.skynet/lib64/$app_id"
-    scout="${scout:-${XDG_DATA_HOME:-$HOME/.local/share}/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime}"
+    scout="${scout:-$sky_scout_path}"
     mkdir -p "$extra" || fail "Cannot prepare $legacy_game's legacy library directory."
     for relative in $legacy64; do
         name="${relative##*/}"
@@ -349,6 +355,35 @@ EOF
 }
 sky_feral_launcher_state
 sky_feral_resolution
+# Tomb Raider (2013), an older Feral port: its options window (a Chromium window) cannot start its child process here and stays blank. The game
+# does not show it when its preferences say so.
+sky_tr2013_options() {
+    local prefs="${XDG_DATA_HOME:-$HOME/.local/share}/feral-interactive/Tomb Raider/preferences" key
+    mkdir -p "${prefs%/*}" || return 0
+    rm -f "${prefs%/*}/crashes/"*.dmp
+    if [ ! -s "$prefs" ]; then
+        cat > "$prefs" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<registry>
+    <key name="HKEY_CURRENT_USER">
+        <key name="Software">
+            <key name="Crystal Dynamics">
+                <key name="Tomb Raider">
+                    <key name="Setup">
+                    </key>
+                </key>
+            </key>
+        </key>
+    </key>
+</registry>
+EOF
+    fi
+    for key in GameOptionsDialogShouldShow=0 GameOptionsDialogShown=1 AllowSendUsageData=0 AllowSendCrashReports=0 CrashCounter=0; do
+        sky_feral_value "${key%=*}" integer "${key#*=}"
+    done
+    echo "SkyNetEmu: Tomb Raider options window turned off"
+}
+[ "$app_id" != 203160 ] || sky_tr2013_options
 if { [ "$app_id" = 391220 ] || [ "$app_id" = 750920 ] || [ "$app_id" = 383150 ] || [ "$app_id" = 730 ] || [ "$app_id" = 214490 ] || [ "$app_id" = 412020 ]; } && [ -n "${SKY_DIRECT_FEX_SOCKET:-}" ]; then
     [ "$game32" != 1 ] || fail "Direct FEX supports only the native 64-bit ports it knows (Rise, Shadow, Dead Island, Counter-Strike 2, Alien: Isolation, Metro Exodus)."
     # The bridge starts the ELF itself (the start script only sets variables, which the bridge sets for this game).
@@ -381,6 +416,22 @@ if [ "${sky_first_line:0:2}" = "#!" ]; then
 fi
 [ "${#sky_wrap[@]}" -gt 0 ] && cmd=("${sky_wrap[@]}" "${cmd[@]}")
 [ "${#sky_args[@]}" -gt 0 ] && cmd=("${cmd[@]}" "${sky_args[@]}")
+# Without proot nothing runs a 32-bit program for the kernel either: FEX is started with it. A Feral start script (TombRaider.sh) only
+# sets variables and starts bin/<name>, so the program itself is started (from its own folder), as the script would.
+if [ -n "${SKY_PATHMAP:-}" ] && [ "$game32" = 1 ] && [ -n "${SKY_X86_32_EMULATOR:-}" ]; then
+    sky_elf=""
+    case "${cmd[1]:-}" in
+        *.sh)
+            sky_name="${cmd[1]##*/}"; sky_name="${sky_name%.sh}"
+            [ -f "$game_dir/bin/$sky_name" ] && sky_elf="$game_dir/bin/$sky_name"
+            [ -z "$sky_elf" ] || cmd=("$SKY_X86_32_EMULATOR" "$sky_elf" "${cmd[@]:2}")
+            ;;
+        *)
+            [ "$(od -An -tx1 -j0 -N5 "${cmd[0]}" 2>/dev/null | tr -d ' \n')" != 7f454c4601 ] || cmd=("$SKY_X86_32_EMULATOR" "${cmd[@]}")
+            ;;
+    esac
+    [ -z "$sky_elf" ] || cd "$game_dir/bin"
+fi
 # Without proot nothing runs an x86-64 program for the kernel (proot's emulator option did): Box64 is started with the program.
 if [ -n "${SKY_PATHMAP:-}" ] && [ -n "${SKY_X86_EMULATOR:-}" ] && [ -f "${cmd[0]}" ] &&
         [ "$(od -An -tx1 -j18 -N2 "${cmd[0]}" 2>/dev/null | tr -d ' \n')" = 3e00 ]; then

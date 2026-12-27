@@ -135,8 +135,15 @@ object SteamDownloads {
                 return@execute
             }
             var last = 0L to plan.installBytes
-            fun running(message: String) = InstallState.Running(message, last.first, last.second, stats.bytesPerSecond, stats.etaSeconds, startedAt)
-            handle = SteamInstaller(session, account?.steamId ?: 0).install(plan, object : SteamInstaller.Listener {
+            var tool = ""
+            fun running(message: String) = InstallState.Running(if (tool.isEmpty()) message else "$tool: $message", last.first, last.second, stats.bytesPerSecond, stats.etaSeconds, startedAt)
+            fun finish(ok: Boolean, error: String?) {
+                handle = null
+                SteamLibraryHub.release()
+                publish(if (ok) InstallState.Done(plan.folder, stats.elapsedSeconds(System.currentTimeMillis())) else InstallState.Failed(error ?: "The download did not finish."))
+            }
+            val owner = account?.steamId ?: 0
+            handle = SteamInstaller(session, owner).install(plan, object : SteamInstaller.Listener {
                 override fun onMessage(message: String) = publish(running(message))
                 override fun onBytes(done: Long, total: Long) {
                     last = done to total
@@ -144,9 +151,33 @@ object SteamDownloads {
                     publish(running("Downloading…"))
                 }
                 override fun onFinished(ok: Boolean, error: String?) {
-                    handle = null
-                    SteamLibraryHub.release()
-                    publish(if (ok) InstallState.Done(plan.folder, stats.elapsedSeconds(System.currentTimeMillis())) else InstallState.Failed(error ?: "The download did not finish."))
+                    if (ok && plan.info.appId == SteamLinuxTools.SCOUT_APP) SteamLinuxTools.restoreLinks(plan.folder)
+                    val toolLibrary = SteamLinuxTools.library(app)
+                    if (!ok || plan.platform != "linux" || toolLibrary == null || SteamLinuxTools.scoutInstalled(toolLibrary)) return finish(ok, error)
+                    // A Linux game also needs Valve's scout runtime (the old 32-bit libraries games were built against): downloaded once, after the game.
+                    worker.execute {
+                        tool = "Steam Linux Runtime"
+                        last = 0L to 0L
+                        publish(running("Preparing…"))
+                        val scout = try {
+                            SteamLinuxTools.planScout(session, toolLibrary)
+                        } catch (e: IOException) {
+                            return@execute finish(false, "The game is installed, but the Steam Linux Runtime it needs could not be read: " + (e.message ?: "Steam did not answer."))
+                        }
+                        if (scout is SteamInstallRefusal) return@execute finish(false, "The game is installed, but the Steam Linux Runtime it needs cannot be installed: ${scout.reason}")
+                        handle = SteamInstaller(session, owner).install(scout as SteamInstallPlan, object : SteamInstaller.Listener {
+                            override fun onMessage(message: String) = publish(running(message))
+                            override fun onBytes(done: Long, total: Long) {
+                                last = done to total
+                                stats.update(System.currentTimeMillis(), done, total)
+                                publish(running("Downloading…"))
+                            }
+                            override fun onFinished(ok: Boolean, error: String?) {
+                                if (ok) SteamLinuxTools.restoreLinks(SteamLinuxTools.scoutFolder(toolLibrary))
+                                finish(ok, if (ok) null else "The game is installed, but the Steam Linux Runtime it needs did not download: ${error ?: "unknown error"}")
+                            }
+                        })
+                    }
                 }
             })
         }

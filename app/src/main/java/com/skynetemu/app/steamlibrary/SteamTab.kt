@@ -95,6 +95,8 @@ object SteamTab {
             return
         }
         if (!setUp(context)) return
+        // The Linux runtime of a Linux game the app installed: downloaded (or its links restored) in the background.
+        Thread({ SteamLinuxTools.ensureForInstalledGames(context) }, "steam-linux-tools").start()
         val cache = cache(context)
         val cached = cache.load(account.steamId)
         if (cached != null) {
