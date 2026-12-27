@@ -176,6 +176,8 @@ public class GameDetailFragment extends Fragment {
         try {
             ContentsManager contents = new ContentsManager(requireContext());
             contents.syncContents();
+            // The Wine that will run: the shortcut's own choice when it has one that fits.
+            runtime = com.skynetemu.app.setup.WindowsRuntime.forShortcut(requireContext(), contents, shortcut.container, shortcut).getVersion();
             WineInfo info = WineInfo.fromIdentifier(requireContext(), contents, runtime);
             String version = info.fullVersion();
             if (version.endsWith(".0")) version = version.substring(0, version.length() - 2);

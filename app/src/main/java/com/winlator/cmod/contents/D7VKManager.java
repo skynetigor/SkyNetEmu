@@ -173,9 +173,11 @@ public final class D7VKManager {
 
     private static WineInfo resolveWineInfo(Context context, ContentsManager manager) {
         if (!(context instanceof XServerDisplayActivity)) return null;
-        Container container = ((XServerDisplayActivity) context).getContainer();
+        XServerDisplayActivity activity = (XServerDisplayActivity) context;
+        Container container = activity.getContainer();
         if (container == null) return null;
-        return WineInfo.fromIdentifier(context, manager, container.getWineVersion());
+        // The Wine of this session: the shortcut's own choice when it has one that fits.
+        return WineInfo.fromIdentifier(context, manager, com.skynetemu.app.setup.WindowsRuntime.forShortcut(context, manager, container, activity.shortcut).getVersion());
     }
 
     private static boolean extractBundled(Context context, File destination) {

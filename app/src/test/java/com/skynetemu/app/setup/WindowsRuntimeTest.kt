@@ -59,4 +59,11 @@ class WindowsRuntimeTest {
         assertTrue(WindowsRuntime.fallbackMessage(choose("proton-9-x64", x86, "proton-10-ec"))!!.contains("proton-10-ec"))
         assertTrue(WindowsRuntime.fallbackMessage(choose("proton-9-x64", x86, "proton-10-x64", installed = emptySet()))!!.contains("not installed"))
     }
+
+    @Test fun aWineNamedByAShortcutIsInUseByThatGame() {
+        val users = listOf("Alpha" to null, "Beta" to "", "Gamma" to "proton-10-x64", "Delta" to "proton-9-x64")
+        assertEquals("Gamma", WindowsRuntime.firstUser("proton-10-x64", users))
+        assertEquals("Delta", WindowsRuntime.firstUser("proton-9-x64", users))
+        assertNull(WindowsRuntime.firstUser("proton-10-ec", users))
+    }
 }

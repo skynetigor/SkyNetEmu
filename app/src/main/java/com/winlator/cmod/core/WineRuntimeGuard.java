@@ -19,7 +19,13 @@ public final class WineRuntimeGuard {
         for (Container container : manager.getContainers()) {
             if (!container.isLinux() && runtimeIdentifier.equals(container.getWineVersion())) return container.getName();
         }
-        return null;
+        // A game shortcut may name its own Wine/Proton: that game uses it too (its name is given back).
+        java.util.List<kotlin.Pair<String, String>> users = new java.util.ArrayList<>();
+        for (com.winlator.cmod.container.Shortcut shortcut : manager.loadShortcuts()) {
+            if (shortcut != null && shortcut.container != null && !shortcut.container.isLinux())
+                users.add(new kotlin.Pair<>(shortcut.name, shortcut.getExtra(com.skynetemu.app.setup.WindowsRuntime.EXTRA)));
+        }
+        return com.skynetemu.app.setup.WindowsRuntime.firstUser(runtimeIdentifier, users);
     }
 
     public static boolean isInUse(Context context, String runtimeIdentifier) {

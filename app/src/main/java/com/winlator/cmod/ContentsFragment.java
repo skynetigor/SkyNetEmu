@@ -343,12 +343,10 @@ public class ContentsFragment extends Fragment {
                     } else if (itemId == R.id.remove_content) {
                         ContentDialog.confirm(getContext(), R.string.do_you_want_to_remove_this_content, () -> {
                             if (profile.type == ContentProfile.ContentType.CONTENT_TYPE_WINE || profile.type == ContentProfile.ContentType.CONTENT_TYPE_PROTON) {
-                                ContainerManager containerManager = new ContainerManager(getContext());
-                                for (Container container : containerManager.getContainers()) {
-                                    if (!container.isLinux() && container.getWineVersion().equals(ContentsManager.getEntryName(profile))) {
-                                        ContentDialog.alert(getContext(), String.format(getString(R.string.unable_to_remove_content_since_container_using), container.getName()), null);
-                                        return;
-                                    }
+                                String user = com.winlator.cmod.core.WineRuntimeGuard.getContainerUsing(getContext(), ContentsManager.getEntryName(profile));
+                                if (user != null) {
+                                    ContentDialog.alert(getContext(), String.format(getString(R.string.unable_to_remove_content_since_container_using), user), null);
+                                    return;
                                 }
                             }
                             manager.removeContent(profile);

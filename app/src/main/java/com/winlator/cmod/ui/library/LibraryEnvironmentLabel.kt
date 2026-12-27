@@ -24,7 +24,8 @@ private fun environmentText(
     val shortcut = shortcuts[shortcutPath] ?: return@runCatching fallback
     // A Linux container has no Wine: name the system, the x86 emulator it uses (if any) and the output.
     if (shortcut.container.isLinux) return@runCatching LinuxContainerInfo.summary(context, shortcut.container, " · ")
-    val info = WineInfo.fromIdentifier(context, contents, shortcut.container.getWineVersion())
+    // The Wine that will run: the shortcut's own choice when it has one that fits.
+    val info = WineInfo.fromIdentifier(context, contents, com.skynetemu.app.setup.WindowsRuntime.forShortcut(context, contents, shortcut.container, shortcut).version)
     var version = info.fullVersion()
     if (version.endsWith(".0")) version = version.dropLast(2)
     val runtime = (if (info.type.equals("proton", true)) "Proton " else "Wine ") + version + " " + info.getArch()

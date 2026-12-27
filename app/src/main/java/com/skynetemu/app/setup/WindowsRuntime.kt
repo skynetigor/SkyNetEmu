@@ -64,6 +64,11 @@ object WindowsRuntime {
             installed = { !WineInfo.fromIdentifier(context, contents, it).path.isNullOrBlank() })
     }
 
+    /** The name of the first shortcut among [users] (name to chosen build) that names [identifier], or null. */
+    @JvmStatic
+    fun firstUser(identifier: String, users: Iterable<Pair<String, String?>>): String? =
+        users.firstOrNull { it.second.orEmpty().trim() == identifier }?.first
+
     /** The words for a toast when the shortcut's own choice was not used. */
     @JvmStatic
     fun fallbackMessage(choice: RuntimeChoice): String? = when (choice.fallback) {

@@ -470,7 +470,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
                     blankToNull(shortcut != null ? shortcut.getExtra("gameProfile") : ""),
                     blankToNull(shortcut != null ? shortcut.getExtra("gameProfileVersion") : ""),
                     blankToNull(container.getExtra("configId")),
-                    blankToNull(container.getWineVersion()),
+                    blankToNull(com.skynetemu.app.setup.WindowsRuntime.forShortcut(this, contentsManager, container, shortcut).getVersion()),
                     blankToNull(container.getEmulator()),
                     blankToNull(container.getGraphicsDriver()),
                     envVars.has("SKY_FSCACHE"),
