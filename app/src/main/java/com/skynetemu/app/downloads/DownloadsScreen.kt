@@ -157,15 +157,16 @@ private fun RunningCard(entry: DownloadEntry) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ProviderChip(entry.provider)
                             Spacer(Modifier.width(8.dp))
-                            Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (state.checking) "Checking the files already on the device…" else state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     OutlinedButton(onClick = { confirm = true }) { Text("Cancel") }
                 }
-                val fraction = if (state.total > 0) (state.done.toFloat() / state.total).coerceIn(0f, 1f) else -1f
+                val fraction = if (state.total > 0 && !state.checking) (state.done.toFloat() / state.total).coerceIn(0f, 1f) else -1f
                 if (fraction >= 0f) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = Accent)
                 else LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = Accent)
-                Text(if (state.total > 0) "${DownloadFormat.size(state.done)} of ${DownloadFormat.size(state.total)} · ${(fraction * 100).toInt()} %" else "${DownloadFormat.size(state.done)} downloaded",
+                Text(if (state.checking) "Nothing to download yet: the game's files are being compared with what is already here."
+                    else if (state.total > 0) "${DownloadFormat.size(state.done)} of ${DownloadFormat.size(state.total)} · ${(fraction * 100).toInt()} %" else "${DownloadFormat.size(state.done)} downloaded",
                     style = MaterialTheme.typography.bodyMedium)
                 // The time taken ticks every second between the byte counts that arrive.
                 val now by produceState(System.currentTimeMillis(), state.startedAtMillis) {
@@ -227,7 +228,8 @@ private fun FinishedRow(entry: DownloadEntry) {
             Cover(entry, 48.dp, 64.dp)
             Column(Modifier.weight(1f)) {
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val when_ = DateUtils.getRelativeTimeSpanString(entry.finishedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                val ago = System.currentTimeMillis() - entry.finishedAt
+                val when_ = if (ago < 60_000) "just now" else DateUtils.getRelativeTimeSpanString(entry.finishedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
                 when (val s = entry.state) {
                     is DownloadState.Done -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = Color(0xFF59BF40))

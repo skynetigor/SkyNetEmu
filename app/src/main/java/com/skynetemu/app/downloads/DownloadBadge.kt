@@ -14,9 +14,7 @@ object DownloadBadge {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DownloadCenter.entries.collect { entries ->
-                    val count = entries.count { !it.state.finished }
-                    if (count > 0) bar.getOrCreateBadge(itemId).apply { isVisible = true; number = count }
-                    else bar.removeBadge(itemId)
+                    (bar as? com.winlator.cmod.ui.WinZBottomNavigationView)?.setCount(itemId, entries.count { !it.state.finished })
                 }
             }
         }

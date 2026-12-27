@@ -72,7 +72,10 @@ sealed interface InstallState {
     class Running(
         val message: String, val done: Long, val total: Long,
         val bytesPerSecond: Long = 0, val etaSeconds: Long = -1, val startedAtMillis: Long = 0,
-    ) : InstallState
+    ) : InstallState {
+        /** Comparing the files already on the device with the game's, nothing fetched yet. */
+        val checking: Boolean get() = done == 0L && message.startsWith("Validating")
+    }
     class Done(val folder: java.io.File, val elapsedSeconds: Long = 0) : InstallState
     class Failed(val message: String) : InstallState
 }

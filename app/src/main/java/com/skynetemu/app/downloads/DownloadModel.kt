@@ -12,7 +12,10 @@ sealed interface DownloadState {
     class Running(
         val message: String, val done: Long, val total: Long,
         val bytesPerSecond: Long = 0, val etaSeconds: Long = -1, val startedAtMillis: Long = 0,
-    ) : DownloadState
+    ) : DownloadState {
+        /** The downloader is comparing files already on the device with the game's, and has fetched nothing yet: a bar at 0 % would look stuck. */
+        val checking: Boolean get() = done == 0L && message.startsWith("Validating")
+    }
 
     class Done(val elapsedSeconds: Long) : DownloadState
     class Failed(val message: String) : DownloadState

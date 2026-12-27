@@ -590,11 +590,11 @@ private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier
                         Icon(Icons.Outlined.Download, null, Modifier.size(14.dp), tint = Color.White)
                         Spacer(Modifier.width(4.dp))
                         val speed = if (running.bytesPerSecond > 0) " · " + DownloadFormat.speed(running.bytesPerSecond) else ""
-                        Text(if (running.total > 0) "${(fraction * 100).toInt()} %$speed" else running.message.ifEmpty { "Starting…" },
+                        Text(if (running.checking) "Checking files…" else if (running.total > 0) "${(fraction * 100).toInt()} %$speed" else running.message.ifEmpty { "Starting…" },
                             style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.height(5.dp))
-                    if (running.total > 0) LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().height(4.dp),
+                    if (running.total > 0 && !running.checking) LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().height(4.dp),
                         color = Color(0xFF66C0F4), trackColor = Color.White.copy(.25f))
                     else LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp), color = Color(0xFF66C0F4), trackColor = Color.White.copy(.25f))
                 }

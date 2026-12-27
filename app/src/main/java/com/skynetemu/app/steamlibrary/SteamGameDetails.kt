@@ -315,8 +315,11 @@ private fun ReadyChoice(model: SteamDetailsModel, ready: DetailsLoad.Ready) {
 
 @Composable
 private fun Progress(state: InstallState.Running, model: SteamDetailsModel) {
-    Text(state.message)
-    if (state.total > 0) {
+    Text(if (state.checking) "Checking the files already on the device…" else state.message)
+    if (state.checking) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("Nothing to download yet: the game's files are being compared with what is already here.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(.85f))
+    } else if (state.total > 0) {
         LinearProgressIndicator(progress = { (state.done.toFloat() / state.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
         Text("${DownloadFormat.size(state.done)} of ${DownloadFormat.size(state.total)}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(.85f))
     } else LinearProgressIndicator(Modifier.fillMaxWidth())
