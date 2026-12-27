@@ -467,7 +467,7 @@ private fun LibraryTile(
             if ((cards && !item.steamClient) || item.ownedAppId != 0L) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
         }, onLongClickLabel = actionsLabel, onLongClick = { if (item.ownedAppId == 0L) showMenu(bounds) })
     Surface(
-        modifier = tileModifier.then(if (item.ownedAppId != 0L) Modifier.alpha(.62f) else Modifier), shape = RoundedCornerShape(16.dp),
+        modifier = tileModifier, shape = RoundedCornerShape(16.dp),
         color = if (cards) MaterialTheme.colorScheme.surface else Color.Transparent,
         border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null
     ) {
@@ -533,7 +533,7 @@ internal fun LibraryIconContent(
         Spacer(Modifier.height(8.dp))
         Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(
             shadow = if (customBackground) Shadow(MaterialTheme.colorScheme.background, blurRadius = 4f) else null),
-            color = MaterialTheme.colorScheme.onBackground,
+            color = if (item.ownedAppId != 0L) Color(0xFFA0A4AA) else MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -546,8 +546,16 @@ private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier
         val image = art
         // Not installed: the art in grey.
         if (image != null) Image(image.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }))
-        else Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
+                // Grey and darker, but opaque: the background must not show through the tile.
+                setToSaturation(0f)
+                timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+                    .55f, 0f, 0f, 0f, 0f,
+                    0f, .55f, 0f, 0f, 0f,
+                    0f, 0f, .55f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f)))
+            }))
+        else Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
                 style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
