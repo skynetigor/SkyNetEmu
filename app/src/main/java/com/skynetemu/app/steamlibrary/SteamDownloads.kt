@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.skynetemu.app.steamaccount.SteamAccounts
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -36,6 +37,13 @@ object SteamLibraryHub {
             session = null
         }
     }
+}
+
+sealed interface InstallState {
+    object Idle : InstallState
+    class Running(val message: String, val done: Long, val total: Long) : InstallState
+    class Done(val folder: File) : InstallState
+    class Failed(val message: String) : InstallState
 }
 
 /** One download at a time, owned by the app (not by a screen): the library screen watches it, a foreground service keeps the process alive and shows it. */

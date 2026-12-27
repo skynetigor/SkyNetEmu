@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -65,6 +66,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.winlator.cmod.MainActivity
 import com.winlator.cmod.R
 import com.winlator.cmod.ui.GamepadNavigation
+import com.skynetemu.app.steamaccount.SteamAccounts
+import com.skynetemu.app.steamlibrary.SteamArt
+import com.skynetemu.app.steamlibrary.SteamFailedPane
+import com.skynetemu.app.steamlibrary.SteamLoadingPane
+import com.skynetemu.app.steamlibrary.SteamSetupPane
+import com.skynetemu.app.steamlibrary.SteamSignedOutPane
+import com.skynetemu.app.steamlibrary.SteamStatusStrip
+import com.skynetemu.app.steamlibrary.SteamTab
+import com.skynetemu.app.steamlibrary.SteamTabState
 import com.winlator.cmod.ui.UiNavigationPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -122,7 +132,13 @@ internal fun LibraryRoot(
     val testAppsEnabled = com.winlator.cmod.linux.LinuxTestPrograms.enabled(context)
     val filters = availableLibraryFilters(testAppsEnabled)
     val filter = restoreLibraryFilter(filterName, testAppsEnabled)
-    val visible = remember(items, filter, query) { filterLibraryItems(items, filter, query) }
+    // The Steam tab also lists the account's games that are not installed (nowhere else) and shows the sign-in, setup and loading states of the Steam account.
+    val steamTab = filter == LibraryFilter.Steam && SteamAccounts.visible(context)
+    val steamState by SteamTab.state.collectAsState()
+    val owned = remember(steamState, items, steamTab) {
+        (steamState as? SteamTabState.Ready)?.takeIf { steamTab }?.let { ownedLibraryItems(it.games, items) }.orEmpty()
+    }
+    val visible = remember(items, owned, filter, query) { filterLibraryItems(items + owned, filter, query) }
     var menu by remember { mutableStateOf<LibraryItem?>(null) }
     var anchor by remember { mutableStateOf(Rect.Zero) }
     val inputMode = LocalInputModeManager.current
@@ -140,6 +156,7 @@ internal fun LibraryRoot(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    LaunchedEffect(steamTab, resumeRevision) { if (steamTab) SteamTab.enter(context) }
     LaunchedEffect(selectedShortcutPath.value, filter) {
         sessionState.putString("selected_shortcut_path", selectedShortcutPath.value)
         sessionState.putString("filter", filter.name)
@@ -246,7 +263,16 @@ internal fun LibraryRoot(
                             pendingFocus = path
                         }
                     }
-                    if (ids.isEmpty()) {
+                    val gate = steamState.takeIf { steamTab }
+                    if (gate != null && gate !is SteamTabState.Ready) {
+                        when (gate) {
+                            SteamTabState.SignedOut -> SteamSignedOutPane(items.firstOrNull { it.steamClient }?.let { client -> { cb.onRun(client.shortcutPath) } })
+                            is SteamTabState.Setup -> SteamSetupPane(gate)
+                            is SteamTabState.Loading -> SteamLoadingPane(gate)
+                            is SteamTabState.Failed -> SteamFailedPane(gate)
+                            is SteamTabState.Ready -> Unit
+                        }
+                    } else if (ids.isEmpty()) {
                         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                             Text(stringResource(if (query.isNotBlank()) R.string.library_no_search_results
                                 else if (items.isEmpty()) R.string.library_no_games else R.string.library_empty_filter),
@@ -279,6 +305,7 @@ internal fun LibraryRoot(
                             }
                         }
                     }
+                    (gate as? SteamTabState.Ready)?.let { SteamStatusStrip(it, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
                 }
             }
         }
@@ -437,10 +464,10 @@ private fun LibraryTile(
         .semantics { customActions = listOf(CustomAccessibilityAction(actionsLabel) { showMenu(bounds); true }) }
         .combinedClickable(onClick = {
             onFocused()
-            if (cards && !item.steamClient) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
-        }, onLongClickLabel = actionsLabel, onLongClick = { showMenu(bounds) })
+            if ((cards && !item.steamClient) || item.ownedAppId != 0L) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
+        }, onLongClickLabel = actionsLabel, onLongClick = { if (item.ownedAppId == 0L) showMenu(bounds) })
     Surface(
-        modifier = tileModifier, shape = RoundedCornerShape(16.dp),
+        modifier = tileModifier.then(if (item.ownedAppId != 0L) Modifier.alpha(.62f) else Modifier), shape = RoundedCornerShape(16.dp),
         color = if (cards) MaterialTheme.colorScheme.surface else Color.Transparent,
         border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null
     ) {
@@ -452,7 +479,9 @@ private fun LibraryTile(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.containerName, Modifier.weight(1f), color = Color.White.copy(.72f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!item.steamClient) {
+                    if (item.ownedAppId != 0L) {
+                        Icon(Icons.Outlined.Download, null, Modifier.padding(end = 12.dp, bottom = 12.dp).size(24.dp), tint = Color.White)
+                    } else if (!item.steamClient) {
                         IconButton(onClick = { onFocused(); cb.onRun(item.shortcutPath) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Outlined.PlayArrow, stringResource(R.string.library_play), tint = Color.White)
                         }
@@ -464,7 +493,7 @@ private fun LibraryTile(
                 if (item.steam) SteamBadge()
                 GameVersionBadge(version)
             }
-            Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color.Black.copy(.65f)) {
+            if (item.ownedAppId == 0L) Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color.Black.copy(.65f)) {
                 IconButton(onClick = { showMenu(bounds) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.MoreVert, actionsLabel, tint = Color.White)
                 }
@@ -511,11 +540,27 @@ internal fun LibraryIconContent(
 
 @Composable
 private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier) {
+    if (item.ownedAppId != 0L) {
+        val context = LocalContext.current
+        val art by produceState<Bitmap?>(null, item.ownedAppId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, item.ownedAppId) } }
+        val image = art
+        // Not installed: the art in grey.
+        if (image != null) Image(image.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }))
+        else Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
+                style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        return
+    }
     val path = if (cover) item.iconPath?.takeIf { it.endsWith(".user.png", ignoreCase = true) }
         ?: item.coverPath ?: item.bannerPath ?: item.iconPath else item.iconPath
+    val artContext = LocalContext.current
     val bitmap by produceState<Bitmap?>(null, path, item.fallbackIcon, cover) {
         value = withContext(Dispatchers.IO) {
+            // A Steam game with no art of its own gets Steam's.
             val decoded = path?.takeIf { File(it).isFile }?.let(BitmapFactory::decodeFile) ?: item.fallbackIcon
+                ?: item.steamAppId.takeIf { it != 0L }?.let { SteamArt.cover(artContext, it) }
             if (cover) decoded else decoded?.fillLibraryIcon()
         }
     }

@@ -24,6 +24,11 @@ object SteamWindowsGames {
 
     private val running = AtomicBoolean(false)
 
+    /** Called (on the worker thread) after shortcuts were made, so an open Library can show them; null when nobody listens. */
+    @Volatile
+    @JvmStatic
+    var onShortcutsMade: Runnable? = null
+
     /**
      * Starts, off the caller's thread, the setup of a Windows shortcut for each Windows-only game installed in [steam] that has none.
      * Does nothing while an earlier call is still working, or when every such game already has its shortcut.
@@ -37,6 +42,7 @@ object SteamWindowsGames {
         if (missing.isEmpty() || !running.compareAndSet(false, true)) return
         Thread({
             try {
+                var made = false
                 for (game in missing) {
                     val folder = LinuxSteamGames.installFolder(steam, game)
                     val exe = folder?.let { WindowsGameExe.find(it) }
@@ -46,8 +52,12 @@ object SteamWindowsGames {
                     }
                     val result = WindowsGameInstaller.add(app, exe, shortcutName(game.name), mapOf(EXTRA_APP_ID to game.appId, "steamAppClient" to "1")) { Log.i(TAG, it) }
                     if (result.desktop == null) Log.w(TAG, "Cannot make the Windows shortcut of ${game.name}: ${result.failure}")
-                    else Log.i(TAG, "Made the Windows shortcut ${result.desktop.name} for the Steam game ${game.name} (${game.appId})")
+                    else {
+                        made = true
+                        Log.i(TAG, "Made the Windows shortcut ${result.desktop.name} for the Steam game ${game.name} (${game.appId})")
+                    }
                 }
+                if (made) onShortcutsMade?.run()
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Setting up Windows shortcuts failed", e)
             } finally {

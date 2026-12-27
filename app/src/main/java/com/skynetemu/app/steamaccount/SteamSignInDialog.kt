@@ -125,23 +125,27 @@ private object Words {
     const val ENDED = "Steam ended your session. This happens now and then. Your games and settings are untouched."
 }
 
+/** True while the sign-in card sits inside a page (the Steam tab) instead of floating over the screen: no scrim, no close button. */
+private val LocalInline = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
-internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true, onClose: () -> Unit) {
+internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true, inline: Boolean = false, onClose: () -> Unit) {
     var state by remember { mutableStateOf(model.state) }
     DisposableEffect(model) {
         val subscription = model.observe { state = it }
         onDispose { subscription.close() }
     }
+    androidx.compose.runtime.CompositionLocalProvider(LocalInline provides inline) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+            .then(if (inline) Modifier else Modifier.background(Color.Black.copy(alpha = 0.6f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = if (inline) MaterialTheme.colorScheme.surface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().imePadding(),
         ) {
@@ -160,13 +164,14 @@ internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true
             }
         }
     }
+    }
 }
 
 @Composable
 private fun Header(title: String, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Close") }
+        if (!LocalInline.current) IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Close") }
     }
 }
 
@@ -259,7 +264,7 @@ private fun FormCard(s: SignInState.Form, model: SteamSignInModel, autoFocus: Bo
     Hint(Words.TRUST)
     s.error?.let { ErrorLine(it) }
     Actions {
-        TextButton(onClick = onClose) { Text("Cancel") }
+        if (!LocalInline.current) TextButton(onClick = onClose) { Text("Cancel") }
         Button(onClick = { submit() }, enabled = account.isNotBlank() && password.isNotEmpty()) { Text("Sign in") }
     }
 }
@@ -404,7 +409,6 @@ private fun SignedInCard(s: SignInState.SignedIn, model: SteamSignInModel, onClo
     val context = LocalContext.current
     Actions {
         TextButton(onClick = onClose) { Text("Close") }
-        OutlinedButton(onClick = { com.skynetemu.app.steamlibrary.SteamLibraryDialog.show(context) }, enabled = !s.busy) { Text("Library") }
         Button(
             onClick = { model.requestSignOut() },
             enabled = !s.busy,

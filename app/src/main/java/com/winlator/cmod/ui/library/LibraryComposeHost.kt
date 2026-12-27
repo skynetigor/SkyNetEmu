@@ -35,7 +35,11 @@ data class LibraryItem @JvmOverloads constructor(
     val steamClient: Boolean = false,
     val manual: Boolean = false,
     val testApp: Boolean = false,
-    val isLinux: Boolean? = null
+    val isLinux: Boolean? = null,
+    /** The Steam app id of an installed Steam game (a Steam shortcut of either platform), 0 for other shortcuts. */
+    val steamAppId: Long = 0,
+    /** A game the Steam account owns that is not installed (no shortcut): shown only in the Steam tab, grey, its page opens on a tap. 0 for shortcuts. */
+    val ownedAppId: Long = 0
 )
 
 @Stable
@@ -173,5 +177,23 @@ internal fun filterLibraryItems(items: List<LibraryItem>, filter: LibraryFilter,
         }
         included && (query.isBlank() || item.name.contains(query.trim(), ignoreCase = true))
     }
+    if (filter == LibraryFilter.Steam) {
+        // The client's own tile first, then the installed games (last played first), then the games not installed (by name).
+        val installed = matching.filter { !it.steamClient && it.ownedAppId == 0L }
+            .sortedWith(compareByDescending<LibraryItem> { it.lastRunAt }.thenBy { it.name.lowercase() })
+        val owned = matching.filter { it.ownedAppId != 0L }.sortedBy { it.name.lowercase() }
+        return matching.filter { it.steamClient } + installed + owned
+    }
     return matching.filter { it.steamClient } + matching.filterNot { it.steamClient }
+}
+
+/** The tiles of the account's games that are not installed, for the Steam tab: every owned game that has no shortcut among [items]. */
+internal fun ownedLibraryItems(games: List<com.skynetemu.app.steamlibrary.OwnedGame>, items: List<LibraryItem>): List<LibraryItem> {
+    val installed = items.mapNotNull { it.steamAppId.takeIf { id -> id != 0L } }.toSet()
+    return games.filter { it.appId !in installed }.map {
+        LibraryItem(
+            id = "steam-owned:${it.appId}", shortcutPath = "steam-owned:${it.appId}", name = it.name, containerName = "", coverPath = null, bannerPath = null,
+            iconPath = null, fallbackIcon = null, favorite = false, lastRunAt = 0, steam = true, ownedAppId = it.appId,
+        )
+    }
 }

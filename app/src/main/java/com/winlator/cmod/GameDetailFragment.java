@@ -138,8 +138,21 @@ public class GameDetailFragment extends Fragment {
                         shortcut.saveData();
                     }
 
+                    @NonNull
+                    @Override
+                    public String removeLabel() {
+                        return com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut) != null ? "Delete game files" : "Remove";
+                    }
+
                     @Override
                     public void onRemove() {
+                        com.skynetemu.app.steamlibrary.InstalledSteamGame steamGame = com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut);
+                        if (steamGame != null) {
+                            com.skynetemu.app.steamlibrary.SteamGameShortcuts.confirmAndDelete(requireContext(), shortcut, steamGame, () -> {
+                                if (isAdded()) getParentFragmentManager().popBackStack();
+                            });
+                            return;
+                        }
                         if (shortcut.isContainerOwned()) {
                             android.widget.Toast.makeText(requireContext(),
                                     "This shortcut is removed with its container.", android.widget.Toast.LENGTH_SHORT).show();

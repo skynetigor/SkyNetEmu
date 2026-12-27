@@ -51,6 +51,15 @@ public final class SteamPaths {
     /** Where a downloaded version is put together and kept, for either platform: visible on shared storage. */
     public static final File GAMES_ROOT = new File("/storage/emulated/0/SkyNetEmu/Games");
 
+    /**
+     * The library of the games the app installs itself (no Steam client): the games' folders are in its steamapps/common, their manifests in its
+     * steamapps. {@link #GAMES_ROOT} holds the libraries of the older Steam client, which this one never touches.
+     */
+    public static final File APP_LIBRARY = new File("/storage/emulated/0/SkyNetEmu/SteamLibrary");
+
+    /** {@link #APP_LIBRARY} as the guest names it (shared storage is bound at /sdcard). */
+    public static final String APP_LIBRARY_GUEST = "/sdcard/SkyNetEmu/SteamLibrary";
+
     public File versionsRoot(String platform) {
         return GAMES_ROOT;
     }

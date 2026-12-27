@@ -101,6 +101,7 @@ public final class LinuxSteamGames {
     public static void registerSharedLibraries(Container container) {
         File library = ensureSharedLibrary(SteamPaths.GAMES_ROOT);
         registerLibrariesIn(SteamPaths.GAMES_ROOT, steamRoot(container));
+        registerAppLibrary(steamRoot(container));
         if (library != null) selectAsDefaultInstallFolder(steamRoot(container), SHARED_GUEST_ROOT + "/" + library.getName());
     }
 
@@ -208,6 +209,7 @@ public final class LinuxSteamGames {
         File appcache = new File(steamRoot(container), "appcache");
         // The container's own library first: a game that is in both stays the one Steam installed there.
         readLibrary(games, steamRoot(container), OWN_LIBRARY_GUEST, appcache);
+        readLibrary(games, SteamPaths.APP_LIBRARY, SteamPaths.APP_LIBRARY_GUEST, appcache);
         File shared = sharedLibrary(container);
         readLibrary(games, shared, shared.getPath(), appcache);
         for (Map.Entry<String, File> extra : registeredLibraries(container).entrySet()) readLibrary(games, extra.getValue(), extra.getKey(), appcache);
@@ -454,6 +456,26 @@ public final class LinuxSteamGames {
         if (updated.equals(list.isFile() ? text : "")) return;
         list.getParentFile().mkdirs();
         FileUtils.writeString(list, updated);
+    }
+
+    /**
+     * Lists the app's own library ({@link SteamPaths#APP_LIBRARY}) in Steam's registrations when it exists, so that the host's Steam library and a
+     * game asking for its install folder find it. Nothing is made here: the library appears with the first game the app installs.
+     */
+    static void registerAppLibrary(File steamRoot) {
+        if (!new File(SteamPaths.APP_LIBRARY, "steamapps").isDirectory() || !steamRoot.isDirectory()) return;
+        File list = new File(steamRoot, "steamapps/libraryfolders.vdf");
+        String text = list.isFile() ? FileUtils.readString(list) : DEFAULT_LIBRARIES;
+        if (text == null) return;
+        try {
+            File marker = new File(SteamPaths.APP_LIBRARY, "libraryfolder.vdf");
+            String updated = withLibrary(text, SteamPaths.APP_LIBRARY_GUEST, contentIdOf(marker.isFile() ? FileUtils.readString(marker) : null));
+            if (updated.equals(text) && list.isFile()) return;
+            list.getParentFile().mkdirs();
+            FileUtils.writeString(list, updated);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Cannot add the app's Steam library to malformed registrations", e);
+        }
     }
 
     public static int count(Container container) {

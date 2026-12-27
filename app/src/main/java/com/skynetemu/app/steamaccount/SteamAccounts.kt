@@ -71,6 +71,8 @@ object SteamAccounts {
         )
         // What Settings shows without asking Steam: whether the last known state is a session that ended.
         model.observe { s ->
+            // The library tab shows the account's list only while there is an account.
+            if (s is SignInState.Form && account(app) == null) com.skynetemu.app.steamlibrary.SteamTab.signedOut(app)
             when {
                 s is SignInState.Form && s.sessionEnded -> prefs.edit().putBoolean(PREF_ENDED, true).apply()
                 s is SignInState.SignedIn || (s is SignInState.Form && !s.sessionEnded) -> prefs.edit().remove(PREF_ENDED).apply()

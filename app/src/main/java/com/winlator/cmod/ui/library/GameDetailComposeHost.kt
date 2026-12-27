@@ -78,6 +78,8 @@ interface GameDetailCallbacks {
     fun storageLabel(): String
     fun onFavorite(favorite: Boolean)
     fun onRemove()
+    /** The destructive button's words: "Remove" (the shortcut) or, for a Steam game the app installed, "Delete game files". */
+    fun removeLabel(): String
 }
 
 object GameDetailComposeHost {
@@ -194,7 +196,7 @@ private fun LandscapeDetail(title: String, subtitle: String, artwork: Bitmap?, f
                         DetailAction(Icons.Outlined.Storage, storageText, Modifier.weight(1f), callbacks::onStorage)
                     }
                     Spacer(Modifier.height(10.dp))
-                    DetailAction(Icons.Outlined.DeleteOutline, "Remove", Modifier.fillMaxWidth(), callbacks::onRemove, true)
+                    DetailAction(Icons.Outlined.DeleteOutline, callbacks.removeLabel(), Modifier.fillMaxWidth(), callbacks::onRemove, true)
                 }
             }
             Spacer(Modifier.weight(.75f))
@@ -227,7 +229,7 @@ private fun PortraitDetail(title: String, subtitle: String, artwork: Bitmap?, fa
             DetailAction(Icons.Outlined.PlayArrow, "Enter container", Modifier.fillMaxWidth(), callbacks::onArguments)
             DetailAction(Icons.Outlined.Folder, "Saves", Modifier.fillMaxWidth(), callbacks::onSaves)
             DetailAction(Icons.Outlined.Storage, storageText, Modifier.fillMaxWidth(), callbacks::onStorage)
-            DetailAction(Icons.Outlined.DeleteOutline, "Remove", Modifier.fillMaxWidth(), callbacks::onRemove, true)
+            DetailAction(Icons.Outlined.DeleteOutline, callbacks.removeLabel(), Modifier.fillMaxWidth(), callbacks::onRemove, true)
             Spacer(Modifier.height(12.dp))
         }
     }

@@ -181,6 +181,30 @@ public class ShortcutsFragment extends Fragment {
         outState.putBundle("library_session", new Bundle(libraryState));
     }
 
+    /** A Steam download that finishes while the Library is open: its game gets its shortcut now. */
+    private final kotlin.jvm.functions.Function2<Long, com.skynetemu.app.steamlibrary.InstallState, kotlin.Unit> downloadWatcher = (appId, state) -> {
+        if (state instanceof com.skynetemu.app.steamlibrary.InstallState.Done && isAdded() && manager != null && libraryController != null) loadShortcutsList();
+        return kotlin.Unit.INSTANCE;
+    };
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        com.skynetemu.app.steamlibrary.SteamDownloads.INSTANCE.watch(downloadWatcher);
+        // A Windows game the app just installed gets its shortcut on a worker thread: show it as soon as it is there.
+        com.skynetemu.app.platform.SteamWindowsGames.setOnShortcutsMade(() -> {
+            View root = getView();
+            if (root != null) root.post(() -> { if (isAdded() && manager != null && libraryController != null) loadShortcutsList(); });
+        });
+    }
+
+    @Override
+    public void onStop() {
+        com.skynetemu.app.steamlibrary.SteamDownloads.INSTANCE.unwatch(downloadWatcher);
+        com.skynetemu.app.platform.SteamWindowsGames.setOnShortcutsMade(null);
+        super.onStop();
+    }
+
     @Override
     public void onDestroyView() {
         if (libraryController != null) libraryController.dispose();
@@ -226,6 +250,10 @@ public class ShortcutsFragment extends Fragment {
                 new LibraryCallbacks() {
                     @Override
                     public void onOpen(@NonNull String shortcutPath) {
+                        if (shortcutPath.startsWith("steam-owned:")) {
+                            openOwnedSteamGame(shortcutPath.substring("steam-owned:".length()));
+                            return;
+                        }
                         Shortcut shortcut = findShortcut(shortcutPath);
                         if (shortcut != null) openGameDetails(shortcut);
                     }
@@ -525,6 +553,7 @@ public class ShortcutsFragment extends Fragment {
             String iconPath = userIcon.exists() ? userIcon.getPath() :
                     (autoIcon.exists() ? autoIcon.getPath() : null);
 
+            long steamAppId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut);
             items.add(new LibraryItem(
                     shortcut.file.getPath(),
                     shortcut.file.getPath(),
@@ -536,12 +565,14 @@ public class ShortcutsFragment extends Fragment {
                     shortcut.icon,
                     "1".equals(shortcut.getExtra("favorite", "0")),
                     parseLastRunAt(shortcut),
-                    shortcut.isContainerOwned(),
+                    shortcut.isContainerOwned() || steamAppId != 0,
                     "",
                     shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxSession.isSteam(shortcut.path),
                     Shortcut.ORIGIN_MANUAL.equals(shortcut.getExtra(Shortcut.EXTRA_LIBRARY_ORIGIN)),
                     shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxTestPrograms.isDiagnosticProgram(requireContext(), shortcut.path),
-                    shortcut.container.isLinux()
+                    shortcut.container.isLinux(),
+                    steamAppId,
+                    0L
             ));
         }
         libraryController.setItems(items);
@@ -636,6 +667,17 @@ public class ShortcutsFragment extends Fragment {
                 }
             }, () -> artworkRequests.remove(bannerKey));
         }
+    }
+
+    /** A game of the Steam account that is not installed: its page (platform, version, Install). */
+    private void openOwnedSteamGame(String appId) {
+        com.skynetemu.app.steamlibrary.OwnedGame game = com.skynetemu.app.steamlibrary.SteamTab.INSTANCE.owned(appId);
+        if (game == null) return;
+        getParentFragmentManager().beginTransaction()
+                .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)
+                .addToBackStack(null)
+                .replace(R.id.FLFragmentContainer, com.skynetemu.app.steamlibrary.SteamGameDetailFragment.create(game))
+                .commit();
     }
 
     private void openGameDetails(Shortcut shortcut) {
@@ -794,6 +836,11 @@ public class ShortcutsFragment extends Fragment {
             iconPickerLauncher.launch("image/*");
         }
         else if (LibraryComposeHost.ACTION_REMOVE.equals(action)) {
+            com.skynetemu.app.steamlibrary.InstalledSteamGame steamGame = com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut);
+            if (steamGame != null) {
+                com.skynetemu.app.steamlibrary.SteamGameShortcuts.confirmAndDelete(requireContext(), shortcut, steamGame, this::loadShortcutsList);
+                return;
+            }
             if (shortcut.isContainerOwned()) {
                 Toast.makeText(context, "This shortcut is removed with its container.", Toast.LENGTH_SHORT).show();
                 return;
