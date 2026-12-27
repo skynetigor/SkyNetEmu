@@ -576,11 +576,9 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                 val mode = com.winlator.cmod.ui.addgame.StandardContainer.Mode.of(kind)
                     ?: return@withContext com.skynetemu.app.setup.ShortcutMover.Outcome(false, "There is no environment of that kind.")
                 val contents = com.winlator.cmod.contents.ContentsManager(context).apply { syncContents() }
-                val target = com.winlator.cmod.ui.addgame.StandardContainer.ensure(context, manager, contents, mode)
-                    ?: return@withContext com.skynetemu.app.setup.ShortcutMover.Outcome(false, "No installed Wine or Proton of that kind. Install one in Settings.")
-                com.skynetemu.app.setup.ShortcutMover.move(context, shortcut, target).also { moved ->
-                    if (moved.ok && moved.newFile != null) Shortcut(target, moved.newFile).apply { putExtra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, wineVersion); saveData() }
-                }
+                val target = com.winlator.cmod.ui.addgame.StandardContainer.ensure(context, manager, contents, mode, runtimeOverride = wineVersion)
+                    ?: return@withContext com.skynetemu.app.setup.ShortcutMover.Outcome(false, "The environment for that build could not be made.")
+                com.skynetemu.app.setup.ShortcutMover.move(context, shortcut, target)
             }
             Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
             if (outcome.ok) {
@@ -1068,26 +1066,22 @@ private fun RunnerCard(
         }
     }
     val containerLabel = options.firstOrNull { it.id == container.wineVersion }?.label ?: container.wineVersion
-    val defaultLabel = "Environment default · $containerLabel"
-    val current = com.skynetemu.app.setup.WindowsRuntime.forShortcut(context, contents, container, s.shortcut)
-    val currentLabel = if (!current.fromShortcut) defaultLabel else entries.firstOrNull { it.option.id == current.version }?.label ?: current.version
+    // The build this game runs on is the one its environment was made from (the prefix keeps that build's DLLs).
+    val currentLabel = entries.firstOrNull { it.option.id == container.wineVersion }?.label ?: containerLabel
     var pending by remember { mutableStateOf<Entry?>(null) }
     var steamWarning by remember { mutableStateOf<Entry?>(null) }
     SettingsCard {
-        SettingChoice("Proton / Wine", currentLabel, listOf(defaultLabel) + entries.map { it.label }) { picked ->
-            if (picked == defaultLabel) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, null); s.revision++; return@SettingChoice }
+        SettingChoice("Proton / Wine", currentLabel, entries.map { it.label }) { picked ->
             val entry = entries.firstOrNull { it.label == picked } ?: return@SettingChoice
-            if (needsSteam && entry.steam == com.skynetemu.app.setup.SteamHostSupport.Status.FAILS) steamWarning = entry
-            else if (entry.kind != containerKind) pending = entry
-            else if (entry.option.installed) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, entry.option.id); s.revision++ }
-            else installBuild(entry.option) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
+            if (entry.option.id == container.wineVersion) return@SettingChoice
+            if (needsSteam && entry.steam == com.skynetemu.app.setup.SteamHostSupport.Status.FAILS) steamWarning = entry else pending = entry
         }
         if (s.installing.any { it.startsWith("wine:") }) {
             androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp))
             Text("Downloading and installing the build…", modifier = Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.bodySmall)
         }
         Text(
-            "Applies to this game only. A build of the other kind (Box64 or FEX) moves the game to that environment.",
+            "Each build runs in an environment made from it. Choosing another build moves this game to that build's environment (made once, about 400 MB).",
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1097,22 +1091,15 @@ private fun RunnerCard(
             onDismissRequest = { steamWarning = null },
             title = { Text("Steam does not work with this build") },
             text = { Text("${entry.option.label} cannot run the Steam part of this game (it was seen to fail), so the game will say that Steam must be running. Use it anyway?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    steamWarning = null
-                    if (entry.kind != containerKind) pending = entry
-                    else if (entry.option.installed) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, entry.option.id); s.revision++ }
-                    else installBuild(entry.option) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
-                }) { Text("Use it anyway") }
-            },
+            confirmButton = { TextButton(onClick = { steamWarning = null; pending = entry }) { Text("Use it anyway") } },
             dismissButton = { TextButton(onClick = { steamWarning = null }) { Text("Cancel") } }
         )
     }
     pending?.let { entry ->
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("Move to the ${emulatorName(entry.kind)} environment?") },
-            text = { Text("${entry.option.label} runs on ${emulatorName(entry.kind)}. The game moves to that environment; the game's own settings stay, the emulator settings take that environment's defaults. You can move it back.") },
+            title = { Text("Run this game on ${entry.option.label}?") },
+            text = { Text("The game moves to an environment made for ${entry.option.label} (${emulatorName(entry.kind)}); the app makes it the first time. The game's own settings stay, the emulator settings take that environment's defaults. You can move it back.") },
             confirmButton = {
                 TextButton(onClick = {
                     pending = null

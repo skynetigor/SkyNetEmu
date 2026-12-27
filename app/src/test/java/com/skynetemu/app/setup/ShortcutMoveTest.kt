@@ -33,9 +33,10 @@ steamAppClient=1
         assertTrue(moved.contains("Exec=env WINEPREFIX=\"/home/xuser-5/.wine\" wine \"/storage/emulated/0/SkyNetEmu/SteamLibrary/steamapps/common/PICO_PARK_ONLINE/PICO PARK.exe\""))
         assertTrue(moved.contains("container_id:5\n"))
         assertFalse(moved.contains("container_id:2"))
-        // Without a change of kind every setting is kept, the runner-bound ones too.
-        for (kept in listOf("screenSize=1280x720", "box64Preset=COMPATIBILITY", "dxwrapper=dxvk", "wineVersion=proton-9", "envVars=FOO=1", "cpuList=0,1,2,3", "lastRunAt=123", "steamAppClient=1"))
+        // Without a change of kind every setting is kept, the runner-bound ones too; only the old per-shortcut build goes (the new environment is made for its own build).
+        for (kept in listOf("screenSize=1280x720", "box64Preset=COMPATIBILITY", "dxwrapper=dxvk", "envVars=FOO=1", "cpuList=0,1,2,3", "lastRunAt=123", "steamAppClient=1"))
             assertTrue(kept, moved.contains(kept + "\n"))
+        assertFalse(moved.contains("wineVersion="))
     }
 
     @Test fun aChangeOfKindDropsOnlyTheRunnerBoundSettings() {

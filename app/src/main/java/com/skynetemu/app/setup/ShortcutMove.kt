@@ -29,7 +29,7 @@ object ShortcutMove {
 
     /**
      * The shortcut's text for the new container: the `WINEPREFIX` of the `Exec` line and the `container_id` line are replaced; with [kindChanges] the runner-bound
-     * settings of [Extra Data] are removed (and `wineVersion` always, since the old build is of the old kind). Other lines are kept as they are, in order.
+     * settings of [Extra Data] are removed (and `wineVersion` always: the build is the new environment's). Other lines are kept as they are, in order.
      */
     @JvmStatic
     fun rewrite(text: String, newWinePrefix: String, newContainerId: Int, kindChanges: Boolean, runnerBound: Set<String> = WINDOWS_RUNNER_BOUND): String {
@@ -43,6 +43,8 @@ object ShortcutMove {
             when {
                 line.startsWith("Exec=") -> out.append(replacePrefix(line, newWinePrefix)).append('\n')
                 line.startsWith("container_id:") -> { out.append("container_id:").append(newContainerId).append('\n'); idWritten = true }
+                // The build belongs to the environment the game moves to: a per-shortcut choice from before does not travel.
+                inExtra && key(line) == WindowsRuntime.EXTRA -> Unit
                 inExtra && kindChanges && key(line) in runnerBound -> Unit
                 else -> out.append(line).append('\n')
             }

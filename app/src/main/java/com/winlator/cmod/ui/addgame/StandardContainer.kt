@@ -64,8 +64,13 @@ internal object StandardContainer {
     }
 
     /** The container made for the kind earlier, or a new one. Call off the main thread. */
-    fun ensure(context: Context, manager: ContainerManager, contents: ContentsManager, mode: Mode, reuseExisting: Boolean = true): Container? {
-        val runtime = runtimeFor(context, mode) ?: return null
+    /**
+     * The container made for the kind (and for [runtimeOverride] when given: a prefix is made from one Wine build and keeps that build's DLLs, so another build gets an
+     * environment of its own, made once), or a new one.
+     */
+    fun ensure(context: Context, manager: ContainerManager, contents: ContentsManager, mode: Mode, reuseExisting: Boolean = true, runtimeOverride: String? = null): Container? {
+        val defaultRuntime = runtimeFor(context, mode)
+        val runtime = runtimeOverride ?: defaultRuntime ?: return null
         val nativeArm64 = mode == Mode.ARM64_NATIVE
         val configId = mode.configId
         if (reuseExisting) EnvironmentProvider.find(manager, configId, runtime)?.let { return it }
@@ -84,7 +89,7 @@ internal object StandardContainer {
                 Mode.ARM64_NATIVE -> "Windows (ARM64 native)"
                 Mode.ARM64EC -> "Windows (ARM64EC, FEX)"
                 Mode.X64 -> "Windows (x86_64, Box64)"
-            })
+            } + if (runtimeOverride != null && runtimeOverride != defaultRuntime) " · $runtimeOverride" else "")
             put("screenSize", Container.DEFAULT_SCREEN_SIZE)
             put("envVars", environment.toString())
             put("graphicsDriver", Container.DEFAULT_GRAPHICS_DRIVER)
