@@ -39,12 +39,18 @@ class SteamLibraryController(private val context: Context, private val library: 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "steam-library").apply { isDaemon = true } }
     private var session: SteamLibrarySession? = null
+    private var held = false
+    private var watching = 0L
+    private val downloadWatcher: (Long, InstallState) -> Unit = { app, state -> if (app == watching) onInstall(state) }
     private var owned: Set<Long> = emptySet()
     @Volatile private var closed = false
-    private var handle: DepotEngine.Handle? = null
 
     var onList: (LibraryListState) -> Unit = {}
     var onInstall: (InstallState) -> Unit = {}
+
+    init {
+        SteamDownloads.watch(downloadWatcher)
+    }
 
     fun libraryFolder(): File = library
 
@@ -59,7 +65,7 @@ class SteamLibraryController(private val context: Context, private val library: 
         worker.execute {
             try {
                 val account = SteamAccounts.account(context) ?: throw IOException("You are not signed in to Steam.")
-                val s = session ?: SteamLibrarySession.open(account.accountName, account.refreshToken).also { session = it }
+                val s = session ?: SteamLibraryHub.acquire(context).also { session = it; held = true }
                 post { onList(LibraryListState.Loading("Reading your library…")) }
                 owned = s.ownedAppIds()
                 val games = ArrayList<OwnedGame>()
@@ -94,31 +100,18 @@ class SteamLibraryController(private val context: Context, private val library: 
         return if ("public" in names) listOf("public") + names.filter { it != "public" } else names
     }
 
+    /** Starts the install; the download goes on without this screen (see [SteamDownloads]). */
     fun install(plan: SteamInstallPlan) {
-        val s = session
-        val account = SteamAccounts.account(context)
-        if (s == null || account == null) {
-            post { onInstall(InstallState.Failed("You are not signed in to Steam.")) }
-            return
-        }
-        SteamInstallPlanner.spaceProblem(plan)?.let { problem ->
-            post { onInstall(InstallState.Failed(problem)) }
-            return
-        }
-        post { onInstall(InstallState.Running("Starting…", 0, plan.installBytes)) }
-        handle = SteamInstaller(s, account.steamId).install(plan, object : SteamInstaller.Listener {
-            override fun onMessage(message: String) = post { onInstall(InstallState.Running(message, last.first, last.second)) }
-            override fun onBytes(done: Long, total: Long) { last = done to total; post { onInstall(InstallState.Running("Downloading…", done, total)) } }
-            override fun onFinished(ok: Boolean, error: String?) {
-                handle = null
-                post { onInstall(if (ok) InstallState.Done(plan.folder) else InstallState.Failed(error ?: "The download did not finish.")) }
-            }
-            private var last = 0L to plan.installBytes
-        })
+        watching = plan.info.appId
+        SteamDownloads.start(context, plan)
     }
 
-    fun cancelInstall() {
-        handle?.cancel()
+    fun cancelInstall() = SteamDownloads.cancel()
+
+    /** The screen shows this game: its download state (if it is the one downloading) arrives through [onInstall] from now on. */
+    fun watch(appId: Long) {
+        watching = appId
+        if (SteamDownloads.activeAppId == appId) onInstall(SteamDownloads.state) else onInstall(InstallState.Idle)
     }
 
     private fun post(block: () -> Unit) {
@@ -127,8 +120,8 @@ class SteamLibraryController(private val context: Context, private val library: 
 
     override fun close() {
         closed = true
-        handle?.cancel()
-        worker.execute { session?.close(); session = null }
+        SteamDownloads.unwatch(downloadWatcher)
+        worker.execute { if (held) { held = false; SteamLibraryHub.release() }; session = null }
         worker.shutdown()
     }
 

@@ -100,7 +100,6 @@ internal fun SteamLibraryPanel(controller: SteamLibraryController, onClose: () -
         controller.onInstall = { install = it }
         onDispose { controller.onList = {}; controller.onInstall = {} }
     }
-    val running = install is InstallState.Running
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
@@ -114,7 +113,7 @@ internal fun SteamLibraryPanel(controller: SteamLibraryController, onClose: () -
                 val game = selected
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(game?.name ?: "Your Steam games", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { if (game != null && !running) { selected = null; install = InstallState.Idle } else if (game == null) onClose() }) {
+                    IconButton(onClick = { if (game != null) { selected = null; install = InstallState.Idle; controller.watch(0) } else onClose() }) {
                         Icon(Icons.Outlined.Close, contentDescription = if (game != null) "Back to the list" else "Close")
                     }
                 }
@@ -131,7 +130,7 @@ internal fun SteamLibraryPanel(controller: SteamLibraryController, onClose: () -
                                 Button(onClick = { controller.load() }) { Text("Try again") }
                             }
                         }
-                        is LibraryListState.Ready -> GameList(s.games) { selected = it; install = InstallState.Idle }
+                        is LibraryListState.Ready -> GameList(s.games) { selected = it; install = InstallState.Idle; controller.watch(it.appId) }
                     }
                 } else {
                     GamePage(controller, game, install, onInstalled = { list = (list as? LibraryListState.Ready)?.let { r -> LibraryListState.Ready(r.games.map { g -> if (g === game) OwnedGame(g.info, g.platforms, true) else g }) } ?: list })
@@ -187,7 +186,7 @@ private fun GamePage(controller: SteamLibraryController, game: OwnedGame, instal
     when (plan) {
         is SteamInstallRefusal -> if (install !is InstallState.Done) Text(plan.reason, color = MaterialTheme.colorScheme.onSurfaceVariant)
         is SteamInstallPlan -> Text(
-            "Download ${size(plan.downloadBytes)}, ${size(plan.installBytes)} on this device (${size(controller.freeBytes())} free).\nInstalls in ${controller.libraryFolder().path}",
+            (if (plan.downloadBytes > 0) "Download ${size(plan.downloadBytes)}, " else "") + "${size(plan.installBytes)} on this device (${size(controller.freeBytes())} free).\nInstalls in ${controller.libraryFolder().path}",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
