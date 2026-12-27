@@ -550,6 +550,30 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
         }
     }
 
+    /**
+     * Another kind of environment was chosen for this shortcut's runner (Box64 to FEX or the reverse): the shortcut moves to the standard container of that kind, whole
+     * (see [com.skynetemu.app.setup.ShortcutMover]), and names the chosen build there. The original stays if anything fails.
+     */
+    fun changeRunner(kind: com.skynetemu.app.setup.EnvironmentKind, wineVersion: String) {
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                val mode = com.winlator.cmod.ui.addgame.StandardContainer.Mode.of(kind)
+                    ?: return@withContext com.skynetemu.app.setup.ShortcutMover.Outcome(false, "There is no environment of that kind.")
+                val contents = com.winlator.cmod.contents.ContentsManager(context).apply { syncContents() }
+                val target = com.winlator.cmod.ui.addgame.StandardContainer.ensure(context, manager, contents, mode)
+                    ?: return@withContext com.skynetemu.app.setup.ShortcutMover.Outcome(false, "No installed Wine or Proton of that kind. Install one in Settings.")
+                com.skynetemu.app.setup.ShortcutMover.move(context, shortcut, target).also { moved ->
+                    if (moved.ok && moved.newFile != null) Shortcut(target, moved.newFile).apply { putExtra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, wineVersion); saveData() }
+                }
+            }
+            Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+            if (outcome.ok) {
+                if (fragment is ShortcutsFragment) fragment.loadShortcutsList()
+                close()
+            }
+        }
+    }
+
     var category by remember { mutableStateOf("General") }
     // "Game settings" holds the features that belong to one game (declared by its adapter); it is listed only for games that declare some.
     val hasGameSettings = com.skynetemu.app.games.GameFeatureHost.declared(
@@ -616,7 +640,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                             category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
                             profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
-                            ::installRuntime, ::installDriver, context
+                            ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner
                         )
                     }
                 }
@@ -642,7 +666,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                             category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
                             profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
-                            ::installRuntime, ::installDriver, context
+                            ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner
                         )
                     }
                 }
@@ -985,6 +1009,89 @@ private fun ShortcutNavItemV2(label: String, icon: ImageVector, selected: Boolea
     }
 }
 
+/**
+ * The Proton / Wine of this one game: the builds that can run it, the environment's own first. A build of the environment's kind is used at once; one of the other kind
+ * (Box64 to FEX or the reverse) moves the shortcut to the standard environment of that kind, after asking.
+ */
+@Composable
+private fun RunnerCard(
+    s: ShortcutEditorStateV2,
+    options: List<WineRuntimeOption>,
+    installRuntime: (String, String, (String) -> Unit) -> Unit,
+    changeRunner: (com.skynetemu.app.setup.EnvironmentKind, String) -> Unit,
+    context: Context
+) {
+    val setup = com.skynetemu.app.setup.ProgramSetup
+    val contents = remember { com.winlator.cmod.contents.ContentsManager(context).apply { syncContents() } }
+    val container = s.container
+    val program = remember(s.shortcut) {
+        com.skynetemu.app.setup.ProgramKind.of(com.winlator.cmod.core.ExecutableKind.WINDOWS,
+            com.winlator.cmod.core.WindowsExecutable.fromId(s.shortcut.getExtra(com.winlator.cmod.core.WindowsExecutable.SHORTCUT_ARCHITECTURE_KEY)))
+    }
+    val containerKind = remember(container.wineVersion, s.revision) {
+        com.skynetemu.app.setup.WindowsRuntime.kindOf(container, WineInfo.fromIdentifier(context, contents, container.wineVersion))
+    }
+    fun emulatorName(kind: com.skynetemu.app.setup.EnvironmentKind) = when (kind) {
+        com.skynetemu.app.setup.EnvironmentKind.WINDOWS_X86_64 -> "Box64"
+        com.skynetemu.app.setup.EnvironmentKind.WINDOWS_ARM64EC -> "FEX"
+        else -> "native ARM64"
+    }
+    class Entry(val label: String, val option: WineRuntimeOption, val kind: com.skynetemu.app.setup.EnvironmentKind)
+    val entries = remember(options, s.revision, program, containerKind) {
+        options.mapNotNull { option ->
+            val served = if (option.installed) com.skynetemu.app.setup.WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, option.id))
+                else guessKinds(option.id)
+            val kind = if (containerKind in served && setup.canRun(program, containerKind)) containerKind
+                else setup.windowsEnvironments(program).firstOrNull { it in served }
+            kind?.let { Entry(option.label + " · " + emulatorName(it) + if (option.installed) "" else " · download", option, it) }
+        }
+    }
+    val containerLabel = options.firstOrNull { it.id == container.wineVersion }?.label ?: container.wineVersion
+    val defaultLabel = "Environment default · $containerLabel"
+    val current = com.skynetemu.app.setup.WindowsRuntime.forShortcut(context, contents, container, s.shortcut)
+    val currentLabel = if (!current.fromShortcut) defaultLabel else entries.firstOrNull { it.option.id == current.version }?.label ?: current.version
+    var pending by remember { mutableStateOf<Entry?>(null) }
+    SettingsCard {
+        SettingChoice("Proton / Wine", currentLabel, listOf(defaultLabel) + entries.map { it.label }) { picked ->
+            if (picked == defaultLabel) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, null); s.revision++; return@SettingChoice }
+            val entry = entries.firstOrNull { it.label == picked } ?: return@SettingChoice
+            if (entry.kind != containerKind) pending = entry
+            else if (entry.option.installed) { s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, entry.option.id); s.revision++ }
+            else installRuntime(entry.option.type, entry.option.version) { installed -> s.extra(com.skynetemu.app.setup.WindowsRuntime.EXTRA, installed); s.revision++ }
+        }
+        Text(
+            "Applies to this game only. A build of the other kind (Box64 or FEX) moves the game to that environment.",
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    pending?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Move to the ${emulatorName(entry.kind)} environment?") },
+            text = { Text("${entry.option.label} runs on ${emulatorName(entry.kind)}. The game moves to that environment; the game's own settings stay, the emulator settings take that environment's defaults. You can move it back.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    if (entry.option.installed) changeRunner(entry.kind, entry.option.id)
+                    else installRuntime(entry.option.type, entry.option.version) { installed -> changeRunner(entry.kind, installed) }
+                }) { Text("Move") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+/** The kinds a build that is not installed (yet) is for, from its name (its files are not there to ask). */
+private fun guessKinds(identifier: String): Set<com.skynetemu.app.setup.EnvironmentKind> {
+    val id = identifier.lowercase()
+    return when {
+        "arm64ec" in id -> setOf(com.skynetemu.app.setup.EnvironmentKind.WINDOWS_ARM64EC)
+        "arm64" in id -> setOf(com.skynetemu.app.setup.EnvironmentKind.WINDOWS_NATIVE_ARM64)
+        else -> setOf(com.skynetemu.app.setup.EnvironmentKind.WINDOWS_X86_64)
+    }
+}
+
 @Suppress("LongParameterList")
 @Composable
 private fun ShortcutCategoryV2(
@@ -1007,7 +1114,9 @@ private fun ShortcutCategoryV2(
     enterContainer: () -> Unit,
     installRuntime: (String, String, (String) -> Unit) -> Unit,
     installDriver: (DriverOption) -> Unit,
-    context: Context
+    context: Context,
+    runtimeOptions: List<WineRuntimeOption>,
+    changeRunner: (com.skynetemu.app.setup.EnvironmentKind, String) -> Unit
 ) {
     when (category) {
         "Performance tuning" -> {
@@ -1031,6 +1140,7 @@ private fun ShortcutCategoryV2(
         }
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard { SettingText("Name", s.name) { s.name = it } }
+            RunnerCard(s, runtimeOptions, installRuntime, changeRunner, context)
             SettingsCard {
                 val currentLabel = environmentLabel(s.container)
                 if (containers.size > 1) {

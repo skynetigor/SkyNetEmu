@@ -109,6 +109,7 @@ class ShortcutEditorLabelsTest {
         "Offscreen Rendering Mode",
         "Performance mode",
         "Precise presentation",
+        "Proton / Wine",
         "Present Mode",
         "Present at refresh rate",
         "Present mode",
