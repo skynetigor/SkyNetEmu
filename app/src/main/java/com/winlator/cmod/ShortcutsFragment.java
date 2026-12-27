@@ -192,10 +192,11 @@ public class ShortcutsFragment extends Fragment {
         super.onStart();
         com.skynetemu.app.steamlibrary.SteamDownloads.INSTANCE.watch(downloadWatcher);
         // A Windows game the app just installed gets its shortcut on a worker thread: show it as soon as it is there.
-        com.skynetemu.app.platform.SteamWindowsGames.setOnShortcutsMade(() -> {
-            View root = getView();
-            if (root != null) root.post(() -> { if (isAdded() && manager != null && libraryController != null) loadShortcutsList(); });
-        });
+        com.skynetemu.app.platform.SteamWindowsGames.setOnShortcutsMade(() ->
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                android.util.Log.i("ShortcutsFragment", "A Steam game's shortcut was made: reloading the library");
+                if (isAdded() && manager != null && libraryController != null) loadShortcutsList();
+            }));
     }
 
     @Override
