@@ -64,8 +64,7 @@ internal object WindowsGameInstaller {
             result.container
         } else {
             progress("Making the environment…")
-            val modes = if (nativeArm64) listOf(StandardContainer.Mode.ARM64_NATIVE) else listOf(StandardContainer.Mode.X64, StandardContainer.Mode.ARM64EC)
-            val mode = modes.firstOrNull { StandardContainer.runtimeFor(app, it) != null } ?: modes.first()
+            val mode = StandardContainer.modeFor(app, com.skynetemu.app.setup.ProgramKind.of(com.winlator.cmod.core.ExecutableKind.WINDOWS, WindowsExecutable.detect(exe)))
             StandardContainer.ensure(app, manager, contents, mode)
                 .also { if (it == null) warnings.add("No installed Wine or Proton of this kind. Install one in Settings.") }
         }

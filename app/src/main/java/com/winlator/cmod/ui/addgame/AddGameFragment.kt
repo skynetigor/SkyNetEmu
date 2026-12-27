@@ -166,9 +166,7 @@ class AddGameFragment : Fragment() {
             if (id != null) return Pick.Registry(all.getValue(id))
         }
         if (kind.isLinux) return Pick.StandardLinux()
-        val modes = if (nativeArm64) listOf(StandardContainer.Mode.ARM64_NATIVE)
-        else listOf(StandardContainer.Mode.X64, StandardContainer.Mode.ARM64EC)
-        return Pick.Standard(modes.firstOrNull { StandardContainer.runtimeFor(context, it) != null } ?: modes.first())
+        return Pick.Standard(StandardContainer.modeFor(context, com.skynetemu.app.setup.ProgramKind.of(kind, windowsArchitecture)))
     }
 
     // -- the Linux shortcut ---------------------------------------------------------------------------------------------

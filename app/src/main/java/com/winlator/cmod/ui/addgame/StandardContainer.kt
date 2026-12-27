@@ -24,7 +24,27 @@ internal object StandardContainer {
     const val CONFIG_ARM64_NATIVE = "builtin-windows-arm64-native"
 
     enum class Mode(val configId: String) {
-        X64(CONFIG_X64), ARM64EC(CONFIG_ARM64EC), ARM64_NATIVE(CONFIG_ARM64_NATIVE)
+        X64(CONFIG_X64), ARM64EC(CONFIG_ARM64EC), ARM64_NATIVE(CONFIG_ARM64_NATIVE);
+
+        /** The environment kind this mode makes (see [com.skynetemu.app.setup.EnvironmentKind]). */
+        val kind: com.skynetemu.app.setup.EnvironmentKind get() = when (this) {
+            X64 -> com.skynetemu.app.setup.EnvironmentKind.WINDOWS_X86_64
+            ARM64EC -> com.skynetemu.app.setup.EnvironmentKind.WINDOWS_ARM64EC
+            ARM64_NATIVE -> com.skynetemu.app.setup.EnvironmentKind.WINDOWS_NATIVE_ARM64
+        }
+
+        companion object {
+            fun of(kind: com.skynetemu.app.setup.EnvironmentKind): Mode? = values().firstOrNull { it.kind == kind }
+        }
+    }
+
+    /**
+     * The mode for a Windows program of [program]: the architecture default of [com.skynetemu.app.setup.ProgramSetup] over the kinds whose runtime is installed
+     * (x86/x64: Box64's x86_64 Wine, else FEX's ARM64EC when only that is installed; an ARM64 program: native).
+     */
+    fun modeFor(context: Context, program: com.skynetemu.app.setup.ProgramKind): Mode {
+        val installed = Mode.values().filter { runtimeFor(context, it) != null }.map { it.kind }.toSet()
+        return Mode.of(com.skynetemu.app.setup.ProgramSetup.resolve(program, installed).environment) ?: Mode.X64
     }
 
     /** Native guests need an AArch64 Unix loader and ARM64 Windows builtins, independently of the runtime's label. */
