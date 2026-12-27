@@ -40,9 +40,9 @@ final class SteamClientScript {
                         + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; sleep ${SKY_HOST_SETTLE:-4}; "
                         + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\" SKY_STEAM_HOST=1; "
                         + "echo \"== game start: app=$1 program=$5\"; sky_stage game_start; "
-                        // A game that dies with a segmentation fault within 30 s of its start (the emulated start-up now and then does) is started again, twice at most.
+                        // A game that dies with a segmentation fault within 120 s of its start (the emulated start-up now and then does; it takes about 40 s itself) is started again, twice at most.
                         + "cd \"${5%/*}\" 2>/dev/null; tries=0; while :; do began=$SECONDS; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; "
-                        + "if [ \"$code\" = 139 ] && [ $((SECONDS - began)) -lt 30 ] && [ $tries -lt 2 ]; then tries=$((tries + 1)); echo \"== game crashed at start: started again ($tries)\"; sleep 2; continue; fi; break; done; "
+                        + "if [ \"$code\" = 139 ] && [ $((SECONDS - began)) -lt 120 ] && [ $tries -lt 2 ]; then tries=$((tries + 1)); echo \"== game crashed at start: started again ($tries)\"; rm -f \"$HOME/.skynet/steam-results/$1.error\"; sleep 2; continue; fi; break; done; "
                         + "sky_stage game_exit_$code; "
                         + "touch \"$H/stop.txt\"; for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 $hostpid 2>/dev/null || break; sleep 1; done; kill $hostpid 2>/dev/null; exit $code; fi; "
                         // The runtime ships gawk (what awk links to) without the execute bit, and the installer needs awk.

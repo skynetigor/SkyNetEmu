@@ -56,6 +56,12 @@ object SteamAppClientLaunch {
             // An offline host is never given the token.
             SteamHostFiles.writeLogin(folder, account.accountName, account.steamId, if (offline) null else account.refreshToken)
             Log.i(TAG, "host staged in ${folder.path} for $file" + if (offline) " (offline)" else "")
+            // The game's Steam Cloud saves (the host's Steam folder is the host folder itself), unless the host starts offline.
+            val appId = shortcut.getExtra(EXTRA_APP_ID).toLongOrNull() ?: 0L
+            if (appId != 0L && !offline) {
+                com.skynetemu.app.steamlibrary.SteamCloudLaunch.beforeGame(context, folder, appId)
+                com.skynetemu.app.steamlibrary.SteamCloudLaunch.afterGame(context, folder, File(folder, "stop.txt"), appId)
+            }
             Prepared("/dir " + com.winlator.cmod.core.StringUtils.escapeDOSPath(SteamHostFiles.DOS_FOLDER) + " \"" + SteamLaunchScript.FILE + "\"")
         } catch (e: IOException) {
             Log.w(TAG, "cannot stage the host", e)

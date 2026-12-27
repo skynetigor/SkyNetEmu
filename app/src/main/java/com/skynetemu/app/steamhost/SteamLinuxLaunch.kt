@@ -5,6 +5,7 @@ import android.util.Log
 import com.skynetemu.app.steamaccount.SteamAccounts
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
+import java.io.File
 import java.io.IOException
 
 /**
@@ -35,6 +36,13 @@ object SteamLinuxLaunch {
             // An offline host is never given the token.
             SteamHostFiles.writeLogin(folder, account.accountName, account.steamId, if (offline(shortcut)) null else account.refreshToken)
             Log.i(TAG, "Linux host staged in ${folder.path}" + if (offline(shortcut)) " (offline)" else "")
+            // The game's Steam Cloud saves (the host's Steam folder is ~/Steam), unless the host starts offline.
+            val appId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut)
+            if (appId != 0L && !offline(shortcut)) {
+                val steamFolder = File(container.linuxHomeDir, "Steam")
+                com.skynetemu.app.steamlibrary.SteamCloudLaunch.beforeGame(context, steamFolder, appId)
+                com.skynetemu.app.steamlibrary.SteamCloudLaunch.afterGame(context, steamFolder, File(folder, "stop.txt"), appId)
+            }
             null
         } catch (e: IOException) {
             Log.w(TAG, "cannot stage the Linux host", e)

@@ -46,7 +46,7 @@ import java.util.concurrent.TimeoutException;
  * One signed-in connection to Steam for the library and the downloads (JavaSteam, GameNative's fork). Like the sign-in's connection it logs on with the
  * stored token under our own login id, never sends a logoff, and is closed by a plain disconnect. Only this class (and the sign-in backend) touches JavaSteam.
  */
-public final class SteamLibrarySession implements AutoCloseable, DepotEngine {
+public final class SteamLibrarySession implements AutoCloseable, DepotEngine, CloudEngine {
     private static final int LOGIN_ID = 0x534b4e33;
     private static final long CONNECT_SECONDS = 20, LOGON_SECONDS = 30, LICENSE_SECONDS = 60, QUERY_SECONDS = 90;
 
@@ -170,6 +170,116 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine {
             }
         }
         return out;
+    }
+
+    private static final okhttp3.OkHttpClient HTTP = new okhttp3.OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build();
+
+    private static String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : bytes) out.append(String.format("%02x", b));
+        return out.toString();
+    }
+
+    @Override
+    public CloudListing cloudList(int appId) throws IOException {
+        try {
+            in.dragonbra.javasteam.steam.handlers.steamcloud.AppFileChangeList list = cloud.getAppFileListChange(appId, 0L).get(QUERY_SECONDS, TimeUnit.SECONDS);
+            java.util.List<CloudFile> files = new java.util.ArrayList<>();
+            for (in.dragonbra.javasteam.steam.handlers.steamcloud.AppFileInfo f : list.getFiles()) {
+                if (f.getPersistState() != in.dragonbra.javasteam.protobufs.steamclient.Enums.ECloudStoragePersistState.k_ECloudStoragePersistStatePersisted) continue;
+                files.add(new CloudFile(f.getFilename(), hex(f.getShaFile()), f.getRawFileSize(), f.getTimestamp().getTime(), f.getHasPathPrefixIndex()));
+            }
+            return new CloudListing(list.getCurrentChangeNumber(), files);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new IOException("Steam Cloud did not answer: " + e);
+        }
+    }
+
+    @Override
+    public byte[] cloudDownload(int appId, CloudFile file) throws IOException {
+        try {
+            in.dragonbra.javasteam.steam.handlers.steamcloud.FileDownloadInfo info = cloud.clientFileDownload(appId, file.getName()).get(QUERY_SECONDS, TimeUnit.SECONDS);
+            if (info.getEncrypted()) throw new IOException("The cloud file " + file.getName() + " is encrypted.");
+            okhttp3.Request.Builder request = new okhttp3.Request.Builder().url((info.getUseHttps() ? "https://" : "http://") + info.getUrlHost() + info.getUrlPath());
+            for (in.dragonbra.javasteam.steam.handlers.steamcloud.HttpHeaders h : info.getRequestHeaders()) request.header(h.getName(), h.getValue());
+            byte[] body;
+            try (okhttp3.Response response = HTTP.newCall(request.build()).execute()) {
+                if (!response.isSuccessful() || response.body() == null) throw new IOException("Steam's cloud server answered " + response.code());
+                body = response.body().bytes();
+            }
+            byte[] data = unpack(body, info.getRawFileSize());
+            java.security.MessageDigest digest;
+            try { digest = java.security.MessageDigest.getInstance("SHA-1"); } catch (java.security.NoSuchAlgorithmException e) { throw new IOException(e); }
+            if (!hex(digest.digest(data)).equals(file.getSha1())) throw new IOException("The cloud file " + file.getName() + " did not arrive intact.");
+            return data;
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new IOException("Steam Cloud did not answer: " + e);
+        }
+    }
+
+    /** The cloud sends a file as it is, or compressed (a zip with one entry, or zlib): the one that gives its real size. */
+    private static byte[] unpack(byte[] body, int rawSize) throws IOException {
+        if (body.length == rawSize) return body;
+        if (body.length > 4 && body[0] == 'P' && body[1] == 'K') {
+            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(body))) {
+                if (zip.getNextEntry() != null) return readAll(zip);
+            }
+        }
+        try (java.util.zip.InflaterInputStream in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(body))) {
+            return readAll(in);
+        } catch (IOException e) {
+            try (java.util.zip.InflaterInputStream in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(body), new java.util.zip.Inflater(true))) {
+                return readAll(in);
+            }
+        }
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+        return out.toByteArray();
+    }
+
+    /** Removes a file from an app's cloud (for tests with a throwaway file only: the sync itself never deletes). */
+    public boolean cloudDelete(int appId, String name) throws IOException {
+        try {
+            return Boolean.TRUE.equals(cloud.deleteFile(appId, name).get(QUERY_SECONDS, TimeUnit.SECONDS));
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new IOException("Steam Cloud did not answer: " + e);
+        }
+    }
+
+    @Override
+    public void cloudUpload(int appId, java.util.List<CloudUpload> files) throws IOException {
+        try {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (CloudUpload f : files) names.add(f.getName());
+            in.dragonbra.javasteam.steam.handlers.steamcloud.AppUploadBatchResponse batch =
+                    cloud.beginAppUploadBatch(appId, "SkyNetEmu", names, new java.util.ArrayList<String>(), 0L, 0L).get(QUERY_SECONDS, TimeUnit.SECONDS);
+            for (CloudUpload f : files) {
+                byte[] sha = new byte[f.getSha1().length() / 2];
+                for (int i = 0; i < sha.length; i++) sha[i] = (byte) Integer.parseInt(f.getSha1().substring(2 * i, 2 * i + 2), 16);
+                in.dragonbra.javasteam.steam.handlers.steamcloud.FileUploadInfo begin = cloud.beginFileUpload(appId, f.getBytes().length, f.getBytes().length, sha,
+                        new java.util.Date(f.getTimeMillis()), f.getName(), -1, 0, false, false, null, batch.getBatchID(), kotlinx.coroutines.GlobalScope.INSTANCE).get(QUERY_SECONDS, TimeUnit.SECONDS);
+                boolean ok = true;
+                for (in.dragonbra.javasteam.steam.handlers.steamcloud.FileUploadBlockDetails block : begin.getBlockRequests()) {
+                    byte[] part = java.util.Arrays.copyOfRange(f.getBytes(), (int) block.getBlockOffset(), (int) block.getBlockOffset() + block.getBlockLength());
+                    okhttp3.Request.Builder request = new okhttp3.Request.Builder().url((block.getUseHttps() ? "https://" : "http://") + block.getUrlHost() + block.getUrlPath())
+                            .put(okhttp3.RequestBody.create(part, null));
+                    for (in.dragonbra.javasteam.steam.handlers.steamcloud.HttpHeaders h : block.getRequestHeaders()) request.header(h.getName(), h.getValue());
+                    try (okhttp3.Response response = HTTP.newCall(request.build()).execute()) {
+                        if (!response.isSuccessful()) ok = false;
+                    }
+                }
+                Boolean committed = cloud.commitFileUpload(ok, appId, sha, f.getName()).get(QUERY_SECONDS, TimeUnit.SECONDS);
+                if (!ok || !Boolean.TRUE.equals(committed)) throw new IOException("Steam Cloud did not take " + f.getName());
+            }
+            cloud.completeAppUploadBatch(appId, batch.getBatchID(), EResult.OK).get(QUERY_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new IOException("Steam Cloud did not answer: " + e);
+        }
     }
 
     /** What the account has in Steam Cloud for an app: one line per file (name, size, time, platforms, which root), for diagnostics. */
