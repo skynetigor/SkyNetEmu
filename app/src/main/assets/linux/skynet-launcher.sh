@@ -354,9 +354,10 @@ if { [ "$app_id" = 391220 ] || [ "$app_id" = 750920 ] || [ "$app_id" = 383150 ] 
     # The bridge starts the ELF itself (the start script only sets variables, which the bridge sets for this game).
     [ "$app_id" != 730 ] || [ -z "${cs2_root:-}" ] || cmd[0]="$cs2_root/bin/linuxsteamrt64/cs2"
     [ "${#sky_wrap[@]}" = 0 ] || fail "Direct FEX does not support command wrappers."
-    [ -x "${SKY_DIRECT_FEX_CLIENT:-}" ] || fail "Direct FEX launch client is unavailable."
+    [ -f "${SKY_DIRECT_FEX_CLIENT:-}" ] || fail "Direct FEX launch client is unavailable."
     [ "${#sky_args[@]}" -gt 0 ] && cmd=("${cmd[@]}" "${sky_args[@]}")
-    SKY_DIRECT_FEX_APPID="$app_id" "$SKY_DIRECT_FEX_CLIENT" "${cmd[@]}" &
+    # The client is an Android program: the preload of a session without proot is made of glibc libraries it cannot load.
+    LD_PRELOAD= SKY_DIRECT_FEX_APPID="$app_id" "$SKY_DIRECT_FEX_CLIENT" "${cmd[@]}" &
     game=$!
     trap 'cancelled=1; kill -TERM "$game" 2>/dev/null' TERM INT
     wait "$game"

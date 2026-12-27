@@ -25,7 +25,7 @@ final class SteamClientScript {
                         + "( cd \"$H\" && exec env SKY_INPUT_DIR=/nonexistent SDL_JOYSTICK_DISABLE=1 SDL_GAMECONTROLLER_IGNORE_DEVICES=all LD_LIBRARY_PATH=\"$H/arm64\" "
                         + "./steamhost \"$H/arm64\" \"$H\" ${6:-} ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
                         + "for i in $(seq 1 90); do [ -e \"$H/ready\" ] && break; [ -e \"$H/failed\" ] && break; sleep 1; done; "
-                        + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; "
+                        + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; sleep ${SKY_HOST_SETTLE:-4}; "
                         + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\" SKY_STEAM_HOST=1; "
                         + "echo \"== game start: app=$1 program=$5\"; sky_stage game_start; "
                         + "cd \"${5%/*}\" 2>/dev/null; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; sky_stage game_exit_$code; "

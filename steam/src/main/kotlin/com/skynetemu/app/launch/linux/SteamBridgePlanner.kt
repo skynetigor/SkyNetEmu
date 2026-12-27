@@ -44,7 +44,7 @@ data class SniperLibraryFact(
 )
 
 /** Everything the prepare plan reads, as plain data, built once at the edge (nothing here is read from a device or a file by the planner). */
-data class SteamBridgeInputs(
+data class SteamBridgeInputs @JvmOverloads constructor(
     val variant: SteamBridgeVariant,
     val game: SteamBridgeGame,
     /** The request: the entry point the client asked for, then the game's arguments. */
@@ -83,7 +83,10 @@ data class SteamBridgeInputs(
     val realFilesInTheWay: Set<String>,
     /** By library name: what the edge found about the game's sniper libraries. */
     val sniper: Map<String, SniperLibraryFact>,
+    /** The folder of the x86-64 `steamclient.so` the game loads (`~/.steam/sdk64`): the app's own Steam host's, or null for the client's `linux64`. */
+    val clientLibraries: String? = null,
 ) {
+    val sdk64: String get() = clientLibraries ?: File(steam, "linux64").path
     val directHome: String get() = File(directory, "home").path
     val legacy: String get() = File(directory, "legacy").path
     val sniperFolder: String get() = File(directory, "sniper-" + game.appId).path
@@ -144,7 +147,7 @@ object SteamBridgePlanner {
     /** The library path of the game: its own folders, the scout and sniper libraries, the client's, and the request's own list. */
     private fun libraries(i: SteamBridgeInputs, plan: LaunchPlanBuilder): String {
         val sniperPath = if (i.game.sniperLibraries.isEmpty()) "" else ":" + i.sniperFolder
-        var libraries = i.game.libraryPath(i.gameRoot) + ":" + i.legacy + sniperPath + ":" + i.steam + "/linux64"
+        var libraries = i.game.libraryPath(i.gameRoot) + ":" + i.legacy + sniperPath + ":" + i.sdk64
         val custom = plan.childEnv("LD_LIBRARY_PATH")
         if (custom != null && custom.isNotEmpty()) libraries += ":" + custom.replace("/root/", i.home + "/")
         return libraries
@@ -175,7 +178,7 @@ object SteamBridgePlanner {
                 link(i, plan, File(directHome, ".steam/$name").path, File(i.home, ".steam/$name").path)
             link(i, plan, File(directHome, ".steam/steam").path, i.steam)
             link(i, plan, File(directHome, ".steam/root").path, i.steam)
-            link(i, plan, File(directHome, ".steam/sdk64").path, File(i.steam, "linux64").path)
+            link(i, plan, File(directHome, ".steam/sdk64").path, i.sdk64)
         },
         step("bridge-scout-libraries", LaunchPhase.PREPARE_FILES, 10) { i, plan ->
             plan.addEffect(PlanEffect.CreateDirectory(i.legacy))

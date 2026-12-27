@@ -506,7 +506,7 @@ public final class LinuxSession {
         LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
                 .venus(LinuxVenus.selected(context))
                 .steamClient(java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER))
-                .steamNoProot(steamNoProot(container))
+                .steamNoProot(steamNoProot(container) || appSteamHost(guestCommand))
                 .bionicExtra(container.getExtra(LinuxBionicSession.EXTRA))
                 .noProotExtra(container.getExtra(EXTRA_NO_PROOT))
                 .emulatorExtra(container.getExtra(LinuxEmulator.EXTRA_EMULATOR))
@@ -526,6 +526,12 @@ public final class LinuxSession {
      * client ({@link LinuxDirectFexBridge#attach}), nothing hooks a client without proot yet, so a 64-bit FEX game (Counter-Strike 2) keeps
      * the client under proot and runs itself on the Android FEX without it. Box64 containers keep the opt-in.
      */
+    /** The app's own Steam host session (SteamClientPlanner.commandWithHost): a glibc program that aborts under proot, so it never runs there. */
+    static boolean appSteamHost(String[] guestCommand) {
+        java.util.List<String> words = java.util.Arrays.asList(guestCommand);
+        return words.contains(STEAM_MARKER) && words.contains(com.skynetemu.app.launch.linux.SteamClientPlanner.HOST);
+    }
+
     static boolean steamNoProot(Container container) {
         if (!"1".equals(container.getExtra(EXTRA_STEAM_NO_PROOT))) return false;
         boolean fex = LinuxEmulator.FEX.equals(container.getExtra(LinuxEmulator.EXTRA_EMULATOR));

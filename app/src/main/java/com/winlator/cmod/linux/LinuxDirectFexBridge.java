@@ -78,6 +78,8 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     private final String socketName = "skynet-fex-" + UUID.randomUUID();
     private final Map<String, String> sessionEnv = new LinkedHashMap<>();
     private final List<String> bindings = new ArrayList<>();
+    /** The session is the app's own Steam host's (no Steam client): the games load its x86-64 client library. */
+    private boolean appHost;
     private final File directory;
     private volatile boolean stopped;
     private volatile boolean suspended;
@@ -104,7 +106,51 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         server = new LocalServerSocket(socketName);
     }
 
+    /**
+     * The attach for the app's own Steam host (a session without proot, {@code /system/bin/env -i KEY=value... <loader> ...}): the same two entries, and
+     * the path table (SKY_PATHMAP, guest=phone pairs) as the proot-style binds the games' paths are translated with. No Android folders are bound:
+     * a session without proot sees the phone's own file system.
+     */
+    private LinuxSession.Launch attachDirect(LinuxSession.Launch launch) {
+        appHost = true;
+        List<String> argv = new ArrayList<>(Arrays.asList(launch.argv));
+        int dash = argv.indexOf("-i");
+        if (dash < 0) throw new IllegalArgumentException("Missing isolated Steam environment");
+        int end = dash + 1;
+        while (end < argv.size() && argv.get(end).indexOf('=') > 0 && !argv.get(end).startsWith("/")) {
+            String entry = argv.get(end);
+            int separator = entry.indexOf('=');
+            // What the games get is the guest's environment: not what makes this glibc session work (the path table, the loader, the preload).
+            String name = entry.substring(0, separator);
+            if (!name.equals("LD_PRELOAD") && !name.equals("SKY_PATHMAP") && !name.equals("SKY_ROOT") && !name.equals("SKY_LIBPATH")
+                    && !name.equals("SKY_LOADER") && !name.equals("SKY_SELF")) sessionEnv.put(name, entry.substring(separator + 1));
+            if (entry.startsWith("SKY_PATHMAP=")) {
+                // The client is an Android program started by the session's script: the folders it and its libraries are in are the phone's own.
+                StringBuilder table = new StringBuilder(entry);
+                // (/data/app is the folder as a whole: the table splits at the first "=", which the install folder's own name has in it)
+                List<String> own = new ArrayList<>(Arrays.asList("/system", "/data/app"));
+                for (String folder : new String[]{"/apex", "/linkerconfig"}) if (new File(folder).isDirectory()) own.add(folder);
+                for (String folder : own) table.append('|').append(folder).append('=');
+                entry = table.toString();
+                argv.set(end, entry);
+                separator = entry.indexOf('=');
+                for (String pair : entry.substring(separator + 1).split("\\|")) {
+                    int eq = pair.indexOf('=');
+                    if (eq > 0 && eq + 1 < pair.length()) { bindings.add("-b"); bindings.add(pair.substring(eq + 1) + ":" + pair.substring(0, eq)); }
+                }
+            }
+            end++;
+        }
+        argv.add(end, "SKY_DIRECT_FEX_SOCKET=" + socketName);
+        argv.add(end + 1, "SKY_DIRECT_FEX_CLIENT=" + new File(environment.getContext().getApplicationInfo().nativeLibraryDir, "libdirect_fex_client.so").getPath());
+        Thread listener = new Thread(this::serve, "linux-direct-fex");
+        listener.setDaemon(true);
+        listener.start();
+        return new LinuxSession.Launch(argv.toArray(new String[0]), launch.hostEnv, launch.workingDir, launch.executionMode);
+    }
+
     public LinuxSession.Launch attach(LinuxSession.Launch launch, String[] command) {
+        if ("direct".equals(launch.executionMode)) return attachDirect(launch);
         if (!"proot".equals(launch.executionMode))
             throw new IllegalArgumentException("Direct FEX bridge requires the native Steam PRoot session");
         List<String> optional = new ArrayList<>();
@@ -305,7 +351,8 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 assets, home.getPath(), gameRoot.getPath(), executable.getPath(), steam.getPath(), directory.getPath(), rt.getPath(),
                 context.getFilesDir().getPath(), environment.getImageFs().getRootDir().getPath(), shm, rootfs.dir.getPath(),
                 variant == SteamBridgeVariant.FEX_GUEST ? LinuxEmulator.binary(emulator).getPath() : null, fexConfig, scout, inTheWay,
-                sniperFacts(game, steam, new File(directory, "sniper-" + game.getAppId())));
+                sniperFacts(game, steam, new File(directory, "sniper-" + game.getAppId())),
+                appHost ? new File(home, ".skynet/steamhost/x64").getPath() : null);
         LaunchPlan prepared = SteamBridgePlanner.plan(inputs);
         PlanExecutor.apply(prepared);
         // The bundled copies of the sniper libraries the runtime does not have: staged after the plan's links are in place.
