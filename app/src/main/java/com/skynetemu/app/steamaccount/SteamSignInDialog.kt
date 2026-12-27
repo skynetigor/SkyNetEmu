@@ -85,40 +85,9 @@ import com.winlator.cmod.ui.GamepadNavigation
 import com.winlator.cmod.ui.theme.WinZTheme
 
 /**
- * The Steam sign-in dialog (Settings > Environments > Steam account). One card whose content is the state of a [SteamSignInModel]; the words,
- * the states and the reasons are in docs/steam-app-client-ux-phase1-2026-12-26.md of the companion repository.
+ * The Steam sign-in card: one card whose content is the state of a [SteamSignInModel] (the Steam tab of the Library and Settings > Steam lay it out in their pages).
+ * The words, the states and the reasons are in docs/steam-app-client-ux-phase1-2026-12-26.md of the companion repository.
  */
-object SteamSignInDialog {
-    @JvmStatic
-    fun show(context: Context, onClosed: Runnable?) {
-        val model = SteamAccounts.newModel(context)
-        val dialog = ComponentDialog(context, com.winlator.cmod.R.style.GameSavesDialog)
-        dialog.show()
-        val controllerInput = dialog.window?.let(GamepadNavigation::install)
-        dialog.setOnDismissListener {
-            controllerInput?.close()
-            model.close()
-            onClosed?.run()
-        }
-        dialog.window?.apply {
-            // No screenshots or recents thumbnail of a password being typed. Only a debug build can lift this, to take screenshots of the screens.
-            if (!SteamAccounts.allowScreenshots(context)) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-            decorView.setBackgroundColor(AndroidColor.TRANSPARENT)
-            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(0f)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
-        dialog.setContentView(ComposeView(context).apply {
-            setBackgroundColor(AndroidColor.TRANSPARENT)
-            setContent { WinZTheme { SteamSignInPanel(model, autoFocus = !SteamAccounts.allowScreenshots(context), onClose = dialog::dismiss) } }
-        })
-        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        model.start()
-    }
-}
-
 private object Words {
     const val TRUST = "Your password goes to Steam only. SkyNetEmu does not save it."
     const val QR_NEEDS_APP = "Needs the Steam mobile app with Steam Guard."
@@ -129,7 +98,7 @@ private object Words {
 private val LocalInline = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
-internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true, inline: Boolean = false, onClose: () -> Unit) {
+internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true, inline: Boolean = false, fillHeight: Boolean = true, onClose: () -> Unit) {
     var state by remember { mutableStateOf(model.state) }
     DisposableEffect(model) {
         val subscription = model.observe { state = it }
@@ -138,7 +107,7 @@ internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true
     androidx.compose.runtime.CompositionLocalProvider(LocalInline provides inline) {
     Box(
         Modifier
-            .fillMaxSize()
+            .then(if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .then(if (inline) Modifier else Modifier.background(Color.Black.copy(alpha = 0.6f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }),
         contentAlignment = Alignment.Center,
@@ -466,7 +435,7 @@ private fun RuntimeRow(title: String, why: String, installedText: String, access
 }
 
 @Composable
-private fun RuntimeRows() {
+internal fun RuntimeRows() {
     val context = LocalContext.current
     val windows = remember { SteamAccounts.runtime(context) }
     val linux = remember { SteamAccounts.linuxRuntime(context) }

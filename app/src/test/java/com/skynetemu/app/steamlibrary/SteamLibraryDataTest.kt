@@ -68,4 +68,15 @@ class SteamLibraryDataTest {
         val root = library("linux", installDir = "..")
         assertNull(SteamUninstaller.find(root, 42))
     }
+
+    @Test fun allListsOnlyTheGamesTheAppInstalledByName() {
+        val root = temp.newFolder()
+        fun add(id: Long, name: String, platform: String) {
+            File(root, "steamapps/common/$name").mkdirs()
+            File(root, "steamapps/appmanifest_$id.acf").writeText(SteamAppManifest.text(id, name, name, 1, "public", "english", emptyList(), 10, 1, 1, platform))
+        }
+        add(2, "Zeta", "linux"); add(1, "Alpha", "windows"); add(3, "Client Game", "")
+        assertEquals(listOf("Alpha", "Zeta"), SteamUninstaller.all(root).map { it.name })
+        assertEquals(emptyList<InstalledSteamGame>(), SteamUninstaller.all(File(root, "nothing")))
+    }
 }

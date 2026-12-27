@@ -59,4 +59,35 @@ object SteamGameShortcuts {
             }, "steam-delete").start()
         }
     }
+
+    /** What [deleteAll] did: games deleted, bytes freed, and the games that could not be deleted (with the reason). */
+    class DeleteAllResult(val deleted: Int, val freedBytes: Long, val failed: List<String>)
+
+    /**
+     * Deletes every game the app installed (see [SteamUninstaller.uninstall]) and the Windows shortcuts made for them (a Linux game's shortcut follows its manifest at the
+     * next library sync). Blocking: call it off the main thread. Refuses while a download runs. Games of the Steam client are not touched.
+     */
+    @JvmStatic
+    fun deleteAll(context: Context): DeleteAllResult {
+        if (SteamDownloads.isRunning()) return DeleteAllResult(0, 0, listOf("A download is running. Cancel it first."))
+        val app = context.applicationContext
+        val manager = com.winlator.cmod.container.ContainerManager(app)
+        var deleted = 0
+        var freed = 0L
+        val failed = ArrayList<String>()
+        for (game in SteamUninstaller.all(SteamPaths.APP_LIBRARY)) {
+            when (val result = SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, false)) {
+                is UninstallResult.Done -> {
+                    deleted++
+                    freed += result.freedBytes
+                    SteamWindowsGames.shortcutOf(manager, game.appId.toString())?.let { file ->
+                        val base = file.path.substringBeforeLast('.')
+                        file.delete(); File("$base.lnk").delete(); File("$base.bat").delete()
+                    }
+                }
+                is UninstallResult.Refused -> failed.add("${game.name}: ${result.reason}")
+            }
+        }
+        return DeleteAllResult(deleted, freed, failed)
+    }
 }

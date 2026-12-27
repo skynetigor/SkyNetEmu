@@ -150,7 +150,6 @@ interface SettingsCallbacks {
     fun onReinstallImageFs()
     fun onPresetAction(kind: String, id: String, action: String)
     fun onOpenSteam()
-    fun onOpenSteamAccount()
     fun onRefreshGameProfiles()
     fun onClearRegistryCache()
 }
@@ -196,7 +195,7 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
 
     // The groups, as in the container editor: listed beside the page of the chosen one when the room allows it, otherwise
     // stacked as sections that open and close. The settings are written as they are changed, so there is no footer.
-    val categories = listOf(
+    val categories = listOfNotNull(
         EditorCategory("performance_tuning", "Performance tuning", "Global defaults for games", false) {
             PerformanceTuningGlobalCard()
         },
@@ -220,9 +219,6 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             NavigationRow(Icons.Outlined.Dns, "Containers", "Create and manage Windows and Linux environments") {
                 context.startActivity(Intent(context, ContainersSettingsActivity::class.java))
             }
-            if (model.steamAccountVisible) {
-                NavigationRow(Icons.Outlined.AccountCircle, "Steam account", model.steamAccountSummary, callbacks::onOpenSteamAccount)
-            }
             NavigationRow(
                 Icons.Outlined.SportsEsports, "Steam",
                 if (model.steamReady) model.steamSummary else "Not set up yet: ${model.steamSummary}",
@@ -230,6 +226,9 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
             )
             NavigationRow(Icons.Outlined.Apps, "Components", "Wine, Proton, DXVK, VKD3D and runtimes", callbacks::onOpenComponents)
         },
+        if (model.steamAccountVisible) EditorCategory("steam", "Steam", model.steamAccountSummary, false) {
+            com.skynetemu.app.steamlibrary.SteamSettingsPage()
+        } else null,
         EditorCategory(
             "presets", "Presets",
             model.box64Presets.firstOrNull { it.id == model.selectedBox64Preset }?.let { "Box64: ${it.name}" } ?: "Box64 and FEXCore",

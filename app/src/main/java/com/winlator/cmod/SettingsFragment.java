@@ -548,11 +548,6 @@ public class SettingsFragment extends Fragment {
             }
 
             @Override
-            public void onOpenSteamAccount() {
-                com.skynetemu.app.steamaccount.SteamSignInDialog.show(requireContext(), SettingsFragment.this::refreshCompose);
-            }
-
-            @Override
             public void onRefreshGameProfiles() {
                 Context appContext = requireContext().getApplicationContext();
                 Toast.makeText(appContext, "Refreshing game profiles…", Toast.LENGTH_SHORT).show();

@@ -49,3 +49,10 @@ object SteamUninstaller {
 
     private fun sizeOf(folder: File): Long = folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 }
+
+/** Every game the app installed in [library] (its manifests that carry the app's platform record), by name. */
+fun SteamUninstaller.all(library: File): List<InstalledSteamGame> {
+    val manifests = File(library, "steamapps").listFiles { f -> f.name.startsWith("appmanifest_") && f.name.endsWith(".acf") } ?: return emptyList()
+    return manifests.mapNotNull { it.name.removePrefix("appmanifest_").removeSuffix(".acf").toLongOrNull() }
+        .mapNotNull { find(library, it) }.sortedBy { it.name.lowercase() }
+}
