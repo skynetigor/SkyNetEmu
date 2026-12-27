@@ -24,13 +24,26 @@ final class SteamClientScript {
                         + "rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; "
                         // what an earlier session left in shared memory (the library's object with the games) may stay locked
                         + "rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; sky_stage host_start; "
+                        // The library's start-up hangs now and then (its main loop "stalls" before the account is logged on, or after a crash and a start again):
+                        // a host that is not logged on after 20 s is stopped and started again, up to five times; the game starts only when it is on, or failed.
+                        // (The host deletes login.dat as soon as it has read it: a copy is kept for the starts again, and wiped when the host is on or gave up.)
+                        + "if [ -f \"$H/login.dat\" ]; then cp -f \"$H/login.dat\" \"$H/login.keep\" && chmod 600 \"$H/login.keep\"; fi; "
+                        + "sky_host() { rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; "
+                        + "if [ ! -f \"$H/login.dat\" ] && [ -f \"$H/login.keep\" ]; then cp -f \"$H/login.keep\" \"$H/login.dat\" && chmod 600 \"$H/login.dat\"; fi; "
                         + "( cd \"$H\" && exec env SKY_INPUT_DIR=/nonexistent SDL_JOYSTICK_DISABLE=1 SDL_GAMECONTROLLER_IGNORE_DEVICES=all LD_LIBRARY_PATH=\"$H/arm64\" "
                         + "./steamhost \"$H/arm64\" \"$H\" ${6:-} ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
-                        + "for i in $(seq 1 90); do [ -e \"$H/ready\" ] && break; [ -e \"$H/failed\" ] && break; sleep 1; done; "
+                        + "for i in $(seq 1 20); do [ -e \"$H/ready\" ] && return 0; [ -e \"$H/failed\" ] && return 0; sleep 1; done; return 1; }; "
+                        + "for attempt in 1 2 3 4 5; do sky_host && break; echo \"== steam host not logged on after 20 s (attempt $attempt): started again\"; "
+                        // TERM first: the host's supervisor then ends its worker and what the worker started; KILL only if it stays
+                        + "kill -TERM $hostpid 2>/dev/null; for j in 1 2 3; do kill -0 $hostpid 2>/dev/null || break; sleep 1; done; kill -KILL $hostpid 2>/dev/null; wait $hostpid 2>/dev/null; done; "
+                        + "if [ -f \"$H/login.keep\" ]; then : > \"$H/login.keep\"; rm -f \"$H/login.keep\"; fi; "
                         + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; sleep ${SKY_HOST_SETTLE:-4}; "
                         + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\" SKY_STEAM_HOST=1; "
                         + "echo \"== game start: app=$1 program=$5\"; sky_stage game_start; "
-                        + "cd \"${5%/*}\" 2>/dev/null; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; sky_stage game_exit_$code; "
+                        // A game that dies with a segmentation fault within 30 s of its start (the emulated start-up now and then does) is started again, twice at most.
+                        + "cd \"${5%/*}\" 2>/dev/null; tries=0; while :; do began=$SECONDS; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; "
+                        + "if [ \"$code\" = 139 ] && [ $((SECONDS - began)) -lt 30 ] && [ $tries -lt 2 ]; then tries=$((tries + 1)); echo \"== game crashed at start: started again ($tries)\"; sleep 2; continue; fi; break; done; "
+                        + "sky_stage game_exit_$code; "
                         + "touch \"$H/stop.txt\"; for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 $hostpid 2>/dev/null || break; sleep 1; done; kill $hostpid 2>/dev/null; exit $code; fi; "
                         // The runtime ships gawk (what awk links to) without the execute bit, and the installer needs awk.
                         + "chmod 755 /usr/bin/gawk; "

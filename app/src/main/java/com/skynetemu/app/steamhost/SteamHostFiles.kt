@@ -45,7 +45,7 @@ object SteamHostFiles {
         val exe = File(folder, HOST_EXE)
         val bytes = hostExe()
         if (!exe.isFile || exe.length() != bytes.size.toLong() || !exe.readBytes().contentEquals(bytes)) exe.writeBytes(bytes)
-        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat")) File(folder, name).delete()
+        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat", "login.keep")) File(folder, name).delete()
         return folder
     }
 
@@ -152,7 +152,7 @@ object SteamLinuxHostFiles {
         val bytes = hostBinary()
         if (!exe.isFile || exe.length() != bytes.size.toLong() || !exe.readBytes().contentEquals(bytes)) exe.writeBytes(bytes)
         exe.setExecutable(true, false)
-        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat")) File(folder, name).delete()
+        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat", "login.keep")) File(folder, name).delete()
         return folder
     }
 }
