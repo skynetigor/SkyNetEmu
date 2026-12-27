@@ -96,7 +96,8 @@ class AddGameFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         exe = File(requireArguments().getString("exe").orEmpty())
-        kind = ExecutableKind.of(exe).takeIf { it != ExecutableKind.NONE } ?: ExecutableKind.WINDOWS
+        // A start script is looked through to the program it starts (a script that starts a 32-bit game needs FEX, not Box64).
+        kind = ExecutableKind.of(exe).takeIf { it != ExecutableKind.NONE }?.let { com.skynetemu.app.setup.ProgramResolver.refine(exe, it) } ?: ExecutableKind.WINDOWS
         windowsArchitecture = if (kind.isLinux) WindowsExecutable.Architecture.UNKNOWN else WindowsExecutable.detect(exe)
         if (phase is Phase.Loading) load()
         return ComposeView(requireContext()).apply {
