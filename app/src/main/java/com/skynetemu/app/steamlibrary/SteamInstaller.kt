@@ -76,6 +76,9 @@ class SteamInstaller(private val engine: DepotEngine, private val ownerSteamId: 
         fun onMessage(message: String)
         fun onBytes(done: Long, total: Long)
         fun onFinished(ok: Boolean, error: String?)
+
+        /** A sentence for the user about the result (what the app did differently from what was asked), sent before [onFinished]. */
+        fun onNote(note: String) {}
     }
 
     fun install(plan: SteamInstallPlan, listener: Listener): DepotEngine.Handle {
@@ -94,9 +97,12 @@ class SteamInstaller(private val engine: DepotEngine, private val ownerSteamId: 
                 }
                 try {
                     File(plan.folder, ".DepotDownloader/staging").deleteRecursively()
+                    // The record says what the files are: the game's shortcut follows it (a "Linux" install of Windows files is a Windows game).
+                    val checked = InstalledProgramCheck.check(plan.platform, plan.folder)
+                    checked.note?.let { listener.onNote(it) }
                     val text = SteamAppManifest.text(
                         plan.info.appId, plan.info.name, plan.installDir, plan.buildId, plan.branch, plan.language,
-                        plan.picks.map { InstalledDepot(it.depot, it.manifest, it.size) }, plan.installBytes, ownerSteamId, clock(), plan.platform,
+                        plan.picks.map { InstalledDepot(it.depot, it.manifest, it.size) }, plan.installBytes, ownerSteamId, clock(), checked.platform,
                     )
                     plan.manifestFile.parentFile?.mkdirs()
                     val tmp = File(plan.manifestFile.parentFile, plan.manifestFile.name + ".tmp")

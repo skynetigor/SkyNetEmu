@@ -76,7 +76,7 @@ sealed interface InstallState {
         /** Comparing the files already on the device with the game's, nothing fetched yet. */
         val checking: Boolean get() = done == 0L && message.startsWith("Validating")
     }
-    class Done(val folder: java.io.File, val elapsedSeconds: Long = 0) : InstallState
+    class Done(val folder: java.io.File, val elapsedSeconds: Long = 0, val note: String = "") : InstallState
     class Failed(val message: String) : InstallState
 }
 
@@ -103,7 +103,7 @@ object SteamDownloads {
         return when (val s = entry.state) {
             DownloadState.Queued -> InstallState.Queued
             is DownloadState.Running -> InstallState.Running(s.message, s.done, s.total, s.bytesPerSecond, s.etaSeconds, s.startedAtMillis)
-            is DownloadState.Done -> (entry.task as? SteamDownloadTask)?.let { InstallState.Done(it.plan.folder, s.elapsedSeconds) } ?: InstallState.Idle
+            is DownloadState.Done -> (entry.task as? SteamDownloadTask)?.let { InstallState.Done(it.plan.folder, s.elapsedSeconds, s.note) } ?: InstallState.Idle
             is DownloadState.Failed -> if (entry.task != null) InstallState.Failed(s.message) else InstallState.Idle
             DownloadState.Cancelled -> InstallState.Idle
         }
@@ -164,6 +164,7 @@ class SteamDownloadTask(val plan: SteamInstallPlan) : DownloadTask {
             inner = SteamInstaller(session, owner).install(plan, object : SteamInstaller.Listener {
                 override fun onMessage(message: String) = say(message)
                 override fun onBytes(done: Long, total: Long) = listener.onBytes(done, total)
+                override fun onNote(note: String) = listener.onNote(note)
                 override fun onFinished(ok: Boolean, error: String?) {
                     if (ok && plan.info.appId == SteamLinuxTools.SCOUT_APP) SteamLinuxTools.restoreLinks(plan.folder)
                     val toolLibrary = SteamLinuxTools.library(app)

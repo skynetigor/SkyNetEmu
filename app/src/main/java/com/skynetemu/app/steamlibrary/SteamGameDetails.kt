@@ -347,6 +347,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun Finished(state: InstallState.Done, onBack: () -> Unit) {
     Text("Installed in ${DownloadFormat.duration(state.elapsedSeconds)}. The game is now in your Steam tab, ready to play.")
+    if (state.note.isNotEmpty()) Text(state.note, color = Color(0xFFE8B84A))
     Button(onClick = onBack) { Text("Back to the library") }
 }
 

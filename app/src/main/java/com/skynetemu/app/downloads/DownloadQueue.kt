@@ -173,6 +173,7 @@ class DownloadQueue(
         private var message = "Starting…"
         private var done = 0L
         private var total = 0L
+        private var note = ""
 
         override fun onMessage(message: String) {
             synchronized(this@DownloadQueue) {
@@ -180,6 +181,10 @@ class DownloadQueue(
                 this.message = message
                 update()
             }
+        }
+
+        override fun onNote(note: String) {
+            synchronized(this@DownloadQueue) { if (token == runToken && runningId == id) this.note = note }
         }
 
         override fun onBytes(done: Long, total: Long) {
@@ -209,7 +214,7 @@ class DownloadQueue(
                 val at = now()
                 if (entry != null) {
                     val next = when {
-                        ok -> DownloadState.Done(stats?.elapsedSeconds(at) ?: 0)
+                        ok -> DownloadState.Done(stats?.elapsedSeconds(at) ?: 0, note)
                         cancelRequested -> DownloadState.Cancelled
                         else -> DownloadState.Failed(error ?: "The download did not finish.")
                     }

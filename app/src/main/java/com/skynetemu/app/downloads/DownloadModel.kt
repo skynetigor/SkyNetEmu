@@ -17,7 +17,8 @@ sealed interface DownloadState {
         val checking: Boolean get() = done == 0L && message.startsWith("Validating")
     }
 
-    class Done(val elapsedSeconds: Long) : DownloadState
+    /** [note] is a sentence about what the provider did differently from what was asked (empty when nothing). */
+    class Done(val elapsedSeconds: Long, val note: String = "") : DownloadState
     class Failed(val message: String) : DownloadState
     object Cancelled : DownloadState
 
@@ -48,6 +49,9 @@ interface DownloadTask {
     interface Listener {
         fun onMessage(message: String)
         fun onBytes(done: Long, total: Long)
+
+        /** A sentence for the user about the result, sent before [onFinished] (what was done differently from what was asked). */
+        fun onNote(note: String) {}
 
         /** The end, once: [error] says why when [ok] is false. After [Handle.cancel] the task reports `false` as well. */
         fun onFinished(ok: Boolean, error: String?)

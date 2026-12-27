@@ -148,4 +148,19 @@ class DownloadQueueTest {
         assertTrue(back.first { it.id == "a" }.state is DownloadState.Done)
         assertNull(back.first().task)
     }
+
+    @Test fun aNoteFromTheTaskEndsUpOnTheFinishedEntryAndInTheHistory() {
+        val q = newQueue()
+        val a = FakeTask("a")
+        q.enqueue(a)
+        a.listener!!.onNote("Steam sent Windows files.")
+        a.listener!!.onFinished(true, null)
+        assertEquals("Steam sent Windows files.", (q.state("a") as DownloadState.Done).note)
+        val back = DownloadHistory.parse(DownloadHistory.write(q.entries.value))
+        assertEquals("Steam sent Windows files.", (back.single().state as DownloadState.Done).note)
+        // A note belongs to its own run only.
+        val b = FakeTask("b")
+        q.enqueue(b); b.listener!!.onFinished(true, null)
+        assertEquals("", (q.state("b") as DownloadState.Done).note)
+    }
 }

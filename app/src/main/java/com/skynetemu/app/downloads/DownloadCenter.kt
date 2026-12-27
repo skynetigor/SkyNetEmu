@@ -83,7 +83,7 @@ object DownloadHistory {
                 .put("id", e.id).put("provider", e.provider).put("itemKey", e.itemKey).put("title", e.title)
                 .put("totalBytes", e.totalBytes).put("enqueuedAt", e.enqueuedAt).put("finishedAt", e.finishedAt)
             when (state) {
-                is DownloadState.Done -> json.put("state", "done").put("elapsed", state.elapsedSeconds)
+                is DownloadState.Done -> json.put("state", "done").put("elapsed", state.elapsedSeconds).put("note", state.note)
                 is DownloadState.Failed -> json.put("state", "failed").put("message", state.message)
                 DownloadState.Cancelled -> json.put("state", "cancelled")
                 else -> continue
@@ -99,7 +99,7 @@ object DownloadHistory {
         for (i in 0 until array.length()) {
             val j = array.optJSONObject(i) ?: continue
             val state: DownloadState = when (j.optString("state")) {
-                "done" -> DownloadState.Done(j.optLong("elapsed"))
+                "done" -> DownloadState.Done(j.optLong("elapsed"), j.optString("note"))
                 "failed" -> DownloadState.Failed(j.optString("message"))
                 "cancelled" -> DownloadState.Cancelled
                 else -> continue

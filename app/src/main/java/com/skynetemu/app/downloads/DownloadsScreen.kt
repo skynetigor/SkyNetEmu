@@ -231,11 +231,14 @@ private fun FinishedRow(entry: DownloadEntry) {
                 val ago = System.currentTimeMillis() - entry.finishedAt
                 val when_ = if (ago < 60_000) "just now" else DateUtils.getRelativeTimeSpanString(entry.finishedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
                 when (val s = entry.state) {
-                    is DownloadState.Done -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = Color(0xFF59BF40))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Finished in ${DownloadFormat.duration(s.elapsedSeconds)}" + (if (entry.totalBytes > 0) " · ${DownloadFormat.size(entry.totalBytes)}" else "") + " · $when_",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    is DownloadState.Done -> Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = Color(0xFF59BF40))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Finished in ${DownloadFormat.duration(s.elapsedSeconds)}" + (if (entry.totalBytes > 0) " · ${DownloadFormat.size(entry.totalBytes)}" else "") + " · $when_",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (s.note.isNotEmpty()) Text(s.note, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE8B84A), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                     is DownloadState.Failed -> Row(verticalAlignment = Alignment.Top) {
                         Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
