@@ -1,4 +1,4 @@
-package com.skynetemu.app.steamlibrary
+package com.skynetemu.app.downloads
 
 /**
  * Speed and time of one download. Speed is the average over the last [WINDOW_MILLIS] (not the instant rate, which jumps with every chunk); the estimate is what is left

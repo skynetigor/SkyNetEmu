@@ -1,4 +1,4 @@
-package com.skynetemu.app.steamlibrary
+package com.skynetemu.app.downloads
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

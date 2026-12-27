@@ -165,6 +165,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (syncingBottomNavigation) return true;
             int target;
             if (item.getItemId() == R.id.bottom_nav_library) target = R.id.main_menu_shortcuts;
+            else if (item.getItemId() == R.id.bottom_nav_downloads) target = R.id.main_menu_downloads;
             else if (item.getItemId() == R.id.bottom_nav_controls) target = R.id.main_menu_input_controls;
             else if (item.getItemId() == R.id.bottom_nav_settings) target = R.id.main_menu_settings;
             else return false;
@@ -173,6 +174,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             return onNavigationItemSelected(destination);
         });
         updateStorageFooter();
+        com.skynetemu.app.downloads.DownloadBadge.attach(this, bottomNavigation, R.id.bottom_nav_downloads);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             getWindow().setStatusBarColor(Color.BLACK);
             getWindow().setNavigationBarColor(Color.BLACK);
@@ -427,6 +429,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             case R.id.main_menu_input_controls:
                 show(InputControlsFragment.newInstance(selectedProfileId), false);
                 break;
+            case R.id.main_menu_downloads:
+                show(new com.skynetemu.app.downloads.DownloadsFragment(), false);
+                break;
             case R.id.main_menu_file_manager:
                 show(new FileManagerFragment(), false);
                 break;
@@ -447,6 +452,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (menuItemId == R.id.main_menu_shortcuts) bottomId = R.id.bottom_nav_library;
         else if (menuItemId == R.id.main_menu_containers || menuItemId == R.id.main_menu_file_manager) bottomId = R.id.bottom_nav_settings;
         else if (menuItemId == R.id.main_menu_input_controls) bottomId = R.id.bottom_nav_controls;
+        else if (menuItemId == R.id.main_menu_downloads) bottomId = R.id.bottom_nav_downloads;
         else if (menuItemId == R.id.main_menu_settings) bottomId = R.id.bottom_nav_settings;
         if (bottomId != 0 && bottomNavigation.getSelectedItemId() != bottomId) {
             syncingBottomNavigation = true;
@@ -473,6 +479,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             selectBottomDestination(R.id.main_menu_shortcuts);
         } else if (current instanceof InputControlsFragment) {
             selectBottomDestination(R.id.main_menu_input_controls);
+        } else if (current instanceof com.skynetemu.app.downloads.DownloadsFragment) {
+            selectBottomDestination(R.id.main_menu_downloads);
         } else if (current instanceof SettingsFragment
                 || current instanceof com.winlator.cmod.ui.settings.LibraryBackgroundFragment || current instanceof ContainersFragment
                 || current instanceof ContainerOverviewFragment || current instanceof ContainerDetailFragment
@@ -505,6 +513,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (menuItemId == R.id.main_menu_settings) destination = new SettingsFragment();
             else if (menuItemId == R.id.main_menu_containers) destination = new ContainersFragment();
             else if (menuItemId == R.id.main_menu_input_controls) destination = InputControlsFragment.newInstance(selectedProfileId);
+            else if (menuItemId == R.id.main_menu_downloads) destination = new com.skynetemu.app.downloads.DownloadsFragment();
             if (destination != null) {
                 getSupportFragmentManager().beginTransaction()
                         .replace(R.id.FLFragmentContainer, destination)

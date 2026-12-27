@@ -45,7 +45,7 @@ object SteamGameShortcuts {
         ) {
             val app = context.applicationContext
             Thread({
-                val result = SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, SteamDownloads.activeAppId == game.appId && SteamDownloads.isRunning())
+                val result = SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, SteamDownloads.isActive(game.appId))
                 if (result is UninstallResult.Done) {
                     val base = shortcut.file.path.substringBeforeLast('.')
                     shortcut.remove(app)
@@ -69,7 +69,7 @@ object SteamGameShortcuts {
      */
     @JvmStatic
     fun deleteAll(context: Context): DeleteAllResult {
-        if (SteamDownloads.isRunning()) return DeleteAllResult(0, 0, listOf("A download is running. Cancel it first."))
+        if (SteamDownloads.anyActive()) return DeleteAllResult(0, 0, listOf("A download is running or waiting. Cancel it first."))
         val app = context.applicationContext
         val manager = com.winlator.cmod.container.ContainerManager(app)
         var deleted = 0

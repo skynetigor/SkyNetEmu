@@ -182,15 +182,15 @@ public class ShortcutsFragment extends Fragment {
     }
 
     /** A Steam download that finishes while the Library is open: its game gets its shortcut now. */
-    private final kotlin.jvm.functions.Function2<Long, com.skynetemu.app.steamlibrary.InstallState, kotlin.Unit> downloadWatcher = (appId, state) -> {
-        if (state instanceof com.skynetemu.app.steamlibrary.InstallState.Done && isAdded() && manager != null && libraryController != null) loadShortcutsList();
+    private final kotlin.jvm.functions.Function1<com.skynetemu.app.downloads.DownloadEntry, kotlin.Unit> downloadWatcher = (entry) -> {
+        if (entry.getState() instanceof com.skynetemu.app.downloads.DownloadState.Done && isAdded() && manager != null && libraryController != null) loadShortcutsList();
         return kotlin.Unit.INSTANCE;
     };
 
     @Override
     public void onStart() {
         super.onStart();
-        com.skynetemu.app.steamlibrary.SteamDownloads.INSTANCE.watch(downloadWatcher);
+        com.skynetemu.app.downloads.DownloadCenter.watchEnded(downloadWatcher);
         // A Windows game the app just installed gets its shortcut on a worker thread: show it as soon as it is there.
         com.skynetemu.app.platform.SteamWindowsGames.setOnShortcutsMade(() ->
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
@@ -201,7 +201,7 @@ public class ShortcutsFragment extends Fragment {
 
     @Override
     public void onStop() {
-        com.skynetemu.app.steamlibrary.SteamDownloads.INSTANCE.unwatch(downloadWatcher);
+        com.skynetemu.app.downloads.DownloadCenter.unwatchEnded(downloadWatcher);
         com.skynetemu.app.platform.SteamWindowsGames.setOnShortcutsMade(null);
         super.onStop();
     }

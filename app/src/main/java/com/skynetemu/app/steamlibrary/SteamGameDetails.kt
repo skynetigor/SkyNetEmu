@@ -7,6 +7,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import com.skynetemu.app.downloads.DownloadCenter
+import com.skynetemu.app.downloads.DownloadFormat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -82,19 +84,16 @@ sealed interface DetailsLoad {
     class Failed(val message: String) : DetailsLoad
 }
 
-/** The state behind the page of one game that is not installed: Steam's data for it, the choice of platform and version, and the install (owned by [SteamDownloads]). */
+/** The state behind the page of one game that is not installed: Steam's data for it, the choice of platform and version, and the install (owned by the download center). */
 class SteamDetailsModel(private val context: Context, val appId: Long, val name: String, knownPlatforms: List<String>) : AutoCloseable {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "steam-details").apply { isDaemon = true } }
     private val library: File = SteamPaths.APP_LIBRARY
     val load = MutableStateFlow<DetailsLoad>(DetailsLoad.Loading)
-    val install = MutableStateFlow<InstallState>(if (SteamDownloads.activeAppId == appId) SteamDownloads.state else InstallState.Idle)
     /** Platforms to offer before Steam's own data arrives. */
     val platformsAtFirst: List<String> = knownPlatforms
     @Volatile private var closed = false
-    private val watcher: (Long, InstallState) -> Unit = { app, state -> if (app == appId) install.value = state }
 
     init {
-        SteamDownloads.watch(watcher)
         refresh()
     }
 
@@ -130,7 +129,7 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
         SteamDownloads.start(context, plan)
     }
 
-    fun cancel() = SteamDownloads.cancel()
+    fun cancel() = SteamDownloads.cancel(appId)
 
     fun freeBytes(): Long {
         var check: File? = library
@@ -139,13 +138,10 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
     }
 
     /** Back to the choice after a failure. */
-    fun dismissFailure() {
-        if (install.value is InstallState.Failed) install.value = InstallState.Idle
-    }
+    fun dismissFailure() = DownloadCenter.remove(SteamDownloads.id(appId))
 
     override fun close() {
         closed = true
-        SteamDownloads.unwatch(watcher)
         worker.shutdown()
     }
 }
@@ -222,7 +218,8 @@ private fun megabytes(bytes: Long): String = DownloadFormat.size(bytes)
 private fun SteamGameDetailScreen(model: SteamDetailsModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val load by model.load.collectAsState()
-    val install by model.install.collectAsState()
+    val queue by DownloadCenter.entries.collectAsState()
+    val install = SteamDownloads.installState(queue, model.appId)
     val art by produceState<Bitmap?>(null, model.appId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, model.appId) } }
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -247,6 +244,10 @@ private fun SteamGameDetailScreen(model: SteamDetailsModel, onBack: () -> Unit) 
                     Text(model.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     when (val i = install) {
                         is InstallState.Running -> Progress(i, model)
+                        InstallState.Queued -> {
+                            Text("Waiting in the download queue. It starts when the downloads before it are done; the Downloads tab shows the queue.")
+                            OutlinedButton(onClick = { model.cancel() }) { Text("Remove from the queue") }
+                        }
                         is InstallState.Done -> Finished(i, onBack)
                         else -> {
                             if (i is InstallState.Failed) Failure(i.message, model)

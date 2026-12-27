@@ -1,15 +1,13 @@
 package com.skynetemu.app.steamlibrary
 
 import android.content.Context
-import android.content.Intent
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
-import androidx.core.content.ContextCompat
+import com.skynetemu.app.downloads.DownloadCenter
+import com.skynetemu.app.downloads.DownloadEntry
+import com.skynetemu.app.downloads.DownloadProvider
+import com.skynetemu.app.downloads.DownloadState
+import com.skynetemu.app.downloads.DownloadTask
 import com.skynetemu.app.steamaccount.SteamAccounts
-import java.io.File
 import java.io.IOException
-import java.util.concurrent.Executors
 
 /**
  * The one Steam connection of the library and downloads, shared by the library screen and the download that goes on when the screen is closed. It is opened
@@ -66,129 +64,128 @@ object SteamLibraryHub {
     }
 }
 
+/** What the Steam pages show of a game's install: derived from the entry the download center holds for it ([SteamDownloads.installState]). */
 sealed interface InstallState {
     object Idle : InstallState
+    object Queued : InstallState
     /** [bytesPerSecond] 0 and [etaSeconds] -1 while unknown; the time taken is [startedAtMillis] to now (the page ticks it). */
     class Running(
         val message: String, val done: Long, val total: Long,
         val bytesPerSecond: Long = 0, val etaSeconds: Long = -1, val startedAtMillis: Long = 0,
     ) : InstallState
-    class Done(val folder: File, val elapsedSeconds: Long = 0) : InstallState
+    class Done(val folder: java.io.File, val elapsedSeconds: Long = 0) : InstallState
     class Failed(val message: String) : InstallState
 }
 
-/** One download at a time, owned by the app (not by a screen): the library screen watches it, a foreground service keeps the process alive and shows it. */
+/** Steam's side of the download center: Steam games are [com.skynetemu.app.downloads.DownloadTask]s of the one queue the whole app shares. */
 object SteamDownloads {
-    private const val TAG = "SteamDownloads"
-    private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "steam-download-start").apply { isDaemon = true } }
-    private val listeners = LinkedHashSet<(Long, InstallState) -> Unit>()
-    @Volatile private var handle: DepotEngine.Handle? = null
+    const val PROVIDER = "Steam"
 
-    @Volatile var activeAppId: Long = 0; private set
-    @Volatile var activeName: String = ""; private set
-    @Volatile var state: InstallState = InstallState.Idle; private set
+    fun id(appId: Long) = "steam:$appId"
 
-    /** The same, for screens that draw it (the Steam tab's tiles): the app id and its state. */
-    val flow = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, InstallState>>(0L to InstallState.Idle)
+    /** Puts a planned game in the download queue (false when it is already there). The space it needs is checked when its turn comes. */
+    fun start(context: Context, plan: SteamInstallPlan): Boolean = DownloadCenter.enqueue(context, SteamDownloadTask(plan))
 
-    fun isRunning(): Boolean = state is InstallState.Running
+    fun cancel(appId: Long) = DownloadCenter.cancel(id(appId))
 
-    /** Called on the main thread with the app id and the new state; the current state is delivered at once. */
-    fun watch(listener: (Long, InstallState) -> Unit) {
-        listeners.add(listener)
-        if (activeAppId != 0L) listener(activeAppId, state)
-    }
+    /** The game waits or downloads. */
+    fun isActive(appId: Long): Boolean = DownloadCenter.isActive(id(appId))
 
-    fun unwatch(listener: (Long, InstallState) -> Unit) {
-        listeners.remove(listener)
-    }
+    /** Some Steam game waits or downloads. */
+    fun anyActive(): Boolean = DownloadCenter.entries.value.any { it.provider == PROVIDER && !it.state.finished }
 
-    private fun publish(next: InstallState) {
-        state = next
-        val app = activeAppId
-        flow.value = app to next
-        main.post { for (l in ArrayList(listeners)) l(app, next) }
-    }
-
-    /** Starts the install of a planned game (no-op while another download runs). */
-    fun start(context: Context, plan: SteamInstallPlan) {
-        if (isRunning()) return
-        val app = context.applicationContext
-        SteamInstallPlanner.spaceProblem(plan)?.let { problem ->
-            activeAppId = plan.info.appId; activeName = plan.info.name
-            publish(InstallState.Failed(problem))
-            return
+    /** What to show on the page of [appId] given the queue. An entry kept from an earlier run (no task) says nothing about this one. */
+    fun installState(entries: List<DownloadEntry>, appId: Long): InstallState {
+        val entry = entries.firstOrNull { it.id == id(appId) } ?: return InstallState.Idle
+        return when (val s = entry.state) {
+            DownloadState.Queued -> InstallState.Queued
+            is DownloadState.Running -> InstallState.Running(s.message, s.done, s.total, s.bytesPerSecond, s.etaSeconds, s.startedAtMillis)
+            is DownloadState.Done -> (entry.task as? SteamDownloadTask)?.let { InstallState.Done(it.plan.folder, s.elapsedSeconds) } ?: InstallState.Idle
+            is DownloadState.Failed -> if (entry.task != null) InstallState.Failed(s.message) else InstallState.Idle
+            DownloadState.Cancelled -> InstallState.Idle
         }
-        activeAppId = plan.info.appId
-        activeName = plan.info.name
-        val startedAt = System.currentTimeMillis()
-        val stats = DownloadStats(startedAt)
-        publish(InstallState.Running("Starting…", 0, plan.installBytes, 0, -1, startedAt))
-        ContextCompat.startForegroundService(app, Intent(app, SteamDownloadService::class.java))
-        worker.execute {
+    }
+}
+
+/** What the download screens need of Steam: a game's cover, and where a tap on it goes (its page). */
+object SteamDownloadProvider : DownloadProvider {
+    override val name = SteamDownloads.PROVIDER
+    override fun cover(context: Context, itemKey: String): android.graphics.Bitmap? = itemKey.toLongOrNull()?.let { SteamArt.cover(context, it) }
+    override fun open(context: Context, itemKey: String): android.app.PendingIntent? = itemKey.toLongOrNull()?.let { SteamNavigation.pendingIntent(context, it) }
+}
+
+/**
+ * One Steam game as a download: its depots, and for a Linux game Valve's scout runtime after it. Runs on its own thread; the queue decides when.
+ */
+class SteamDownloadTask(val plan: SteamInstallPlan) : DownloadTask {
+    override val id = SteamDownloads.id(plan.info.appId)
+    override val provider = SteamDownloads.PROVIDER
+    override val itemKey = plan.info.appId.toString()
+    override val title = plan.info.name
+    override val totalBytes = plan.installBytes
+
+    override fun start(context: Context, listener: DownloadTask.Listener): DownloadTask.Handle {
+        val app = context.applicationContext
+        val run = Run(app, listener)
+        Thread(run, "steam-download").apply { isDaemon = true }.start()
+        return run
+    }
+
+    private inner class Run(private val app: Context, private val listener: DownloadTask.Listener) : Runnable, DownloadTask.Handle {
+        @Volatile private var inner: DepotEngine.Handle? = null
+        @Volatile private var cancelled = false
+
+        override fun cancel() {
+            cancelled = true
+            inner?.cancel()
+        }
+
+        override fun run() {
+            SteamInstallPlanner.spaceProblem(plan)?.let { return listener.onFinished(false, it) }
             val account = SteamAccounts.account(app)
             val session = try {
                 SteamLibraryHub.acquire(app)
             } catch (e: IOException) {
-                publish(InstallState.Failed(e.message ?: "Cannot reach Steam."))
-                return@execute
+                return listener.onFinished(false, e.message ?: "Cannot reach Steam.")
             }
-            var last = 0L to plan.installBytes
-            var tool = ""
-            fun running(message: String) = InstallState.Running(if (tool.isEmpty()) message else "$tool: $message", last.first, last.second, stats.bytesPerSecond, stats.etaSeconds, startedAt)
+            var released = false
             fun finish(ok: Boolean, error: String?) {
-                handle = null
-                SteamLibraryHub.release()
-                publish(if (ok) InstallState.Done(plan.folder, stats.elapsedSeconds(System.currentTimeMillis())) else InstallState.Failed(error ?: "The download did not finish."))
+                inner = null
+                if (!released) { released = true; SteamLibraryHub.release() }
+                listener.onFinished(ok, if (cancelled && !ok) "Cancelled." else error)
             }
+            if (cancelled) return finish(false, "Cancelled.")
             val owner = account?.steamId ?: 0
-            handle = SteamInstaller(session, owner).install(plan, object : SteamInstaller.Listener {
-                override fun onMessage(message: String) = publish(running(message))
-                override fun onBytes(done: Long, total: Long) {
-                    last = done to total
-                    stats.update(System.currentTimeMillis(), done, total)
-                    publish(running("Downloading…"))
-                }
+            var tool = ""
+            fun say(message: String) = listener.onMessage(if (tool.isEmpty()) message else "$tool: $message")
+            inner = SteamInstaller(session, owner).install(plan, object : SteamInstaller.Listener {
+                override fun onMessage(message: String) = say(message)
+                override fun onBytes(done: Long, total: Long) = listener.onBytes(done, total)
                 override fun onFinished(ok: Boolean, error: String?) {
                     if (ok && plan.info.appId == SteamLinuxTools.SCOUT_APP) SteamLinuxTools.restoreLinks(plan.folder)
                     val toolLibrary = SteamLinuxTools.library(app)
-                    if (!ok || plan.platform != "linux" || toolLibrary == null || SteamLinuxTools.scoutInstalled(toolLibrary)) return finish(ok, error)
+                    if (!ok || cancelled || plan.platform != "linux" || toolLibrary == null || SteamLinuxTools.scoutInstalled(toolLibrary)) return finish(ok, error)
                     // A Linux game also needs Valve's scout runtime (the old 32-bit libraries games were built against): downloaded once, after the game.
-                    worker.execute {
+                    Thread({
                         tool = "Steam Linux Runtime"
-                        last = 0L to 0L
-                        publish(running("Preparing…"))
+                        say("Preparing…")
                         val scout = try {
                             SteamLinuxTools.planScout(session, toolLibrary)
                         } catch (e: IOException) {
-                            return@execute finish(false, "The game is installed, but the Steam Linux Runtime it needs could not be read: " + (e.message ?: "Steam did not answer."))
+                            return@Thread finish(false, "The game is installed, but the Steam Linux Runtime it needs could not be read: " + (e.message ?: "Steam did not answer."))
                         }
-                        if (scout is SteamInstallRefusal) return@execute finish(false, "The game is installed, but the Steam Linux Runtime it needs cannot be installed: ${scout.reason}")
-                        handle = SteamInstaller(session, owner).install(scout as SteamInstallPlan, object : SteamInstaller.Listener {
-                            override fun onMessage(message: String) = publish(running(message))
-                            override fun onBytes(done: Long, total: Long) {
-                                last = done to total
-                                stats.update(System.currentTimeMillis(), done, total)
-                                publish(running("Downloading…"))
-                            }
+                        if (scout is SteamInstallRefusal) return@Thread finish(false, "The game is installed, but the Steam Linux Runtime it needs cannot be installed: ${scout.reason}")
+                        inner = SteamInstaller(session, owner).install(scout as SteamInstallPlan, object : SteamInstaller.Listener {
+                            override fun onMessage(message: String) = say(message)
+                            override fun onBytes(done: Long, total: Long) = listener.onBytes(done, total)
                             override fun onFinished(ok: Boolean, error: String?) {
                                 if (ok) SteamLinuxTools.restoreLinks(SteamLinuxTools.scoutFolder(toolLibrary))
                                 finish(ok, if (ok) null else "The game is installed, but the Steam Linux Runtime it needs did not download: ${error ?: "unknown error"}")
                             }
                         })
-                    }
+                    }, "steam-download-tools").apply { isDaemon = true }.start()
                 }
             })
         }
-    }
-
-    fun cancel() {
-        handle?.cancel()
-    }
-
-    /** The service ended without a download finishing (the app was killed and restarted): nothing to show. */
-    internal fun forgetIfIdle() {
-        if (!isRunning()) Log.d(TAG, "idle")
     }
 }

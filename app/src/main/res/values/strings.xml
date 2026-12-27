@@ -672,6 +672,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="select">Select</string>
     <string name="wine_version_locked_for_existing_container">Wine version is locked for existing containers</string>
     <string name="library">Library</string>
+    <string name="downloads">Downloads</string>
     <string name="configure_container">Configure Container</string>
     <string name="launch_environment">Launch Environment</string>
     <string name="video">Video</string>

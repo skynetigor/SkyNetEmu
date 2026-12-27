@@ -70,6 +70,13 @@ import com.skynetemu.app.steamaccount.SteamAccounts
 import com.skynetemu.app.steamlibrary.InstallState
 import com.skynetemu.app.steamlibrary.SteamArt
 import com.skynetemu.app.steamlibrary.SteamDownloads
+import com.skynetemu.app.downloads.DownloadCenter
+import com.skynetemu.app.downloads.DownloadFormat
+import com.skynetemu.app.downloads.DownloadState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import com.skynetemu.app.steamlibrary.SteamFailedPane
 import com.skynetemu.app.steamlibrary.SteamLoadingPane
 import com.skynetemu.app.steamlibrary.SteamSetupPane
@@ -546,30 +553,55 @@ private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier
         val context = LocalContext.current
         val art by produceState<Bitmap?>(null, item.ownedAppId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, item.ownedAppId) } }
         val image = art
-        // Not installed: the art in grey, and a ring over it while the game downloads.
+        // Not installed: the art in grey. While the game downloads the colour comes up from the bottom as far as the download has got, with its percentage and speed
+        // on a strip; a game waiting in the queue says so; one whose download failed says that.
+        val queue by DownloadCenter.entries.collectAsState()
+        val entry = queue.firstOrNull { it.id == SteamDownloads.id(item.ownedAppId) }
+        val running = entry?.state as? DownloadState.Running
+        val fraction = if (running != null && running.total > 0) (running.done.toFloat() / running.total).coerceIn(0f, 1f) else 0f
+        val shown by animateFloatAsState(fraction, animationSpec = tween(900), label = "download-fill")
         Box(modifier) {
-            if (image != null) Image(image.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
-                    // Grey and darker, but opaque: the background must not show through the tile.
-                    setToSaturation(0f)
-                    timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
-                        .55f, 0f, 0f, 0f, 0f,
-                        0f, .55f, 0f, 0f, 0f,
-                        0f, 0f, .55f, 0f, 0f,
-                        0f, 0f, 0f, 1f, 0f)))
-                }))
+            if (image != null) {
+                Image(image.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                    colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
+                        // Grey and darker, but opaque: the background must not show through the tile.
+                        setToSaturation(0f)
+                        timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+                            .55f, 0f, 0f, 0f, 0f,
+                            0f, .55f, 0f, 0f, 0f,
+                            0f, 0f, .55f, 0f, 0f,
+                            0f, 0f, 0f, 1f, 0f)))
+                    }))
+                if (running != null && shown > 0f) {
+                    Image(image.asImageBitmap(), null,
+                        Modifier.matchParentSize().drawWithContent { clipRect(top = size.height * (1f - shown)) { this@drawWithContent.drawContent() } },
+                        contentScale = ContentScale.Crop)
+                }
+            }
             else Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
                     style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
-            val download by SteamDownloads.flow.collectAsState()
-            val running = download.second as? InstallState.Running
-            if (download.first == item.ownedAppId && running != null) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(.45f)), contentAlignment = Alignment.Center) {
-                    if (running.total > 0) CircularProgressIndicator(progress = { (running.done.toFloat() / running.total).coerceIn(0f, 1f) },
-                        modifier = Modifier.size(44.dp), strokeWidth = 4.dp, color = Color.White, trackColor = Color.White.copy(.3f))
-                    else CircularProgressIndicator(Modifier.size(44.dp), strokeWidth = 4.dp, color = Color.White)
+            if (running != null) {
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.85f))))
+                    .padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Download, null, Modifier.size(14.dp), tint = Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        val speed = if (running.bytesPerSecond > 0) " · " + DownloadFormat.speed(running.bytesPerSecond) else ""
+                        Text(if (running.total > 0) "${(fraction * 100).toInt()} %$speed" else running.message.ifEmpty { "Starting…" },
+                            style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    if (running.total > 0) LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().height(4.dp),
+                        color = Color(0xFF66C0F4), trackColor = Color.White.copy(.25f))
+                    else LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp), color = Color(0xFF66C0F4), trackColor = Color.White.copy(.25f))
                 }
+            } else if (entry?.state is DownloadState.Queued) {
+                TileChip(Icons.Outlined.Schedule, "Queued", Color(0xFF1B2838), Modifier.align(Alignment.BottomStart).padding(8.dp))
+            } else if (entry?.state is DownloadState.Failed && entry.task != null) {
+                TileChip(Icons.Outlined.ErrorOutline, "Download failed", Color(0xFF8C1D18), Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
         }
         return
@@ -590,6 +622,17 @@ private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier
     else Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
             style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+@Composable
+private fun TileChip(icon: ImageVector, text: String, color: Color, modifier: Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(8.dp), color = color) {
+        Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(13.dp), tint = Color.White)
+            Spacer(Modifier.width(4.dp))
+            Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+        }
     }
 }
 

@@ -82,7 +82,7 @@ object SteamLinuxTools {
             if (!marker.exists()) { restoreLinks(scoutFolder(library)); marker.writeText("1") }
             return
         }
-        if (SteamDownloads.isRunning()) return
+        if (SteamDownloads.anyActive()) return
         if (SteamUninstaller.all(SteamPaths.APP_LIBRARY).none { it.platform == "linux" }) return
         try {
             val session = SteamLibraryHub.acquire(context)

@@ -38,7 +38,7 @@
         tools:ignore="DataExtractionRules,GoogleAppIndexingWarning">
 
         <service
-            android:name="com.skynetemu.app.steamlibrary.SteamDownloadService"
+            android:name="com.skynetemu.app.downloads.DownloadService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
         <service

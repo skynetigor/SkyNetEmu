@@ -18,6 +18,8 @@ class SkyNetApplication : Application() {
         val process = getProcessName()
         if (process == null || process == packageName) {
             com.winlator.cmod.perf.PerformanceSession.recoverGpu(this)
+            com.skynetemu.app.downloads.DownloadProviders.register(com.skynetemu.app.steamlibrary.SteamDownloadProvider)
+            com.skynetemu.app.downloads.DownloadCenter.init(this)
             Telemetry.init(this)
             // The registry (game profiles, defaults) is asked of the network at every start; the saved copies are for when it cannot be reached.
             com.winlator.cmod.contents.RegistryCache.refreshInBackground(this)
