@@ -90,7 +90,7 @@ class SteamInstaller(private val engine: DepotEngine, private val ownerSteamId: 
                     File(plan.folder, ".DepotDownloader/staging").deleteRecursively()
                     val text = SteamAppManifest.text(
                         plan.info.appId, plan.info.name, plan.installDir, plan.buildId, plan.branch, plan.language,
-                        plan.picks.map { InstalledDepot(it.depot, it.manifest, it.size) }, plan.installBytes, ownerSteamId, clock(),
+                        plan.picks.map { InstalledDepot(it.depot, it.manifest, it.size) }, plan.installBytes, ownerSteamId, clock(), plan.platform,
                     )
                     plan.manifestFile.parentFile?.mkdirs()
                     val tmp = File(plan.manifestFile.parentFile, plan.manifestFile.name + ".tmp")

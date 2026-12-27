@@ -10,7 +10,7 @@ class InstalledDepot(val depotId: Long, val manifestId: String, val size: Long)
 object SteamAppManifest {
     fun text(
         appId: Long, name: String, installDir: String, buildId: Long, branch: String, language: String,
-        depots: List<InstalledDepot>, sizeOnDisk: Long, ownerSteamId: Long, updatedSeconds: Long,
+        depots: List<InstalledDepot>, sizeOnDisk: Long, ownerSteamId: Long, updatedSeconds: Long, platform: String = "",
     ): String {
         val out = StringBuilder()
         out.append("\"AppState\"\n{\n")
@@ -25,6 +25,8 @@ object SteamAppManifest {
         line("StagingSize", "0")
         line("buildid", buildId.toString())
         line("LastOwner", ownerSteamId.toString())
+        // Not Steam's: which build the app installed (a Steam client ignores the key), for the platform check without the client's app info.
+        if (platform.isNotEmpty()) line("SkyNetPlatform", platform)
         line("AutoUpdateBehavior", "0")
         line("AllowOtherDownloadsWhileRunning", "0")
         line("ScheduledAutoUpdate", "0")

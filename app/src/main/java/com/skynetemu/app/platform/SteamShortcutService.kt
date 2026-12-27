@@ -27,7 +27,10 @@ class SteamShortcutService : SteamShortcuts {
         ContainerManager.addLinuxShortcut(context, container, CLIENT_SHORTCUT, LinuxSession.STEAM_PROGRAM)
     }
 
-    override fun syncGames(context: Context, container: Container?) = LinuxSteamGames.sync(context, container)
+    override fun syncGames(context: Context, container: Container?) {
+        LinuxSteamGames.sync(context, container)
+        SteamWindowsGames.sync(context, container)
+    }
 
     companion object {
         private const val TAG = "ContainerManager"

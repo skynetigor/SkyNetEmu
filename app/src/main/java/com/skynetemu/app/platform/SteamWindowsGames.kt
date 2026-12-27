@@ -32,7 +32,7 @@ object SteamWindowsGames {
     fun sync(context: Context, steam: Container?) {
         if (steam == null || !steam.isLinux) return
         val app = context.applicationContext
-        val missing = LinuxSteamGames.installed(steam).values.filter { it.windowsOnly }
+        val missing = LinuxSteamGames.installed(steam).values.filter { it.windowsOnly && it.appInstalled }
             .filter { shortcutOf(ContainerManager(app), it.appId) == null }
         if (missing.isEmpty() || !running.compareAndSet(false, true)) return
         Thread({
@@ -44,7 +44,7 @@ object SteamWindowsGames {
                         Log.w(TAG, "No program found for the Windows-only game ${game.name} (${game.appId}) in $folder")
                         continue
                     }
-                    val result = WindowsGameInstaller.add(app, exe, shortcutName(game.name), mapOf(EXTRA_APP_ID to game.appId)) { Log.i(TAG, it) }
+                    val result = WindowsGameInstaller.add(app, exe, shortcutName(game.name), mapOf(EXTRA_APP_ID to game.appId, "steamAppClient" to "1")) { Log.i(TAG, it) }
                     if (result.desktop == null) Log.w(TAG, "Cannot make the Windows shortcut of ${game.name}: ${result.failure}")
                     else Log.i(TAG, "Made the Windows shortcut ${result.desktop.name} for the Steam game ${game.name} (${game.appId})")
                 }

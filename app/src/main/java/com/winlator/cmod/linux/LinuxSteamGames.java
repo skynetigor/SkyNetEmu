@@ -61,8 +61,11 @@ public final class LinuxSteamGames {
          * the client starts it through Proton, which needs a prefix that can hold symlinks. False when that is not known.
          */
         public final boolean windowsOnly;
+        /** The app itself installed the game (its manifest says which build, without the Steam client): it starts through the app's Steam sign-in, with no client. */
+        public final boolean appInstalled;
 
-        Game(String appId, String name, String installDir, long buildId, File library, String libraryGuest, boolean windowsOnly) {
+        Game(String appId, String name, String installDir, long buildId, File library, String libraryGuest, boolean windowsOnly, boolean appInstalled) {
+            this.appInstalled = appInstalled;
             this.appId = appId;
             this.name = name;
             this.installDir = installDir;
@@ -301,7 +304,8 @@ public final class LinuxSteamGames {
             if (lower.equals("fex") || lower.equals("fex-emu") || lower.startsWith("proton") || lower.startsWith("steam linux runtime") || lower.startsWith("steamworks")) continue;
             if (games.containsKey(appId)) continue;
             boolean windowsOnly = SteamGamePlatform.detect(text, appInfo(appcache), Long.parseLong(appId)) == SteamGamePlatform.Platform.WINDOWS;
-            games.put(appId, new Game(appId, name.trim(), installDir, buildId, library, libraryGuest, windowsOnly));
+            games.put(appId, new Game(appId, name.trim(), installDir, buildId, library, libraryGuest, windowsOnly,
+                    SteamGamePlatform.recorded(text) != SteamGamePlatform.Platform.UNKNOWN));
         }
     }
 
@@ -489,6 +493,8 @@ public final class LinuxSteamGames {
             }
         }
         for (Game game : games.values()) {
+            // A Windows game the app installed has its own Windows shortcut (SteamWindowsGames), not one that starts the Linux session.
+            if (game.windowsOnly && game.appInstalled) continue;
             if (present.contains(game.appId)) {
                 applyDefaults(context, container, game, ContainerManager.linuxShortcutFile(container, game.name));
                 continue;
@@ -519,6 +525,11 @@ public final class LinuxSteamGames {
             Shortcut shortcut = new Shortcut(container, shortcutFile);
             boolean changed = false;
             java.util.Map<String, String> executionMode = java.util.Collections.emptyMap();
+            // A game the app installed starts through the app's own Steam sign-in (the shortcut's own switch can turn it off: it writes "0").
+            if (game.appInstalled && shortcut.getExtra("steamAppClient").isEmpty()) {
+                shortcut.putExtra("steamAppClient", "1");
+                changed = true;
+            }
             if (shortcut.getExtra("customCoverArtPath").isEmpty()) {
                 File art = findArt(new File(steamRoot(container), "appcache/librarycache/" + game.appId));
                 if (art != null) {

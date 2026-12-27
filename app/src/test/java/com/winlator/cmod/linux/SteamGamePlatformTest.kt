@@ -52,6 +52,14 @@ class SteamGamePlatformTest {
     }
 
     @Test
+    fun theAppsOwnRecordInTheManifestIsTrustedWithoutTheClientsAppInfo() {
+        val text = "\"AppState\"\n{\n\t\"appid\"\t\t\"1\"\n\t\"SkyNetPlatform\"\t\t\"windows\"\n}\n"
+        assertEquals(SteamGamePlatform.Platform.WINDOWS, SteamGamePlatform.detect(text, null, 1))
+        assertEquals(SteamGamePlatform.Platform.LINUX, SteamGamePlatform.detect(text.replace("windows", "linux"), null, 1))
+        assertEquals(SteamGamePlatform.Platform.UNKNOWN, SteamGamePlatform.recorded(text.replace("windows", "plan9")))
+    }
+
+    @Test
     fun whenNothingCanBeToldTheAnswerIsUnknown() {
         assertEquals(SteamGamePlatform.Platform.UNKNOWN, SteamGamePlatform.classify(emptySet(), listOf(depot(10, "windows"))))
         assertEquals(SteamGamePlatform.Platform.UNKNOWN, SteamGamePlatform.classify(setOf(10L), emptyList()))

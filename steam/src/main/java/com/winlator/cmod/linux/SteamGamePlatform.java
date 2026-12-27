@@ -80,8 +80,20 @@ public final class SteamGamePlatform {
         return windows ? Platform.WINDOWS : Platform.UNKNOWN;
     }
 
+    private static final java.util.regex.Pattern RECORDED = java.util.regex.Pattern.compile("\"SkyNetPlatform\"\\s+\"(\\w+)\"");
+
+    /** The platform the app itself recorded in the manifest when it installed the game (the key {@code SkyNetPlatform}), or UNKNOWN. */
+    public static Platform recorded(String manifestText) {
+        if (manifestText == null) return Platform.UNKNOWN;
+        java.util.regex.Matcher m = RECORDED.matcher(manifestText);
+        if (!m.find()) return Platform.UNKNOWN;
+        return m.group(1).equals("windows") ? Platform.WINDOWS : m.group(1).equals("linux") ? Platform.LINUX : Platform.UNKNOWN;
+    }
+
     /** The platform of the game of [manifestText] in [store] (the Steam client's app info); {@link Platform#UNKNOWN} when it cannot be told. */
     public static Platform detect(String manifestText, SteamAppInfo.Store store, long appId) {
+        Platform recorded = recorded(manifestText);
+        if (recorded != Platform.UNKNOWN) return recorded;
         if (store == null) return Platform.UNKNOWN;
         try {
             SteamAppInfo info = store.app(appId);
