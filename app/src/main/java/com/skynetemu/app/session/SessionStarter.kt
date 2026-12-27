@@ -368,6 +368,8 @@ class SessionStarter(
     fun resolveWindowsLaunch(): Boolean {
         if (!host.linuxSession) {
             val container = host.container!!
+            // The save folders of an environment the app made are links to the folder every such environment shares (before Wine starts, so nothing is using them).
+            com.skynetemu.app.setup.SharedUserData.linkContainer(container)
             // The shortcut's own Proton/Wine when it chose one that is installed and fits the environment, else the container's.
             val runtime = com.skynetemu.app.setup.WindowsRuntime.forShortcut(activity, host.contentsManager!!, container, host.shortcut)
             com.skynetemu.app.setup.WindowsRuntime.fallbackMessage(runtime)?.let { Toast.makeText(activity, it, Toast.LENGTH_LONG).show() }

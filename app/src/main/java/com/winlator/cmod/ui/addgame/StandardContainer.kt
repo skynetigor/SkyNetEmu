@@ -115,6 +115,6 @@ internal object StandardContainer {
             put("extraData", extras)
         }
         OpenGLDriverDefaults.initialize(context, data)
-        return manager.createContainerFromData(data, contents)
+        return manager.createContainerFromData(data, contents)?.also { com.skynetemu.app.setup.SharedUserData.linkContainer(it) }
     }
 }
