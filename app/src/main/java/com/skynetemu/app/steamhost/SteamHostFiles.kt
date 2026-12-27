@@ -89,7 +89,7 @@ object SteamLaunchScript {
     const val FILE = "launch.bat"
 
     /** @param exeDir the game's folder as a DOS path, @param file the program's file name, @param arguments its arguments as typed, @param steamAppId Steam's app id of the game, or null */
-    fun build(exeDir: String, file: String, arguments: String, steamAppId: String?, offline: Boolean = false, waitSeconds: Int = 60): String {
+    fun build(exeDir: String, file: String, arguments: String, steamAppId: String?, offline: Boolean = false, waitSeconds: Int = 60, settleSeconds: Int = 6): String {
         fun q(s: String) = s.replace("%", "%%").replace("\"", "")
         val app = steamAppId?.takeIf { it.matches(Regex("\\d{1,10}")) }
         val lines = ArrayList<String>()
@@ -106,6 +106,9 @@ object SteamLaunchScript {
         lines += "ping -n 2 127.0.0.1 >nul"
         lines += "goto wait"
         lines += ":ready"
+        // The host says "logged on" while the library is still starting up (on a first run it also fetches its own data); a game that asks for Steam in that moment
+        // finds none ("SteamAPI_Init failed"). A few seconds more, only when the host is on.
+        if (settleSeconds > 0) lines += "if exist \"%SKY%\\ready\" ping -n ${settleSeconds + 1} 127.0.0.1 >nul"
         if (app != null) {
             lines += "set \"SteamAppId=$app\""
             lines += "set \"SteamGameId=$app\""
