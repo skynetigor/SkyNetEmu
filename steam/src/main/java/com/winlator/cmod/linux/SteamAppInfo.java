@@ -59,6 +59,31 @@ public final class SteamAppInfo {
         }
     }
 
+    /** One way Steam starts the app (`config.launch.N`): the program, its arguments, and the platforms and bitness it is for. */
+    public static final class Launch {
+        public final String executable;
+        public final String arguments;
+        /** Comma separated and lower case, empty for every platform. */
+        public final String osList;
+        /** "32" or "64", empty when the entry does not say. */
+        public final String osArch;
+
+        Launch(String executable, String arguments, String osList, String osArch) {
+            this.executable = executable;
+            this.arguments = arguments;
+            this.osList = osList;
+            this.osArch = osArch;
+        }
+
+        public boolean forPlatform(String platform) {
+            if (osList.isEmpty()) return true;
+            for (String os : osList.split(",")) {
+                if (os.trim().equalsIgnoreCase(platform)) return true;
+            }
+            return false;
+        }
+    }
+
     public static final class Branch {
         public final String name;
         public final long buildId;
@@ -86,8 +111,10 @@ public final class SteamAppInfo {
     public final String appOsList;
     public final List<Depot> depots;
     public final Map<String, Branch> branches;
+    /** How Steam starts the app (`config.launch`), empty when the data has none (tools, DLC). */
+    public final List<Launch> launch;
 
-    private SteamAppInfo(long appId, String name, String installDir, String type, String appOsList, List<Depot> depots, Map<String, Branch> branches) {
+    private SteamAppInfo(long appId, String name, String installDir, String type, String appOsList, List<Depot> depots, Map<String, Branch> branches, List<Launch> launch) {
         this.appId = appId;
         this.type = type;
         this.appOsList = appOsList;
@@ -95,6 +122,19 @@ public final class SteamAppInfo {
         this.installDir = installDir;
         this.depots = Collections.unmodifiableList(depots);
         this.branches = Collections.unmodifiableMap(branches);
+        this.launch = Collections.unmodifiableList(launch);
+    }
+
+    /**
+     * Whether Steam can start the app on [platform]: true when some launch entry is for it (an entry that names no platform is for all of them), and also when the data has
+     * no launch entries at all (then nothing is known and the other rules decide).
+     */
+    public boolean hasLaunchFor(String platform) {
+        if (launch.isEmpty()) return true;
+        for (Launch entry : launch) {
+            if (entry.forPlatform(platform)) return true;
+        }
+        return false;
     }
 
     /**
@@ -285,7 +325,20 @@ public final class SteamAppInfo {
         }
         Map<String, Object> common = SteamVdf.map(app, "common");
         Map<String, Object> config = SteamVdf.map(app, "config");
-        return new SteamAppInfo(appId, SteamVdf.string(common, "name", ""), SteamVdf.string(config, "installdir", ""), SteamVdf.string(common, "type", ""), SteamVdf.string(common, "oslist", "").toLowerCase(Locale.ROOT), depots, branches);
+        List<Launch> launch = new ArrayList<>();
+        Map<String, Object> launchNode = SteamVdf.map(config, "launch");
+        if (launchNode != null) {
+            for (Map.Entry<String, Object> entry : launchNode.entrySet()) {
+                Map<String, Object> node = SteamVdf.map(launchNode, entry.getKey());
+                if (node == null) continue;
+                Map<String, Object> launchConfig = SteamVdf.map(node, "config");
+                String executable = SteamVdf.string(node, "executable", "");
+                if (executable.isEmpty()) continue;
+                launch.add(new Launch(executable, SteamVdf.string(node, "arguments", ""),
+                    SteamVdf.string(launchConfig, "oslist", "").toLowerCase(Locale.ROOT), SteamVdf.string(launchConfig, "osarch", "")));
+            }
+        }
+        return new SteamAppInfo(appId, SteamVdf.string(common, "name", ""), SteamVdf.string(config, "installdir", ""), SteamVdf.string(common, "type", ""), SteamVdf.string(common, "oslist", "").toLowerCase(Locale.ROOT), depots, branches, launch);
     }
 
     private static Depot depot(long id, Map<String, Object> node) {

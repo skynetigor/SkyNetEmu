@@ -33,7 +33,13 @@ object SteamInstallPlanner {
      * app (or both when it lists none).
      */
     @JvmStatic
-    fun platforms(info: SteamAppInfo): List<String> {
+    fun platforms(info: SteamAppInfo): List<String> = candidatePlatforms(info).filter { info.hasLaunchFor(it) }.ifEmpty { candidatePlatforms(info) }
+
+    /**
+     * What the depots and the store listing allow. [platforms] narrows it with Steam's launch entries (Steam's own rule for whether an app can start on a platform): an
+     * app whose only depot is platform-neutral and whose store listing says "linux" is still offered only for the platforms that have a launch entry. Never narrowed to nothing.
+     */
+    private fun candidatePlatforms(info: SteamAppInfo): List<String> {
         val specific = info.osList()
         if (specific.isNotEmpty()) return specific
         if (!hasNeutralDepots(info)) return emptyList()

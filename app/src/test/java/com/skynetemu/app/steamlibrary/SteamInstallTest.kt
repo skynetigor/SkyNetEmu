@@ -2,6 +2,7 @@ package com.skynetemu.app.steamlibrary
 
 import com.winlator.cmod.linux.SteamAppInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,6 +66,44 @@ class SteamInstallTest {
         assertEquals(listOf("windows"), SteamInstallPlanner.platforms(app("windows,macos")))
         assertEquals(listOf("windows", "linux"), SteamInstallPlanner.platforms(app("windows,linux")))
         assertEquals(listOf("windows", "linux"), SteamInstallPlanner.platforms(app(null)))
+    }
+
+    /** An app whose only depot is platform-neutral, with the store's platform list and Steam's launch entries (platform, bitness) as given. */
+    private fun neutralApp(oslist: String?, vararg launch: Pair<String?, String?>): SteamAppInfo {
+        val depot = LinkedHashMap<String, Any>()
+        depot["manifests"] = node("public" to node("gid" to "1", "size" to "5", "download" to "5"))
+        val common = LinkedHashMap<String, Any>(); common["name"] = "N"; if (oslist != null) common["oslist"] = oslist
+        val launchNode = LinkedHashMap<String, Any>()
+        launch.forEachIndexed { index, (os, arch) ->
+            val config = LinkedHashMap<String, Any>(); if (os != null) config["oslist"] = os; if (arch != null) config["osarch"] = arch
+            launchNode[index.toString()] = node("executable" to "game$index", "config" to config)
+        }
+        val config = LinkedHashMap<String, Any>(); config["installdir"] = "N"; if (launch.isNotEmpty()) config["launch"] = launchNode
+        return SteamAppInfo.fromTree(9, node("common" to common, "config" to config, "depots" to node("11" to depot, "branches" to node("public" to node("buildid" to "1")))))
+    }
+
+    @Test fun steamsLaunchEntriesDecideWhichPlatformsAreOfferedForANeutralDepotApp() {
+        // The store says Linux too, but Steam only knows how to start the Windows build (Spacewar's case): Linux is not offered.
+        assertEquals(listOf("windows"), SteamInstallPlanner.platforms(neutralApp("windows,linux", "windows" to null)))
+        assertEquals(listOf("windows", "linux"), SteamInstallPlanner.platforms(neutralApp("windows,linux", "windows" to null, "linux" to "64")))
+        assertEquals(listOf("linux"), SteamInstallPlanner.platforms(neutralApp("windows,linux", "linux" to "32")))
+        // An entry that names no platform is for all of them.
+        assertEquals(listOf("windows", "linux"), SteamInstallPlanner.platforms(neutralApp("windows,linux", null to null)))
+        // No launch data at all: the store's list decides, as before.
+        assertEquals(listOf("windows", "linux"), SteamInstallPlanner.platforms(neutralApp("windows,linux")))
+    }
+
+    @Test fun launchEntriesNeverNarrowThePlatformsToNothing() {
+        // The store lists Windows only but the launch entries are for Linux and macOS: nothing would be left, so the store's list stays.
+        assertEquals(listOf("windows"), SteamInstallPlanner.platforms(neutralApp("windows", "linux" to null, "macos" to null)))
+    }
+
+    @Test fun launchEntriesAreReadWithPlatformAndBitness() {
+        val info = neutralApp("windows,linux", "windows" to null, "linux" to "32")
+        assertEquals(2, info.launch.size)
+        assertEquals("32", info.launch[1].osArch)
+        assertTrue(info.hasLaunchFor("windows")); assertTrue(info.hasLaunchFor("linux")); assertFalse(info.hasLaunchFor("macos"))
+        assertTrue(neutralApp("windows").hasLaunchFor("macos")) // no entries: nothing is known
     }
 
     @Test fun anInstalledGameIsRefusedAndAnUnknownBranchHasNoFiles() {
