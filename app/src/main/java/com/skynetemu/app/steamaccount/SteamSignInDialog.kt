@@ -128,12 +128,19 @@ internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true
                     is SignInState.EnterCode -> CodeCard(s, model, autoFocus, onClose)
                     is SignInState.WaitApproval -> ApprovalCard(s, model, onClose)
                     is SignInState.Qr -> QrCard(s, model, onClose)
-                    is SignInState.SignedIn -> SignedInCard(s, model, onClose)
+                    is SignInState.SignedIn -> if (inline) CheckingCard() else SignedInCard(s, model, onClose)
                 }
             }
         }
     }
     }
+}
+
+/** In a page (the Steam tab) the stored sign-in is being checked with Steam: a moment of waiting, then the tab goes on or asks to sign in again. */
+@Composable
+private fun CheckingCard() {
+    Header("Steam", {})
+    Waiting("Checking your Steam session…")
 }
 
 @Composable

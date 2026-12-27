@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -215,7 +216,7 @@ private fun platformLabel(platform: String) = when (platform) {
     else -> platform.replaceFirstChar { it.uppercase() }
 }
 
-private fun megabytes(bytes: Long): String = if (bytes >= 1024L * 1024 * 1024) "%.1f GB".format(bytes / (1024.0 * 1024 * 1024)) else "${maxOf(1, bytes / (1024 * 1024))} MB"
+private fun megabytes(bytes: Long): String = DownloadFormat.size(bytes)
 
 @Composable
 private fun SteamGameDetailScreen(model: SteamDetailsModel, onBack: () -> Unit) {
@@ -233,9 +234,12 @@ private fun SteamGameDetailScreen(model: SteamDetailsModel, onBack: () -> Unit) 
             shape = RoundedCornerShape(12.dp), color = Color.Black.copy(.62f), contentColor = Color.White,
             border = BorderStroke(1.dp, Color.White.copy(.16f)),
         ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, "Back", Modifier.size(24.dp)) } }
+        // A tablet or wide window: the panel on the left, centred. A narrow or short one (a phone): the panel under the back button, scrolling.
+        val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp < 600 || it.screenHeightDp < 480 }
         Column(
-            Modifier.align(Alignment.CenterStart).padding(start = 78.dp, end = 24.dp, top = 24.dp, bottom = 24.dp).widthIn(max = 590.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            (if (compact) Modifier.align(Alignment.TopStart).padding(start = 12.dp, end = 12.dp, top = 68.dp, bottom = 12.dp)
+            else Modifier.align(Alignment.CenterStart).padding(start = 78.dp, end = 24.dp, top = 24.dp, bottom = 24.dp))
+                .widthIn(max = 590.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(shape = RoundedCornerShape(20.dp), color = Color.Black.copy(.5f), border = BorderStroke(1.dp, Color.White.copy(.16f)), contentColor = Color.White) {
@@ -243,7 +247,7 @@ private fun SteamGameDetailScreen(model: SteamDetailsModel, onBack: () -> Unit) 
                     Text(model.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     when (val i = install) {
                         is InstallState.Running -> Progress(i, model)
-                        is InstallState.Done -> Finished(onBack)
+                        is InstallState.Done -> Finished(i, onBack)
                         else -> {
                             if (i is InstallState.Failed) Failure(i.message, model)
                             Choice(model, load)
@@ -296,7 +300,10 @@ private fun ReadyChoice(model: SteamDetailsModel, ready: DetailsLoad.Ready) {
             val free = model.freeBytes()
             Text("Download ${megabytes(plan.downloadBytes)}, ${megabytes(plan.installBytes)} on disk, ${megabytes(free)} free.")
             Text("Installs to SkyNetEmu/SteamLibrary.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.6f))
-            Button(onClick = { model.start(plan) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp)) {
+            val installFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            // With a controller the primary action has the focus, so A installs.
+            androidx.compose.runtime.LaunchedEffect(plan) { if (com.winlator.cmod.ui.GamepadNavigation.inUse.value) runCatching { installFocus.requestFocus() } }
+            Button(onClick = { model.start(plan) }, modifier = Modifier.fillMaxWidth().height(52.dp).focusRequester(installFocus), shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Outlined.Download, null); Spacer(Modifier.size(8.dp)); Text("Install", fontWeight = FontWeight.Bold)
             }
         }
@@ -310,15 +317,32 @@ private fun Progress(state: InstallState.Running, model: SteamDetailsModel) {
     Text(state.message)
     if (state.total > 0) {
         LinearProgressIndicator(progress = { (state.done.toFloat() / state.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-        Text("${megabytes(state.done)} of ${megabytes(state.total)}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.72f))
+        Text("${DownloadFormat.size(state.done)} of ${DownloadFormat.size(state.total)}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(.85f))
     } else LinearProgressIndicator(Modifier.fillMaxWidth())
+    // The time taken ticks every second, between the byte counts that arrive.
+    val now by produceState(System.currentTimeMillis(), state.startedAtMillis) {
+        while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Stat("Speed", DownloadFormat.speed(state.bytesPerSecond), Modifier.weight(1f))
+        Stat("Time left", if (state.etaSeconds >= 0) DownloadFormat.duration(state.etaSeconds) else "-", Modifier.weight(1f))
+        Stat("Time taken", DownloadFormat.duration(((now - state.startedAtMillis) / 1000).coerceAtLeast(0)), Modifier.weight(1f))
+    }
     Text("The download goes on if you leave this page or the app.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.6f))
     OutlinedButton(onClick = { model.cancel() }) { Text("Cancel download") }
 }
 
 @Composable
-private fun Finished(onBack: () -> Unit) {
-    Text("Installed. The game is now in your Steam tab, ready to play.")
+private fun Stat(label: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(.6f))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Finished(state: InstallState.Done, onBack: () -> Unit) {
+    Text("Installed in ${DownloadFormat.duration(state.elapsedSeconds)}. The game is now in your Steam tab, ready to play.")
     Button(onClick = onBack) { Text("Back to the library") }
 }
 

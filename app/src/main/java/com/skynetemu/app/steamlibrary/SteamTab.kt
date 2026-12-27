@@ -14,6 +14,9 @@ sealed interface SteamTabState {
     /** No account: the sign-in form. */
     object SignedOut : SteamTabState
 
+    /** Steam refused the stored sign-in: the sign-in form with "Sign in again". */
+    object SessionEnded : SteamTabState
+
     /** First run after the sign-in: the two runtimes are downloaded. [error] set: it stopped, with Retry. */
     class Setup(val message: String, val fraction: Float?, val error: String? = null) : SteamTabState
 
@@ -42,6 +45,14 @@ object SteamTab {
     @JvmStatic
     fun owned(appId: String): OwnedGame? = (mutableState.value as? SteamTabState.Ready)?.games?.firstOrNull { it.appId.toString() == appId }
 
+    /** The same, also from the cached list when the tab has not been opened yet in this run (a notification can open a game's page first). */
+    @JvmStatic
+    fun owned(context: Context, appId: String): OwnedGame? {
+        owned(appId)?.let { return it }
+        val account = SteamAccounts.account(context) ?: return null
+        return cache(context).load(account.steamId)?.games?.firstOrNull { it.appId.toString() == appId }
+    }
+
     private fun cache(context: Context) = SteamOwnedCache(File(context.applicationContext.noBackupFilesDir, "steam-library/owned.json"))
 
     /** The person is on the Steam tab: find the state and, when needed, set up and refresh. Safe to call often. */
@@ -61,6 +72,12 @@ object SteamTab {
                 busy = false
             }
         }
+    }
+
+    /** Steam refused the stored sign-in (a refresh, a page or a download found out): the tab asks for a new one. */
+    @JvmStatic
+    fun markSessionEnded() {
+        mutableState.value = SteamTabState.SessionEnded
     }
 
     /** The account is gone (sign-out): nothing of its library stays. */
@@ -91,6 +108,8 @@ object SteamTab {
             val fetched = fetch(context, cached == null)
             cache.save(OwnedSnapshot(account.steamId, System.currentTimeMillis(), fetched.first, fetched.second))
             mutableState.value = SteamTabState.Ready(fetched.second, false, null)
+        } catch (e: SessionEndedException) {
+            mutableState.value = SteamTabState.SessionEnded
         } catch (e: IOException) {
             Log.w(TAG, "Library not read", e)
             mutableState.value = if (cached != null) SteamTabState.Ready(cached.games, false, "Offline, showing the last list.")

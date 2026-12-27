@@ -203,6 +203,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         new Thread(() -> com.winlator.cmod.core.GameDriverDefaults.migrate(getApplicationContext()), "driver-defaults-migrate").start();
 
         Intent intent = getIntent();
+        com.skynetemu.app.steamlibrary.SteamNavigation.fromIntent(intent);
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
         if (editInputControls) {
             selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
@@ -484,6 +485,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        com.skynetemu.app.steamlibrary.SteamNavigation.fromIntent(intent);
         int destination = intent.getIntExtra("selected_menu_item_id", 0);
         if (destination != 0) navigateToMainDestination(destination);
     }

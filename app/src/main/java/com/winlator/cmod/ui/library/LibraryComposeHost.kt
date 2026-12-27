@@ -39,7 +39,9 @@ data class LibraryItem @JvmOverloads constructor(
     /** The Steam app id of an installed Steam game (a Steam shortcut of either platform), 0 for other shortcuts. */
     val steamAppId: Long = 0,
     /** A game the Steam account owns that is not installed (no shortcut): shown only in the Steam tab, grey, its page opens on a tap. 0 for shortcuts. */
-    val ownedAppId: Long = 0
+    val ownedAppId: Long = 0,
+    /** A Steam game the app installed: the menu's last action deletes its files ("Delete game files") instead of removing a shortcut. */
+    val deletable: Boolean = false
 )
 
 @Stable

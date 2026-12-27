@@ -29,7 +29,12 @@ object SteamLibraryHub {
     fun acquire(context: Context): SteamLibrarySession {
         val account = SteamAccounts.account(context) ?: throw IOException("You are not signed in to Steam.")
         generation++
-        val open = session ?: openWithRetry(account.accountName, account.refreshToken).also { session = it }
+        val open = session ?: try {
+            openWithRetry(account.accountName, account.refreshToken).also { session = it }
+        } catch (e: SessionEndedException) {
+            SteamTab.markSessionEnded()
+            throw e
+        }
         users++
         return open
     }
@@ -63,8 +68,12 @@ object SteamLibraryHub {
 
 sealed interface InstallState {
     object Idle : InstallState
-    class Running(val message: String, val done: Long, val total: Long) : InstallState
-    class Done(val folder: File) : InstallState
+    /** [bytesPerSecond] 0 and [etaSeconds] -1 while unknown; the time taken is [startedAtMillis] to now (the page ticks it). */
+    class Running(
+        val message: String, val done: Long, val total: Long,
+        val bytesPerSecond: Long = 0, val etaSeconds: Long = -1, val startedAtMillis: Long = 0,
+    ) : InstallState
+    class Done(val folder: File, val elapsedSeconds: Long = 0) : InstallState
     class Failed(val message: String) : InstallState
 }
 
@@ -79,6 +88,9 @@ object SteamDownloads {
     @Volatile var activeAppId: Long = 0; private set
     @Volatile var activeName: String = ""; private set
     @Volatile var state: InstallState = InstallState.Idle; private set
+
+    /** The same, for screens that draw it (the Steam tab's tiles): the app id and its state. */
+    val flow = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, InstallState>>(0L to InstallState.Idle)
 
     fun isRunning(): Boolean = state is InstallState.Running
 
@@ -95,6 +107,7 @@ object SteamDownloads {
     private fun publish(next: InstallState) {
         state = next
         val app = activeAppId
+        flow.value = app to next
         main.post { for (l in ArrayList(listeners)) l(app, next) }
     }
 
@@ -109,7 +122,9 @@ object SteamDownloads {
         }
         activeAppId = plan.info.appId
         activeName = plan.info.name
-        publish(InstallState.Running("Starting…", 0, plan.installBytes))
+        val startedAt = System.currentTimeMillis()
+        val stats = DownloadStats(startedAt)
+        publish(InstallState.Running("Starting…", 0, plan.installBytes, 0, -1, startedAt))
         ContextCompat.startForegroundService(app, Intent(app, SteamDownloadService::class.java))
         worker.execute {
             val account = SteamAccounts.account(app)
@@ -120,13 +135,18 @@ object SteamDownloads {
                 return@execute
             }
             var last = 0L to plan.installBytes
+            fun running(message: String) = InstallState.Running(message, last.first, last.second, stats.bytesPerSecond, stats.etaSeconds, startedAt)
             handle = SteamInstaller(session, account?.steamId ?: 0).install(plan, object : SteamInstaller.Listener {
-                override fun onMessage(message: String) = publish(InstallState.Running(message, last.first, last.second))
-                override fun onBytes(done: Long, total: Long) { last = done to total; publish(InstallState.Running("Downloading…", done, total)) }
+                override fun onMessage(message: String) = publish(running(message))
+                override fun onBytes(done: Long, total: Long) {
+                    last = done to total
+                    stats.update(System.currentTimeMillis(), done, total)
+                    publish(running("Downloading…"))
+                }
                 override fun onFinished(ok: Boolean, error: String?) {
                     handle = null
                     SteamLibraryHub.release()
-                    publish(if (ok) InstallState.Done(plan.folder) else InstallState.Failed(error ?: "The download did not finish."))
+                    publish(if (ok) InstallState.Done(plan.folder, stats.elapsedSeconds(System.currentTimeMillis())) else InstallState.Failed(error ?: "The download did not finish."))
                 }
             })
         }

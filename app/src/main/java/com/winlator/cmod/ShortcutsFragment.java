@@ -232,6 +232,7 @@ public class ShortcutsFragment extends Fragment {
         super.onResume();
         launching = false;
         ((MainActivity) requireActivity()).refreshMainNavigation();
+        openRequestedSteamGame();
         // Re-publish on every app return: the background metadata pass rechecks game-profile detectors,
         // including Steam manifests and version files changed while the app was away.
         if (manager != null && libraryController != null) loadShortcutsList();
@@ -572,7 +573,8 @@ public class ShortcutsFragment extends Fragment {
                     shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxTestPrograms.isDiagnosticProgram(requireContext(), shortcut.path),
                     shortcut.container.isLinux(),
                     steamAppId,
-                    0L
+                    0L,
+                    steamAppId != 0 && com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut) != null
             ));
         }
         libraryController.setItems(items);
@@ -669,9 +671,22 @@ public class ShortcutsFragment extends Fragment {
         }
     }
 
+    /** A notification asked for a Steam game's page: the installed game's details, or else the page with its install. */
+    private void openRequestedSteamGame() {
+        long appId = com.skynetemu.app.steamlibrary.SteamNavigation.take();
+        if (appId == 0 || manager == null) return;
+        for (Shortcut shortcut : manager.loadShortcuts()) {
+            if (shortcut != null && shortcut.file != null && com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut) == appId) {
+                openGameDetails(shortcut);
+                return;
+            }
+        }
+        openOwnedSteamGame(String.valueOf(appId));
+    }
+
     /** A game of the Steam account that is not installed: its page (platform, version, Install). */
     private void openOwnedSteamGame(String appId) {
-        com.skynetemu.app.steamlibrary.OwnedGame game = com.skynetemu.app.steamlibrary.SteamTab.INSTANCE.owned(appId);
+        com.skynetemu.app.steamlibrary.OwnedGame game = com.skynetemu.app.steamlibrary.SteamTab.owned(requireContext(), appId);
         if (game == null) return;
         getParentFragmentManager().beginTransaction()
                 .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)

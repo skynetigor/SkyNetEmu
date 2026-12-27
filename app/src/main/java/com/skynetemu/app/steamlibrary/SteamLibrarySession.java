@@ -102,8 +102,8 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine {
             session.user.logOn(details);
             LoggedOnCallback result = session.loggedOn.get(LOGON_SECONDS, TimeUnit.SECONDS);
             if (result.getResult() != EResult.OK) {
-                throw new IOException(result.getResult() == EResult.AccessDenied || result.getResult() == EResult.InvalidPassword
-                        ? "Steam ended the sign-in. Sign in again." : "Steam did not accept the sign-in (" + result.getResult() + ").");
+                if (result.getResult() == EResult.AccessDenied || result.getResult() == EResult.InvalidPassword) throw new SessionEndedException();
+                throw new IOException("Steam did not accept the sign-in (" + result.getResult() + ").");
             }
             return session;
         } catch (InterruptedException e) {

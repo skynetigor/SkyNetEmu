@@ -67,7 +67,9 @@ import com.winlator.cmod.MainActivity
 import com.winlator.cmod.R
 import com.winlator.cmod.ui.GamepadNavigation
 import com.skynetemu.app.steamaccount.SteamAccounts
+import com.skynetemu.app.steamlibrary.InstallState
 import com.skynetemu.app.steamlibrary.SteamArt
+import com.skynetemu.app.steamlibrary.SteamDownloads
 import com.skynetemu.app.steamlibrary.SteamFailedPane
 import com.skynetemu.app.steamlibrary.SteamLoadingPane
 import com.skynetemu.app.steamlibrary.SteamSetupPane
@@ -266,7 +268,7 @@ internal fun LibraryRoot(
                     val gate = steamState.takeIf { steamTab }
                     if (gate != null && gate !is SteamTabState.Ready) {
                         when (gate) {
-                            SteamTabState.SignedOut -> SteamSignedOutPane(items.firstOrNull { it.steamClient }?.let { client -> { cb.onRun(client.shortcutPath) } })
+                            SteamTabState.SignedOut, SteamTabState.SessionEnded -> SteamSignedOutPane(items.firstOrNull { it.steamClient }?.let { client -> { cb.onRun(client.shortcutPath) } })
                             is SteamTabState.Setup -> SteamSetupPane(gate)
                             is SteamTabState.Loading -> SteamLoadingPane(gate)
                             is SteamTabState.Failed -> SteamFailedPane(gate)
@@ -544,20 +546,31 @@ private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier
         val context = LocalContext.current
         val art by produceState<Bitmap?>(null, item.ownedAppId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, item.ownedAppId) } }
         val image = art
-        // Not installed: the art in grey.
-        if (image != null) Image(image.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
-                // Grey and darker, but opaque: the background must not show through the tile.
-                setToSaturation(0f)
-                timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
-                    .55f, 0f, 0f, 0f, 0f,
-                    0f, .55f, 0f, 0f, 0f,
-                    0f, 0f, .55f, 0f, 0f,
-                    0f, 0f, 0f, 1f, 0f)))
-            }))
-        else Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
-                style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        // Not installed: the art in grey, and a ring over it while the game downloads.
+        Box(modifier) {
+            if (image != null) Image(image.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
+                    // Grey and darker, but opaque: the background must not show through the tile.
+                    setToSaturation(0f)
+                    timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+                        .55f, 0f, 0f, 0f, 0f,
+                        0f, .55f, 0f, 0f, 0f,
+                        0f, 0f, .55f, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f)))
+                }))
+            else Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
+                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            val download by SteamDownloads.flow.collectAsState()
+            val running = download.second as? InstallState.Running
+            if (download.first == item.ownedAppId && running != null) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(.45f)), contentAlignment = Alignment.Center) {
+                    if (running.total > 0) CircularProgressIndicator(progress = { (running.done.toFloat() / running.total).coerceIn(0f, 1f) },
+                        modifier = Modifier.size(44.dp), strokeWidth = 4.dp, color = Color.White, trackColor = Color.White.copy(.3f))
+                    else CircularProgressIndicator(Modifier.size(44.dp), strokeWidth = 4.dp, color = Color.White)
+                }
+            }
         }
         return
     }
@@ -653,7 +666,7 @@ private fun LibraryItemMenu(item: LibraryItem, anchor: Rect, cb: LibraryCallback
                         if (!item.steamClient) {
                             MenuStripAction(if (item.favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                                 stringResource(if (item.favorite) R.string.library_unfavorite else R.string.library_favorite), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_FAVORITE) }
-                            MenuStripAction(Icons.Outlined.DeleteOutline, stringResource(R.string.library_remove), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_REMOVE) }
+                            MenuStripAction(Icons.Outlined.DeleteOutline, if (item.deletable) "Delete game files" else stringResource(R.string.library_remove), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_REMOVE) }
                         }
                     }
                 }

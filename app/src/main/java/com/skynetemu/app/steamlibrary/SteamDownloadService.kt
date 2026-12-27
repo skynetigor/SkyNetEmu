@@ -53,10 +53,13 @@ class SteamDownloadService : Service() {
         val name = SteamDownloads.activeName
         when (state) {
             is InstallState.Running -> {
-                val text = if (state.total > 0) "${state.message} ${state.done / (1024 * 1024)} of ${state.total / (1024 * 1024)} MB" else state.message
+                val text = if (state.total > 0) {
+                    "${DownloadFormat.size(state.done)} of ${DownloadFormat.size(state.total)} · ${DownloadFormat.speed(state.bytesPerSecond)} · " +
+                        (if (state.etaSeconds >= 0) "${DownloadFormat.duration(state.etaSeconds)} left" else "time left unknown")
+                } else state.message
                 notify(notification(name, text, state.done, state.total))
             }
-            is InstallState.Done -> finish(name, "Installed")
+            is InstallState.Done -> finish(name, "Installed in ${DownloadFormat.duration(state.elapsedSeconds)}")
             is InstallState.Failed -> finish(name, state.message)
             InstallState.Idle -> Unit
         }
@@ -67,7 +70,8 @@ class SteamDownloadService : Service() {
         // A result that stays after the service is gone.
         val manager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         manager.notify(NOTIFICATION_ID + 1, NotificationCompat.Builder(this, MainActivity.NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_sky_monochrome).setContentTitle(name).setContentText(text).setAutoCancel(true).build())
+            .setSmallIcon(R.drawable.ic_launcher_sky_monochrome).setContentTitle(name).setContentText(text).setAutoCancel(true)
+            .setContentIntent(SteamNavigation.pendingIntent(this, SteamDownloads.activeAppId)).build())
         stopSelf()
     }
 
@@ -76,7 +80,7 @@ class SteamDownloadService : Service() {
     }
 
     private fun notification(title: String, text: String, done: Long, total: Long): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = SteamNavigation.pendingIntent(this, SteamDownloads.activeAppId)
         val cancel = PendingIntent.getService(this, 1, Intent(this, SteamDownloadService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(this, MainActivity.NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_sky_monochrome)

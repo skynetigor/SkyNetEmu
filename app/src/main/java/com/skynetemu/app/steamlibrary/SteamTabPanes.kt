@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.skynetemu.app.steamaccount.CheckState
 import com.skynetemu.app.steamaccount.SignInState
 import com.skynetemu.app.steamaccount.SteamAccounts
 import com.skynetemu.app.steamaccount.SteamSignInPanel
@@ -39,14 +41,17 @@ fun SteamSignedOutPane(onUseLegacyClient: (() -> Unit)?) {
     val model = remember { SteamAccounts.newModel(context).also { it.start() } }
     // A signed-in person leaves this pane: the tab sets up and loads the library.
     DisposableEffect(model) {
-        val subscription = model.observe { if (it is SignInState.SignedIn) SteamTab.enter(context) }
+        // Signed in (a new sign-in, or the stored one confirmed by Steam): the tab sets up and loads. While Steam is still being asked, nothing starts.
+        val subscription = model.observe { if (it is SignInState.SignedIn && it.check !is CheckState.Checking) SteamTab.enter(context) }
         onDispose { subscription.close(); model.close() }
     }
     SecureWindow()
-    Box(Modifier.fillMaxSize()) {
-        SteamSignInPanel(model, autoFocus = !SteamAccounts.allowScreenshots(context), inline = true, onClose = {})
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            SteamSignInPanel(model, autoFocus = !SteamAccounts.allowScreenshots(context), inline = true, onClose = {})
+        }
         if (onUseLegacyClient != null) {
-            androidx.compose.material3.FilledTonalButton(onClick = onUseLegacyClient, modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Text("Open the Steam client instead") }
+            TextButton(onClick = onUseLegacyClient, modifier = Modifier.padding(bottom = 8.dp)) { Text("Use the Steam client instead") }
         }
     }
 }
