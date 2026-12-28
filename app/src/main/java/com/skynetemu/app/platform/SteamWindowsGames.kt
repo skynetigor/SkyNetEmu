@@ -92,7 +92,12 @@ object WindowsGameExe {
             "ue4prereq.*|.*prereq.*|cefprocess.*|.*webhelper.*|.*updater.*|.*benchmark.*|eac.*|easyanticheat.*)\\.exe$"
     )
 
-    /** The program to run: the biggest .exe in the folder (then one level down, then two) that is not a helper or an installer. Null when there is none. */
+    /** Folders that hold a game's installers and redistributables, not the game ("__Installer" of The Sims 4 has Touchup.exe, the biggest program near the top). */
+    private val NOT_THE_GAME_FOLDER = Regex(
+        "(?i)^(__installer|_?commonredist|_?redist.*|redistributables?|vcredist.*|dotnet.*|directx|dxsetup|prereq.*|installer|installers|support|__overlay)$"
+    )
+
+    /** The program to run: the biggest .exe in the folder (then one level down, then two) that is not a helper or an installer, in a folder that is not an installer's. Null when there is none. */
     @JvmStatic
     fun find(folder: File): File? {
         if (!folder.isDirectory) return null
@@ -101,7 +106,7 @@ object WindowsGameExe {
             val exes = level.flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
                 .filter { it.isFile && it.name.endsWith(".exe", ignoreCase = true) && !NOT_THE_GAME.matches(it.name) }
             exes.maxByOrNull { it.length() }?.let { return it }
-            level = level.flatMap { dir -> dir.listFiles { f -> f.isDirectory }?.toList().orEmpty() }
+            level = level.flatMap { dir -> dir.listFiles { f -> f.isDirectory && !NOT_THE_GAME_FOLDER.matches(f.name) }?.toList().orEmpty() }
             if (level.isEmpty()) break
         }
         return null
