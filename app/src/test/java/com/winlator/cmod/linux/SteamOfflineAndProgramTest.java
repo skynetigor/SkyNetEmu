@@ -63,6 +63,16 @@ public class SteamOfflineAndProgramTest {
         assertNull(SteamGameProgram.find(game("a.sh", "b.sh"), "Tomb Raider"));
     }
 
+    @Test public void aProgramInAPlatformFolderIsFoundWhenTheTopHasNone() throws Exception {
+        // Euro Truck Simulator 2: data archives at the top, the program in bin/linux_x64 beside its libraries.
+        assertEquals("bin/linux_x64/eurotrucks2.bin",
+                SteamGameProgram.find(game("base.scs", "core.scs", "bin/linux_x64/eurotrucks2.bin", "bin/linux_x64/libfmod.so.14.bin"), "Euro Truck Simulator 2"));
+        // Two programs side by side: not guessed.
+        assertNull(SteamGameProgram.find(game("bin/linux_x64/a.bin", "bin/linux_x64/b.bin"), "Game"));
+        // A clear top-level program still wins over a folder.
+        assertEquals("Game.bin", SteamGameProgram.find(game("Game.bin", "bin/linux_x64/Tool.bin"), "Game"));
+    }
+
     @Test public void withoutScriptsTheOnlyExecutableIsTheProgram() throws Exception {
         assertEquals("Game.bin", SteamGameProgram.find(game("Game.bin", "readme.txt", "lib/libfoo.so.1.bin"), "Game"));
         assertNull(SteamGameProgram.find(game("readme.txt"), "Game"));

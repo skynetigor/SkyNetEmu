@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "id": "euro-truck-simulator-2",
+  "name": "Euro Truck Simulator 2",
+  "steam": {
+    "appId": 227300,
+    "installDir": "Euro Truck Simulator 2"
+  },
+  "linux": {
+    "executables": [
+      "bin/linux_x64/eurotrucks2"
+    ],
+    "defaults": {
+      "executable": "bin/linux_x64/eurotrucks2",
+      "args": [],
+      "env": {
+        "FEX_TSOENABLED": "1"
+      },
+      "resolution": "1280x720"
+    }
+  },
+  "defaults": {
+    "args": []
+  },
+  "versions": [
+    {
+      "id": "default",
+      "label": "Steam Linux",
+      "status": "untested",
+      "notes": "Native x86-64 build; its program is bin/linux_x64/eurotrucks2 (the top of the game folder has only data archives). Started through the app's own Steam sign-in with FEX and no PRoot (the route Alien: Isolation uses), because the Steam client library it loads asks for the thread's robust-futex list, which Android's filter kills under the Box64 glibc route (the game then ends with SIGSEGV right after it allocates its 3.9 GB memory pool). Not yet checked to reach the menu or gameplay.",
+      "default": true,
+      "containers": [
+        "euro-truck-simulator-2-linux-fex-bionic"
+      ],
+      "preferredContainer": "euro-truck-simulator-2-linux-fex-bionic"
+    }
+  ]
+}

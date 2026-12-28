@@ -94,6 +94,18 @@ game dead-island-definitive-edition "Dead Island Definitive Edition" steam=38315
     effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
   [LINUX] version default status=untested containers=[dead-island-definitive-edition-linux-fex-bionic, dead-island-definitive-edition-linux-fex-performance]
     effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
+game euro-truck-simulator-2 "Euro Truck Simulator 2" steam=227300 installDir=Euro Truck Simulator 2
+  windowsExecutables=[]
+  linuxExecutables=[bin/linux_x64/eurotrucks2]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=untested containers=[euro-truck-simulator-2-linux-fex-bionic]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=bin/linux_x64/eurotrucks2 args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
+  [LINUX] version default status=untested containers=[euro-truck-simulator-2-linux-fex-bionic]
+    effective: executable=bin/linux_x64/eurotrucks2 args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
 game metro-exodus "Metro Exodus" steam=412020 installDir=Metro Exodus
   windowsExecutables=[]
   linuxExecutables=[MetroExodus]

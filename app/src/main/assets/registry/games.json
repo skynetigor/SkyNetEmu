@@ -31,6 +31,12 @@
    "config": "games/shadow-of-the-tomb-raider.json"
   },
   {
+   "id": "euro-truck-simulator-2",
+   "name": "Euro Truck Simulator 2",
+   "steamAppId": 227300,
+   "config": "games/euro-truck-simulator-2.json"
+  },
+  {
    "id": "alien-isolation",
    "name": "Alien: Isolation",
    "steamAppId": 214490,

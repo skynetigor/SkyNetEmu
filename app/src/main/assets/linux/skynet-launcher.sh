@@ -384,8 +384,8 @@ EOF
     echo "SkyNetEmu: Tomb Raider options window turned off"
 }
 [ "$app_id" != 203160 ] || sky_tr2013_options
-if { [ "$app_id" = 391220 ] || [ "$app_id" = 750920 ] || [ "$app_id" = 383150 ] || [ "$app_id" = 730 ] || [ "$app_id" = 214490 ] || [ "$app_id" = 412020 ]; } && [ -n "${SKY_DIRECT_FEX_SOCKET:-}" ]; then
-    [ "$game32" != 1 ] || fail "Direct FEX supports only the native 64-bit ports it knows (Rise, Shadow, Dead Island, Counter-Strike 2, Alien: Isolation, Metro Exodus)."
+if { [ "$app_id" = 391220 ] || [ "$app_id" = 750920 ] || [ "$app_id" = 383150 ] || [ "$app_id" = 730 ] || [ "$app_id" = 214490 ] || [ "$app_id" = 412020 ] || [ "$app_id" = 227300 ]; } && [ -n "${SKY_DIRECT_FEX_SOCKET:-}" ]; then
+    [ "$game32" != 1 ] || fail "Direct FEX supports only the native 64-bit ports it knows (Rise, Shadow, Dead Island, Counter-Strike 2, Alien: Isolation, Metro Exodus, Euro Truck Simulator 2)."
     # The bridge starts the ELF itself (the start script only sets variables, which the bridge sets for this game).
     [ "$app_id" != 730 ] || [ -z "${cs2_root:-}" ] || cmd[0]="$cs2_root/bin/linuxsteamrt64/cs2"
     [ "${#sky_wrap[@]}" = 0 ] || fail "Direct FEX does not support command wrappers."
@@ -435,7 +435,18 @@ fi
 # Without proot nothing runs an x86-64 program for the kernel (proot's emulator option did): Box64 is started with the program.
 if [ -n "${SKY_PATHMAP:-}" ] && [ -n "${SKY_X86_EMULATOR:-}" ] && [ -f "${cmd[0]}" ] &&
         [ "$(od -An -tx1 -j18 -N2 "${cmd[0]}" 2>/dev/null | tr -d ' \n')" = 3e00 ]; then
-    cmd=("$SKY_X86_EMULATOR" "${cmd[@]}")
+    # The Steam client library of the app's own Steam sign-in asks the kernel for the thread's robust-futex list, which Android's seccomp filter kills
+    # (SIGSYS); with the answer ENOSYS the library asserts and Box64's fault handler then fails in a loop. The shim answers it. It goes into the Box64
+    # process only (not into this script's own tools, which cannot load it), through env. (No -x test: bash's check of the execute bit ends in a SIGSYS here.)
+    sky_env=""
+    for sky_candidate in /usr/bin/env /bin/env /system/bin/env; do
+        [ -f "$sky_candidate" ] && { sky_env="$sky_candidate"; break; }
+    done
+    if [ -n "${SKY_BOX64_HOST_SIGSYS:-}" ] && [ -f "$SKY_BOX64_HOST_SIGSYS" ] && [ -n "$sky_env" ]; then
+        cmd=("$sky_env" "LD_PRELOAD=$SKY_BOX64_HOST_SIGSYS" SKY_SIGSYS_ROBUST_LIST=1 "SKY_SIGSYS_LOG=${SKY_SIGSYS_LOG:-/sdcard/Winlator/logs/sigsys.log}" "$SKY_X86_EMULATOR" "${cmd[@]}")
+    else
+        cmd=("$SKY_X86_EMULATOR" "${cmd[@]}")
+    fi
 fi
 {
     echo "args: $*"

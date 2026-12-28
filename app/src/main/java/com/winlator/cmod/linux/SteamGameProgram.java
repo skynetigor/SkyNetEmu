@@ -32,8 +32,27 @@ public final class SteamGameProgram {
         }
         File one = pick(scripts, installDir);
         if (one == null && scripts.isEmpty()) one = pick(elfs, installDir);
-        return one == null ? null : one.getName();
+        if (one != null) return one.getName();
+        // Nothing clear at the top: a native game often keeps its one program in a platform folder (Euro Truck Simulator 2: bin/linux_x64/eurotrucks2).
+        if (scripts.isEmpty() && elfs.isEmpty()) {
+            for (String folder : PLATFORM_FOLDERS) {
+                File dir = new File(root, folder);
+                File[] inside = dir.listFiles();
+                if (inside == null) continue;
+                List<File> programs = new ArrayList<>();
+                for (File f : inside) {
+                    if (f.isFile() && !f.getName().startsWith(".") && isElf(f) && !f.getName().contains(".so")) programs.add(f);
+                }
+                if (programs.size() == 1) return folder + "/" + programs.get(0).getName();
+            }
+        }
+        return null;
     }
+
+    /** Where a native game keeps its program when the top of its folder has none, nearest guess first. */
+    private static final String[] PLATFORM_FOLDERS = {
+        "bin/linux_x64", "bin/linux64", "bin/x86_64", "bin/x64", "bin64", "linux_x64", "linux64", "x86_64", "x64", "bin",
+    };
 
     /** The only candidate, or the one named like the game's folder; null when there is none or the choice is open. */
     private static File pick(List<File> candidates, String installDir) {

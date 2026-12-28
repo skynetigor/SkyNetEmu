@@ -221,6 +221,7 @@ object LinuxGuestEnvironment {
         return Box64GuestFacts(
             File(emulator.dir, "lib/box64-x86_64-linux-gnu").path, overrideStamp, elfCacheDir, fex32, launcher?.path, mimallocStub?.path,
             shims, programStub, logEnabled, presetPairs,
+            LinuxSession.stageAsset(context, "linux-shim", "libskysigsys.so")?.path,
         )
     }
 
