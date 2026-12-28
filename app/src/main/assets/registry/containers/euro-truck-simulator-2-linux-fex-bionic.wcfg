@@ -25,7 +25,7 @@
       "linuxVulkanDriver": "auto",
       "linuxGlDriver": "zink",
       "linuxVulkanPresent": "native",
-      "linuxTouchscreen": "1",
+      "linuxTouchMode": "mouse",
       "linuxKeyboardButton": "1",
       "linuxAutoKeyboard": "1",
       "linuxNoProot": "1",
