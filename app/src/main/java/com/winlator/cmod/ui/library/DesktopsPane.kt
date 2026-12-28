@@ -26,11 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -67,13 +65,8 @@ import com.winlator.cmod.container.ContainerImporter
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.EnvironmentProvider
 import com.winlator.cmod.contents.ContentsManager
-import com.winlator.cmod.core.ExecutableKind
 import com.winlator.cmod.core.WineInfo
-import com.winlator.cmod.linux.LinuxContainerInfo
-import com.winlator.cmod.linux.LinuxDesktop
-import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.ui.addgame.StandardContainer
-import com.winlator.cmod.ui.addgame.StandardLinuxContainer
 import com.winlator.cmod.ui.settings.ContainersSettingsActivity
 import com.winlator.cmod.ui.settings.WineRuntimeOption
 import com.winlator.cmod.ui.settings.installWineRuntimeComponent
@@ -85,12 +78,15 @@ import java.io.File
 import java.nio.file.Files
 
 /** A desktop as the pane shows it: an environment the user made (the app's own, hidden ones are not desktops). */
-internal class DesktopInfo(val id: Int, val name: String, val linux: Boolean, val runner: String, val sizeBytes: Long, val games: Int)
+internal class DesktopInfo(val id: Int, val name: String, val runner: String, val sizeBytes: Long, val games: Int)
 
 internal object Desktops {
-    /** A desktop is an environment the user made: not one the app made for its games, and not the Steam container. */
+    /**
+     * A desktop is a Windows environment the user made: not one the app made for its games, and not the Linux home
+     * (there is one, shared by Steam and every Linux program, so the user cannot make another).
+     */
     fun isDesktop(container: Container): Boolean =
-        container.getExtra(EnvironmentProvider.EXTRA_AUTO_CREATED) != "1" && !AppPlatforms.steam().containers().isManaged(container)
+        !container.isLinux && container.getExtra(EnvironmentProvider.EXTRA_AUTO_CREATED) != "1" && !AppPlatforms.steam().containers().isManaged(container)
 
     fun emulatorName(kind: EnvironmentKind) = when (kind) {
         EnvironmentKind.WINDOWS_X86_64 -> "Box64"
@@ -104,9 +100,8 @@ internal object Desktops {
         val contents = ContentsManager(context).apply { syncContents() }
         val shortcuts = manager.loadShortcuts().filterNotNull()
         return manager.containers.filter(::isDesktop).map { c ->
-            val runner = if (c.isLinux) "Linux · " + LinuxContainerInfo.summary(context, c, " · ")
-            else "Windows · ${c.wineVersion} · " + emulatorName(WindowsRuntime.kindOf(c, WineInfo.fromIdentifier(context, contents, c.wineVersion)))
-            DesktopInfo(c.id, c.name, c.isLinux, runner, directorySize(c.rootDir), shortcuts.count { it.container.id == c.id })
+            val runner = "Windows · ${c.wineVersion} · " + emulatorName(WindowsRuntime.kindOf(c, WineInfo.fromIdentifier(context, contents, c.wineVersion)))
+            DesktopInfo(c.id, c.name, runner, directorySize(c.rootDir), shortcuts.count { it.container.id == c.id })
         }
     }
 
@@ -123,10 +118,6 @@ internal object Desktops {
 
     fun open(context: Context, id: Int) {
         val container = ContainerManager(context).getContainerById(id) ?: return
-        if (container.isLinux && !(LinuxDesktop.enabled(container) && LinuxDesktop.isInstalled(context, LinuxRuntime.resolve(context, container)))) {
-            Toast.makeText(context, "The Linux desktop is not installed for this environment yet. Open its settings to turn it on.", Toast.LENGTH_LONG).show()
-            return
-        }
         context.startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", id))
     }
 
@@ -143,7 +134,7 @@ internal object Desktops {
     }
 }
 
-/** The Desktops filter of the Library: the user's own Windows and Linux environments, where installers, unpacking and tools can be used. */
+/** The Desktops filter of the Library: the user's own Windows environments, where installers, unpacking and tools can be used. */
 @Composable
 internal fun DesktopsPane() {
     val context = LocalContext.current
@@ -166,7 +157,7 @@ internal fun DesktopsPane() {
     ) {
         if (list != null && list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                "A desktop is an isolated Windows or Linux system (what other apps call a container). Use one to install a game with its own installer, unpack files, or run tools. " +
+                "A desktop is an isolated Windows system (what other apps call a container). Use one to install a game with its own installer, unpack files, or run tools. " +
                     "Games you add or install from Steam do not need one: the app gives them an environment by itself.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -189,7 +180,7 @@ internal fun DesktopsPane() {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(Modifier.size(48.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(contentAlignment = Alignment.Center) { Icon(if (d.linux) Icons.Outlined.Terminal else Icons.Outlined.DesktopWindows, null, Modifier.size(26.dp)) }
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.DesktopWindows, null, Modifier.size(26.dp)) }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -230,11 +221,11 @@ internal fun DesktopsPane() {
     }
     if (adding) AddDesktopDialog(
         onDismiss = { adding = false },
-        onCreate = { linux, name, option ->
+        onCreate = { name, option ->
             adding = false
             scope.launch {
                 working = "Making the desktop…"
-                val error = withContext(Dispatchers.IO) { makeDesktop(context, linux, name, option) { working = it } }
+                val error = withContext(Dispatchers.IO) { makeDesktop(context, name, option) { working = it } }
                 working = null
                 if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show() else revision++
             }
@@ -250,16 +241,21 @@ internal fun DesktopsPane() {
 }
 
 /** Makes the environment; the error text, or null when it was made. Call off the main thread. */
-private fun makeDesktop(context: Context, linux: Boolean, name: String, option: WineRuntimeOption?, say: (String) -> Unit): String? {
+private fun makeDesktop(context: Context, name: String, option: WineRuntimeOption?, say: (String) -> Unit): String? {
+    val error = try {
+        makeDesktopNow(context, name, option, say)
+    } catch (e: Exception) {
+        android.util.Log.w("Desktops", "Making the desktop failed", e)
+        e.message ?: e.javaClass.simpleName
+    }
+    android.util.Log.i("Desktops", "Desktop '$name': " + (error ?: "made"))
+    return error
+}
+
+private fun makeDesktopNow(context: Context, name: String, option: WineRuntimeOption?, say: (String) -> Unit): String? {
     val manager = ContainerManager(context)
     val contents = ContentsManager(context).apply { syncContents() }
-    val finalName = Desktops.uniqueName(manager, name.trim().ifEmpty { if (linux) "Linux desktop" else "Windows desktop" })
-    if (linux) {
-        val warnings = mutableListOf<String>()
-        val container = StandardLinuxContainer.ensure(context, manager, contents, ExecutableKind.LINUX_X64,
-            ContainerImporter.Progress { text -> say(text) }, warnings, desktopName = finalName)
-        return if (container == null) warnings.joinToString("\n").ifEmpty { "The Linux desktop could not be made." } else null
-    }
+    val finalName = Desktops.uniqueName(manager, name.trim().ifEmpty { "Windows desktop" })
     val chosen = option ?: return "No Wine or Proton build was chosen."
     var build = chosen.id
     if (!chosen.installed) {
@@ -274,9 +270,8 @@ private fun makeDesktop(context: Context, linux: Boolean, name: String, option: 
 }
 
 @Composable
-private fun AddDesktopDialog(onDismiss: () -> Unit, onCreate: (linux: Boolean, name: String, option: WineRuntimeOption?) -> Unit) {
+private fun AddDesktopDialog(onDismiss: () -> Unit, onCreate: (name: String, option: WineRuntimeOption?) -> Unit) {
     val context = LocalContext.current
-    var linux by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     val options by produceState<List<Pair<WineRuntimeOption, String>>>(emptyList()) {
         value = withContext(Dispatchers.IO) {
@@ -296,30 +291,22 @@ private fun AddDesktopDialog(onDismiss: () -> Unit, onCreate: (linux: Boolean, n
         title = { Text("Add desktop") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !linux, onClick = { linux = false }, label = { Text("Windows") })
-                    FilterChip(selected = linux, onClick = { linux = true }, label = { Text("Linux") })
-                }
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") },
-                    placeholder = { Text(if (linux) "Linux desktop" else "Windows desktop") }, modifier = Modifier.fillMaxWidth())
-                if (!linux) {
-                    Box {
-                        OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(options.firstOrNull { it.first.id == shown?.id }?.second ?: "Proton / Wine", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Icon(Icons.Outlined.KeyboardArrowDown, null)
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            options.forEach { (option, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { chosen = option; menu = false }) }
-                        }
+                    placeholder = { Text("Windows desktop") }, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(options.firstOrNull { it.first.id == shown?.id }?.second ?: "Proton / Wine", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Outlined.KeyboardArrowDown, null)
                     }
-                    Text("The kind of Windows desktop (Box64 or FEX) comes with the build and cannot change later; the build can.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("A Linux desktop runs x86-64 programs through Box64.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        options.forEach { (option, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { chosen = option; menu = false }) }
+                    }
                 }
+                Text("The kind of Windows desktop (Box64 or FEX) comes with the build and cannot change later; the build can.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(enabled = linux || shown != null, onClick = { onCreate(linux, name, if (linux) null else shown) }) { Text("Add") } },
+        confirmButton = { TextButton(enabled = shown != null, onClick = { onCreate(name, shown) }) { Text("Add") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
