@@ -39,7 +39,7 @@ public final class GameProfile {
     public static final Set<String> ALLOWED_EXTRAS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "graphicsFilterMode", "graphicsSharpness", "graphicsPostFXMode", "graphicsColorMode",
             "fullscreenStretched", "simTouchScreen", "touchInputMode", "linuxTouchMode", "linuxNoProot", "lsfgLayer", "lsfgMultiplier", "lsfgFlowScale", "steamMinimal", "fileCache", "hudMode",
-            "perfPriority", "perfPrimeCores", "inputControlsProfile")));
+            "perfPriority", "perfPrimeCores")));
 
     /** What a game runs on: Wine (a Windows exe) or a Linux container (a native program). */
     public enum Platform { WINDOWS, LINUX }
@@ -246,10 +246,60 @@ public final class GameProfile {
     public final Settings windowsDefaults;
     public final Settings linuxDefaults;
     public final List<Version> versions;
+    /** The on-screen controls the game is played with, installed with its shortcut and selected by default; null when the profile has none. */
+    public final Controls controls;
+
+    /**
+     * An on-screen controls layout carried by the game profile: a name (the controls profile it becomes), a revision (a higher one replaces
+     * an installed copy of the same name; the same one leaves a copy the user edited alone) and the layout (the .icp file without its id).
+     */
+    public static final class Controls {
+        public final String name;
+        public final int revision;
+        /** The layout as JSON text: {"cursorSpeed": 1, "elements": [...]}. */
+        public final String layout;
+
+        Controls(String name, int revision, String layout) {
+            this.name = name;
+            this.revision = revision;
+            this.layout = layout;
+        }
+    }
+
+    private static final Set<String> CONTROL_TYPES = new HashSet<>(Arrays.asList("BUTTON", "D_PAD", "STICK", "RANGE_BUTTON", "TRACKPAD"));
+
+    /** Null (and logged) unless the whole layout is well formed: known element types, known bindings, sane sizes and positions. */
+    static Controls controls(JSONObject object) {
+        if (object == null) return null;
+        try {
+            String name = object.optString("name", "");
+            int revision = object.optInt("revision", 0);
+            JSONObject layout = object.optJSONObject("layout");
+            if (!name.matches("[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,39}") || revision < 1 || layout == null) return null;
+            JSONArray elements = layout.optJSONArray("elements");
+            if (elements == null || elements.length() == 0 || elements.length() > 64) return null;
+            for (int i = 0; i < elements.length(); i++) {
+                JSONObject element = elements.getJSONObject(i);
+                if (!CONTROL_TYPES.contains(element.getString("type"))) return null;
+                JSONArray bindings = element.getJSONArray("bindings");
+                if (bindings.length() != 4) return null;
+                for (int b = 0; b < 4; b++) com.winlator.cmod.inputcontrols.Binding.valueOf(bindings.getString(b));
+                double scale = element.optDouble("scale", 1);
+                double x = element.optDouble("x", -1), y = element.optDouble("y", -1);
+                if (!(scale > 0 && scale <= 3) || x < 0 || x > 1 || y < 0 || y > 1) return null;
+                if (element.optString("text", "").length() > 24) return null;
+            }
+            return new Controls(name, revision, layout.toString());
+        }
+        catch (JSONException | IllegalArgumentException e) {
+            Log.w(TAG, "Bad controls layout in a game profile", e);
+            return null;
+        }
+    }
 
     private GameProfile(String id, String name, String steamAppId, String steamInstallDir, List<String> windowsExecutables,
                         List<String> linuxExecutables, Settings defaults, Settings windowsDefaults, Settings linuxDefaults,
-                        List<Version> versions) {
+                        List<Version> versions, Controls controls) {
         this.id = id;
         this.name = name;
         this.steamAppId = steamAppId;
@@ -260,6 +310,7 @@ public final class GameProfile {
         this.windowsDefaults = windowsDefaults;
         this.linuxDefaults = linuxDefaults;
         this.versions = Collections.unmodifiableList(versions);
+        this.controls = controls;
     }
 
     public Version version(String versionId) {
@@ -345,7 +396,7 @@ public final class GameProfile {
                 if (version == null || !seen.add(version.id)) continue;
                 versions.add(version);
             }
-            return new GameProfile(id, root.optString("name", id), appId, installDir, executables, linuxExecutables, defaults, windowsDefaults, linuxDefaults, versions);
+            return new GameProfile(id, root.optString("name", id), appId, installDir, executables, linuxExecutables, defaults, windowsDefaults, linuxDefaults, versions, controls(root.optJSONObject("controls")));
         }
         catch (JSONException e) {
             Log.w(TAG, "Not a game profile", e);

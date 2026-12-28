@@ -564,6 +564,12 @@ public final class LinuxSteamGames {
                 if (entry != null) {
                     shortcut.putExtra(GameProfiles.EXTRA_PROFILE, entry.id);
                     executionMode = applyPreferredConfig(context, container, shortcut);
+                    // The on-screen controls the game profile carries go in with the shortcut and are what it is played with by default.
+                    GameProfile carrier = GameProfileCatalog.game(context, entry.id, false);
+                    if (carrier != null && carrier.controls != null) {
+                        com.winlator.cmod.gameprofile.GameControls.ensureInstalled(context, carrier.controls);
+                        if (shortcut.getExtra("inputControlsProfile").isEmpty()) shortcut.putExtra("inputControlsProfile", carrier.controls.name);
+                    }
                     changed = true;
                 }
             }

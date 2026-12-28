@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "id": "euro-truck-simulator-2",
   "name": "Euro Truck Simulator 2",
   "steam": {
@@ -17,10 +17,40 @@
       "env": {
         "FEX_TSOENABLED": "1"
       },
-      "resolution": "1280x720",
-      "extras": {
-        "inputControlsProfile": "ETS2 Gamepad"
-      }
+      "resolution": "1280x720"
+    }
+  },
+  "controls": {
+    "name": "ETS2 Gamepad",
+    "revision": 1,
+    "layout": {
+      "cursorSpeed": 1,
+      "elements": [
+        {"type": "BUTTON", "shape": "RECT", "bindings": ["KEY_W", "NONE", "NONE", "NONE"], "scale": 1.25, "x": 0.816, "y": 0.174, "toggleSwitch": false, "text": "ACCEL", "iconId": 0},
+        {"type": "BUTTON", "shape": "RECT", "bindings": ["KEY_S", "NONE", "NONE", "NONE"], "scale": 1.2, "x": 0.18, "y": 0.176, "toggleSwitch": false, "text": "BRAKE", "iconId": 0},
+        {"type": "BUTTON", "shape": "RECT", "bindings": ["KEY_BRACKET_RIGHT", "NONE", "NONE", "NONE"], "scale": 1.0, "x": 0.829, "y": 0.311, "toggleSwitch": false, "text": "BLINK R", "iconId": 0},
+        {"type": "BUTTON", "shape": "RECT", "bindings": ["KEY_BRACKET_LEFT", "NONE", "NONE", "NONE"], "scale": 1.0, "x": 0.165, "y": 0.304, "toggleSwitch": false, "text": "BLINK L", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_H", "NONE", "NONE", "NONE"], "scale": 0.9, "x": 0.139, "y": 0.487, "toggleSwitch": false, "text": "HORN", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_E", "NONE", "NONE", "NONE"], "scale": 0.9, "x": 0.86, "y": 0.487, "toggleSwitch": false, "text": "ENGINE", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_9", "NONE", "NONE", "NONE"], "scale": 1.0, "x": 0.855, "y": 0.61, "toggleSwitch": false, "text": "CAMERA", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_CTRL_L", "NONE", "NONE", "NONE"], "scale": 1.0, "x": 0.775, "y": 0.725, "toggleSwitch": false, "text": "GEAR -", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_SPACE", "NONE", "NONE", "NONE"], "scale": 1.0, "x": 0.935, "y": 0.725, "toggleSwitch": false, "text": "P-BRAKE", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_SHIFT_L", "NONE", "NONE", "NONE"], "scale": 1.0, "x": 0.855, "y": 0.84, "toggleSwitch": false, "text": "GEAR +", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_L", "NONE", "NONE", "NONE"], "scale": 0.85, "x": 0.36, "y": 0.685, "toggleSwitch": false, "text": "LIGHTS", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_C", "NONE", "NONE", "NONE"], "scale": 0.85, "x": 0.435, "y": 0.795, "toggleSwitch": false, "text": "CRUISE", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_K", "NONE", "NONE", "NONE"], "scale": 0.85, "x": 0.36, "y": 0.905, "toggleSwitch": false, "text": "HIGH BEAM", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_P", "NONE", "NONE", "NONE"], "scale": 0.85, "x": 0.295, "y": 0.795, "toggleSwitch": false, "text": "WIPERS", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_ESC", "NONE", "NONE", "NONE"], "scale": 0.7, "x": 0.536, "y": 0.91, "toggleSwitch": false, "text": "MENU", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_M", "NONE", "NONE", "NONE"], "scale": 0.7, "x": 0.468, "y": 0.91, "toggleSwitch": false, "text": "MAP", "iconId": 0},
+        {"type": "STICK", "shape": "CIRCLE", "bindings": ["NONE", "KEY_D", "NONE", "KEY_A"], "scale": 0.9, "x": 0.199, "y": 0.755, "toggleSwitch": false, "text": "", "iconId": 0},
+        {"type": "STICK", "shape": "CIRCLE", "bindings": ["MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"], "scale": 0.9, "x": 0.631, "y": 0.803, "toggleSwitch": false, "text": "", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["NONE", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.199, "y": 0.64, "toggleSwitch": false, "text": "STEER", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["NONE", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.631, "y": 0.69, "toggleSwitch": false, "text": "LOOK STICK", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_ENTER", "NONE", "NONE", "NONE"], "scale": 0.7, "x": 0.405, "y": 0.6, "toggleSwitch": false, "text": "ENTER", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_T", "NONE", "NONE", "NONE"], "scale": 0.7, "x": 0.47, "y": 0.6, "toggleSwitch": false, "text": "TRAILER", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["KEY_F", "NONE", "NONE", "NONE"], "scale": 0.7, "x": 0.535, "y": 0.6, "toggleSwitch": false, "text": "HAZARD", "iconId": 0},
+        {"type": "BUTTON", "shape": "ROUND_RECT", "bindings": ["MOUSE_RIGHT_BUTTON", "NONE", "NONE", "NONE"], "scale": 0.7, "x": 0.6, "y": 0.6, "toggleSwitch": true, "text": "LOOK ON", "iconId": 0}
+      ]
     }
   },
   "defaults": {

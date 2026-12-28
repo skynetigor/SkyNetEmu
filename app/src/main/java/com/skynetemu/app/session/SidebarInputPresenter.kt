@@ -21,6 +21,7 @@ import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.contentdialog.ContentDialog
+import com.winlator.cmod.gameprofile.GameControls
 import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.inputcontrols.ControlsProfile
 import com.winlator.cmod.inputcontrols.InputControlsManager
@@ -336,18 +337,20 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
     }
 
     /**
-     * The on-screen controls a game asks for by name: the shortcut's `inputControlsProfile` extra, else the game profile's. Null when none is named
-     * or no installed profile has the name (the global choice then applies, as before).
+     * The on-screen controls a game asks for by name: the shortcut's `inputControlsProfile` extra, else the name of the layout its game profile carries
+     * (which is installed here when missing or older). Null when none is named or no installed profile has the name (the global choice then applies).
      */
     private fun gameControlsProfile(): ControlsProfile? {
         val shortcut = host.shortcut ?: return null
         val manager = host.inputControlsManager ?: return null
+        val container = host.container ?: return null
+        val effective = GameProfiles.resolve(activity, container, shortcut)
+        val carried = effective?.profile?.controls
         var name = shortcut.getExtra(EXTRA_CONTROLS_PROFILE)
-        if (name.isEmpty()) {
-            val container = host.container ?: return null
-            name = GameProfiles.resolve(activity, container, shortcut)?.extras?.get(EXTRA_CONTROLS_PROFILE) ?: ""
-        }
+        if (name.isEmpty()) name = carried?.name ?: ""
         if (name.isEmpty() || name == "none") return null
+        // The game profile's own layout is (re)installed first: a shortcut made before it existed, or a newer revision, gets it here.
+        if (carried != null && carried.name == name && GameControls.ensureInstalled(activity, carried)) manager.loadProfiles(true)
         return manager.getProfiles(true).firstOrNull { it.name == name }
     }
 

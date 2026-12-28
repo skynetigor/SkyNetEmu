@@ -103,9 +103,9 @@ game euro-truck-simulator-2 "Euro Truck Simulator 2" steam=227300 installDir=Eur
   [WINDOWS] version default status=untested containers=[euro-truck-simulator-2-linux-fex-bionic]
     effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
   [LINUX] without a version
-    effective: executable=bin/linux_x64/eurotrucks2 args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={inputControlsProfile=ETS2 Gamepad} noSteam=none userData=none
+    effective: executable=bin/linux_x64/eurotrucks2 args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
   [LINUX] version default status=untested containers=[euro-truck-simulator-2-linux-fex-bionic]
-    effective: executable=bin/linux_x64/eurotrucks2 args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={inputControlsProfile=ETS2 Gamepad} noSteam=none userData=none
+    effective: executable=bin/linux_x64/eurotrucks2 args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
 game metro-exodus "Metro Exodus" steam=412020 installDir=Metro Exodus
   windowsExecutables=[]
   linuxExecutables=[MetroExodus]

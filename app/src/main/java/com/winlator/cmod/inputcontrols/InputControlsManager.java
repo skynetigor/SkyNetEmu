@@ -59,8 +59,6 @@ public class InputControlsManager {
             return;
         }
 
-        addBundledProfilesAddedLater(profilesDir);
-
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
         int newVersion = AppUtils.getVersionCode(context);
@@ -93,20 +91,6 @@ public class InputControlsManager {
             }
         }
         catch (IOException e) {}
-    }
-
-    /** Bundled profiles that came after the first ones: an install that already has a profiles folder gets them too (once, when missing). */
-    private static final String[] ADDED_LATER = {"controls-5.icp"};
-
-    private void addBundledProfilesAddedLater(File profilesDir) {
-        for (String name : ADDED_LATER) {
-            File target = new File(profilesDir, name);
-            if (target.exists()) continue;
-            try {
-                FileUtils.copy(context, "inputcontrols/profiles/" + name, target);
-            }
-            catch (RuntimeException e) {}
-        }
     }
 
     public void loadProfiles(boolean ignoreTemplates) {
