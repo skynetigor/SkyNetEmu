@@ -17,7 +17,8 @@ final class SteamClientScript {
                         // starts through the same compatibility launcher as without the client. The host takes no gamepad (its library stalls on one) and ends when the
                         // game does; it never logs the account off.
                         + "if [ \"$4\" = --host ]; then "
-                        + "H=\"$HOME/.skynet/steamhost\"; sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
+                        // ($6 is read here: inside sky_host the positional parameters are the function's own, which are none)
+                        + "sky_offline=\"${6:-}\"; H=\"$HOME/.skynet/steamhost\"; sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
                         + "if [ ! -x \"$H/steamhost\" ]; then echo 'SkyNetEmu Steam host is missing' >&2; exit 1; fi; "
                         + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
                         + "mkdir -p \"$HOME/.steam\"; ln -sfn \"$H/x64\" \"$HOME/.steam/sdk64\"; ln -sfn \"$H/x86\" \"$HOME/.steam/sdk32\"; ln -sfn \"$H/arm64\" \"$HOME/.steam/sdkarm64\"; "
@@ -31,7 +32,7 @@ final class SteamClientScript {
                         + "sky_host() { rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; "
                         + "if [ ! -f \"$H/login.dat\" ] && [ -f \"$H/login.keep\" ]; then cp -f \"$H/login.keep\" \"$H/login.dat\" && chmod 600 \"$H/login.dat\"; fi; "
                         + "( cd \"$H\" && exec env SKY_INPUT_DIR=/nonexistent SDL_JOYSTICK_DISABLE=1 SDL_GAMECONTROLLER_IGNORE_DEVICES=all LD_LIBRARY_PATH=\"$H/arm64\" "
-                        + "./steamhost \"$H/arm64\" \"$H\" ${6:-} ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
+                        + "./steamhost \"$H/arm64\" \"$H\" $sky_offline ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
                         + "for i in $(seq 1 20); do [ -e \"$H/ready\" ] && return 0; [ -e \"$H/failed\" ] && return 0; sleep 1; done; return 1; }; "
                         + "for attempt in 1 2 3 4 5; do sky_host && break; echo \"== steam host not logged on after 20 s (attempt $attempt): started again\"; "
                         // TERM first: the host's supervisor then ends its worker and what the worker started; KILL only if it stays
