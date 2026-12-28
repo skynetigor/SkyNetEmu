@@ -28,7 +28,7 @@
       "id": "default",
       "label": "Steam Linux",
       "status": "untested",
-      "notes": "Native x86-64 build; its program is bin/linux_x64/eurotrucks2 (the top of the game folder has only data archives). Started through the app's own Steam sign-in with FEX and no PRoot (the route Alien: Isolation uses), because the Steam client library it loads asks for the thread's robust-futex list, which Android's filter kills under the Box64 glibc route (the game then ends with SIGSEGV right after it allocates its 3.9 GB memory pool). Not yet checked to reach the menu or gameplay.",
+      "notes": "Native x86-64 build; its program is bin/linux_x64/eurotrucks2 (the top of the game folder has only data archives). Started through the app's own Steam sign-in with FEX and no PRoot (the route Alien: Isolation uses), because the Steam client library it loads asks for the thread's robust-futex list, which Android's filter kills under the Box64 glibc route. Reaches the New Career screen at about 300 FPS (OpenGL 4.6 through Zink on Turnip) once the X server reports the XKB key names; driving itself is not checked yet.",
       "default": true,
       "containers": [
         "euro-truck-simulator-2-linux-fex-bionic"

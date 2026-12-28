@@ -67,6 +67,10 @@ public class XkbExtension implements Extension {
         if (minor == GET_MAP) {
             inputStream.skip(2); // device
             want = inputStream.readUnsignedShort() | inputStream.readUnsignedShort(); // full | partial
+        } else if (minor == GET_NAMES) {
+            inputStream.skip(2); // device
+            inputStream.skip(2);
+            want = inputStream.readInt(); // which
         }
         client.skipRequest();
 
@@ -134,31 +138,101 @@ public class XkbExtension implements Extension {
             case GET_MAP:
                 writeMap(client, outputStream, want);
                 break;
-            case GET_NAMES:
-                // No names are kept, so none are reported: a client reads the value list by the reply's own
-                // "which", and an empty one leaves it with the keyboard it already has from GetMap.
+            case GET_NAMES: {
+                // Only the names of the keys (four letters each, as the evdev keycodes call them) are kept. SDL and the engines
+                // that read the keyboard through it look the keys up by these names and dereference the list at once, so a
+                // reply without it crashed ETS2. Anything else asked for is left out: a client reads the value list by the
+                // reply's own "which".
+                boolean keyNames = (want & KEY_NAMES_MASK) != 0;
+                int count = Keyboard.MAX_KEYCODE - Keyboard.MIN_KEYCODE + 1;
                 try (XStreamLock lock = outputStream.lock()) {
                     outputStream.writeByte(RESPONSE_CODE_SUCCESS);
                     outputStream.writeByte((byte)3);
                     outputStream.writeShort(client.getSequenceNumber());
-                    outputStream.writeInt(0);                        // no value list
-                    outputStream.writeInt(0);                        // which: nothing reported
+                    outputStream.writeInt(keyNames ? count : 0);     // the key names follow, four bytes each
+                    outputStream.writeInt(keyNames ? KEY_NAMES_MASK : 0); // which
                     outputStream.writeByte((byte)Keyboard.MIN_KEYCODE);
                     outputStream.writeByte((byte)Keyboard.MAX_KEYCODE);
                     outputStream.writePad(2);                        // nTypes, group names
                     outputStream.writeShort((short)0);               // virtual mods
-                    outputStream.writePad(2);                        // first key, key count
+                    outputStream.writeByte((byte)(keyNames ? Keyboard.MIN_KEYCODE : 0)); // first key
+                    outputStream.writeByte((byte)(keyNames ? count : 0));                // key count
                     outputStream.writeInt(0);                        // indicators
                     outputStream.writePad(2);                        // radio groups, key aliases
                     outputStream.writeShort((short)0);               // key type levels
                     outputStream.writePad(4);
+                    if (keyNames) {
+                        for (int keycode = Keyboard.MIN_KEYCODE; keycode <= Keyboard.MAX_KEYCODE; keycode++) {
+                            String name = keyName(keycode);
+                            for (int i = 0; i < 4; i++) outputStream.writeByte((byte)(i < name.length() ? name.charAt(i) : 0));
+                        }
+                    }
                 }
                 break;
+            }
             default:
                 // SelectEvents, SetMap, Bell and the like need no answer.
                 if (expectsReply(minor)) throw new BadImplementation();
                 break;
         }
+    }
+
+    private static final int KEY_NAMES_MASK = 1 << 9; // XkbKeyNamesMask
+
+    private static final String[] KEY_NAMES = new String[256];
+
+    static {
+        // 9 ESC, 10..21 AE01..AE12, 22 BKSP, 23 TAB, 24..35 AD01..AD12, 36 RTRN, 37 LCTL, 38..48 AC01..AC11
+        KEY_NAMES[9] = "ESC";
+        for (int i = 1; i <= 12; i++) KEY_NAMES[9 + i] = String.format("AE%02d", i);
+        KEY_NAMES[22] = "BKSP";
+        KEY_NAMES[23] = "TAB";
+        for (int i = 1; i <= 12; i++) KEY_NAMES[23 + i] = String.format("AD%02d", i);
+        KEY_NAMES[36] = "RTRN";
+        KEY_NAMES[37] = "LCTL";
+        for (int i = 1; i <= 11; i++) KEY_NAMES[37 + i] = String.format("AC%02d", i);
+        KEY_NAMES[49] = "TLDE";
+        KEY_NAMES[50] = "LFSH";
+        KEY_NAMES[51] = "BKSL";
+        for (int i = 1; i <= 10; i++) KEY_NAMES[51 + i] = String.format("AB%02d", i);
+        KEY_NAMES[62] = "RTSH";
+        KEY_NAMES[63] = "KPMU";
+        KEY_NAMES[64] = "LALT";
+        KEY_NAMES[65] = "SPCE";
+        KEY_NAMES[66] = "CAPS";
+        for (int i = 1; i <= 10; i++) KEY_NAMES[66 + i] = String.format("FK%02d", i);
+        KEY_NAMES[77] = "NMLK";
+        KEY_NAMES[78] = "SCLK";
+        String[] pad = {"KP7", "KP8", "KP9", "KPSU", "KP4", "KP5", "KP6", "KPAD", "KP1", "KP2", "KP3", "KP0", "KPDL"};
+        for (int i = 0; i < pad.length; i++) KEY_NAMES[79 + i] = pad[i];
+        KEY_NAMES[94] = "LSGT";
+        KEY_NAMES[95] = "FK11";
+        KEY_NAMES[96] = "FK12";
+        KEY_NAMES[104] = "KPEN";
+        KEY_NAMES[105] = "RCTL";
+        KEY_NAMES[106] = "KPDV";
+        KEY_NAMES[107] = "PRSC";
+        KEY_NAMES[108] = "RALT";
+        KEY_NAMES[109] = "LNFD";
+        KEY_NAMES[110] = "HOME";
+        KEY_NAMES[111] = "UP";
+        KEY_NAMES[112] = "PGUP";
+        KEY_NAMES[113] = "LEFT";
+        KEY_NAMES[114] = "RGHT";
+        KEY_NAMES[115] = "END";
+        KEY_NAMES[116] = "DOWN";
+        KEY_NAMES[117] = "PGDN";
+        KEY_NAMES[118] = "INS";
+        KEY_NAMES[119] = "DELE";
+        KEY_NAMES[127] = "PAUS";
+        KEY_NAMES[133] = "LWIN";
+        KEY_NAMES[134] = "RWIN";
+        KEY_NAMES[135] = "MENU";
+    }
+
+    /** The evdev name of a keycode (the keycodes are evdev + 8), empty for a key that has none. */
+    static String keyName(int keycode) {
+        return keycode >= 0 && keycode < KEY_NAMES.length && KEY_NAMES[keycode] != null ? KEY_NAMES[keycode] : "";
     }
 
     private static final int KEY_TYPES = 1;
