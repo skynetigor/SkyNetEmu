@@ -352,7 +352,8 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 context.getFilesDir().getPath(), environment.getImageFs().getRootDir().getPath(), shm, rootfs.dir.getPath(),
                 variant == SteamBridgeVariant.FEX_GUEST ? LinuxEmulator.binary(emulator).getPath() : null, fexConfig, scout, inTheWay,
                 sniperFacts(game, steam, new File(directory, "sniper-" + game.getAppId())),
-                appHost ? new File(home, ".skynet/steamhost/x64").getPath() : null);
+                appHost ? new File(home, ".skynet/steamhost/x64").getPath() : null,
+                LinuxSession.inputDir(context).getPath(), com.winlator.cmod.inputcontrols.NativeInputTransport.isEnabled());
         LaunchPlan prepared = SteamBridgePlanner.plan(inputs);
         PlanExecutor.apply(prepared);
         // The bundled copies of the sniper libraries the runtime does not have: staged after the plan's links are in place.

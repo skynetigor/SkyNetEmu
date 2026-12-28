@@ -50,6 +50,11 @@ data class SteamBridgeGame(
     val box64HostEnvironment: List<String> = emptyList(),
     /** The Box64 variant only: the Box64 build (an asset of assets/linux) this game needs instead of the shipped one, or null. */
     val box64Binary: String? = null,
+    /**
+     * Bionic FEX only: the game lists `/dev/input` itself (its own evdev code, not SDL with SDL_JOYSTICK_DEVICE), so the folder where the app
+     * writes the controllers' events stands in for it (libskypathmap) and the gamepad shim finds its files (SKY_INPUT_DIR).
+     */
+    val gamepadInDevInput: Boolean = false,
 ) {
     /** The game's own library folders under [gameRoot], joined as a library path. */
     fun libraryPath(gameRoot: String): String {

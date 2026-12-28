@@ -85,6 +85,10 @@ data class SteamBridgeInputs @JvmOverloads constructor(
     val sniper: Map<String, SniperLibraryFact>,
     /** The folder of the x86-64 `steamclient.so` the game loads (`~/.steam/sdk64`): the app's own Steam host's, or null for the client's `linux64`. */
     val clientLibraries: String? = null,
+    /** The folder the app writes the controllers' evdev events to (read only for a game with [SteamBridgeGame.gamepadInDevInput]). */
+    val inputDir: String? = null,
+    /** Whether the app's controller transport is the bounded one (`SKY_INPUT_PROTOCOL=2`). */
+    val inputProtocolV2: Boolean = false,
 ) {
     val sdk64: String get() = clientLibraries ?: File(steam, "linux64").path
     val directHome: String get() = File(directory, "home").path
@@ -273,6 +277,13 @@ object SteamBridgePlanner {
             plan.overrideChildEnv("SKY_PATHMAP_TMP", File(i.rt, "tmp").path)
             if (i.game.mapRoot) plan.overrideChildEnv("SKY_PATHMAP_ROOT", i.home)
             if (i.game.steamIpc) plan.overrideChildEnv("SKY_PATHMAP_SHM", i.sessionShmDir ?: throw IOException("The session's shared-memory folder is unknown"))
+        },
+        // ---- ENVIRONMENT: bionic FEX, a game that lists /dev/input itself: the app's controller folder stands in for it
+        step("bridge-gamepad-env", LaunchPhase.ENVIRONMENT, 101) { i, plan ->
+            if (i.variant != SteamBridgeVariant.FEX_BIONIC || !i.game.gamepadInDevInput || i.inputDir == null) return@step
+            plan.overrideChildEnv("SKY_PATHMAP_INPUT", i.inputDir)
+            plan.overrideChildEnv("SKY_INPUT_DIR", i.inputDir)
+            plan.overrideChildEnv("SKY_INPUT_PROTOCOL", if (i.inputProtocolV2) "2" else "1")
         },
         // ---- ENVIRONMENT: FEX without proot: the process gets its whole environment on the command line
         step("bridge-direct-environment", LaunchPhase.ENVIRONMENT, 100) { i, plan ->

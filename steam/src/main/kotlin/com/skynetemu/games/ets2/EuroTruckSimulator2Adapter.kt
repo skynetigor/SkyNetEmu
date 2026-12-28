@@ -23,5 +23,5 @@ object EuroTruckSimulator2Adapter : SteamGameAdapter {
     override fun steamBridgeGame(): SteamBridgeGame = GAME
 
     private val GAME: SteamBridgeGame =
-        SteamBridgeGame("227300", "Euro Truck Simulator 2", "bin/linux_x64/eurotrucks2", null, true, listOf("bin/linux_x64"))
+        SteamBridgeGame("227300", "Euro Truck Simulator 2", "bin/linux_x64/eurotrucks2", null, true, listOf("bin/linux_x64"), gamepadInDevInput = true)
 }
