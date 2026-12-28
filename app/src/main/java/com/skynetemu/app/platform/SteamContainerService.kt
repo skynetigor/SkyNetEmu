@@ -10,6 +10,7 @@ import com.winlator.cmod.linux.LinuxDriverManager
 import com.winlator.cmod.linux.LinuxEmulator
 import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.linux.LinuxSession
+import com.winlator.cmod.linux.SharedLinuxContainers
 import com.winlator.cmod.steam.SteamContainer
 import org.json.JSONException
 import org.json.JSONObject
@@ -19,12 +20,12 @@ import org.json.JSONObject
  * import filter, behaviour unchanged). Its defaults and the download plan stay in `SteamContainer` until the `:steam` module move.
  */
 class SteamContainerService(private val shortcuts: SteamShortcuts = SteamShortcutService()) : SteamContainers {
-    override fun isManaged(container: Container?): Boolean = container != null && container.isLinux
+    override fun isManaged(container: Container?): Boolean = container != null && container.isLinux && !SharedLinuxContainers.isUserDesktop(container)
 
     override fun find(manager: ContainerManager): Container? {
         var first: Container? = null
         for (c in manager.containers) {
-            if (!c.isLinux) continue
+            if (!c.isLinux || SharedLinuxContainers.isUserDesktop(c)) continue
             if (MANAGED_STEAM == c.getExtra(EXTRA_MANAGED)) return c
             if (first == null || c.id < first.id) first = c
         }

@@ -13,10 +13,10 @@ import org.json.JSONObject
  * written on load. The existing `linuxManaged=steam` extra stays what it was (a marker that only [find] prefers).
  */
 interface SteamContainers {
-    /** Whether the container is the app's managed Steam container (every Linux container today). Null is not managed. */
+    /** Whether the container is the app's managed Steam container (the shared Linux container: every Linux container but the user's desktops). Null is not managed. */
     fun isManaged(container: Container?): Boolean
 
-    /** The managed Steam container (the one carrying the marker, else the Linux container with the lowest id), or null. */
+    /** The managed Steam container (the one carrying the marker, else the Linux container with the lowest id that is not a user's desktop), or null. */
     fun find(manager: ContainerManager): Container?
 
     /** Writes the managed marker into the container's extras (the caller saves). */

@@ -17,23 +17,36 @@ import java.util.Comparator;
 /** One Linux home for Steam and all Linux programs. Old data/configurations are retained for recovery. */
 public final class SharedLinuxContainers {
     public static final String REDIRECT = ".linux-shared-id";
+    /**
+     * Container extra: a Linux environment the user made (a desktop), apart from the one shared Linux home. It is never merged into
+     * the shared one, never taken for the Steam container, and can be deleted.
+     */
+    public static final String EXTRA_USER_DESKTOP = "linuxUserDesktop";
     private SharedLinuxContainers() {}
+
+    public static boolean isUserDesktop(Container container) {
+        return container != null && container.isLinux() && "1".equals(container.getExtra(EXTRA_USER_DESKTOP));
+    }
+
+    private static long sharedCount(ContainerManager manager) {
+        return manager.getContainers().stream().filter(c -> c.isLinux() && !isUserDesktop(c)).count();
+    }
 
     public static void consolidate(Context context, ContainerManager manager) {
         com.skynetemu.app.platform.SteamContainers steam = com.skynetemu.app.platform.AppPlatforms.steam().containers();
         Container shared = steam.find(manager);
         if (shared == null) return;
-        long linuxCount = manager.getContainers().stream().filter(Container::isLinux).count();
+        long linuxCount = sharedCount(manager);
         if (linuxCount == 1 && "1".equals(shared.getExtra("linuxSharedVersion"))) return;
         ArrayList<Container> old = new ArrayList<>(manager.getContainers());
         old.sort(Comparator.comparingInt(c -> c.id));
         // Snapshot before changing any defaults or home: every existing shortcut keeps its previous configuration.
-        for (Container c : old) if (c.isLinux()) snapshot(context, c);
+        for (Container c : old) if (c.isLinux() && !isUserDesktop(c)) snapshot(context, c);
         shared.setName("Linux");
         steam.mark(shared);
         shared.saveData();
         for (Container source : old) {
-            if (!source.isLinux() || source.id == shared.id) continue;
+            if (!source.isLinux() || isUserDesktop(source) || source.id == shared.id) continue;
             try {
                 File links = new File(shared.getLinuxHomeDir(), ".skynet/legacy-homes");
                 if (!links.isDirectory() && !links.mkdirs()) throw new IOException("Cannot create migration folder");
@@ -75,7 +88,7 @@ public final class SharedLinuxContainers {
                 Log.e("SharedLinuxContainers", "Cannot consolidate container " + source.id, e);
             }
         }
-        if (manager.getContainers().stream().filter(Container::isLinux).count() == 1) {
+        if (sharedCount(manager) == 1) {
             shared.putExtra("linuxSharedVersion", "1");
             shared.saveData();
         }

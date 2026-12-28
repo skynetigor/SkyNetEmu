@@ -130,7 +130,7 @@ object EarthRules {
     /** Builds the server's host from the app's Linux containers, runtimes and FEX builds (reads files; call off the UI thread). Nothing is saved. */
     @JvmStatic
     fun serverHost(context: Context): HostResult {
-        val linux = ContainerManager(context).containers.firstOrNull { it.isLinux }
+        val linux = com.skynetemu.app.platform.AppPlatforms.steam().containers().find(ContainerManager(context))
             ?: return HostResult.Missing("BeamNG.Earth's server is a Linux program: it needs the app's Linux container (Components, Linux Runtime).")
         val fex = LinuxEmulator.list(context, LinuxEmulator.FEX).firstOrNull()
             ?: return HostResult.Missing("BeamNG.Earth's server runs through FEX, which is not installed (Components, Linux emulators).")

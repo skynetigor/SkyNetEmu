@@ -151,17 +151,21 @@ public class ContainerManager {
     }
 
     private Container createLinuxContainer(JSONObject data) {
+        JSONObject wanted = data.optJSONObject("extraData");
+        boolean desktop = wanted != null && "1".equals(wanted.optString(com.winlator.cmod.linux.SharedLinuxContainers.EXTRA_USER_DESKTOP));
         synchronized (LINUX_LOCK) {
+            // A desktop is a Linux environment of its own, made on request; the shared one is made once.
+            if (desktop) return createSharedLinuxContainer(data, true);
             // Another manager may have created the shared container since this instance was loaded.
             loadContainers();
             com.winlator.cmod.linux.SharedLinuxContainers.consolidate(context, this);
             Container existing = com.skynetemu.app.platform.AppPlatforms.steam().containers().find(this);
             if (existing != null) return existing;
-            return createSharedLinuxContainer(data);
+            return createSharedLinuxContainer(data, false);
         }
     }
 
-    private Container createSharedLinuxContainer(JSONObject data) {
+    private Container createSharedLinuxContainer(JSONObject data, boolean desktop) {
         try {
             int id = findNextContainerId();
             data.put("id", id);
@@ -179,9 +183,11 @@ public class ContainerManager {
             Container container = new Container(id, this);
             container.setRootDir(containerDir);
             container.loadData(data);
-            container.setName("Linux");
-            container.putExtra("linuxSharedVersion", "1");
-            com.skynetemu.app.platform.AppPlatforms.steam().containers().mark(container);
+            if (!desktop) {
+                container.setName("Linux");
+                container.putExtra("linuxSharedVersion", "1");
+                com.skynetemu.app.platform.AppPlatforms.steam().containers().mark(container);
+            }
 
             if (!container.getLinuxHomeDir().mkdirs()) {
                 FileUtils.delete(containerDir);
@@ -372,9 +378,9 @@ public class ContainerManager {
         removeManagedContainer(container);
     }
 
-    /** Removes a Windows container. Shared Linux data is protected even from legacy reset callers. */
+    /** Removes a Windows container or a Linux desktop. The shared Linux home is protected even from legacy reset callers. */
     public void removeManagedContainer(Container container) {
-        if (container.isLinux()) return;
+        if (container.isLinux() && !com.winlator.cmod.linux.SharedLinuxContainers.isUserDesktop(container)) return;
         if (FileUtils.delete(container.getRootDir())) containers.remove(container);
     }
 

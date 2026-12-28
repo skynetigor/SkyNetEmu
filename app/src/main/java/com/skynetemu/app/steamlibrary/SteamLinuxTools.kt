@@ -19,7 +19,7 @@ object SteamLinuxTools {
      */
     @JvmStatic
     fun library(context: android.content.Context): File? {
-        val container = com.winlator.cmod.container.ContainerManager(context.applicationContext).containers.firstOrNull { it.isLinux } ?: return null
+        val container = com.skynetemu.app.platform.AppPlatforms.steam().containers().find(com.winlator.cmod.container.ContainerManager(context.applicationContext)) ?: return null
         return com.winlator.cmod.linux.LinuxSteamGames.steamRoot(container)
     }
 
