@@ -2,7 +2,6 @@ package com.winlator.cmod.ui.library
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,29 +24,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DesktopWindows
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -63,21 +56,13 @@ import com.skynetemu.app.setup.EnvironmentKind
 import com.skynetemu.app.setup.WindowsRuntime
 import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.Container
-import com.winlator.cmod.container.ContainerImporter
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.EnvironmentProvider
 import com.winlator.cmod.contents.ContentsManager
-import com.winlator.cmod.core.ExecutableKind
 import com.winlator.cmod.core.WineInfo
 import com.winlator.cmod.linux.LinuxContainerInfo
-import com.winlator.cmod.ui.addgame.StandardContainer
-import com.winlator.cmod.ui.addgame.StandardLinuxContainer
 import com.winlator.cmod.ui.settings.ContainersSettingsActivity
-import com.winlator.cmod.ui.settings.WineRuntimeOption
-import com.winlator.cmod.ui.settings.installWineRuntimeComponent
-import com.winlator.cmod.ui.settings.loadWineRuntimeOptions
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
@@ -127,25 +112,15 @@ internal object Desktops {
     fun settings(context: Context, id: Int) {
         context.startActivity(Intent(context, ContainersSettingsActivity::class.java).putExtra(ContainersSettingsActivity.EXTRA_EDIT_CONTAINER, id))
     }
-
-    fun uniqueName(manager: ContainerManager, base: String): String {
-        val taken = manager.containers.map { it.name }.toSet()
-        if (base !in taken) return base
-        var n = 2
-        while ("$base $n" in taken) n++
-        return "$base $n"
-    }
 }
 
 /** The Desktops filter of the Library: the user's own Windows and Linux environments, where installers, unpacking and tools can be used. */
 @Composable
 internal fun DesktopsPane() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<DesktopInfo?>(null) }
-    var working by remember { mutableStateOf<String?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) revision++ }
@@ -224,107 +199,50 @@ internal fun DesktopsPane() {
     }
     if (adding) AddDesktopDialog(
         onDismiss = { adding = false },
-        onCreate = { linux, name, option ->
+        onChoose = { linux ->
             adding = false
-            scope.launch {
-                working = "Making the desktop…"
-                val error = withContext(Dispatchers.IO) { makeDesktop(context, linux, name, option) { working = it } }
-                working = null
-                if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show() else revision++
-            }
+            // The same screens that make a container: build, emulator, graphics and the rest are chosen there.
+            context.startActivity(
+                Intent(context, ContainersSettingsActivity::class.java)
+                    .putExtra(ContainersSettingsActivity.EXTRA_START, if (linux) "linux_desktop" else "windows")
+                    .putExtra(ContainersSettingsActivity.EXTRA_FINISH_WHEN_DONE, true)
+            )
         }
     )
-    working?.let {
-        AlertDialog(
-            onDismissRequest = {}, title = { Text("New desktop") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text(it); LinearProgressIndicator(Modifier.fillMaxWidth()) } },
-            confirmButton = {}
-        )
-    }
 }
 
-/** Makes the environment; the error text, or null when it was made. Call off the main thread. */
-private fun makeDesktop(context: Context, linux: Boolean, name: String, option: WineRuntimeOption?, say: (String) -> Unit): String? {
-    val error = try {
-        makeDesktopNow(context, linux, name, option, say)
-    } catch (e: Exception) {
-        android.util.Log.w("Desktops", "Making the desktop failed", e)
-        e.message ?: e.javaClass.simpleName
-    }
-    android.util.Log.i("Desktops", "Desktop '$name' (${if (linux) "Linux" else "Windows"}): " + (error ?: "made"))
-    return error
-}
-
-private fun makeDesktopNow(context: Context, linux: Boolean, name: String, option: WineRuntimeOption?, say: (String) -> Unit): String? {
-    val manager = ContainerManager(context)
-    val contents = ContentsManager(context).apply { syncContents() }
-    val finalName = Desktops.uniqueName(manager, name.trim().ifEmpty { if (linux) "Linux desktop" else "Windows desktop" })
-    if (linux) {
-        val warnings = mutableListOf<String>()
-        val container = StandardLinuxContainer.ensure(context, manager, contents, ExecutableKind.LINUX_X64,
-            ContainerImporter.Progress { text -> say(text) }, warnings, desktopName = finalName)
-        return if (container == null) warnings.joinToString("\n").ifEmpty { "The Linux desktop could not be made." } else null
-    }
-    val chosen = option ?: return "No Wine or Proton build was chosen."
-    var build = chosen.id
-    if (!chosen.installed) {
-        say("Downloading ${chosen.label}…")
-        build = kotlinx.coroutines.runBlocking { installWineRuntimeComponent(context, chosen) } ?: return "Could not install ${chosen.label}."
-    }
-    say("Making the desktop…")
-    val kinds = WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, build))
-    val kind = WindowsRuntime.desktopKind(kinds) ?: return "${chosen.label} is not usable here."
-    val container = StandardContainer.ensure(context, manager, contents, StandardContainer.Mode.of(kind)!!, runtimeOverride = build, desktopName = finalName)
-    return if (container == null) "The Windows desktop could not be made." else null
-}
-
+/** The first step of making a desktop: which system it is. The settings screen of that kind follows. */
 @Composable
-private fun AddDesktopDialog(onDismiss: () -> Unit, onCreate: (linux: Boolean, name: String, option: WineRuntimeOption?) -> Unit) {
-    val context = LocalContext.current
-    var linux by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    val options by produceState<List<Pair<WineRuntimeOption, String>>>(emptyList()) {
-        value = withContext(Dispatchers.IO) {
-            val contents = ContentsManager(context).apply { syncContents() }
-            loadWineRuntimeOptions(context).mapNotNull { o ->
-                val kinds = if (o.installed) WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, o.id)) else WindowsRuntime.guessKinds(o.id)
-                val kind = WindowsRuntime.desktopKind(kinds) ?: return@mapNotNull null
-                o to (o.label + " · " + Desktops.emulatorName(kind) + if (o.installed) "" else " · download")
-            }
-        }
-    }
-    var chosen by remember { mutableStateOf<WineRuntimeOption?>(null) }
-    var menu by remember { mutableStateOf(false) }
-    val shown = chosen ?: options.firstOrNull { it.first.installed }?.first ?: options.firstOrNull()?.first
+private fun AddDesktopDialog(onDismiss: () -> Unit, onChoose: (linux: Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add desktop") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !linux, onClick = { linux = false }, label = { Text("Windows") })
-                    FilterChip(selected = linux, onClick = { linux = true }, label = { Text("Linux") })
-                }
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") },
-                    placeholder = { Text(if (linux) "Linux desktop" else "Windows desktop") }, modifier = Modifier.fillMaxWidth())
-                if (!linux) {
-                    Box {
-                        OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(options.firstOrNull { it.first.id == shown?.id }?.second ?: "Proton / Wine", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Icon(Icons.Outlined.KeyboardArrowDown, null)
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            options.forEach { (option, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { chosen = option; menu = false }) }
-                        }
-                    }
-                    Text("The kind of Windows desktop (Box64 or FEX) comes with the build and cannot change later; the build can.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("A Linux desktop is its own Linux system with its own home folder, apart from the one Steam and Linux games share. It runs x86-64 programs through Box64.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Choose the kind of system. Next you set it up: Wine or Proton build, emulator, graphics and the rest.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChoiceRow(Icons.Outlined.DesktopWindows, "Windows", "Runs Windows programs with Wine or Proton, through Box64 or FEX.") { onChoose(false) }
+                ChoiceRow(Icons.Outlined.Terminal, "Linux", "Its own Linux system with its own home folder, apart from the one Steam and Linux games share.") { onChoose(true) }
             }
         },
-        confirmButton = { TextButton(enabled = linux || shown != null, onClick = { onCreate(linux, name, if (linux) null else shown) }) { Text("Add") } },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+@Composable
+private fun ChoiceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, onClick: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

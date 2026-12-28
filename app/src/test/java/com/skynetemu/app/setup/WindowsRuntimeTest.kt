@@ -66,12 +66,4 @@ class WindowsRuntimeTest {
         assertEquals("Delta", WindowsRuntime.firstUser("proton-9-x64", users))
         assertNull(WindowsRuntime.firstUser("proton-10-ec", users))
     }
-
-    @Test fun aDesktopOnABuildThatServesSeveralKindsGetsFexFirst() {
-        assertEquals(ec, WindowsRuntime.desktopKind(setOf(native, ec)))
-        assertEquals(ec, WindowsRuntime.desktopKind(setOf(ec, x86)))
-        assertEquals(x86, WindowsRuntime.desktopKind(setOf(x86)))
-        assertEquals(native, WindowsRuntime.desktopKind(setOf(native)))
-        assertNull(WindowsRuntime.desktopKind(emptySet()))
-    }
 }

@@ -55,14 +55,6 @@ object WindowsRuntime {
         }
     }
 
-    /**
-     * The kind a Windows desktop made on a build gets when the build could serve several (Proton 9 ARM64EC serves ARM64EC and native ARM64): ARM64EC (FEX), then x86_64
-     * (Box64), then native ARM64, which is what the app's own environments use for the same build.
-     */
-    @JvmStatic
-    fun desktopKind(kinds: Set<EnvironmentKind>): EnvironmentKind? =
-        listOf(EnvironmentKind.WINDOWS_ARM64EC, EnvironmentKind.WINDOWS_X86_64, EnvironmentKind.WINDOWS_NATIVE_ARM64).firstOrNull { it in kinds }
-
     /** The kind of a Windows container. */
     @JvmStatic
     fun kindOf(container: Container, containerInfo: WineInfo): EnvironmentKind = when {

@@ -133,6 +133,9 @@ class ContainersSettingsActivity : AppCompatActivity() {
             }
         }
 
+        // Started from the Library to make a desktop: the editor is all there is, and closing it returns to the Library.
+        if (intent.getBooleanExtra(EXTRA_FINISH_WHEN_DONE, false)) editedFromGame = true
+
         if (savedInstanceState == null) {
             showHome()
             // Started from the first-run screen with a way of making a container already chosen.
@@ -145,11 +148,12 @@ class ContainersSettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** Opens the screen for one way of making a container: "windows", "linux", "game" or "import"; "steam" opens the Steam settings. */
+    /** Opens the screen for one way of making a container: "windows", "linux", "linux_desktop" (a new Linux desktop), "game" or "import"; "steam" opens the Steam settings. */
     fun startContainer(kind: String) {
         when (kind) {
             "windows" -> openFragment(ContainerCreateComposeFragment())
             "linux" -> openFragment(LinuxContainerCreateFragment.forSteam())
+            "linux_desktop" -> openFragment(LinuxContainerCreateFragment.forNewDesktop())
             "steam" -> openFragment(LinuxContainerCreateFragment.forSteam())
             "game" -> openFragment(GameContainerFragment())
             "import" -> importContainer()
@@ -161,6 +165,8 @@ class ContainersSettingsActivity : AppCompatActivity() {
         const val EXTRA_START = "start"
         /** The id of a container whose editor opens straight away (from a game's "Container settings"). */
         const val EXTRA_EDIT_CONTAINER = "edit_container"
+        /** With [EXTRA_START]: closing the editor finishes this screen instead of showing the container list. */
+        const val EXTRA_FINISH_WHEN_DONE = "finish_when_done"
     }
 
     override fun onResume() {

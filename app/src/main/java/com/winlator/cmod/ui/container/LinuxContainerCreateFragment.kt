@@ -114,10 +114,20 @@ class LinuxContainerCreateFragment : Fragment() {
     companion object {
         private const val ARG_EDIT_CONTAINER_ID = "edit_container_id"
         private const val ARG_STEAM = "steam"
+        private const val ARG_NEW_DESKTOP = "new_desktop"
 
         @JvmStatic
         fun forEdit(containerId: Int): LinuxContainerCreateFragment = LinuxContainerCreateFragment().apply {
             arguments = Bundle().apply { putInt(ARG_EDIT_CONTAINER_ID, containerId) }
+        }
+
+        /**
+         * A new Linux desktop: a Linux environment of the user's own (apart from the shared one Steam and the Linux games use), with
+         * its own runtime, emulator and graphics, chosen on this screen.
+         */
+        @JvmStatic
+        fun forNewDesktop(): LinuxContainerCreateFragment = LinuxContainerCreateFragment().apply {
+            arguments = Bundle().apply { putBoolean(ARG_NEW_DESKTOP, true) }
         }
 
         /** The settings of the app's Steam container (see [SteamContainer]): its components to download, then its container settings. */
@@ -166,12 +176,14 @@ class LinuxContainerCreateFragment : Fragment() {
     ): View = ComposeView(requireContext()).apply {
         val editId = arguments?.getInt(ARG_EDIT_CONTAINER_ID, -1)?.takeIf { it > 0 }
         val steam = arguments?.getBoolean(ARG_STEAM, false) == true
+        val newDesktop = arguments?.getBoolean(ARG_NEW_DESKTOP, false) == true
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
             WinZTheme {
                 LinuxContainerEditor(
                     editId = editId,
                     steam = steam,
+                    newDesktop = newDesktop,
                     refreshTick = refreshTick.intValue,
                     install = install,
                     onBack = { parentFragmentManager.popBackStack() },
@@ -210,6 +222,7 @@ private class SteamScreen(
 private fun LinuxContainerEditor(
     editId: Int?,
     steam: Boolean,
+    newDesktop: Boolean,
     refreshTick: Int,
     install: RuntimeInstallUi,
     onBack: () -> Unit,
@@ -217,7 +230,7 @@ private fun LinuxContainerEditor(
 ) {
     val context = LocalContext.current
     val manager = remember { ContainerManager(context) }
-    if (steam || editId == null) {
+    if (steam || (editId == null && !newDesktop)) {
         SteamSettingsScreen(manager, refreshTick, install, onBack, onDone)
         return
     }
@@ -389,7 +402,8 @@ private fun LinuxContainerEditorBody(
     val context = LocalContext.current
     val cores = remember { Runtime.getRuntime().availableProcessors().coerceIn(1, 32) }
 
-    var name by remember { mutableStateOf(editing?.name ?: "Linux") }
+    // A new Linux container is a desktop of its own: it must not look like the shared one, which is named "Linux".
+    var name by remember { mutableStateOf(editing?.name ?: "Linux-${manager.nextContainerId}") }
     var screenSize by remember { mutableStateOf(editing?.screenSize ?: Container.DEFAULT_SCREEN_SIZE) }
     var chosenRuntimeId by remember { mutableStateOf(editing?.let { LinuxRuntime.resolve(context, it)?.id } ?: "") }
     var driverId by remember { mutableStateOf(editing?.getExtra(LinuxDriverManager.EXTRA_DRIVER) ?: steam?.defaults?.driver ?: "") }
@@ -608,6 +622,8 @@ private fun LinuxContainerEditorBody(
             put("screenSize", screenSize.trim())
             put("linuxRuntime", selected.id)
             put("envVars", "")
+            // Only a desktop is made here: without the flag the manager would hand back the shared Linux container.
+            put("extraData", JSONObject().put(com.winlator.cmod.linux.SharedLinuxContainers.EXTRA_USER_DESKTOP, "1"))
         }
         manager.createLinuxContainerAsync(data) { created ->
             creating = false
