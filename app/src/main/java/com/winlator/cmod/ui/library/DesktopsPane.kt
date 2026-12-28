@@ -174,7 +174,7 @@ internal fun DesktopsPane() {
         item {
             Surface(
                 Modifier.fillMaxWidth().height(132.dp).clickable { adding = true }, shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(34.dp))
@@ -268,7 +268,7 @@ private fun makeDesktop(context: Context, linux: Boolean, name: String, option: 
     }
     say("Making the desktop…")
     val kinds = WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, build))
-    val kind = kinds.firstOrNull { StandardContainer.Mode.of(it) != null } ?: return "${chosen.label} is not usable here."
+    val kind = WindowsRuntime.desktopKind(kinds) ?: return "${chosen.label} is not usable here."
     val container = StandardContainer.ensure(context, manager, contents, StandardContainer.Mode.of(kind)!!, runtimeOverride = build, desktopName = finalName)
     return if (container == null) "The Windows desktop could not be made." else null
 }
@@ -283,7 +283,7 @@ private fun AddDesktopDialog(onDismiss: () -> Unit, onCreate: (linux: Boolean, n
             val contents = ContentsManager(context).apply { syncContents() }
             loadWineRuntimeOptions(context).mapNotNull { o ->
                 val kinds = if (o.installed) WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, o.id)) else WindowsRuntime.guessKinds(o.id)
-                val kind = kinds.firstOrNull { StandardContainer.Mode.of(it) != null } ?: return@mapNotNull null
+                val kind = WindowsRuntime.desktopKind(kinds) ?: return@mapNotNull null
                 o to (o.label + " · " + Desktops.emulatorName(kind) + if (o.installed) "" else " · download")
             }
         }
