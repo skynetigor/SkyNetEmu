@@ -44,6 +44,17 @@ object WindowsRuntime {
         return kinds
     }
 
+    /** The kinds a build that is not installed (yet) is for, from its name (its files are not there to ask). */
+    @JvmStatic
+    fun guessKinds(identifier: String): Set<EnvironmentKind> {
+        val id = identifier.lowercase()
+        return when {
+            "arm64ec" in id -> setOf(EnvironmentKind.WINDOWS_ARM64EC)
+            "arm64" in id -> setOf(EnvironmentKind.WINDOWS_NATIVE_ARM64)
+            else -> setOf(EnvironmentKind.WINDOWS_X86_64)
+        }
+    }
+
     /** The kind of a Windows container. */
     @JvmStatic
     fun kindOf(container: Container, containerInfo: WineInfo): EnvironmentKind = when {

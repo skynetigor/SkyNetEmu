@@ -319,7 +319,9 @@ internal fun LibraryRoot(
                         }
                     }
                     val gate = steamState.takeIf { steamTab }
-                    if (gate != null && gate !is SteamTabState.Ready) {
+                    if (filter == LibraryFilter.Desktops) {
+                        DesktopsPane()
+                    } else if (gate != null && gate !is SteamTabState.Ready) {
                         when (gate) {
                             SteamTabState.SignedOut, SteamTabState.SessionEnded -> SteamSignedOutPane(items.firstOrNull { it.steamClient }?.let { client -> { cb.onRun(client.shortcutPath) } })
                             is SteamTabState.Setup -> SteamSetupPane(gate)
@@ -393,6 +395,7 @@ private fun LibraryFilterIcon(filter: LibraryFilter) {
         LibraryFilter.All -> Icon(Icons.Outlined.Apps, null, Modifier.size(24.dp))
         LibraryFilter.Favorites -> Icon(Icons.Outlined.Favorite, null, Modifier.size(24.dp))
         LibraryFilter.Custom -> Icon(Icons.Outlined.FolderOpen, null, Modifier.size(24.dp))
+        LibraryFilter.Desktops -> Icon(Icons.Outlined.DesktopWindows, null, Modifier.size(24.dp))
         LibraryFilter.TestApps -> Icon(Icons.Outlined.BugReport, null, Modifier.size(24.dp))
     }
 }
@@ -503,6 +506,7 @@ private fun libraryFilterLabel(filter: LibraryFilter): String = stringResource(w
     LibraryFilter.Favorites -> R.string.library_filter_favorites
     LibraryFilter.Steam -> R.string.library_filter_steam
     LibraryFilter.Custom -> R.string.library_filter_custom
+    LibraryFilter.Desktops -> R.string.library_filter_desktops
     LibraryFilter.TestApps -> R.string.library_filter_test_apps
 })
 

@@ -68,12 +68,13 @@ internal object StandardContainer {
      * The container made for the kind (and for [runtimeOverride] when given: a prefix is made from one Wine build and keeps that build's DLLs, so another build gets an
      * environment of its own, made once), or a new one.
      */
-    fun ensure(context: Context, manager: ContainerManager, contents: ContentsManager, mode: Mode, reuseExisting: Boolean = true, runtimeOverride: String? = null): Container? {
+    fun ensure(context: Context, manager: ContainerManager, contents: ContentsManager, mode: Mode, reuseExisting: Boolean = true, runtimeOverride: String? = null, desktopName: String? = null): Container? {
         val defaultRuntime = runtimeFor(context, mode)
         val runtime = runtimeOverride ?: defaultRuntime ?: return null
         val nativeArm64 = mode == Mode.ARM64_NATIVE
         val configId = mode.configId
-        if (reuseExisting) EnvironmentProvider.find(manager, configId, runtime)?.let { return it }
+        // A desktop is the user's own environment, named by them and never reused as the standard one of its kind.
+        if (reuseExisting && desktopName == null) EnvironmentProvider.find(manager, configId, runtime)?.let { return it }
         val wineInfo = WineInfo.fromIdentifier(context, contents, runtime)
         if (wineInfo.path.isNullOrBlank()) return null
         // Both drivers are the catalog's pick for the device's GPU ("auto", resolved at launch), as on the Linux bionic sessions; not a fixed build.
@@ -85,11 +86,11 @@ internal object StandardContainer {
             }
         }
         val data = JSONObject().apply {
-            put("name", when (mode) {
+            put("name", desktopName ?: when (mode) {
                 Mode.ARM64_NATIVE -> "Windows (ARM64 native)"
                 Mode.ARM64EC -> "Windows (ARM64EC, FEX)"
                 Mode.X64 -> "Windows (x86_64, Box64)"
-            } + if (runtimeOverride != null && runtimeOverride != defaultRuntime) " · $runtimeOverride" else "")
+            } + if (desktopName == null && runtimeOverride != null && runtimeOverride != defaultRuntime) " · $runtimeOverride" else "")
             put("screenSize", Container.DEFAULT_SCREEN_SIZE)
             put("envVars", environment.toString())
             put("graphicsDriver", Container.DEFAULT_GRAPHICS_DRIVER)
@@ -109,8 +110,7 @@ internal object StandardContainer {
             put("fexcorePreset", FEXCorePreset.INTERMEDIATE)
             put("wineVersion", runtime)
             val extras = JSONObject()
-                .put(EnvironmentProvider.EXTRA_CONFIG_ID, configId)
-                .put(EnvironmentProvider.EXTRA_AUTO_CREATED, "1")
+            if (desktopName == null) extras.put(EnvironmentProvider.EXTRA_CONFIG_ID, configId).put(EnvironmentProvider.EXTRA_AUTO_CREATED, "1")
             if (nativeArm64) extras.put(WineInfo.NATIVE_ARM64_CONTAINER_KEY, WineInfo.NATIVE_ARM64_CONTAINER_VALUE)
             put("extraData", extras)
         }

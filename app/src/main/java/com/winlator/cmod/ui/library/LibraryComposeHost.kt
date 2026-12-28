@@ -158,7 +158,7 @@ object LibraryComposeHost {
     }
 }
 
-internal enum class LibraryFilter { All, Favorites, Steam, Custom, TestApps }
+internal enum class LibraryFilter { All, Favorites, Steam, Custom, Desktops, TestApps }
 
 internal fun availableLibraryFilters(testAppsEnabled: Boolean): List<LibraryFilter> =
     LibraryFilter.entries.filter { it != LibraryFilter.TestApps || testAppsEnabled }
@@ -175,6 +175,8 @@ internal fun filterLibraryItems(items: List<LibraryItem>, filter: LibraryFilter,
             LibraryFilter.Favorites -> item.favorite
             LibraryFilter.Steam -> item.steam
             LibraryFilter.Custom -> item.manual && !item.steamClient
+            // Desktops are environments, not games: their pane lists them.
+            LibraryFilter.Desktops -> false
             LibraryFilter.TestApps -> item.testApp
         }
         included && (query.isBlank() || item.name.contains(query.trim(), ignoreCase = true))

@@ -46,7 +46,8 @@ internal object StandardLinuxContainer {
         contents: ContentsManager,
         kind: ExecutableKind,
         progress: ContainerImporter.Progress,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        desktopName: String? = null
     ): Container? {
         val id = configId(kind)
         val defaults = SteamContainer.defaults(context, true)
@@ -60,9 +61,9 @@ internal object StandardLinuxContainer {
         else LinuxDriverManager.list(context).firstOrNull()?.id ?: defaults.driver
 
         val extra = JSONObject()
-            .put(EnvironmentProvider.EXTRA_CONFIG_ID, id)
-            .put(EnvironmentProvider.EXTRA_AUTO_CREATED, "1")
-            .put(LinuxEmulator.EXTRA_EMULATOR, if (box64) LinuxEmulator.BOX64 else LinuxEmulator.NONE)
+        // A desktop is the user's own environment: no config id (it is never found as the standard one) and not marked as made by the app.
+        if (desktopName == null) extra.put(EnvironmentProvider.EXTRA_CONFIG_ID, id).put(EnvironmentProvider.EXTRA_AUTO_CREATED, "1")
+        extra.put(LinuxEmulator.EXTRA_EMULATOR, if (box64) LinuxEmulator.BOX64 else LinuxEmulator.NONE)
             .put(LinuxEmulator.EXTRA_ID, emulatorId)
             .put(LinuxEmulator.EXTRA_PRESET, if (box64) defaults.emulatorPreset else "")
             .put(LinuxDriverManager.EXTRA_DRIVER, driver)
@@ -73,7 +74,7 @@ internal object StandardLinuxContainer {
             .put(LinuxSession.EXTRA_AUTO_KEYBOARD, "1")
         val data = JSONObject()
             .put("type", Container.TYPE_LINUX)
-            .put("name", if (box64) "Linux (x86_64, Box64)" else "Linux (ARM64)")
+            .put("name", desktopName ?: if (box64) "Linux (x86_64, Box64)" else "Linux (ARM64)")
             .put("screenSize", Container.DEFAULT_SCREEN_SIZE)
             .put("linuxRuntime", runtime)
             .put("envVars", "")

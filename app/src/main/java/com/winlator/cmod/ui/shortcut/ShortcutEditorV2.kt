@@ -1056,7 +1056,7 @@ private fun RunnerCard(
     val entries = remember(options, s.revision, program, containerKind) {
         options.mapNotNull { option ->
             val served = if (option.installed) com.skynetemu.app.setup.WindowsRuntime.kindsOf(WineInfo.fromIdentifier(context, contents, option.id))
-                else guessKinds(option.id)
+                else com.skynetemu.app.setup.WindowsRuntime.guessKinds(option.id)
             val kind = if (containerKind in served && setup.canRun(program, containerKind)) containerKind
                 else setup.windowsEnvironments(program).firstOrNull { it in served }
             kind?.let {
@@ -1112,15 +1112,6 @@ private fun RunnerCard(
     }
 }
 
-/** The kinds a build that is not installed (yet) is for, from its name (its files are not there to ask). */
-private fun guessKinds(identifier: String): Set<com.skynetemu.app.setup.EnvironmentKind> {
-    val id = identifier.lowercase()
-    return when {
-        "arm64ec" in id -> setOf(com.skynetemu.app.setup.EnvironmentKind.WINDOWS_ARM64EC)
-        "arm64" in id -> setOf(com.skynetemu.app.setup.EnvironmentKind.WINDOWS_NATIVE_ARM64)
-        else -> setOf(com.skynetemu.app.setup.EnvironmentKind.WINDOWS_X86_64)
-    }
-}
 
 @Suppress("LongParameterList")
 @Composable
