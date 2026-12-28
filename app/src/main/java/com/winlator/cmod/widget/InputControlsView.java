@@ -706,7 +706,8 @@ public class InputControlsView extends View {
 
                     touchpadView.setPointerButtonLeftEnabled(true);
                     for (ControlElement element : profile.getElements()) {
-                        if (element.handleTouchDown(pointerId, x, y)) {
+                        boolean elementTaken = element.handleTouchDown(pointerId, x, y);
+                        if (elementTaken) {
                             handled = true;
 
                             // Trigger haptic feedback for input controls
@@ -723,7 +724,11 @@ public class InputControlsView extends View {
 
                             }
                         }
-                        if (element.getBindingAt(0) == Binding.MOUSE_LEFT_BUTTON) {
+                        // A profile with a mouse-left button turns the touchpad's tap-to-click off so that pressing the button is the click.
+                        // In a Linux session this used to switch tap-to-click off for every touch anywhere on the screen as soon as the profile had
+                        // such a button (the bundled PC Gamepad profile has one: R2), so the touchpad mode could never click with a finger;
+                        // there only a finger on that button disables it.
+                        if (element.getBindingAt(0) == Binding.MOUSE_LEFT_BUTTON && (elementTaken || !touchpadView.isLinuxInput())) {
                             touchpadView.setPointerButtonLeftEnabled(false);
                         }
                     }

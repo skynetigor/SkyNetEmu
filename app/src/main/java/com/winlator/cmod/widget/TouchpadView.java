@@ -73,6 +73,8 @@ public class TouchpadView extends View {
     private final java.util.Set<Integer> guestTouches = new java.util.HashSet<>();
 
     public boolean isNativeTouch() { return linuxInput && nativeTouch; }
+    /** A Linux session (its touch modes are native, touchpad and mouse). */
+    public boolean isLinuxInput() { return linuxInput; }
     public void setLinuxTouchMode(boolean nativeMode) {
         xServer.setNativeMouseInput(true);
         cancelNativeTouches();
