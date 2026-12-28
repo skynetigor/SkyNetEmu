@@ -36,10 +36,10 @@ interface SteamContainers {
     fun reset(context: Context, manager: ContainerManager): Container?
 }
 
-/** What the Steam flavor does with shortcuts: the client's own shortcut and the games installed in Steam. */
+/** What the Steam flavor does with shortcuts: the games installed in Steam (the shortcut of the old Steam client is no longer made). */
 interface SteamShortcuts {
-    /** Writes (enabled) or removes (not enabled) the shortcut of the Steam client in the container. Written once, never overwritten. */
-    fun syncClient(context: Context, container: Container, enabled: Boolean)
+    /** Removes the shortcut of the old Steam client (the SteamOS one) from the container, if it is still there. The app signs in to Steam itself now. */
+    fun removeClient(context: Context, container: Container)
 
     /** Makes the container's Steam game shortcuts match what Steam has installed. */
     fun syncGames(context: Context, container: Container?)

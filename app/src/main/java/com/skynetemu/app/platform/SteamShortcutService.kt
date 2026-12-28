@@ -13,18 +13,12 @@ import com.winlator.cmod.linux.LinuxSteamGames
  */
 class SteamShortcutService : SteamShortcuts {
     /**
-     * The Steam container has a shortcut for the Steam client that only the container owns: it is written here while Steam can run and
-     * removed with the container (or when its runtime is gone), never by the user.
+     * The old Steam client (SteamOS's) had a shortcut that only the container owned. It is not needed any more (the app has its own Steam sign-in, downloads and launch):
+     * it is removed here and never written again. Games installed through the old client keep their own shortcuts.
      */
-    override fun syncClient(context: Context, container: Container, enabled: Boolean) {
+    override fun removeClient(context: Context, container: Container) {
         val file = ContainerManager.linuxShortcutFile(container, CLIENT_SHORTCUT)
-        if (!enabled) {
-            if (file.exists() && file.delete()) Log.d(TAG, "Removed the Steam shortcut")
-            return
-        }
-        // Written once: what the app saves into it later (when it was last run) must survive the next sync.
-        if (file.isFile) return
-        ContainerManager.addLinuxShortcut(context, container, CLIENT_SHORTCUT, LinuxSession.STEAM_PROGRAM)
+        if (file.exists() && file.delete()) Log.d(TAG, "Removed the Steam client shortcut")
     }
 
     override fun syncGames(context: Context, container: Container?) {

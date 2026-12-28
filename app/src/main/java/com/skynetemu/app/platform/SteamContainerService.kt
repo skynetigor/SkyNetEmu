@@ -49,7 +49,7 @@ class SteamContainerService(private val shortcuts: SteamShortcuts = SteamShortcu
                 if (!SteamContainer.componentsReady(context, defaults)) return null
                 steam = create(context, manager, defaults) ?: return null
             }
-            shortcuts.syncClient(context, steam, LinuxRuntime.resolve(context, steam) != null)
+            shortcuts.removeClient(context, steam)
             return steam
         }
     }
