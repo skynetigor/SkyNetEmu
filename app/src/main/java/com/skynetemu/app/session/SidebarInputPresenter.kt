@@ -21,6 +21,7 @@ import com.winlator.cmod.R
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.contentdialog.ContentDialog
+import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.inputcontrols.ControlsProfile
 import com.winlator.cmod.inputcontrols.InputControlsManager
 import com.winlator.cmod.widget.InputControlsView
@@ -60,6 +61,8 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
 
     companion object {
         const val DISABLE_TOUCHSCREEN_AUTO_HIDE = true
+        /** A shortcut or game profile extra: the name of the on-screen controls profile the game is played with. */
+        const val EXTRA_CONTROLS_PROFILE = "inputControlsProfile"
     }
 
     private val activity get() = host.activity
@@ -332,6 +335,22 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         }
     }
 
+    /**
+     * The on-screen controls a game asks for by name: the shortcut's `inputControlsProfile` extra, else the game profile's. Null when none is named
+     * or no installed profile has the name (the global choice then applies, as before).
+     */
+    private fun gameControlsProfile(): ControlsProfile? {
+        val shortcut = host.shortcut ?: return null
+        val manager = host.inputControlsManager ?: return null
+        var name = shortcut.getExtra(EXTRA_CONTROLS_PROFILE)
+        if (name.isEmpty()) {
+            val container = host.container ?: return null
+            name = GameProfiles.resolve(activity, container, shortcut)?.extras?.get(EXTRA_CONTROLS_PROFILE) ?: ""
+        }
+        if (name.isEmpty() || name == "none") return null
+        return manager.getProfiles(true).firstOrNull { it.name == name }
+    }
+
     fun simulateConfirmInputControlsDialog() {
         val inputControlsView = host.inputControlsView!!
         val inputControlsManager = host.inputControlsManager!!
@@ -349,8 +368,13 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         editor.apply()
 
         val selectedProfileIndex = preferences.getInt(OverlayGamepadInput.PREF_SELECTED_PROFILE, -1)
+        val perGameProfile = gameControlsProfile()
 
-        if (selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.profiles.size) {
+        if (perGameProfile != null) {
+            // A game that names its own on-screen controls gets them (and sees them: the overlay is how it is played); the global choice is left as it was.
+            inputControlsView.isShowTouchscreenControls = true
+            showInputControls(perGameProfile)
+        } else if (selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.profiles.size) {
             val profile = inputControlsManager.profiles[selectedProfileIndex]
             showInputControls(profile)
         } else {

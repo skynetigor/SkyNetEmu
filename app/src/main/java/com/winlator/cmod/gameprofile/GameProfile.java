@@ -39,7 +39,7 @@ public final class GameProfile {
     public static final Set<String> ALLOWED_EXTRAS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "graphicsFilterMode", "graphicsSharpness", "graphicsPostFXMode", "graphicsColorMode",
             "fullscreenStretched", "simTouchScreen", "touchInputMode", "linuxTouchMode", "linuxNoProot", "lsfgLayer", "lsfgMultiplier", "lsfgFlowScale", "steamMinimal", "fileCache", "hudMode",
-            "perfPriority", "perfPrimeCores")));
+            "perfPriority", "perfPrimeCores", "inputControlsProfile")));
 
     /** What a game runs on: Wine (a Windows exe) or a Linux container (a native program). */
     public enum Platform { WINDOWS, LINUX }
