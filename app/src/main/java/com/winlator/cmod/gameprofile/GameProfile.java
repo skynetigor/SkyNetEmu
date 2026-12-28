@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -249,19 +250,31 @@ public final class GameProfile {
     /** The on-screen controls the game is played with, installed with its shortcut and selected by default; null when the profile has none. */
     public final Controls controls;
 
-    /**
-     * An on-screen controls layout carried by the game profile: a name (the controls profile it becomes), a revision (a higher one replaces
-     * an installed copy of the same name; the same one leaves a copy the user edited alone) and the layout (the .icp file without its id).
-     */
+    /** A revisioned group of named layouts and their shared icons. */
     public static final class Controls {
+        public final String gameId;
         public final String name;
         public final int revision;
-        /** The layout as JSON text: {"cursorSpeed": 1, "elements": [...]}. */
+        public final String layout;
+        public final Map<String, byte[]> icons;
+        public final List<ControlLayout> layouts;
+
+        Controls(String gameId, int revision, Map<String, byte[]> icons, List<ControlLayout> layouts, ControlLayout selected) {
+            this.gameId = gameId;
+            this.name = selected.name;
+            this.revision = revision;
+            this.layout = selected.layout;
+            this.icons = Collections.unmodifiableMap(icons);
+            this.layouts = Collections.unmodifiableList(layouts);
+        }
+    }
+
+    public static final class ControlLayout {
+        public final String name;
         public final String layout;
 
-        Controls(String name, int revision, String layout) {
+        ControlLayout(String name, String layout) {
             this.name = name;
-            this.revision = revision;
             this.layout = layout;
         }
     }
@@ -269,32 +282,92 @@ public final class GameProfile {
     private static final Set<String> CONTROL_TYPES = new HashSet<>(Arrays.asList("BUTTON", "D_PAD", "STICK", "RANGE_BUTTON", "TRACKPAD"));
 
     /** Null (and logged) unless the whole layout is well formed: known element types, known bindings, sane sizes and positions. */
-    static Controls controls(JSONObject object) {
+    static Controls controls(String gameId, JSONObject object) {
         if (object == null) return null;
         try {
-            String name = object.optString("name", "");
             int revision = object.optInt("revision", 0);
-            JSONObject layout = object.optJSONObject("layout");
-            if (!name.matches("[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,39}") || revision < 1 || layout == null) return null;
-            JSONArray elements = layout.optJSONArray("elements");
-            if (elements == null || elements.length() == 0 || elements.length() > 64) return null;
-            for (int i = 0; i < elements.length(); i++) {
-                JSONObject element = elements.getJSONObject(i);
-                if (!CONTROL_TYPES.contains(element.getString("type"))) return null;
-                JSONArray bindings = element.getJSONArray("bindings");
-                if (bindings.length() != 4) return null;
-                for (int b = 0; b < 4; b++) com.winlator.cmod.inputcontrols.Binding.valueOf(bindings.getString(b));
-                double scale = element.optDouble("scale", 1);
-                double x = element.optDouble("x", -1), y = element.optDouble("y", -1);
-                if (!(scale > 0 && scale <= 3) || x < 0 || x > 1 || y < 0 || y > 1) return null;
-                if (element.optString("text", "").length() > 24) return null;
+            if (revision < 1) return null;
+            Map<String, byte[]> icons = new LinkedHashMap<>();
+            JSONObject images = object.optJSONObject("icons");
+            if (object.has("icons") && images == null) return null;
+            if (images != null) {
+                if (images.length() > 40) return null;
+                Iterator<String> keys = images.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    String encoded = images.getString(key);
+                    if (!key.matches("[a-z0-9_-]{1,32}") || encoded.length() > 87384) return null;
+                    byte[] data = Base64.getDecoder().decode(encoded);
+                    if (!validControlPng(data)) return null;
+                    icons.put(key, data);
+                }
             }
-            return new Controls(name, revision, layout.toString());
+            JSONArray entries = object.optJSONArray("layouts");
+            if (object.has("layouts") && entries == null) return null;
+            if (entries == null && object.has("layout")) {
+                entries = new JSONArray();
+                entries.put(object);
+            }
+            if (entries == null || entries.length() == 0 || entries.length() > 40) return null;
+            List<ControlLayout> layouts = new ArrayList<>();
+            Set<String> names = new HashSet<>();
+            ControlLayout selected = null;
+            for (int n = 0; n < entries.length(); n++) {
+                JSONObject entry = entries.getJSONObject(n);
+                String name = entry.optString("name", "");
+                JSONObject layout = entry.optJSONObject("layout");
+                if (!name.matches("[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,39}") || !names.add(name) || layout == null) return null;
+                JSONArray elements = layout.optJSONArray("elements");
+                if (elements == null || elements.length() == 0 || elements.length() > 64) return null;
+                for (int i = 0; i < elements.length(); i++) {
+                    JSONObject element = elements.getJSONObject(i);
+                    String type = element.getString("type");
+                    if (!CONTROL_TYPES.contains(type)) return null;
+                    com.winlator.cmod.inputcontrols.ControlElement.Shape.valueOf(element.getString("shape"));
+                    element.getBoolean("toggleSwitch");
+                    int iconId = element.getInt("iconId");
+                    if (iconId < 0 || iconId > 39 || element.getString("text").length() > 24) return null;
+                    JSONArray bindings = element.getJSONArray("bindings");
+                    if (bindings.length() != 4) return null;
+                    for (int b = 0; b < 4; b++) com.winlator.cmod.inputcontrols.Binding.valueOf(bindings.getString(b));
+                    if (element.has("icon") && !icons.containsKey(element.getString("icon"))) return null;
+                    if (element.has("iconRotates")) {
+                        if (!"STICK".equals(type)) return null;
+                        element.getBoolean("iconRotates");
+                    }
+                    if (element.has("holdButton")) {
+                        if (!"TRACKPAD".equals(type)) return null;
+                        com.winlator.cmod.inputcontrols.Binding.valueOf(element.getString("holdButton"));
+                    }
+                    double scale = element.getDouble("scale");
+                    double x = element.getDouble("x"), y = element.getDouble("y");
+                    if (!(scale > 0 && scale <= 3) || !(x >= 0 && x <= 1) || !(y >= 0 && y <= 1)) return null;
+                }
+                ControlLayout item = new ControlLayout(name, layout.toString());
+                layouts.add(item);
+                if (entry.optBoolean("default", false)) {
+                    if (selected != null) return null;
+                    selected = item;
+                }
+            }
+            if (selected == null) selected = layouts.get(0);
+            return new Controls(gameId, revision, icons, layouts, selected);
         }
         catch (JSONException | IllegalArgumentException e) {
             Log.w(TAG, "Bad controls layout in a game profile", e);
             return null;
         }
+    }
+
+    private static boolean validControlPng(byte[] data) {
+        byte[] signature = {(byte)137, 80, 78, 71, 13, 10, 26, 10};
+        if (data.length < 33 || data.length > 65536) return false;
+        for (int i = 0; i < signature.length; i++) if (data[i] != signature[i]) return false;
+        if (data[8] != 0 || data[9] != 0 || data[10] != 0 || data[11] != 13 ||
+                data[12] != 'I' || data[13] != 'H' || data[14] != 'D' || data[15] != 'R') return false;
+        int width = java.nio.ByteBuffer.wrap(data, 16, 4).getInt();
+        int height = java.nio.ByteBuffer.wrap(data, 20, 4).getInt();
+        return width >= 16 && width <= 512 && height >= 16 && height <= 512;
     }
 
     private GameProfile(String id, String name, String steamAppId, String steamInstallDir, List<String> windowsExecutables,
@@ -396,7 +469,9 @@ public final class GameProfile {
                 if (version == null || !seen.add(version.id)) continue;
                 versions.add(version);
             }
-            return new GameProfile(id, root.optString("name", id), appId, installDir, executables, linuxExecutables, defaults, windowsDefaults, linuxDefaults, versions, controls(root.optJSONObject("controls")));
+            Controls parsedControls = controls(id, root.optJSONObject("controls"));
+            if (root.has("controls") && parsedControls == null) Log.w(TAG, "Invalid controls group for " + id);
+            return new GameProfile(id, root.optString("name", id), appId, installDir, executables, linuxExecutables, defaults, windowsDefaults, linuxDefaults, versions, parsedControls);
         }
         catch (JSONException e) {
             Log.w(TAG, "Not a game profile", e);

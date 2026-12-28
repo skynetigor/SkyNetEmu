@@ -9,6 +9,7 @@ import android.graphics.PointF;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.util.Log;
 import android.view.MotionEvent;
 
 import androidx.core.graphics.ColorUtils;
@@ -47,7 +48,7 @@ public class ControlElement {
         }
     }
     public enum Shape {
-        CIRCLE, RECT, ROUND_RECT, SQUARE;
+        CIRCLE, RECT, ROUND_RECT, SQUARE, TALL_RECT;
 
         public static String[] names() {
             Shape[] shapes = values();
@@ -88,6 +89,9 @@ public class ControlElement {
     private boolean mouseMoveMode = false;
     private String customIconPath = null;
     private Bitmap customIconBitmap = null;
+    private boolean customIconErrorReported = false;
+    private boolean iconRotates = false;
+    private Binding holdButton = Binding.NONE;
     private int currentPointerId = -1;
     private final Rect boundingBox = new Rect();
     private boolean[] states = new boolean[4];
@@ -220,6 +224,16 @@ public class ControlElement {
             customIconBitmap = null;
         }
         this.customIconPath = path;
+        customIconErrorReported = false;
+    }
+
+    public void setIconRotates(boolean rotates) { iconRotates = rotates; }
+
+    public void setHoldButton(Binding binding) { holdButton = binding; }
+
+    public void releaseTrackpadHold() {
+        if (type == Type.TRACKPAD && holdButton != Binding.NONE && currentPointerId != -1)
+            handleTouchUp(currentPointerId);
     }
 
     public Binding getBindingAt(int index) {
@@ -334,6 +348,10 @@ public class ControlElement {
                     case SQUARE:
                         halfWidth = (int)(snappingSize * 2.5f);
                         halfHeight = (int)(snappingSize * 2.5f);
+                        break;
+                    case TALL_RECT:
+                        halfWidth = snappingSize * 2;
+                        halfHeight = (int)(snappingSize * 3.5f);
                         break;
                     case CIRCLE:
                         halfWidth = snappingSize * 3;
@@ -619,8 +637,9 @@ public class ControlElement {
                         break;
                     }
                     case RECT:
-                    case ROUND_RECT: {
-                        float radius = h * 0.45f;
+                    case ROUND_RECT:
+                    case TALL_RECT: {
+                        float radius = Math.min(w, h) * 0.45f;
                         drawSoftRoundRect(canvas, boundingBox.left, boundingBox.top, boundingBox.right, boundingBox.bottom, radius, active);
                         break;
                     }
@@ -631,10 +650,8 @@ public class ControlElement {
                     }
                 }
 
-                if (iconId > 0 || customIconPath != null) {
-                    drawIcon(canvas, cx, cy, w, h, iconId);
-                }
-                else {
+                if ((iconId <= 0 && customIconPath == null) ||
+                        !drawIcon(canvas, cx, cy, w, h, iconId, active ? 0.92f : 1f)) {
                     int textColor = active ? 0xffffffff : accent;
                     drawCenteredText(canvas, label, cx, cy, w * 0.55f, snappingSize * 2.1f * scale, textColor);
                 }
@@ -734,7 +751,7 @@ public class ControlElement {
                 float cy = boundingBox.centerY();
                 float outer = boundingBox.height() * 0.5f;
                 float innerRing = outer * 0.52f;
-                float thumbRadius = outer * 0.42f;
+                float thumbRadius = outer * (customIconPath != null || iconId > 0 ? 0.62f : 0.42f);
 
                 
                 setupPaint(paint, Paint.Style.FILL, withAlpha(DARK_SURFACE, active ? 155 : 118), 0);
@@ -758,6 +775,12 @@ public class ControlElement {
 
                 setupPaint(paint, Paint.Style.STROKE, withAlpha(EDGE_SOFT, 45), Math.max(1f, snappingSize * 0.12f * scale));
                 canvas.drawCircle(thumbstickX, thumbstickY, thumbRadius * 0.96f, paint);
+                if (customIconPath != null || iconId > 0) {
+                    canvas.save();
+                    if (iconRotates) canvas.rotate((thumbstickX - cx) / outer * 90f, thumbstickX, thumbstickY);
+                    drawIcon(canvas, thumbstickX, thumbstickY, thumbRadius * 2, thumbRadius * 2, iconId, 1f);
+                    canvas.restore();
+                }
                 break;
             }
 
@@ -765,32 +788,37 @@ public class ControlElement {
                 
                 float radius = boundingBox.height() * 0.18f;
                 drawSoftRoundRect(canvas, boundingBox.left, boundingBox.top, boundingBox.right, boundingBox.bottom, radius, active);
-                drawMouseGlyph(canvas, boundingBox.centerX(), boundingBox.centerY(), Math.min(boundingBox.width(), boundingBox.height()) * 0.45f, withAlpha(getThemeColor(), active ? 220 : 95));
+                if ((customIconPath == null && iconId <= 0) ||
+                        !drawIcon(canvas, boundingBox.centerX(), boundingBox.centerY(), boundingBox.width() * 0.55f,
+                                boundingBox.height() * 0.55f, iconId, 1f))
+                    drawMouseGlyph(canvas, boundingBox.centerX(), boundingBox.centerY(), Math.min(boundingBox.width(), boundingBox.height()) * 0.45f, withAlpha(getThemeColor(), active ? 220 : 95));
                 break;
             }
         }
     }
 
-    private void drawIcon(Canvas canvas, float cx, float cy, float width, float height, int iconId) {
+    private boolean drawIcon(Canvas canvas, float cx, float cy, float width, float height, int iconId, float sizeFactor) {
         Paint paint = inputControlsView.getPaint();
 
         Bitmap icon = null;
         boolean isCustom = false;
         if (customIconPath != null) {
             if (customIconBitmap == null || customIconBitmap.isRecycled()) {
-                try {
-                    customIconBitmap = android.graphics.BitmapFactory.decodeFile(customIconPath);
-                } catch (Exception ignored) {}
+                customIconBitmap = android.graphics.BitmapFactory.decodeFile(customIconPath);
+                if (customIconBitmap == null && !customIconErrorReported) {
+                    Log.w("ControlElement", "Cannot decode controls icon " + customIconPath);
+                    customIconErrorReported = true;
+                }
             }
             if (customIconBitmap != null) {
                 icon = customIconBitmap;
                 isCustom = true;
             }
         }
-        if (icon == null) {
+        if (icon == null && iconId > 0) {
             icon = inputControlsView.getIcon((byte)iconId);
         }
-        if (icon == null) return;
+        if (icon == null) return false;
 
         paint.setColor(0xffffffff);
         int iconAlpha = (int)(230 * getEffectiveOpacity());
@@ -810,13 +838,14 @@ public class ControlElement {
         }
 
         int margin = (int)(inputControlsView.getSnappingSize() * (shape == Shape.CIRCLE || shape == Shape.SQUARE ? 1.65f : 0.85f) * scale);
-        int halfSize = (int)((Math.min(width, height) - margin) * 0.5f);
+        int halfSize = (int)(Math.max(0, Math.min(width, height) - margin) * 0.5f * sizeFactor);
 
         Rect srcRect = new Rect(0, 0, icon.getWidth(), icon.getHeight());
         Rect dstRect = new Rect((int)(cx - halfSize), (int)(cy - halfSize), (int)(cx + halfSize), (int)(cy + halfSize));
         canvas.drawBitmap(icon, srcRect, dstRect, paint);
         paint.setColorFilter(null);
         paint.setAlpha(255);
+        return true;
     }
 
     public JSONObject toJSONObject() {
@@ -839,6 +868,8 @@ public class ControlElement {
             if (customColor != 0) elementJSONObject.put("customColor", customColor);
             if (mouseMoveMode) elementJSONObject.put("mouseMoveMode", true);
             if (customIconPath != null) elementJSONObject.put("customIconPath", customIconPath);
+            if (iconRotates) elementJSONObject.put("iconRotates", true);
+            if (holdButton != Binding.NONE) elementJSONObject.put("holdButton", holdButton.name());
 
             if (type == Type.RANGE_BUTTON && range != null) {
                 elementJSONObject.put("range", range.name());
@@ -892,6 +923,7 @@ public class ControlElement {
             }
             else {
                 if (type == Type.TRACKPAD) {
+                    if (holdButton != Binding.NONE) inputControlsView.handleInputEvent(holdButton, true);
                     if (currentPosition == null) currentPosition = new PointF();
                     currentPosition.set(x, y);
                 }
@@ -1141,6 +1173,7 @@ public class ControlElement {
                 }
             }
             else if (type == Type.RANGE_BUTTON || type == Type.D_PAD || type == Type.STICK || type == Type.TRACKPAD) {
+                if (type == Type.TRACKPAD && holdButton != Binding.NONE) inputControlsView.handleInputEvent(holdButton, false);
                 
                 
                 

@@ -110,6 +110,8 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
      */
     private var sidebarProfileSpinner: Spinner? = null
     private var sidebarSyncedPosition = -2
+    private var hasGameControls = false
+    private var gameControlsDisabled = false
 
     /** The controls editor returned (from the activity's result launcher, or its onActivityResult): runs the pending refresh once. */
     fun onControlsEditorResult() {
@@ -125,6 +127,7 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         val inputControlsManager = host.inputControlsManager
         if (inputControlsView == null || inputControlsManager == null) return
 
+        gameControlsProfile()
         val spInputControlsProfile = activity.findViewById<Spinner?>(R.id.SPInputControlsProfile)
         val swShowTouchscreenControls = activity.findViewById<Switch?>(R.id.SWShowTouchscreenControls)
         val swEnableTimeout = activity.findViewById<Switch?>(R.id.SWEnableTouchscreenTimeout)
@@ -180,7 +183,7 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
             val editor = preferences.edit()
             editor.putBoolean(OverlayGamepadInput.PREF_TIMEOUT, isTimeoutEnabled)
             editor.putBoolean(OverlayGamepadInput.PREF_HAPTICS, isHapticsEnabled)
-            editor.putInt(OverlayGamepadInput.PREF_SELECTED_PROFILE, spInputControlsProfile.selectedItemPosition - 1)
+            if (!hasGameControls) editor.putInt(OverlayGamepadInput.PREF_SELECTED_PROFILE, spInputControlsProfile.selectedItemPosition - 1)
             editor.apply()
 
             val position = spInputControlsProfile.selectedItemPosition
@@ -197,9 +200,16 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         }
 
         sidebarProfileSpinner = spInputControlsProfile
+        sidebarSyncedPosition = spInputControlsProfile.selectedItemPosition
         spInputControlsProfile.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (position == sidebarSyncedPosition) { sidebarSyncedPosition = -2; return }   // the spinner following the controls (syncSidebarInputControls), not the user
+                if (hasGameControls) host.shortcut?.let { shortcut ->
+                    val profiles = inputControlsManager.profiles
+                    val name = if (position > 0 && position - 1 < profiles.size) profiles[position - 1].name else "none"
+                    shortcut.putExtra(EXTRA_CONTROLS_PROFILE, name)
+                    shortcut.saveData()
+                }
                 applySidebarInputControls.run()
             }
 
@@ -346,11 +356,13 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         val container = host.container ?: return null
         val effective = GameProfiles.resolve(activity, container, shortcut)
         val carried = effective?.profile?.controls
+        hasGameControls = carried != null
+        if (carried != null && GameControls.ensureInstalled(activity, carried)) manager.loadProfiles(true)
         var name = shortcut.getExtra(EXTRA_CONTROLS_PROFILE)
+        if (carried?.gameId == "euro-truck-simulator-2" && name == "ETS2 Gamepad") name = carried.name
         if (name.isEmpty()) name = carried?.name ?: ""
+        gameControlsDisabled = carried != null && name == "none"
         if (name.isEmpty() || name == "none") return null
-        // The game profile's own layout is (re)installed first: a shortcut made before it existed, or a newer revision, gets it here.
-        if (carried != null && carried.name == name && GameControls.ensureInstalled(activity, carried)) manager.loadProfiles(true)
         return manager.getProfiles(true).firstOrNull { it.name == name }
     }
 
@@ -377,7 +389,7 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
             // A game that names its own on-screen controls gets them (and sees them: the overlay is how it is played); the global choice is left as it was.
             inputControlsView.isShowTouchscreenControls = true
             showInputControls(perGameProfile)
-        } else if (selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.profiles.size) {
+        } else if (!gameControlsDisabled && selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.profiles.size) {
             val profile = inputControlsManager.profiles[selectedProfileIndex]
             showInputControls(profile)
         } else {

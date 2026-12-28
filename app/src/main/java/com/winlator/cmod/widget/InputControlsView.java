@@ -358,6 +358,7 @@ public class InputControlsView extends View {
 
     public synchronized void setProfile(ControlsProfile profile) {
         cancelNativeInput();
+        if (this.profile != null) for (ControlElement element : this.profile.getElements()) element.releaseTrackpadHold();
         if (profile != null) {
             this.profile = profile;
             deselectAllElements();
@@ -371,6 +372,8 @@ public class InputControlsView extends View {
 
     public void setShowTouchscreenControls(boolean showTouchscreenControls) {
         if (!showTouchscreenControls && touchpadView != null && touchpadView.ownsGuestContacts()) cancelNativeInput();
+        if (!showTouchscreenControls && profile != null)
+            for (ControlElement element : profile.getElements()) element.releaseTrackpadHold();
         this.showTouchscreenControls = showTouchscreenControls;
     }
 
@@ -434,11 +437,13 @@ public class InputControlsView extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (touchpadView != null && touchpadView.ownsGuestContacts()) cancelNativeInput();
+        if (profile != null) for (ControlElement element : profile.getElements()) element.releaseTrackpadHold();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         cancelNativeInput();
+        if (profile != null) for (ControlElement element : profile.getElements()) element.releaseTrackpadHold();
         if (mouseMoveTimer != null) {
             mouseMoveTimer.cancel();
             mouseMoveTimer = null;
@@ -758,6 +763,8 @@ public class InputControlsView extends View {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    if (actionMasked == MotionEvent.ACTION_CANCEL)
+                        for (ControlElement element : profile.getElements()) element.releaseTrackpadHold();
                     for (ControlElement element : profile.getElements()) if (element.handleTouchUp(pointerId)) handled = true;
                     if (!handled) {
                         if (forwardingToUi) {

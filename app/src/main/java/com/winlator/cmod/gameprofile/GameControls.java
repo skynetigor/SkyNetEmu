@@ -8,17 +8,18 @@ import androidx.preference.PreferenceManager;
 
 import com.winlator.cmod.inputcontrols.InputControlsManager;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
-/**
- * Puts the on-screen controls a game profile carries into the app's controls profiles, under the profile's name. A copy that is not there is
- * written (with a free id); a copy of an older revision is replaced; one of the same revision is left alone, so what the user changed in the
- * controls editor stays until the game profile brings a newer layout.
- */
+/** Installs a game's controls without overwriting edits to a layout at the same revision. */
 public final class GameControls {
     private static final String TAG = "GameControls";
 
@@ -28,48 +29,87 @@ public final class GameControls {
         return "game_controls_revision_" + name;
     }
 
-    /** True when a file was written (the manager must load the profiles again). */
+    private static void write(File target, byte[] bytes) throws java.io.IOException {
+        File temp = File.createTempFile("controls-", ".tmp", target.getParentFile());
+        try {
+            Files.write(temp.toPath(), bytes);
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp.toPath());
+        }
+    }
+
+    /** True when a profile file was written and the manager must reload. */
     public static boolean ensureInstalled(Context context, GameProfile.Controls controls) {
         if (controls == null) return false;
+        boolean changed = false;
         try {
+            File iconDir = new File(new File(context.getFilesDir(), "controls-icons"), controls.gameId);
+            if (!controls.icons.isEmpty() && !iconDir.isDirectory() && !iconDir.mkdirs())
+                throw new java.io.IOException("Cannot create " + iconDir);
+            for (Map.Entry<String, byte[]> icon : controls.icons.entrySet()) {
+                File target = new File(iconDir, icon.getKey() + ".png");
+                if (!target.isFile() || !Arrays.equals(Files.readAllBytes(target.toPath()), icon.getValue()))
+                    write(target, icon.getValue());
+            }
+            File[] iconFiles = iconDir.listFiles();
+            if (iconFiles != null) for (File file : iconFiles) {
+                String filename = file.getName();
+                if (filename.endsWith(".png") && !controls.icons.containsKey(filename.substring(0, filename.length() - 4)))
+                    Files.delete(file.toPath());
+            }
+
             File dir = InputControlsManager.getProfilesDir(context);
             File[] files = dir.listFiles();
-            int maxId = 0;
-            File existing = null;
-            int existingId = 0;
-            if (files != null) {
-                for (File file : files) {
-                    if (!file.getName().endsWith(".icp")) continue;
+            int maxId = 4;
+            Map<String, File> existing = new HashMap<>();
+            Map<String, Integer> ids = new HashMap<>();
+            if (files != null) for (File file : files) {
+                if (!file.getName().endsWith(".icp")) continue;
+                String filename = file.getName();
+                if (filename.matches("controls-[0-9]+\\.icp")) {
                     try {
-                        JSONObject object = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
-                        int id = object.optInt("id", 0);
-                        maxId = Math.max(maxId, id);
-                        if (controls.name.equals(object.optString("name"))) {
-                            existing = file;
-                            existingId = id;
-                        }
+                        maxId = Math.max(maxId, Integer.parseInt(filename.substring(9, filename.length() - 4)));
+                    } catch (NumberFormatException e) {
+                        Log.w(TAG, "Invalid controls profile filename " + filename, e);
                     }
-                    catch (Exception ignored) {
-                        // not a profile this code can read: leave it alone
-                    }
+                }
+                try {
+                    JSONObject object = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+                    int id = object.optInt("id", 0);
+                    maxId = Math.max(maxId, id);
+                    existing.put(object.optString("name"), file);
+                    ids.put(object.optString("name"), id);
+                } catch (org.json.JSONException | java.io.IOException e) {
+                    Log.w(TAG, "Cannot read controls profile " + file, e);
                 }
             }
             SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-            int installed = preferences.getInt(revisionKey(controls.name), 0);
-            if (existing != null && installed >= controls.revision) return false;
-            int id = existing != null ? existingId : Math.max(maxId, 4) + 1;
-            File target = existing != null ? existing : new File(dir, "controls-" + id + ".icp");
-            JSONObject layout = new JSONObject(controls.layout);
-            layout.put("id", id);
-            layout.put("name", controls.name);
-            Files.write(target.toPath(), layout.toString().getBytes(StandardCharsets.UTF_8));
-            preferences.edit().putInt(revisionKey(controls.name), controls.revision).apply();
-            Log.i(TAG, "Installed the on-screen controls " + controls.name + " (revision " + controls.revision + ")");
-            return true;
-        }
-        catch (Exception e) {
-            Log.w(TAG, "Cannot install the on-screen controls " + controls.name, e);
-            return false;
+            for (GameProfile.ControlLayout item : controls.layouts) {
+                File target = existing.get(item.name);
+                if (target != null && preferences.getInt(revisionKey(item.name), 0) >= controls.revision) continue;
+                int id = target != null ? ids.get(item.name) : ++maxId;
+                if (target == null) target = new File(dir, "controls-" + id + ".icp");
+                JSONObject layout = new JSONObject(item.layout);
+                JSONArray elements = layout.getJSONArray("elements");
+                for (int i = 0; i < elements.length(); i++) {
+                    JSONObject element = elements.getJSONObject(i);
+                    if (element.has("icon")) {
+                        element.put("customIconPath", new File(iconDir, element.getString("icon") + ".png").getAbsolutePath());
+                        element.remove("icon");
+                    }
+                }
+                layout.put("id", id);
+                layout.put("name", item.name);
+                write(target, layout.toString().getBytes(StandardCharsets.UTF_8));
+                preferences.edit().putInt(revisionKey(item.name), controls.revision).apply();
+                changed = true;
+                Log.i(TAG, "Installed on-screen controls " + item.name + " (revision " + controls.revision + ")");
+            }
+            return changed;
+        } catch (org.json.JSONException | java.io.IOException e) {
+            Log.w(TAG, "Cannot install the on-screen controls for " + controls.gameId, e);
+            return changed;
         }
     }
 }

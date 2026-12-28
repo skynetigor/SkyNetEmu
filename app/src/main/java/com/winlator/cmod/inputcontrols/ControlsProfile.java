@@ -246,6 +246,8 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
                 if (elementJSONObject.has("customColor")) element.setCustomColor(elementJSONObject.getInt("customColor"));
                 if (elementJSONObject.has("mouseMoveMode")) element.setMouseMoveMode(elementJSONObject.getBoolean("mouseMoveMode"));
                 if (elementJSONObject.has("customIconPath")) element.setCustomIconPath(elementJSONObject.getString("customIconPath"));
+                if (elementJSONObject.has("iconRotates")) element.setIconRotates(elementJSONObject.getBoolean("iconRotates"));
+                if (elementJSONObject.has("holdButton")) element.setHoldButton(Binding.valueOf(elementJSONObject.getString("holdButton")));
 
                 boolean hasGamepadBinding = true;
                 JSONArray bindingsJSONArray = elementJSONObject.getJSONArray("bindings");
