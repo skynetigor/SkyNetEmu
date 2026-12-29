@@ -301,11 +301,11 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         Context context = environment.getContext();
         File home = container.getLinuxHomeDir();
         // The game's folder in whichever Steam library holds it (the container's own, or one on shared storage).
-        LinuxSteamGames.Game installed = LinuxSteamGames.game(container, game.getAppId());
+        File requested = LinuxSession.hostFile(context, container, command.get(0));
+        LinuxSteamGames.Game installed = LinuxSteamGames.gameOfProgram(container, game.getAppId(), requested);
         File gameRoot = installed != null ? LinuxSteamGames.installFolder(container, installed) : null;
         if (gameRoot == null || !gameRoot.isDirectory()) gameRoot = new File(home, ".local/share/Steam/steamapps/common/" + game.getFolder());
         File executable = new File(gameRoot, game.getExecutable()).getCanonicalFile();
-        File requested = LinuxSession.hostFile(context, container, command.get(0));
         if (requested == null || (!requested.getCanonicalFile().equals(executable)
                 && (game.getScript() == null || !requested.getCanonicalFile().equals(new File(gameRoot, game.getScript()).getCanonicalFile()))))
             throw new IOException("The direct FEX bridge accepts only the installed Steam entry point of " + game.getFolder() + " (" + executable + "); Steam asked for " + command);

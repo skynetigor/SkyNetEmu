@@ -34,8 +34,9 @@ public final class ShortcutGameVersions {
         String id = shortcut.getExtra(GameProfiles.EXTRA_PROFILE);
         LinuxSteamGames.Game steam = null;
         if (shortcut.isSteamGame()) {
-            steam = steamGames.computeIfAbsent(container, LinuxSteamGames::installed)
-                    .get(LinuxSession.steamAppId(shortcut.path));
+            steam = com.skynetemu.app.steamlibrary.SteamCopies.of(shortcut).isEmpty()
+                    ? steamGames.computeIfAbsent(container, LinuxSteamGames::installed).get(LinuxSession.steamAppId(shortcut.path))
+                    : LinuxSteamGames.game(container, shortcut);
             if (steam == null) return "";
             if (id.isEmpty()) {
                 for (GameProfileCatalog.IndexEntry entry : index) {

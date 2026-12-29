@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,9 +70,17 @@ fun DownloadsScreen() {
     val entries by DownloadCenter.entries.collectAsState()
     val running = entries.firstOrNull { it.state is DownloadState.Running }
     val queued = entries.filter { it.state is DownloadState.Queued }
-    val finished = entries.filter { it.state.finished }.sortedByDescending { it.finishedAt }
+    val stopped = entries.filter { it.state is DownloadState.Paused || it.state === DownloadState.Removing || (it.state is DownloadState.Failed && it.resumable) }
+    val finished = entries.filter { it.state.finished && it !in stopped }.sortedByDescending { it.finishedAt }
+    // The notification's Cancel comes here to ask.
+    val asked by DownloadNavigation.cancelAsked.collectAsState()
+    asked?.let { id ->
+        val entry = entries.firstOrNull { it.id == id && it.state !is DownloadState.Done && it.state !== DownloadState.Cancelled && it.state !== DownloadState.Removing }
+        if (entry != null) CancelDownloadDialog(entry) { DownloadNavigation.cancelAsked.value = null }
+        else LaunchedEffect(id) { DownloadNavigation.cancelAsked.value = null }
+    }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
-        if (running == null && queued.isEmpty() && finished.isEmpty()) {
+        if (running == null && queued.isEmpty() && stopped.isEmpty() && finished.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.Download, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
@@ -88,6 +98,10 @@ fun DownloadsScreen() {
             if (queued.isNotEmpty()) {
                 item("queued-header") { SectionTitle("Up next", queued.size.toString()) }
                 items(queued, key = { "q:" + it.id }) { QueuedRow(it, first = it.id == queued.first().id) }
+            }
+            if (stopped.isNotEmpty()) {
+                item("stopped-header") { SectionTitle("Paused", stopped.size.toString()) }
+                items(stopped, key = { "p:" + it.id }) { StoppedRow(it) }
             }
             if (finished.isNotEmpty()) {
                 item("finished-header") {
@@ -160,6 +174,10 @@ private fun RunningCard(entry: DownloadEntry) {
                             Text(if (state.checking) "Checking the files already on the device…" else state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    if (entry.pausable) {
+                        OutlinedButton(onClick = { DownloadCenter.pause(entry.id) }) { Text("Pause") }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     OutlinedButton(onClick = { confirm = true }) { Text("Cancel") }
                 }
                 val fraction = if (state.total > 0 && !state.checking) (state.done.toFloat() / state.total).coerceIn(0f, 1f) else -1f
@@ -180,15 +198,7 @@ private fun RunningCard(entry: DownloadEntry) {
             }
         }
     }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Cancel the download?") },
-            text = { Text("${entry.title} stops downloading. What was fetched stays on the device.") },
-            confirmButton = { TextButton(onClick = { confirm = false; DownloadCenter.cancel(entry.id) }) { Text("Cancel the download") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep going") } },
-        )
-    }
+    if (confirm) CancelDownloadDialog(entry) { confirm = false }
 }
 
 @Composable
@@ -201,6 +211,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 @Composable
 private fun QueuedRow(entry: DownloadEntry, first: Boolean) {
+    var confirm by remember { mutableStateOf(false) }
     val open = openAction(entry)
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(.6f), modifier = Modifier.fillMaxWidth().clickable(onClick = open)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -215,9 +226,55 @@ private fun QueuedRow(entry: DownloadEntry, first: Boolean) {
                 }
             }
             if (!first) IconButton(onClick = { DownloadCenter.moveToFront(entry.id) }) { Icon(Icons.Outlined.KeyboardArrowUp, "Download next") }
-            IconButton(onClick = { DownloadCenter.cancel(entry.id) }) { Icon(Icons.Outlined.Close, "Remove from the queue") }
+            if (entry.pausable) IconButton(onClick = { DownloadCenter.pause(entry.id) }) { Icon(Icons.Outlined.Pause, "Pause") }
+            IconButton(onClick = { if (entry.fetched > 0) confirm = true else DownloadCenter.cancel(entry.id) }) { Icon(Icons.Outlined.Close, "Remove from the queue") }
         }
     }
+    if (confirm) CancelDownloadDialog(entry) { confirm = false }
+}
+
+/** A download that stopped and can go on: paused, failed, or being removed. */
+@Composable
+private fun StoppedRow(entry: DownloadEntry) {
+    val open = openAction(entry)
+    var confirm by remember { mutableStateOf(false) }
+    val failed = entry.state as? DownloadState.Failed
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(.6f), modifier = Modifier.fillMaxWidth().clickable(onClick = open)) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Cover(entry, 48.dp, 64.dp)
+            Column(Modifier.weight(1f)) {
+                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    failed?.message ?: if (entry.state === DownloadState.Removing) "Removing the files…" else "Paused" + DownloadFormat.part(entry),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    color = if (failed != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (entry.resumable) {
+                OutlinedButton(onClick = { DownloadCenter.resume(entry.id) }) { Text("Continue") }
+                IconButton(onClick = { confirm = true }) { Icon(Icons.Outlined.Close, "Cancel and delete the files") }
+            }
+        }
+    }
+    if (confirm) CancelDownloadDialog(entry) { confirm = false }
+}
+
+/** Asks before a download is cancelled, because what it fetched is deleted. */
+@Composable
+fun CancelDownloadDialog(entry: DownloadEntry, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Cancel the download?") },
+        text = {
+            Text(entry.title + ": " + (if (entry.fetched > 0) "${DownloadFormat.size(entry.fetched)} that were downloaded are deleted." else "what was downloaded is deleted.") +
+                if (entry.pausable) " To go on later, pause it instead." else "")
+        },
+        confirmButton = { TextButton(onClick = { onClose(); DownloadCenter.cancel(entry.id) }) { Text("Cancel and delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = {
+            if (entry.pausable) TextButton(onClick = { onClose(); DownloadCenter.pause(entry.id) }) { Text("Pause") }
+            TextButton(onClick = onClose) { Text("Keep it") }
+        },
+    )
 }
 
 @Composable

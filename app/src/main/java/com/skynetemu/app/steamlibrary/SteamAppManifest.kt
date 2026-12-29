@@ -11,6 +11,7 @@ object SteamAppManifest {
     fun text(
         appId: Long, name: String, installDir: String, buildId: Long, branch: String, language: String,
         depots: List<InstalledDepot>, sizeOnDisk: Long, ownerSteamId: Long, updatedSeconds: Long, platform: String = "",
+        title: String = "", versionLabel: String = "",
     ): String {
         val out = StringBuilder()
         out.append("\"AppState\"\n{\n")
@@ -27,6 +28,9 @@ object SteamAppManifest {
         line("LastOwner", ownerSteamId.toString())
         // Not Steam's: which build the app installed (a Steam client ignores the key), for the platform check without the client's app info.
         if (platform.isNotEmpty()) line("SkyNetPlatform", platform)
+        // A further copy's own name ("Game (Windows)") and, for an older version of the registry, which one it is.
+        if (title.isNotEmpty() && title != name) line("SkyNetTitle", title)
+        if (versionLabel.isNotEmpty()) line("SkyNetVersion", versionLabel)
         line("AutoUpdateBehavior", "0")
         line("AllowOtherDownloadsWhileRunning", "0")
         line("ScheduledAutoUpdate", "0")

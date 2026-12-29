@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -45,14 +46,18 @@ import androidx.compose.ui.unit.dp
 /** The width, as given to [GroupedSettings] (not the screen's), from which the groups are listed beside the page. */
 internal val WIDE_LAYOUT_WIDTH = 720.dp
 
-/** One group: its name, a line saying how it is set, and its page. A group that [attention] is red and the one that opens first. */
+/**
+ * One group: its name, a line saying how it is set, and its page. A group that [attention] is red and the one that opens first.
+ * One with [onOpen] has a screen of its own instead of a page: choosing it goes there.
+ */
 internal class EditorCategory(
     val id: String,
     val title: String,
     val summary: String,
     val attention: Boolean,
     val icon: ImageVector? = null,
-    val content: @Composable () -> Unit
+    val onOpen: (() -> Unit)? = null,
+    val content: @Composable () -> Unit = {}
 )
 
 /**
@@ -68,7 +73,7 @@ internal fun GroupedSettings(
     enabled: Boolean = true,
     footer: (@Composable () -> Unit)? = null
 ) {
-    var chosen by rememberSaveable { mutableStateOf(categories.firstOrNull { it.attention }?.id ?: categories.firstOrNull()?.id ?: "") }
+    var chosen by rememberSaveable { mutableStateOf(categories.firstOrNull { it.attention }?.id ?: categories.firstOrNull { it.onOpen == null }?.id ?: "") }
     val opened: SnapshotStateList<String> = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })
     ) { categories.filter { it.attention }.map { it.id }.toMutableStateList() }
@@ -80,7 +85,7 @@ internal fun GroupedSettings(
                 footer?.invoke()
             }
         } else if (maxWidth >= WIDE_LAYOUT_WIDTH) {
-            val page = categories.firstOrNull { it.id == chosen } ?: categories.first()
+            val page = categories.firstOrNull { it.id == chosen } ?: categories.firstOrNull { it.onOpen == null } ?: categories.first()
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(280.dp).fillMaxHeight().padding(12.dp)) {
                     Column(
@@ -88,7 +93,7 @@ internal fun GroupedSettings(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         categories.forEach { category ->
-                            CategoryRow(category, selected = category.id == page.id) { chosen = category.id }
+                            CategoryRow(category, selected = category.id == page.id) { category.onOpen?.invoke() ?: run { chosen = category.id } }
                         }
                     }
                     if (footer != null) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { footer() }
@@ -111,7 +116,8 @@ internal fun GroupedSettings(
                 header?.invoke()
                 categories.forEach { category ->
                     CollapsibleSection(category, expanded = category.id in opened, enabled = enabled) {
-                        if (category.id in opened) opened.remove(category.id) else opened.add(category.id)
+                        if (category.onOpen != null) category.onOpen.invoke()
+                        else if (category.id in opened) opened.remove(category.id) else opened.add(category.id)
                     }
                 }
                 footer?.invoke()
@@ -133,7 +139,7 @@ internal fun CategoryRow(category: EditorCategory, selected: Boolean, onClick: (
                 Icon(it, null, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
             }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     category.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -146,6 +152,7 @@ internal fun CategoryRow(category: EditorCategory, selected: Boolean, onClick: (
                     maxLines = 2
                 )
             }
+            if (category.onOpen != null) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -180,7 +187,7 @@ internal fun CollapsibleSection(category: EditorCategory, expanded: Boolean, ena
                             maxLines = 2
                         )
                     }
-                    Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
+                    Icon(if (category.onOpen != null) Icons.Outlined.ChevronRight else if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
                 }
             }
             if (expanded) {

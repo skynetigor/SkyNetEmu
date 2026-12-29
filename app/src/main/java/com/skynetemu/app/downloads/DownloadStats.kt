@@ -43,6 +43,13 @@ class DownloadStats(private val startedAtMillis: Long) {
 
 /** The words for sizes, speeds and durations the download shows. */
 object DownloadFormat {
+    /** How far a stopped download got: " · 43 % (5.2 GB of 12.1 GB)", or nothing when it had fetched nothing. */
+    fun part(entry: DownloadEntry): String {
+        val total = (entry.state as? DownloadState.Paused)?.total?.takeIf { it > 0 } ?: entry.totalBytes
+        return if (entry.fetched <= 0) "" else if (total <= 0) " · ${size(entry.fetched)}"
+        else " · ${(entry.fetched * 100 / total).coerceIn(0, 100)} % (${size(entry.fetched)} of ${size(total)})"
+    }
+
     private fun amount(value: Double, unit: String) = (if (value >= 100) "%.0f" else "%.1f").format(java.util.Locale.US, value) + " " + unit
 
     /** Bytes per second as KB/s, MB/s or GB/s (bytes, not bits); "-" when unknown. */

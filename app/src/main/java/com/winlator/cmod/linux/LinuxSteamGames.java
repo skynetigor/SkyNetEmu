@@ -14,6 +14,7 @@ import com.winlator.cmod.core.DeviceInfo;
 import com.winlator.cmod.gameprofile.ConfigChooser;
 import com.winlator.cmod.gameprofile.GameProfile;
 import com.winlator.cmod.gameprofile.GameProfiles;
+import com.skynetemu.app.steamlibrary.SteamCopies;
 
 import java.io.File;
 import java.util.HashMap;
@@ -63,8 +64,15 @@ public final class LinuxSteamGames {
         public final boolean windowsOnly;
         /** The app itself installed the game (its manifest says which build, without the Steam client): it starts through the app's Steam sign-in, with no client. */
         public final boolean appInstalled;
+        /** Which copy of the game this is ({@link com.skynetemu.app.steamlibrary.SteamCopies}): "" for the main one. */
+        public final String copyId;
+        /** The name of its shortcut: the game's, or for a further copy with what makes it different ("Game (Windows)"). */
+        public final String title;
 
-        Game(String appId, String name, String installDir, long buildId, File library, String libraryGuest, boolean windowsOnly, boolean appInstalled) {
+        Game(String appId, String name, String installDir, long buildId, File library, String libraryGuest, boolean windowsOnly, boolean appInstalled,
+             String copyId, String title) {
+            this.copyId = copyId;
+            this.title = title;
             this.appInstalled = appInstalled;
             this.appId = appId;
             this.name = name;
@@ -208,12 +216,52 @@ public final class LinuxSteamGames {
         Map<String, Game> games = new HashMap<>();
         File appcache = new File(steamRoot(container), "appcache");
         // The container's own library first: a game that is in both stays the one Steam installed there.
-        readLibrary(games, steamRoot(container), OWN_LIBRARY_GUEST, appcache);
-        readLibrary(games, SteamPaths.APP_LIBRARY, SteamPaths.APP_LIBRARY_GUEST, appcache);
+        readLibrary(games, steamRoot(container), OWN_LIBRARY_GUEST, appcache, "");
+        readLibrary(games, SteamPaths.APP_LIBRARY, SteamPaths.APP_LIBRARY_GUEST, appcache, "");
         File shared = sharedLibrary(container);
-        readLibrary(games, shared, shared.getPath(), appcache);
-        for (Map.Entry<String, File> extra : registeredLibraries(container).entrySet()) readLibrary(games, extra.getValue(), extra.getKey(), appcache);
+        readLibrary(games, shared, shared.getPath(), appcache, "");
+        for (Map.Entry<String, File> extra : registeredLibraries(container).entrySet()) readLibrary(games, extra.getValue(), extra.getKey(), appcache, "");
         return games;
+    }
+
+    /**
+     * Every installed copy of every game: the games of {@link #installed} and, after them, the further copies the app installed ({@code copies/<id>} of its library).
+     * Without a container only the app's own library is read.
+     */
+    public static java.util.List<Game> copies(Container container) {
+        File appcache = container == null ? null : new File(steamRoot(container), "appcache");
+        Map<String, Game> main = new HashMap<>();
+        if (container != null) main = installed(container);
+        else readLibrary(main, SteamPaths.APP_LIBRARY, SteamPaths.APP_LIBRARY_GUEST, null, "");
+        java.util.List<Game> all = new java.util.ArrayList<>(main.values());
+        for (String copyId : SteamCopies.ids(SteamPaths.APP_LIBRARY)) {
+            Map<String, Game> found = new HashMap<>();
+            readLibrary(found, SteamCopies.root(SteamPaths.APP_LIBRARY, copyId), SteamCopies.guestRoot(copyId), appcache, copyId);
+            all.addAll(found.values());
+        }
+        return all;
+    }
+
+    /** The installed copy a shortcut of a Steam game starts, or null when it is not there. */
+    public static Game game(Container container, Shortcut shortcut) {
+        String appId = LinuxSession.steamAppId(shortcut.path), copyId = SteamCopies.of(shortcut);
+        if (copyId.isEmpty()) return game(container, appId);
+        Map<String, Game> found = new HashMap<>();
+        readLibrary(found, SteamCopies.root(SteamPaths.APP_LIBRARY, copyId), SteamCopies.guestRoot(copyId), new File(steamRoot(container), "appcache"), copyId);
+        return found.get(appId);
+    }
+
+    /** The installed copy of a game that [program] (a file on the host) belongs to; the main copy when it belongs to none. */
+    static Game gameOfProgram(Container container, String appId, File program) {
+        if (program != null) for (Game game : copies(container)) {
+            File folder = game.appId.equals(appId) ? installFolder(container, game) : null;
+            try {
+                if (folder != null && program.getCanonicalPath().startsWith(folder.getCanonicalPath() + "/")) return game;
+            } catch (java.io.IOException e) {
+                Log.w(TAG, "Cannot resolve " + program + ": " + e);
+            }
+        }
+        return game(container, appId);
     }
 
     private static final Object STORE_LOCK = new Object();
@@ -275,14 +323,14 @@ public final class LinuxSteamGames {
         return guest.startsWith("/") ? new File(guest) : null;
     }
 
-    private static void readLibrary(Map<String, Game> games, File library, String libraryGuest, File appcache) {
+    private static void readLibrary(Map<String, Game> games, File library, String libraryGuest, File appcache, String copyId) {
         File[] manifests = new File(library, "steamapps").listFiles((dir, name) ->
                 name.startsWith("appmanifest_") && name.endsWith(".acf"));
         if (manifests == null) return;
         for (File manifest : manifests) {
             String text = FileUtils.readString(manifest);
             if (text == null) continue;
-            String appId = null, name = null, installDir = "";
+            String appId = null, name = null, installDir = "", title = "";
             long buildId = -1;
             int flags = 0;
             Matcher matcher = PAIR.matcher(text);
@@ -290,6 +338,7 @@ public final class LinuxSteamGames {
                 switch (matcher.group(1).toLowerCase()) {
                     case "appid": if (appId == null) appId = matcher.group(2); break;
                     case "name": if (name == null) name = matcher.group(2); break;
+                    case "skynettitle": if (title.isEmpty()) title = matcher.group(2).trim(); break;
                     case "installdir": if (installDir.isEmpty()) installDir = matcher.group(2).trim(); break;
                     case "buildid":
                         try { if (buildId < 0) buildId = Long.parseLong(matcher.group(2).trim()); } catch (NumberFormatException ignored) {}
@@ -305,9 +354,9 @@ public final class LinuxSteamGames {
             String lower = name.toLowerCase();
             if (lower.equals("fex") || lower.equals("fex-emu") || lower.startsWith("proton") || lower.startsWith("steam linux runtime") || lower.startsWith("steamworks")) continue;
             if (games.containsKey(appId)) continue;
-            boolean windowsOnly = SteamGamePlatform.detect(text, appInfo(appcache), Long.parseLong(appId)) == SteamGamePlatform.Platform.WINDOWS;
+            boolean windowsOnly = SteamGamePlatform.detect(text, appcache == null ? null : appInfo(appcache), Long.parseLong(appId)) == SteamGamePlatform.Platform.WINDOWS;
             games.put(appId, new Game(appId, name.trim(), installDir, buildId, library, libraryGuest, windowsOnly,
-                    SteamGamePlatform.recorded(text) != SteamGamePlatform.Platform.UNKNOWN));
+                    SteamGamePlatform.recorded(text) != SteamGamePlatform.Platform.UNKNOWN, copyId, title.isEmpty() ? name.trim() : title));
         }
     }
 
@@ -501,37 +550,51 @@ public final class LinuxSteamGames {
         if (container == null || !container.isLinux()) return;
         File desktop = container.getDesktopDir();
         File[] files = desktop.listFiles((dir, name) -> name.endsWith(".desktop"));
-        Map<String, Game> games = installed(container);
-        Set<String> present = new HashSet<>();
+        Map<String, Game> games = new LinkedHashMap<>();
+        for (Game game : copies(container)) games.put(game.appId + "|" + game.copyId, game);
+        Map<String, File> present = new HashMap<>();
         Set<String> takenNames = new HashSet<>();
         if (files != null) {
             for (File file : files) {
                 takenNames.add(file.getName());
-                String exec = execOf(file);
+                String exec = valueOf(file, "Exec=");
                 if (exec == null || !exec.startsWith(LinuxSession.STEAM_GAME_PREFIX)) continue;
-                String appId = exec.substring(LinuxSession.STEAM_GAME_PREFIX.length());
-                if (games.containsKey(appId)) present.add(appId);
-                else if (file.delete()) Log.d(TAG, "Removed the shortcut of the uninstalled game " + appId);
+                String copyId = valueOf(file, SteamCopies.EXTRA + "=");
+                String key = exec.substring(LinuxSession.STEAM_GAME_PREFIX.length()) + "|" + (copyId == null || !SteamCopies.valid(copyId) ? "" : copyId);
+                if (games.containsKey(key)) present.putIfAbsent(key, file);
+                else if (file.delete()) Log.d(TAG, "Removed the shortcut of the uninstalled game " + key);
             }
         }
-        for (Game game : games.values()) {
+        for (Map.Entry<String, Game> entry : games.entrySet()) {
+            Game game = entry.getValue();
             // A Windows game the app installed has its own Windows shortcut (SteamWindowsGames), not one that starts the Linux session.
             if (game.windowsOnly && game.appInstalled) continue;
-            if (present.contains(game.appId)) {
-                applyDefaults(context, container, game, ContainerManager.linuxShortcutFile(container, game.name));
+            File existing = present.get(entry.getKey());
+            if (existing != null) {
+                applyDefaults(context, container, game, existing);
                 continue;
             }
-            String name = game.name;
-            if (takenNames.contains(ContainerManager.linuxShortcutFile(container, name).getName())) name = game.name + " (" + game.appId + ")";
-            File file = ContainerManager.addLinuxShortcut(context, container, name, LinuxSession.STEAM_GAME_PREFIX + game.appId);
+            String name = game.title;
+            if (takenNames.contains(ContainerManager.linuxShortcutFile(container, name).getName())) name = game.title + " (" + game.appId + ")";
+            // Two copies whose names were taken: the copy's id is unique.
+            if (takenNames.contains(ContainerManager.linuxShortcutFile(container, name).getName()) && !game.copyId.isEmpty()) name = game.name + " (" + game.copyId + ")";
+            Map<String, String> extras = null;
+            if (!game.copyId.isEmpty()) {
+                extras = new HashMap<>();
+                extras.put(SteamCopies.EXTRA, game.copyId);
+                // The Steam client knows one install of a game; a further copy starts through the app's own sign-in only.
+                extras.put("steamAppClient", "1");
+            }
+            File file = ContainerManager.addLinuxShortcut(context, container, name, LinuxSession.STEAM_GAME_PREFIX + game.appId, extras);
             takenNames.add(file.getName());
             applyDefaults(context, container, game, file);
         }
     }
 
-    private static String execOf(File file) {
+    /** The value of the first line of a shortcut that starts with {@code key} (which ends with "="), or null. */
+    private static String valueOf(File file, String key) {
         for (String line : FileUtils.readLines(file)) {
-            if (line.startsWith("Exec=")) return line.substring(5).trim();
+            if (line.startsWith(key)) return line.substring(key.length()).trim();
         }
         return null;
     }

@@ -17,7 +17,8 @@ object SteamLinuxLaunch {
     private const val TAG = "SteamAppClient"
 
     @JvmStatic
-    fun enabled(shortcut: Shortcut?): Boolean = shortcut != null && shortcut.getExtra(SteamAppClientLaunch.EXTRA) == "1"
+    fun enabled(shortcut: Shortcut?): Boolean = shortcut != null &&
+        (shortcut.getExtra(SteamAppClientLaunch.EXTRA) == "1" || com.skynetemu.app.steamlibrary.SteamCopies.of(shortcut).isNotEmpty())
 
     @JvmStatic
     fun offline(shortcut: Shortcut): Boolean = shortcut.getExtra(SteamAppClientLaunch.EXTRA_OFFLINE) == "1"
@@ -25,21 +26,25 @@ object SteamLinuxLaunch {
     /** Stages the host in the container's home. Returns null when ready, else why the game cannot use the sign-in (shown to the person). */
     @JvmStatic
     fun prepare(context: Context, container: Container, shortcut: Shortcut): String? {
-        if (!SteamAccounts.visible(context)) return "The app's Steam sign-in is not turned on."
-        val account = SteamAccounts.account(context) ?: return "Sign in to Steam first (Settings, Environments, Steam account)."
+        val account = SteamAccounts.account(context) ?: return "Sign in to Steam first (Settings > Steam)."
         val runtime = SteamAccounts.linuxRuntime(context)
-        if (!runtime.isInstalled()) return "The Linux Steam runtime is not installed (Settings, Environments, Steam account)."
+        if (!runtime.isInstalled()) return "The Linux Steam runtime is not installed (Settings > Steam)."
+        val steamFolder = File(container.linuxHomeDir, "Steam")
+        val chosen = shortcut.getExtra(SteamAppClientLaunch.EXTRA_OFFLINE)
+        val start = SteamOffline.decide(chosen, SteamOffline.hasNetwork(context), SteamOffline.savedLogin(steamFolder, account.steamId))
+        if (start == SteamOffline.Start.NEVER_ONLINE) return SteamOffline.neverOnline(chosen)
+        val offline = start == SteamOffline.Start.OFFLINE
+        if (offline && chosen != "1") SteamOffline.tellNoNetwork(context)
         return try {
             val files = LinkedHashMap<String, java.io.File>()
             for (f in SteamLinuxRuntime.HOST.files + SteamLinuxRuntime.GAMES.files) files[f.path] = runtime.file(f.path)
             val folder = SteamLinuxHostFiles.stage(container.linuxHomeDir, files) { context.assets.open("steam/steamhost-linux-arm64").use { it.readBytes() } }
-            // An offline host is never given the token.
-            SteamHostFiles.writeLogin(folder, account.accountName, account.steamId, if (offline(shortcut)) null else account.refreshToken)
-            Log.i(TAG, "Linux host staged in ${folder.path}" + if (offline(shortcut)) " (offline)" else "")
+            // An offline host is never given the token (and a host without one starts offline).
+            SteamHostFiles.writeLogin(folder, account.accountName, account.steamId, if (offline) null else account.refreshToken)
+            Log.i(TAG, "Linux host staged in ${folder.path}" + if (offline) " (offline)" else "")
             // The game's Steam Cloud saves (the host's Steam folder is ~/Steam), unless the host starts offline.
             val appId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut)
-            if (appId != 0L && !offline(shortcut)) {
-                val steamFolder = File(container.linuxHomeDir, "Steam")
+            if (appId != 0L && !offline) {
                 com.skynetemu.app.steamlibrary.SteamCloudLaunch.beforeGame(context, steamFolder, appId)
                 com.skynetemu.app.steamlibrary.SteamCloudLaunch.afterGame(context, steamFolder, File(folder, "stop.txt"), appId)
             }

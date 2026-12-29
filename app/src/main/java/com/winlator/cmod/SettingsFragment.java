@@ -461,31 +461,10 @@ public class SettingsFragment extends Fragment {
                 preferences.getString("custom_api_key", ""),
                 preferences.getString("downloadable_contents_url", ContentsManager.REMOTE_PROFILES),
                 wineDebugOptions,
-                steamSummary(context),
-                steamReady(context),
                 gameProfilesSummary(context),
                 preferences.getBoolean(com.winlator.cmod.telemetry.Telemetry.PREF_ENABLED, false),
-                com.skynetemu.app.steamaccount.SteamAccounts.visible(context),
                 com.skynetemu.app.steamaccount.SteamAccounts.summary(context)
         );
-    }
-
-    private static boolean steamReady(Context context) {
-        return com.skynetemu.app.platform.AppPlatforms.steam().containers().find(new com.winlator.cmod.container.ContainerManager(context)) != null;
-    }
-
-    private static String steamSummary(Context context) {
-        com.winlator.cmod.container.Container steam =
-                com.skynetemu.app.platform.AppPlatforms.steam().containers().find(new com.winlator.cmod.container.ContainerManager(context));
-        if (steam == null) {
-            return com.winlator.cmod.steam.SteamContainer.componentsReady(context, com.winlator.cmod.steam.SteamContainer.defaults(context, false))
-                    ? "Ready to be set up" : "Components to download";
-        }
-        int games = com.winlator.cmod.steam.SteamContainer.gameCount(steam);
-        java.util.List<String> missing = com.skynetemu.app.platform.SteamRuntimeCheck.missingLabels(steam);
-        String count = games == 0 ? "no games installed" : games == 1 ? "1 game" : games + " games";
-        // A game that needs a Steam Linux Runtime Steam has not installed does not start: say so here too.
-        return (missing.isEmpty() ? "Ready" : "Runtime missing: " + String.join(", ", missing)) + " · " + count;
     }
 
     /** Where the registry's game profiles came from the last time they were looked up: the network, the saved copy or the app's own. */
@@ -540,13 +519,6 @@ public class SettingsFragment extends Fragment {
 
     private SettingsCallbacks createComposeCallbacks() {
         return new SettingsCallbacks() {
-            @Override
-            public void onOpenSteam() {
-                Intent intent = new Intent(requireContext(), com.winlator.cmod.ui.settings.ContainersSettingsActivity.class);
-                intent.putExtra(com.winlator.cmod.ui.settings.ContainersSettingsActivity.EXTRA_START, "steam");
-                startActivity(intent);
-            }
-
             @Override
             public void onRefreshGameProfiles() {
                 Context appContext = requireContext().getApplicationContext();

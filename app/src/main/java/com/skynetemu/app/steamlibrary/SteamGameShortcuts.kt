@@ -6,7 +6,6 @@ import android.os.Looper
 import android.widget.Toast
 import com.skynetemu.app.platform.SteamWindowsGames
 import com.winlator.cmod.container.Shortcut
-import com.winlator.cmod.contentdialog.ContentDialog
 import com.winlator.cmod.linux.LinuxSession
 import com.winlator.cmod.linux.SteamPaths
 import java.io.File
@@ -26,38 +25,102 @@ object SteamGameShortcuts {
     @JvmStatic
     fun installedByApp(shortcut: Shortcut): InstalledSteamGame? {
         val id = appId(shortcut)
-        return if (id == 0L) null else SteamUninstaller.find(SteamPaths.APP_LIBRARY, id)
+        return if (id == 0L) null else SteamUninstaller.find(SteamPaths.APP_LIBRARY, id, SteamCopies.of(shortcut))
+    }
+
+    /** The shortcut of one copy of a game, or null while it has none. Reads every shortcut: off the main thread when there are many. */
+    fun find(context: Context, appId: Long, copyId: String): Shortcut? =
+        com.winlator.cmod.container.ContainerManager(context).loadShortcuts().filterNotNull().firstOrNull { it.file != null && appId(it) == appId && SteamCopies.of(it) == copyId }
+
+    /** Starts the game of a shortcut, as its tile in the Library does. */
+    fun launch(activity: android.app.Activity, shortcut: Shortcut) {
+        shortcut.putExtra("lastRunAt", System.currentTimeMillis().toString())
+        shortcut.saveData()
+        activity.startActivity(
+            android.content.Intent(activity, com.winlator.cmod.XServerDisplayActivity::class.java)
+                .putExtra("container_id", shortcut.container.id).putExtra("shortcut_path", shortcut.file.path).putExtra("shortcut_name", shortcut.name)
+                .putExtra("disableXinput", shortcut.getExtra("disableXinput", "0")).putExtra("native_rendering", shortcut.rendererNative))
+    }
+
+    /** Files in the game's folder that did not come from Steam (saves, settings, mods): deleting the folder deletes them too. Empty when that cannot be told. */
+    fun ownFiles(game: InstalledSteamGame): List<File> {
+        val fromSteam = HashSet<String>()
+        val folder = File(game.folder, ".DepotDownloader")
+        for ((depot, manifest) in game.manifests) {
+            val file = File(folder, "${depot}_$manifest.manifest")
+            if (!file.isFile) continue
+            val read = try { `in`.dragonbra.javasteam.types.DepotManifest.loadFromFile(file.path) } catch (e: Exception) { null } ?: return emptyList()
+            for (entry in read.files) fromSteam.add(entry.fileName.replace('\\', '/').lowercase())
+        }
+        if (fromSteam.isEmpty()) return emptyList()
+        return game.folder.walkTopDown().onEnter { it.name != ".DepotDownloader" }
+            .filter { it.isFile && it.length() > 0 && it.relativeTo(game.folder).path.lowercase() !in fromSteam }.toList()
     }
 
     /**
-     * Asks whether to delete the game, then deletes its files and its shortcut (off the main thread: a game is gigabytes) and calls [done] on the main thread
-     * with whether it was deleted. Saves are not touched.
+     * Asks whether to delete this copy of the game, then deletes its files and its shortcut (off the main thread: a game is gigabytes) and calls [done] on the main thread.
+     * [shortcut] is null for a copy that has none. Files of the game's own in its folder (some games save there) are named in the question and can be kept.
      */
     @JvmStatic
-    fun confirmAndDelete(context: Context, shortcut: Shortcut, game: InstalledSteamGame, done: Runnable) {
-        val size = game.folder.takeIf { it.exists() }?.let { folder -> folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } } ?: 0
-        val megabytes = size / (1024 * 1024)
-        val amount = if (megabytes >= 1024) "%.1f GB".format(megabytes / 1024.0) else "$megabytes MB"
-        ContentDialog.confirm(
-            context,
-            "Delete ${game.name}? Its game files ($amount) are removed from this device. Your saves and the shortcut's settings stay with the game's container, " +
-                "and you can install the game again from the Steam tab.",
-        ) {
-            val app = context.applicationContext
-            Thread({
-                val result = SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, SteamDownloads.isActive(game.appId))
-                if (result is UninstallResult.Done) {
-                    val base = shortcut.file.path.substringBeforeLast('.')
-                    shortcut.remove(app)
-                    File("$base.lnk").delete()
-                    File("$base.bat").delete()
-                }
-                Handler(Looper.getMainLooper()).post {
-                    Toast.makeText(app, if (result is UninstallResult.Done) "${game.name} deleted." else (result as UninstallResult.Refused).reason, Toast.LENGTH_LONG).show()
-                    if (result is UninstallResult.Done) done.run()
-                }
-            }, "steam-delete").start()
-        }
+    fun confirmAndDelete(context: Context, shortcut: Shortcut?, game: InstalledSteamGame, done: Runnable) {
+        val main = Handler(Looper.getMainLooper())
+        Toast.makeText(context, "Looking at the game's files…", Toast.LENGTH_SHORT).show()
+        Thread({
+            val size = game.folder.takeIf { it.exists() }?.let { folder -> folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } } ?: 0
+            val own = ownFiles(game)
+            main.post { ask(context, shortcut, game, size, own, done) }
+        }, "steam-delete-size").start()
+    }
+
+    private fun ask(context: Context, shortcut: Shortcut?, game: InstalledSteamGame, size: Long, own: List<File>, done: Runnable) {
+        if ((context as? android.app.Activity)?.isFinishing == true) return
+        val amount = com.skynetemu.app.downloads.DownloadFormat.size(size)
+        val others = SteamUninstaller.copies(SteamPaths.APP_LIBRARY, game.appId).size > 1
+        val builder = android.app.AlertDialog.Builder(context)
+            .setTitle("Delete ${game.title}?")
+            .setMessage(
+                "Its game files ($amount) are removed from this device." + (if (others) " The other installed versions of the game stay." else "") +
+                    " Saves outside the game's folder stay, and you can install it again from the Steam tab." +
+                    if (own.isEmpty()) "" else "\n\nThis game has files of its own in its folder, which can be saves, settings or mods (${own.size} " +
+                        (if (own.size == 1) "file" else "files") + ", ${com.skynetemu.app.downloads.DownloadFormat.size(own.sumOf { it.length() })}).",
+            )
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(if (own.isEmpty()) "Delete" else "Delete everything") { _, _ -> delete(context, shortcut, game, emptyList(), done) }
+        if (own.isNotEmpty()) builder.setNeutralButton("Keep those files") { _, _ -> delete(context, shortcut, game, own, done) }
+        builder.show()
+    }
+
+    /** Where files a person kept go when their game is deleted. */
+    private fun keptFolder(game: InstalledSteamGame) =
+        File(SteamPaths.APP_LIBRARY.parentFile, "KeptFiles/" + SteamWindowsGames.shortcutName(game.title))
+
+    private fun delete(context: Context, shortcut: Shortcut?, game: InstalledSteamGame, keep: List<File>, done: Runnable) {
+        val app = context.applicationContext
+        Thread({
+            val target = keptFolder(game)
+            val problem = try {
+                for (file in keep) file.copyTo(File(target, file.relativeTo(game.folder).path), overwrite = true)
+                null
+            } catch (e: java.io.IOException) { "The files could not be kept, so nothing was deleted: ${e.message}" }
+            val result = if (problem != null) UninstallResult.Refused(problem)
+                else SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, SteamDownloads.exists(game.appId, game.copyId), game.copyId)
+            if (result is UninstallResult.Done) {
+                shortcut?.let { removeShortcut(app, it) }
+                com.skynetemu.app.downloads.DownloadCenter.remove(SteamDownloads.id(game.appId, game.copyId))
+            }
+            Handler(Looper.getMainLooper()).post {
+                val text = if (result is UninstallResult.Done) "${game.title} deleted." + (if (keep.isEmpty()) "" else " Your files are in ${target.path}.") else (result as UninstallResult.Refused).reason
+                Toast.makeText(app, text, Toast.LENGTH_LONG).show()
+                if (result is UninstallResult.Done) done.run()
+            }
+        }, "steam-delete").start()
+    }
+
+    private fun removeShortcut(context: Context, shortcut: Shortcut) {
+        val base = shortcut.file.path.substringBeforeLast('.')
+        shortcut.remove(context)
+        File("$base.lnk").delete()
+        File("$base.bat").delete()
     }
 
     /** What [deleteAll] did: games deleted, bytes freed, and the games that could not be deleted (with the reason). */
@@ -76,16 +139,17 @@ object SteamGameShortcuts {
         var freed = 0L
         val failed = ArrayList<String>()
         for (game in SteamUninstaller.all(SteamPaths.APP_LIBRARY)) {
-            when (val result = SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, false)) {
+            when (val result = SteamUninstaller.uninstall(SteamPaths.APP_LIBRARY, game.appId, false, game.copyId)) {
                 is UninstallResult.Done -> {
                     deleted++
                     freed += result.freedBytes
-                    SteamWindowsGames.shortcutOf(manager, game.appId.toString())?.let { file ->
+                    com.skynetemu.app.downloads.DownloadCenter.remove(SteamDownloads.id(game.appId, game.copyId))
+                    SteamWindowsGames.shortcutOf(manager, game.appId.toString(), game.copyId)?.let { file ->
                         val base = file.path.substringBeforeLast('.')
                         file.delete(); File("$base.lnk").delete(); File("$base.bat").delete()
                     }
                 }
-                is UninstallResult.Refused -> failed.add("${game.name}: ${result.reason}")
+                is UninstallResult.Refused -> failed.add("${game.title}: ${result.reason}")
             }
         }
         return DeleteAllResult(deleted, freed, failed)

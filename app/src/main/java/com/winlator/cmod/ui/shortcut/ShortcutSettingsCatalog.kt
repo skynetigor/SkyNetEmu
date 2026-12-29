@@ -56,7 +56,7 @@ internal object ShortcutSettingsCatalog {
         s("profile.folder", "Game folder", ShortcutSection.GENERAL, linux = listOf("gameRoot")),
         s("steam.noSteam", "Launch without Steam", ShortcutSection.GENERAL, linux = listOf("noSteam")),
         s("steam.client", "Steam client", ShortcutSection.GENERAL, linux = listOf("steamMinimal")),
-        s("steam.offline", "Offline mode", ShortcutSection.GENERAL, linux = listOf("steamOffline")),
+        s("steam.offline", "Offline mode", ShortcutSection.GENERAL, linux = listOf("steamOffline"), windows = listOf("steamOffline")),
         s("screen.scaling", "Scaling", ShortcutSection.GENERAL, linux = listOf("fullscreenStretched"), windows = listOf("fullscreenStretched")),
         s("screen.upscaler", "Upscaler", ShortcutSection.GENERAL, linux = listOf("graphicsFilterMode"), windows = listOf("graphicsFilterMode")),
         s("hud", "Winlator HUD", ShortcutSection.GENERAL, linux = listOf("hudMode"), windows = listOf("hudMode")),

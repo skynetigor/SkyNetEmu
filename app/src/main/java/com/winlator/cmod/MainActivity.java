@@ -166,7 +166,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             int target;
             if (item.getItemId() == R.id.bottom_nav_library) target = R.id.main_menu_shortcuts;
             else if (item.getItemId() == R.id.bottom_nav_downloads) target = R.id.main_menu_downloads;
-            else if (item.getItemId() == R.id.bottom_nav_controls) target = R.id.main_menu_input_controls;
             else if (item.getItemId() == R.id.bottom_nav_settings) target = R.id.main_menu_settings;
             else return false;
             MenuItem destination = navigationView.getMenu().findItem(target);
@@ -206,6 +205,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         Intent intent = getIntent();
         com.skynetemu.app.steamlibrary.SteamNavigation.fromIntent(intent);
+        com.skynetemu.app.downloads.DownloadNavigation.fromIntent(intent);
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
         if (editInputControls) {
             selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
@@ -453,8 +453,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (bottomNavigation == null) return;
         int bottomId = 0;
         if (menuItemId == R.id.main_menu_shortcuts) bottomId = R.id.bottom_nav_library;
-        else if (menuItemId == R.id.main_menu_containers || menuItemId == R.id.main_menu_file_manager) bottomId = R.id.bottom_nav_settings;
-        else if (menuItemId == R.id.main_menu_input_controls) bottomId = R.id.bottom_nav_controls;
+        else if (menuItemId == R.id.main_menu_containers || menuItemId == R.id.main_menu_file_manager || menuItemId == R.id.main_menu_input_controls) bottomId = R.id.bottom_nav_settings;
         else if (menuItemId == R.id.main_menu_downloads) bottomId = R.id.bottom_nav_downloads;
         else if (menuItemId == R.id.main_menu_settings) bottomId = R.id.bottom_nav_settings;
         if (bottomId != 0 && bottomNavigation.getSelectedItemId() != bottomId) {
@@ -497,6 +496,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         super.onNewIntent(intent);
         setIntent(intent);
         com.skynetemu.app.steamlibrary.SteamNavigation.fromIntent(intent);
+        com.skynetemu.app.downloads.DownloadNavigation.fromIntent(intent);
         int destination = intent.getIntExtra("selected_menu_item_id", 0);
         if (destination != 0) navigateToMainDestination(destination);
     }

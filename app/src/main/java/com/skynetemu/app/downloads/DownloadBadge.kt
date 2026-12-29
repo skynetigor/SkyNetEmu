@@ -14,7 +14,7 @@ object DownloadBadge {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DownloadCenter.entries.collect { entries ->
-                    (bar as? com.winlator.cmod.ui.WinZBottomNavigationView)?.setCount(itemId, entries.count { !it.state.finished })
+                    (bar as? com.winlator.cmod.ui.WinZBottomNavigationView)?.setCount(itemId, entries.count { it.state.active })
                 }
             }
         }

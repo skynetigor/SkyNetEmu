@@ -45,7 +45,7 @@ object SteamHostFiles {
         val exe = File(folder, HOST_EXE)
         val bytes = hostExe()
         if (!exe.isFile || exe.length() != bytes.size.toLong() || !exe.readBytes().contentEquals(bytes)) exe.writeBytes(bytes)
-        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat", "login.keep")) File(folder, name).delete()
+        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "noconnect", "stop.txt", "login.dat", "login.keep")) File(folder, name).delete()
         return folder
     }
 
@@ -89,26 +89,22 @@ object SteamLaunchScript {
     const val FILE = "launch.bat"
 
     /** @param exeDir the game's folder as a DOS path, @param file the program's file name, @param arguments its arguments as typed, @param steamAppId Steam's app id of the game, or null */
-    fun build(exeDir: String, file: String, arguments: String, steamAppId: String?, offline: Boolean = false, waitSeconds: Int = 60, settleSeconds: Int = 6): String {
+    fun build(exeDir: String, file: String, arguments: String, steamAppId: String?, offline: Boolean = false, waitSeconds: Int = 60): String {
         fun q(s: String) = s.replace("%", "%%").replace("\"", "")
         val app = steamAppId?.takeIf { it.matches(Regex("\\d{1,10}")) }
         val lines = ArrayList<String>()
         lines += "@echo off"
         lines += "set \"SKY=${SteamHostFiles.DOS_FOLDER}\""
-        lines += "del \"%SKY%\\host.status\" \"%SKY%\\ready\" \"%SKY%\\failed\" \"%SKY%\\stop.txt\" >nul 2>&1"
+        lines += "del \"%SKY%\\host.status\" \"%SKY%\\ready\" \"%SKY%\\failed\" \"%SKY%\\noconnect\" \"%SKY%\\stop.txt\" >nul 2>&1"
         lines += "start \"\" /b \"%SKY%\\${SteamHostFiles.HOST_EXE}\" \"%SKY%\"" + (if (offline) " --offline" else "")
-        lines += "set /a tries=0"
-        lines += ":wait"
-        lines += "if exist \"%SKY%\\ready\" goto ready"
-        lines += "if exist \"%SKY%\\failed\" goto ready"
-        lines += "set /a tries+=1"
-        lines += "if %tries% geq $waitSeconds goto ready"
-        lines += "ping -n 2 127.0.0.1 >nul"
-        lines += "goto wait"
-        lines += ":ready"
-        // The host says "logged on" while the library is still starting up (on a first run it also fetches its own data); a game that asks for Steam in that moment
-        // finds none ("SteamAPI_Init failed"). A few seconds more, only when the host is on.
-        if (settleSeconds > 0) lines += "if exist \"%SKY%\\ready\" ping -n ${settleSeconds + 1} 127.0.0.1 >nul"
+        val wait = "\"%SKY%\\${SteamHostFiles.HOST_EXE}\" \"%SKY%\" --wait $waitSeconds"
+        lines += wait
+        // Steam could not be reached: once more, offline (the host left a login without the token for it).
+        lines += "if not exist \"%SKY%\\noconnect\" goto play"
+        lines += "del \"%SKY%\\noconnect\" \"%SKY%\\failed\" >nul 2>&1"
+        lines += "start \"\" /b \"%SKY%\\${SteamHostFiles.HOST_EXE}\" \"%SKY%\" --offline-no-connection"
+        lines += wait
+        lines += ":play"
         if (app != null) {
             lines += "set \"SteamAppId=$app\""
             lines += "set \"SteamGameId=$app\""
@@ -152,7 +148,7 @@ object SteamLinuxHostFiles {
         val bytes = hostBinary()
         if (!exe.isFile || exe.length() != bytes.size.toLong() || !exe.readBytes().contentEquals(bytes)) exe.writeBytes(bytes)
         exe.setExecutable(true, false)
-        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "stop.txt", "login.dat", "login.keep")) File(folder, name).delete()
+        for (name in listOf("host.status", "host.status.tmp", "ready", "failed", "noconnect", "stop.txt", "login.dat", "login.keep")) File(folder, name).delete()
         return folder
     }
 }

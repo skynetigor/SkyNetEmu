@@ -9,7 +9,8 @@ import org.json.JSONObject
 
 /**
  * The app's one download queue, for every provider: a provider [enqueue]s a [DownloadTask]; the Downloads screen, the tiles and the notification watch [entries].
- * Waiting and running downloads live only in this process (a download dies with it); what ended is kept as a history in the preferences.
+ * Waiting and running downloads live only in this process (a download dies with it); what ended is kept as a history in the preferences. A provider whose downloads can go on
+ * later gives the stopped ones of an earlier run back with [restoreStopped].
  */
 object DownloadCenter {
     private const val PREFS = "downloads"
@@ -20,6 +21,9 @@ object DownloadCenter {
     private val queue = DownloadQueue(
         now = System::currentTimeMillis,
         starter = { task, listener -> task.start(requireNotNull(appContext), listener) },
+        discarder = { task, done ->
+            Thread({ try { task.discard(requireNotNull(appContext)) } finally { done() } }, "download-discard").start()
+        },
     )
 
     val entries: StateFlow<List<DownloadEntry>> get() = queue.entries
@@ -52,25 +56,42 @@ object DownloadCenter {
     fun enqueue(context: Context, task: DownloadTask): Boolean {
         init(context)
         val app = requireNotNull(appContext)
-        if (queue.activeCount() == 0) ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        keepAlive(app)
         return queue.enqueue(task)
     }
 
-    fun cancel(id: String) = queue.cancel(id)
-
-    /** Cancels the running download. */
-    fun cancelRunning() {
-        queue.running()?.let { queue.cancel(it.id) }
+    private fun keepAlive(app: Context) {
+        if (queue.activeCount() == 0) ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
     }
 
+    /** Cancels a download and deletes what it had fetched. Ask the person first ([CancelDownloadDialog]). */
+    fun cancel(id: String) = queue.cancel(id)
+
+    fun pause(id: String): Boolean = queue.pause(id)
+
+    fun pauseRunning() {
+        queue.running()?.let { queue.pause(it.id) }
+    }
+
+    /** Lets a paused or failed download go on. */
+    fun resume(id: String): Boolean {
+        appContext?.let { keepAlive(it) }
+        return queue.resume(id)
+    }
+
+    fun restoreStopped(entries: List<DownloadEntry>) = queue.restoreStopped(entries)
+
     fun moveToFront(id: String) = queue.moveToFront(id)
-    fun retry(id: String): Boolean = queue.retry(id)
+    fun retry(id: String): Boolean {
+        appContext?.let { keepAlive(it) }
+        return queue.retry(id)
+    }
     fun remove(id: String) = queue.remove(id)
     fun clearFinished() = queue.clearFinished()
     fun entry(id: String): DownloadEntry? = queue.entry(id)
     fun running(): DownloadEntry? = queue.running()
     fun activeCount(): Int = queue.activeCount()
-    fun isActive(id: String): Boolean = queue.entry(id)?.state?.let { !it.finished } ?: false
+    fun isActive(id: String): Boolean = queue.entry(id)?.state?.active ?: false
 }
 
 /** The history as the preferences keep it. */

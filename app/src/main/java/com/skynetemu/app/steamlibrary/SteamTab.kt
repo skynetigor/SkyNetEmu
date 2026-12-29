@@ -94,6 +94,8 @@ object SteamTab {
             mutableState.value = SteamTabState.SignedOut
             return
         }
+        // Also here: at the app's first start it had no storage permission yet.
+        SteamDownloads.restore()
         if (!setUp(context)) return
         // The Linux runtime of a Linux game the app installed: downloaded (or its links restored) in the background.
         Thread({ SteamLinuxTools.ensureForInstalledGames(context); SteamCloudProbe.runIfRequested(context) }, "steam-linux-tools").start()

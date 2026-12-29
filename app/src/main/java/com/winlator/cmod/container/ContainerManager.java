@@ -388,7 +388,9 @@ public class ContainerManager {
         ArrayList<Shortcut> shortcuts = new ArrayList<>();
         // The Steam container appears once its components are installed (and may add itself to the list), and its Steam shortcut
         // follows its runtime: both are settled before the containers are walked.
-        com.skynetemu.app.platform.AppPlatforms.steam().containers().ensure(context, this);
+        // Without a Linux container the Windows games of the app's Steam library still get their shortcuts.
+        if (com.skynetemu.app.platform.AppPlatforms.steam().containers().ensure(context, this) == null)
+            com.skynetemu.app.platform.SteamWindowsGames.sync(context, null);
         for (Container container : containers) {
             // The games installed in the Steam container are shortcuts that follow Steam.
             if (com.skynetemu.app.platform.AppPlatforms.steam().containers().isManaged(container))

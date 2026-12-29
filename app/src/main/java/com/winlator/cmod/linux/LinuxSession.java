@@ -130,8 +130,15 @@ public final class LinuxSession {
     }
 
     /** A command that only prints why the program cannot start, so the failure dialog explains it. */
-    private static String[] refusal(String message) {
-        return new String[]{"/bin/sh", "-c", "echo \"$1\" >&2; exit 127", "bannerlator-run", message};
+    static String[] refusal(String message) {
+        return new String[]{"/bin/sh", "-c", REFUSAL_SCRIPT, "bannerlator-run", message};
+    }
+
+    private static final String REFUSAL_SCRIPT = "echo \"$1\" >&2; exit 127";
+
+    /** What a {@link #refusal} says, or null for any other command. */
+    static String refusalMessage(String[] command) {
+        return command.length == 5 && command[2].equals(REFUSAL_SCRIPT) ? command[4] : null;
     }
 
     /**
@@ -188,7 +195,7 @@ public final class LinuxSession {
             }
             if (com.skynetemu.app.steamhost.SteamLinuxLaunch.enabled(shortcut)) {
                 // The app's own Steam sign-in: the game starts through the compatibility launcher beside the app's Steam host, with no Steam client.
-                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, appId);
+                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, shortcut);
                 // Debug builds only: a program of the guest to run in place of the game (a test program that asks for Steam and plays no game).
                 String override = shortcut.getExtra("steamAppClientProgram");
                 if (!override.isEmpty() && com.winlator.cmod.core.AppUtils.isDebugBuild(context)) program = override;
@@ -205,7 +212,7 @@ public final class LinuxSession {
             if (noSteamRequested(shortcut, profile)) {
                 // Without the Steam client, for a game that has no "no Steam" argument of its own: the compatibility launcher starts the game's
                 // program as the client would have, with its emulator, libraries and launch options.
-                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, appId);
+                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, shortcut);
                 File host = program == null ? null : hostFile(context, container, program);
                 if (host == null || !host.isFile()) {
                     return refusal(program == null
@@ -247,8 +254,8 @@ public final class LinuxSession {
     }
 
     /** The program of an installed Steam game that has no profile, as the guest names it; null when it is not clear (see {@link SteamGameProgram}). */
-    static String steamGameProgram(Container container, String appId) {
-        LinuxSteamGames.Game game = LinuxSteamGames.game(container, appId);
+    static String steamGameProgram(Container container, com.winlator.cmod.container.Shortcut shortcut) {
+        LinuxSteamGames.Game game = LinuxSteamGames.game(container, shortcut);
         if (game == null || game.installDir.isEmpty()) return null;
         String relative = SteamGameProgram.find(new File(game.library, "steamapps/common/" + game.installDir), game.installDir);
         return relative == null ? null : game.commonGuest() + game.installDir + "/" + relative;
@@ -412,6 +419,9 @@ public final class LinuxSession {
      */
     public static Launch build(Context context, ImageFs imageFs, Container container,
                                LinuxRuntime.Installed runtime, String[] guestCommand) {
+        // Nothing of the guest is needed to say why a program cannot start, and a session without PRoot would not get as far as saying it.
+        String refused = refusalMessage(guestCommand);
+        if (refused != null) return explain(container.getLinuxHomeDir(), refused);
         boolean steam = java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER);
         if (steam) LinuxSteamGames.removeEmptySharedLibrary(container);
         File rt = LinuxRuntime.rootDir(context, runtime.id);
@@ -493,7 +503,11 @@ public final class LinuxSession {
                 : "This program has no way to run without PRoot (x86-64 programs run on the Android Box64, FEX or Cross86, AArch64 programs on the Android or glibc loader), "
                         + "and PRoot is used only for the Steam client now. Check that it is an x86-64 or AArch64 Linux program and that the x86 emulator and root filesystem are installed.";
         android.util.Log.w(TAG, "No route without PRoot: " + why);
-        return new Launch(new String[]{"/system/bin/sh", "-c", "echo \"$1\" >&2; exit 127", "bannerlator-run", why},
+        return explain(home, why);
+    }
+
+    private static Launch explain(File home, String why) {
+        return new Launch(new String[]{"/system/bin/sh", "-c", REFUSAL_SCRIPT, "bannerlator-run", why},
                 new String[0], home, "no_route");
     }
 
@@ -610,7 +624,8 @@ public final class LinuxSession {
         if (shortcuts == null) return;
         for (File file : shortcuts) {
             com.winlator.cmod.container.Shortcut shortcut = new com.winlator.cmod.container.Shortcut(container, file);
-            if (!isSteamGame(shortcut.path)) continue;
+            // These files are for the Steam client, which knows the main copy only; a further copy writes its own when it starts.
+            if (!isSteamGame(shortcut.path) || !com.skynetemu.app.steamlibrary.SteamCopies.of(shortcut).isEmpty()) continue;
             String appId = steamAppId(shortcut.path);
             if (!appId.matches("\\d+")) continue;
             GameProfiles.Effective profile = GameProfiles.resolve(context, container, shortcut);

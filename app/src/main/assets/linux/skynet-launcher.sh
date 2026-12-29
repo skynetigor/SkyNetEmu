@@ -121,7 +121,7 @@ if [ -f "${cmd[0]}" ]; then
     [ -n "$has32" ] && [ -z "$has64" ] && game32=1
 fi
 if [ "$game32" = 1 ] && [ -z "$SKY_X86_32_EMULATOR" ]; then
-    fail "This 32-bit Linux game needs FEX and its root filesystem. Install them in Settings > Steam > 32-bit games."
+    fail "This 32-bit Linux game needs FEX and its root filesystem. Choose FEX in the game's settings (Compatibility) and download them there."
 fi
 if [ "$game32" = 1 ]; then
     libs=""
@@ -435,18 +435,7 @@ fi
 # Without proot nothing runs an x86-64 program for the kernel (proot's emulator option did): Box64 is started with the program.
 if [ -n "${SKY_PATHMAP:-}" ] && [ -n "${SKY_X86_EMULATOR:-}" ] && [ -f "${cmd[0]}" ] &&
         [ "$(od -An -tx1 -j18 -N2 "${cmd[0]}" 2>/dev/null | tr -d ' \n')" = 3e00 ]; then
-    # The Steam client library of the app's own Steam sign-in asks the kernel for the thread's robust-futex list, which Android's seccomp filter kills
-    # (SIGSYS); with the answer ENOSYS the library asserts and Box64's fault handler then fails in a loop. The shim answers it. It goes into the Box64
-    # process only (not into this script's own tools, which cannot load it), through env. (No -x test: bash's check of the execute bit ends in a SIGSYS here.)
-    sky_env=""
-    for sky_candidate in /usr/bin/env /bin/env /system/bin/env; do
-        [ -f "$sky_candidate" ] && { sky_env="$sky_candidate"; break; }
-    done
-    if [ -n "${SKY_BOX64_HOST_SIGSYS:-}" ] && [ -f "$SKY_BOX64_HOST_SIGSYS" ] && [ -n "$sky_env" ]; then
-        cmd=("$sky_env" "LD_PRELOAD=$SKY_BOX64_HOST_SIGSYS" SKY_SIGSYS_ROBUST_LIST=1 "SKY_SIGSYS_LOG=${SKY_SIGSYS_LOG:-/sdcard/Winlator/logs/sigsys.log}" "$SKY_X86_EMULATOR" "${cmd[@]}")
-    else
-        cmd=("$SKY_X86_EMULATOR" "${cmd[@]}")
-    fi
+    cmd=("$SKY_X86_EMULATOR" "${cmd[@]}")
 fi
 {
     echo "args: $*"

@@ -34,6 +34,10 @@ public final class DepotSelection {
         return new Pick(depot, manifest, size, 0);
     }
 
+    public static Pick pick(long depot, String manifest, long size, long download) {
+        return new Pick(depot, manifest, size, download);
+    }
+
     /**
      * @param platform  {@code windows} or {@code linux}
      * @param language  Steam language name such as {@code english}; depots for other languages are left out

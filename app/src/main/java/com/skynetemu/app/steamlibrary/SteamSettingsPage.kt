@@ -100,7 +100,7 @@ fun SteamSettingsPage() {
                     CheckState.Offline -> Hint("Could not reach Steam to check the session. You stay signed in.")
                     CheckState.Unknown -> Hint("The session could not be checked just now.")
                 }
-                Hint("Your password is not stored here. A game started through this sign-in puts your account online on this device: a game running on another device of yours stops.")
+                Hint("Your password is not stored here. Steam lets an account play on one device at a time: a game started online stops the one running on another device of yours. Offline mode in the game's settings (General) avoids that.")
                 if (s.busy) Text("Signing out…")
                 OutlinedButton(onClick = { model.requestSignOut() }, enabled = !s.busy) { Text("Sign out") }
             }

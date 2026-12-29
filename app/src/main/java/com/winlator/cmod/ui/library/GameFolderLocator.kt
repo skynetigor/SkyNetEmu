@@ -21,7 +21,7 @@ object GameFolderLocator {
             val root = shortcut.getExtra(GameProfiles.EXTRA_ROOT)
             if (root.isNotEmpty()) LinuxSession.hostFile(context, container, root)?.takeIf { it.isDirectory }?.let { return it }
             if (shortcut.isSteamGame) {
-                val game = LinuxSteamGames.game(container, LinuxSession.steamAppId(shortcut.path))
+                val game = LinuxSteamGames.game(container, shortcut)
                 if (game != null) LinuxSteamGames.installFolder(container, game).takeIf { it.isDirectory }?.let { return it }
                 return null
             }

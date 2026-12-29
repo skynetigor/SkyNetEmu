@@ -1162,6 +1162,12 @@ private fun ShortcutCategoryV2(
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard { SettingText("Name", s.name) { s.name = it } }
             RunnerCard(s, runtimeOptions, installBuild, changeRunner, context)
+            if (s.shortcut.getExtra(com.skynetemu.app.steamhost.SteamAppClientLaunch.EXTRA) == "1") SettingsCard {
+                var offline by remember { mutableStateOf(s.shortcut.getExtra(com.skynetemu.app.steamhost.SteamAppClientLaunch.EXTRA_OFFLINE) == "1") }
+                com.winlator.cmod.ui.settings.SteamOfflineChoice(offline) {
+                    offline = it; s.extra(com.skynetemu.app.steamhost.SteamAppClientLaunch.EXTRA_OFFLINE, if (it) "1" else null)
+                }
+            }
             SettingsCard {
                 val currentLabel = environmentLabel(s.container)
                 if (containers.size > 1) {

@@ -79,12 +79,9 @@ import com.winlator.cmod.MainActivity
 import com.winlator.cmod.R
 import com.winlator.cmod.ui.GamepadNavigation
 import com.skynetemu.app.steamaccount.SteamAccounts
-import com.skynetemu.app.steamlibrary.InstallState
 import com.skynetemu.app.steamlibrary.SteamArt
 import com.skynetemu.app.steamlibrary.SteamDownloads
 import com.skynetemu.app.downloads.DownloadCenter
-import com.skynetemu.app.downloads.DownloadFormat
-import com.skynetemu.app.downloads.DownloadState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawWithContent
@@ -99,6 +96,7 @@ import com.skynetemu.app.steamlibrary.SteamTabState
 import com.winlator.cmod.ui.UiNavigationPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -153,13 +151,27 @@ internal fun LibraryRoot(
     val testAppsEnabled = com.winlator.cmod.linux.LinuxTestPrograms.enabled(context)
     val filters = availableLibraryFilters(testAppsEnabled)
     val filter = restoreLibraryFilter(filterName, testAppsEnabled)
-    // The Steam tab also lists the account's games that are not installed (nowhere else) and shows the sign-in, setup and loading states of the Steam account.
-    val steamTab = filter == LibraryFilter.Steam && SteamAccounts.visible(context)
+    // The Steam tab also lists what downloads and all games of the account (nowhere else) and shows the sign-in, setup and loading states of the Steam account.
+    val steamTab = filter == LibraryFilter.Steam
     val steamState by SteamTab.state.collectAsState()
     val owned = remember(steamState, items, steamTab) {
         (steamState as? SteamTabState.Ready)?.takeIf { steamTab }?.let { ownedLibraryItems(it.games, items) }.orEmpty()
     }
-    val visible = remember(items, owned, filter, query) { filterLibraryItems(items + owned, filter, query) }
+    // Only which downloads there are and their kind of state, not their progress: each tile reads that itself.
+    val downloadFlow = remember { DownloadCenter.entries.distinctUntilChangedBy { list -> list.map { it.id to it.state::class } } }
+    val downloadEntries by downloadFlow.collectAsState(DownloadCenter.entries.value)
+    val shortcutProblems by com.skynetemu.app.platform.SteamWindowsGames.problems.collectAsState()
+    val downloads = remember(downloadEntries, shortcutProblems, items, steamTab) {
+        if (steamTab) downloadLibraryItems(downloadEntries, items, shortcutProblems.values) else emptyList()
+    }
+    val visible = remember(items, owned, downloads, filter, query) { filterLibraryItems(items + downloads + owned, filter, query) }
+    // A download's tile became the game's: what was selected stays selected.
+    LaunchedEffect(items, downloads) {
+        val selected = selectedShortcutPath.value
+        if (selected != null && selected.startsWith("steam-download:") && downloads.none { it.shortcutPath == selected }) {
+            items.firstOrNull { it.steamKey != null && "steam-download:" + SteamDownloads.id(it.steamAppId, it.steamCopyId) == selected }?.let { selectedShortcutPath.value = it.shortcutPath }
+        }
+    }
     var menu by remember { mutableStateOf<LibraryItem?>(null) }
     var anchor by remember { mutableStateOf(Rect.Zero) }
     val inputMode = LocalInputModeManager.current
@@ -277,7 +289,7 @@ internal fun LibraryRoot(
                     }
                     val showAddGame = filter == LibraryFilter.Custom
                     val ids = (if (showAddGame) listOf(ADD_GAME_TILE) else emptyList()) + visible.map { it.shortcutPath }
-                    // The Steam tab is in two titled sections, "Installed" and then "Owned" (the games not installed); every other filter is one plain grid.
+                    // The Steam tab is in two titled sections, "Installed" (with what downloads) and then "Owned" (every game of the account); every other filter is one plain grid.
                     val installedCount = if (steamTab) visible.count { it.ownedAppId == 0L } else 0
                     val sections = if (steamTab) listOf("Installed" to (0 until installedCount), "Owned" to (installedCount until visible.size)).filter { !it.second.isEmpty() }
                         else emptyList()
@@ -361,7 +373,10 @@ internal fun LibraryRoot(
                             }
                             if (steamTab) {
                                 for ((title, range) in sections) {
-                                    item(key = "section:$title", span = { GridItemSpan(maxLineSpan) }) { LibrarySectionTitle(title, visible.subList(range.first, range.last + 1).count { !it.steamClient }) }
+                                    item(key = "section:$title", span = { GridItemSpan(maxLineSpan) }) {
+                                        val section = visible.subList(range.first, range.last + 1)
+                                        LibrarySectionTitle(title, section.count { !it.steamClient && it.downloadId.isEmpty() }, downloadEntries.count { e -> e.state.active && section.any { it.downloadId == e.id } })
+                                    }
                                     itemsIndexed(visible.subList(range.first, range.last + 1), key = { _, item -> item.id }) { local, item -> tileAt(range.first + local, item) }
                                 }
                             } else {
@@ -375,16 +390,17 @@ internal fun LibraryRoot(
         }
     }
     menu?.let { selected ->
-        LibraryItemMenu(selected, anchor, cb) { menu = null }
+        if (selected.downloadId.isNotEmpty()) DownloadTileMenu(selected, { cb.onOpen(selected.shortcutPath) }) { menu = null }
+        else LibraryItemMenu(selected, anchor, cb) { menu = null }
     }
 }
 
-/** The title row of a section of the grid ("Installed", "Owned"): the name and how many games are in it. */
+/** The title row of a section of the grid ("Installed", "Owned"): the name, how many games are in it, and how many more are on their way. */
 @Composable
-private fun LibrarySectionTitle(title: String, count: Int) {
+private fun LibrarySectionTitle(title: String, count: Int, downloading: Int) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
-        Text("  $count", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = .6f))
+        Text("  $count" + if (downloading > 0) " · $downloading downloading" else "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = .6f))
     }
 }
 
@@ -566,6 +582,7 @@ private fun LibraryTile(
     }
     val actionsLabel = stringResource(R.string.library_more)
     LaunchedEffect(item.id, cards, item.iconPath, item.fallbackIcon, item.coverPath) {
+        if (item.isPage) return@LaunchedEffect
         if (cards && item.coverPath == null) cb.onArtworkNeeded(item.shortcutPath, "cover")
         if (!cards && item.iconPath == null && item.fallbackIcon == null) cb.onArtworkNeeded(item.shortcutPath, "icon")
     }
@@ -585,7 +602,7 @@ private fun LibraryTile(
         .semantics { customActions = listOf(CustomAccessibilityAction(actionsLabel) { showMenu(bounds); true }) }
         .combinedClickable(onClick = {
             onFocused()
-            if ((cards && !item.steamClient) || item.ownedAppId != 0L) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
+            if ((cards && !item.steamClient) || item.isPage) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
         }, onLongClickLabel = actionsLabel, onLongClick = { if (item.ownedAppId == 0L) showMenu(bounds) })
     Surface(
         modifier = tileModifier, shape = RoundedCornerShape(16.dp),
@@ -600,8 +617,8 @@ private fun LibraryTile(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.containerName, Modifier.weight(1f), color = Color.White.copy(.72f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (item.ownedAppId != 0L) {
-                        Icon(Icons.Outlined.Download, null, Modifier.padding(end = 12.dp, bottom = 12.dp).size(24.dp), tint = Color.White)
+                    if (item.isPage) {
+                        if (!item.ownedInstalled) Icon(Icons.Outlined.Download, null, Modifier.padding(end = 12.dp, bottom = 12.dp).size(24.dp), tint = Color.White)
                     } else if (!item.steamClient) {
                         IconButton(onClick = { onFocused(); cb.onRun(item.shortcutPath) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Outlined.PlayArrow, stringResource(R.string.library_play), tint = Color.White)
@@ -654,68 +671,15 @@ internal fun LibraryIconContent(
         Spacer(Modifier.height(8.dp))
         Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(
             shadow = if (customBackground) Shadow(MaterialTheme.colorScheme.background, blurRadius = 4f) else null),
-            color = if (item.ownedAppId != 0L) Color(0xFFA0A4AA) else MaterialTheme.colorScheme.onBackground,
+            color = if (item.isPage && !item.ownedInstalled) Color(0xFFA0A4AA) else MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier) {
-    if (item.ownedAppId != 0L) {
-        val context = LocalContext.current
-        val art by produceState<Bitmap?>(null, item.ownedAppId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, item.ownedAppId) } }
-        val image = art
-        // Not installed: the art in grey. While the game downloads the colour comes up from the bottom as far as the download has got, with its percentage and speed
-        // on a strip; a game waiting in the queue says so; one whose download failed says that.
-        val queue by DownloadCenter.entries.collectAsState()
-        val entry = queue.firstOrNull { it.id == SteamDownloads.id(item.ownedAppId) }
-        val running = entry?.state as? DownloadState.Running
-        val fraction = if (running != null && running.total > 0) (running.done.toFloat() / running.total).coerceIn(0f, 1f) else 0f
-        val shown by animateFloatAsState(fraction, animationSpec = tween(900), label = "download-fill")
-        Box(modifier) {
-            if (image != null) {
-                Image(image.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                    colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
-                        // Grey and darker, but opaque: the background must not show through the tile.
-                        setToSaturation(0f)
-                        timesAssign(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
-                            .55f, 0f, 0f, 0f, 0f,
-                            0f, .55f, 0f, 0f, 0f,
-                            0f, 0f, .55f, 0f, 0f,
-                            0f, 0f, 0f, 1f, 0f)))
-                    }))
-                if (running != null && shown > 0f) {
-                    Image(image.asImageBitmap(), null,
-                        Modifier.matchParentSize().drawWithContent { clipRect(top = size.height * (1f - shown)) { this@drawWithContent.drawContent() } },
-                        contentScale = ContentScale.Crop)
-                }
-            }
-            else Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
-                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            if (running != null) {
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.85f))))
-                    .padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Download, null, Modifier.size(14.dp), tint = Color.White)
-                        Spacer(Modifier.width(4.dp))
-                        val speed = if (running.bytesPerSecond > 0) " · " + DownloadFormat.speed(running.bytesPerSecond) else ""
-                        Text(if (running.checking) "Checking files…" else if (running.total > 0) "${(fraction * 100).toInt()} %$speed" else running.message.ifEmpty { "Starting…" },
-                            style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    if (running.total > 0 && !running.checking) LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().height(4.dp),
-                        color = Color(0xFF66C0F4), trackColor = Color.White.copy(.25f))
-                    else LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp), color = Color(0xFF66C0F4), trackColor = Color.White.copy(.25f))
-                }
-            } else if (entry?.state is DownloadState.Queued) {
-                TileChip(Icons.Outlined.Schedule, "Queued", Color(0xFF1B2838), Modifier.align(Alignment.BottomStart).padding(8.dp))
-            } else if (entry?.state is DownloadState.Failed && entry.task != null) {
-                TileChip(Icons.Outlined.ErrorOutline, "Download failed", Color(0xFF8C1D18), Modifier.align(Alignment.BottomStart).padding(8.dp))
-            }
-        }
+    if (item.isPage) {
+        SteamPageArtwork(item, modifier)
         return
     }
     val path = if (cover) item.iconPath?.takeIf { it.endsWith(".user.png", ignoreCase = true) }
@@ -738,7 +702,7 @@ private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier
 }
 
 @Composable
-private fun TileChip(icon: ImageVector, text: String, color: Color, modifier: Modifier) {
+internal fun TileChip(icon: ImageVector, text: String, color: Color, modifier: Modifier) {
     Surface(modifier, shape = RoundedCornerShape(8.dp), color = color) {
         Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(13.dp), tint = Color.White)

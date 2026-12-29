@@ -106,11 +106,11 @@ class SteamInstallTest {
         assertTrue(neutralApp("windows").hasLaunchFor("macos")) // no entries: nothing is known
     }
 
-    @Test fun anInstalledGameIsRefusedAndAnUnknownBranchHasNoFiles() {
+    @Test fun aGameSomethingElseInstalledKeepsItsPlaceAndAnUnknownBranchHasNoFiles() {
         val root = temp.newFolder()
         File(root, "steamapps").mkdirs()
         File(root, "steamapps/appmanifest_4242.acf").writeText("x")
-        assertTrue(SteamInstallPlanner.plan(info(), "windows", "public", "english", null, root) is SteamInstallRefusal)
+        assertEquals("4242-windows-public-55", (SteamInstallPlanner.plan(info(), "windows", "public", "english", null, root) as SteamInstallPlan).copyId)
         assertTrue(SteamInstallPlanner.plan(info(), "windows", "nope", "english", null, temp.newFolder()) is SteamInstallRefusal)
     }
 

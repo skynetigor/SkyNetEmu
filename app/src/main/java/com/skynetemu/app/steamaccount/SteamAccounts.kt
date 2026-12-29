@@ -7,21 +7,14 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * Wires the Steam sign-in to the app: where the encrypted account and the session log live, the one connection backend, and whether the
- * feature is on. It is on in debug builds and, in release builds, only when the preference [PREF_ENABLED] is set: the older Steam client
- * path is untouched either way.
+ * Wires the Steam sign-in to the app: where the encrypted account and the session log live, and the one connection backend.
  */
 object SteamAccounts {
-    const val PREF_ENABLED = "steam_app_client"
     private const val PREF_LAST_ACCOUNT = "steam_account_last_name"
     private const val PREF_ENDED = "steam_account_session_ended"
 
     private val backend: SteamAuthBackend by lazy { JavaSteamBackend() }
     private val executor = Executors.newCachedThreadPool { r -> Thread(r, "steam-account").apply { isDaemon = true } }
-
-    @JvmStatic
-    fun visible(context: Context): Boolean =
-        AppUtils.isDebugBuild(context) || PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_ENABLED, false)
 
     /** Debug builds only: the preference `steam_signin_allow_screenshots` lifts the dialog's secure window, for documenting the screens. */
     fun allowScreenshots(context: Context): Boolean =

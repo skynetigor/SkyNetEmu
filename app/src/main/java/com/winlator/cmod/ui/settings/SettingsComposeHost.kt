@@ -1,7 +1,6 @@
 package com.winlator.cmod.ui.settings
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
 import android.view.View
 import androidx.compose.foundation.BorderStroke
@@ -25,18 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Refresh
@@ -120,14 +116,10 @@ data class SettingsModel(
     val customApiKey: String,
     val contentsUrl: String,
     val wineDebugOptions: List<String>,
-    /** One line about Steam ("Ready · 3 games", "Components to download"), and whether its container exists. */
-    val steamSummary: String,
-    val steamReady: Boolean,
     /** Where the game profiles of the registry came from, for the "Game profiles" group. */
     val gameProfilesSummary: String,
     val telemetry: Boolean,
-    /** The "Steam account" row (the app's own Steam sign-in): shown when the feature is on, with one line about who is signed in. */
-    val steamAccountVisible: Boolean,
+    /** The "Steam account" row (the app's own Steam sign-in): one line about who is signed in. */
     val steamAccountSummary: String
 )
 
@@ -149,7 +141,6 @@ interface SettingsCallbacks {
     fun onShowTelemetryData()
     fun onReinstallImageFs()
     fun onPresetAction(kind: String, id: String, action: String)
-    fun onOpenSteam()
     fun onRefreshGameProfiles()
     fun onClearRegistryCache()
 }
@@ -215,20 +206,15 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
                 }
             }
         },
-        EditorCategory("environments", "Environments", "Containers, Steam and components", !model.steamReady) {
-            NavigationRow(Icons.Outlined.Dns, "Containers", "Create and manage Windows and Linux environments") {
-                context.startActivity(Intent(context, ContainersSettingsActivity::class.java))
-            }
-            NavigationRow(
-                Icons.Outlined.SportsEsports, "Steam",
-                if (model.steamReady) model.steamSummary else "Not set up yet: ${model.steamSummary}",
-                callbacks::onOpenSteam
-            )
-            NavigationRow(Icons.Outlined.Apps, "Components", "Wine, Proton, DXVK, VKD3D and runtimes", callbacks::onOpenComponents)
-        },
-        if (model.steamAccountVisible) EditorCategory("steam", "Steam", model.steamAccountSummary, false) {
+        EditorCategory("components", "Components", "Wine, Proton, DXVK, VKD3D and runtimes", false, onOpen = callbacks::onOpenComponents),
+        EditorCategory("input_controls", stringResource(R.string.input_controls), "On-screen layouts and controllers", false, onOpen = {
+            activity?.supportFragmentManager?.beginTransaction()
+                ?.replace(R.id.FLFragmentContainer, com.winlator.cmod.InputControlsFragment.newInstance(0))
+                ?.addToBackStack("input_controls")?.commit()
+        }),
+        EditorCategory("steam", "Steam", model.steamAccountSummary, false) {
             com.skynetemu.app.steamlibrary.SteamSettingsPage()
-        } else null,
+        },
         EditorCategory(
             "presets", "Presets",
             model.box64Presets.firstOrNull { it.id == model.selectedBox64Preset }?.let { "Box64: ${it.name}" } ?: "Box64 and FEXCore",

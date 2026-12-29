@@ -41,14 +41,18 @@ object SteamAppClientLaunch {
      * @param exeDir the game's folder as a DOS path (`D:\Games\X`), @param file the program's file name, @param arguments its arguments.
      */
     fun prepare(context: Context, container: Container, shortcut: Shortcut, exeDir: String, file: String, arguments: String): LaunchPreparation {
-        if (!SteamAccounts.visible(context)) return Refusal("The app's Steam sign-in is not turned on.")
         if (!Regex("^[A-Za-z]:\\\\.*").matches(exeDir)) return Refusal("The game's folder is not a Windows path ($exeDir).")
-        val account = SteamAccounts.account(context) ?: return Refusal("Sign in to Steam first (Settings, Environments, Steam account).")
+        val account = SteamAccounts.account(context) ?: return Refusal("Sign in to Steam first (Settings > Steam).")
         val runtime = SteamAccounts.runtime(context)
-        if (!runtime.isInstalled()) return Refusal("The Steam runtime is not installed (Settings, Environments, Steam account).")
-        val offline = shortcut.getExtra(EXTRA_OFFLINE) == "1"
+        if (!runtime.isInstalled()) return Refusal("The Steam runtime is not installed (Settings > Steam).")
+        val driveC = File(container.rootDir, ".wine/drive_c")
+        val chosen = shortcut.getExtra(EXTRA_OFFLINE)
+        val network = SteamOffline.hasNetwork(context)
+        val start = SteamOffline.decide(chosen, network, SteamOffline.savedLogin(SteamHostFiles.folderIn(driveC), account.steamId))
+        if (start == SteamOffline.Start.NEVER_ONLINE) return Refusal(SteamOffline.neverOnline(chosen))
+        val offline = start == SteamOffline.Start.OFFLINE
+        if (offline && chosen != "1") SteamOffline.tellNoNetwork(context)
         return try {
-            val driveC = File(container.rootDir, ".wine/drive_c")
             val files = listOf("steamclient64.dll", "tier0_s64.dll", "vstdlib_s64.dll", "Steam.dll", "steamclient.dll", "tier0_s.dll", "vstdlib_s.dll").map { runtime.file(it) }
             val folder = SteamHostFiles.stage(driveC, files) { context.assets.open("steam/steamhost.exe").use { it.readBytes() } }
             File(folder, SteamLaunchScript.FILE).writeBytes(

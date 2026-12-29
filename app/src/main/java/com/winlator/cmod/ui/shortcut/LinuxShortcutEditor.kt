@@ -571,6 +571,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 )
             }
             if (shortcut.isSteamGame) {
+            // Started through the app's own Steam sign-in: there is no Steam client whose window or own setting could matter.
+            val appSteam = shortcut.getExtra(com.skynetemu.app.steamhost.SteamAppClientLaunch.EXTRA) == "1"
             SettingsCard {
                 SettingMappedChoice(
                     "Launch without Steam",
@@ -581,6 +583,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         "0" to "Off"
                     )
                 ) { noSteam = it }
+                if (appSteam) {
+                    SettingsDivider()
+                    com.winlator.cmod.ui.settings.SteamOfflineChoice(steamOffline == "1") { steamOffline = if (it) "1" else "" }
+                } else {
                 SettingsDivider()
                 SettingMappedChoice(
                     "Steam client",
@@ -600,8 +606,15 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         "0" to "Off: Steam is online while this game runs"
                     )
                 ) { steamOffline = it }
+                }
             }
-            Text(
+            if (appSteam) Text(
+                "Launch without Steam: on, the game starts without your Steam sign-in. " + (noSteamHint ?: "") +
+                    "It has no Steam features then (achievements, cloud saves), and a game that needs Steam to run will not start.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            else Text(
                 "Launch without Steam: on, the Steam client is not started at all. " + (noSteamHint ?: "") +
                     "The game has no Steam features then (friends, achievements, cloud saves), and a game that needs the client to run will not start.\n\n" +
                     "Steam client: to start a game the client needs neither its window nor the web helper that draws it, which takes " +

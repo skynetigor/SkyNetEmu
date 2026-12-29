@@ -36,7 +36,7 @@ object AppBottomNavigation {
         bar.setOnItemSelectedListener { item ->
             val destination = when (item.itemId) {
                 R.id.bottom_nav_library -> R.id.main_menu_shortcuts
-                R.id.bottom_nav_controls -> R.id.main_menu_input_controls
+                R.id.bottom_nav_downloads -> R.id.main_menu_downloads
                 R.id.bottom_nav_settings -> R.id.main_menu_settings
                 else -> return@setOnItemSelectedListener false
             }

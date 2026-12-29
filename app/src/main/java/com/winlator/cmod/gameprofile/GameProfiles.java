@@ -129,7 +129,7 @@ public final class GameProfiles {
         File rootHost = null;
         long buildId = -1;
         if (shortcut.isSteamGame()) {
-            LinuxSteamGames.Game game = LinuxSteamGames.game(container, LinuxSession.steamAppId(shortcut.path));
+            LinuxSteamGames.Game game = LinuxSteamGames.game(container, shortcut);
             String dir = game != null && !game.installDir.isEmpty() ? game.installDir : profile.steamInstallDir;
             if (game != null) buildId = game.buildId;
             if (!dir.isEmpty() && !dir.contains("/") && !dir.contains("..")) {

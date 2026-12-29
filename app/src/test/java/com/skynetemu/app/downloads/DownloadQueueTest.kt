@@ -15,6 +15,7 @@ class DownloadQueueTest {
         var listener: DownloadTask.Listener? = null
         var started = 0
         var cancelled = false
+        override val canPause = true
         override fun start(context: Context, listener: DownloadTask.Listener): DownloadTask.Handle = error("started through the queue's starter in tests")
     }
 
@@ -162,5 +163,83 @@ class DownloadQueueTest {
         val b = FakeTask("b")
         q.enqueue(b); b.listener!!.onFinished(true, null)
         assertEquals("", (q.state("b") as DownloadState.Done).note)
+    }
+
+    @Test fun aPausedDownloadKeepsItsProgressLetsTheNextRunAndGoesOnFirst() {
+        val q = newQueue()
+        val a = FakeTask("a"); val b = FakeTask("b"); val c = FakeTask("c")
+        q.enqueue(a); q.enqueue(b); q.enqueue(c)
+        a.listener!!.onBytes(400, 1000)
+        assertTrue(q.pause("a"))
+        assertTrue(a.cancelled)
+        a.listener!!.onMessage("still writing")
+        assertEquals("Pausing…", (q.state("a") as DownloadState.Running).message)
+        assertFalse(q.entry("a")!!.pausable)
+        a.listener!!.onFinished(false, "Cancelled.")
+        val paused = q.state("a") as DownloadState.Paused
+        assertEquals(400L, paused.done); assertEquals(1000L, paused.total)
+        assertTrue(q.state("b") is DownloadState.Running)
+        assertEquals("a paused one does not count", 2, q.activeCount())
+        assertFalse("it is not queued twice", q.enqueue(FakeTask("a")))
+        assertTrue(q.resume("a"))
+        b.listener!!.onFinished(true, null)
+        assertTrue("before c, which waited longer", q.state("a") is DownloadState.Running)
+        assertEquals("what it had counts while it checks its files", 400L, q.entry("a")!!.fetched)
+        assertEquals(2, a.started)
+    }
+
+    @Test fun aWaitingDownloadCanBePausedAndIsSkipped() {
+        val q = newQueue()
+        val a = FakeTask("a"); val b = FakeTask("b"); val c = FakeTask("c")
+        q.enqueue(a); q.enqueue(b); q.enqueue(c)
+        assertTrue(q.pause("b"))
+        a.listener!!.onFinished(true, null)
+        assertTrue(q.state("c") is DownloadState.Running)
+        c.listener!!.onFinished(true, null)
+        assertTrue("nothing goes on by itself", q.state("b") is DownloadState.Paused)
+        q.resume("b")
+        assertTrue(q.state("b") is DownloadState.Running)
+    }
+
+    @Test fun aCancelledDownloadIsRemovedOnlyAfterItStoppedAndAlsoWhenPausedOrFailed() {
+        val discarded = ArrayList<String>()
+        var finish: (() -> Unit)? = null
+        val q = DownloadQueue({ clock }, { task, listener -> (task as FakeTask).listener = listener; object : DownloadTask.Handle { override fun cancel() { task.cancelled = true } } },
+            discarder = { task, done -> discarded.add(task.id); finish = done })
+        val a = FakeTask("a"); val b = FakeTask("b")
+        q.enqueue(a); q.enqueue(b)
+        q.pause("a"); q.cancel("a")
+        assertEquals("its files are still being written", emptyList<String>(), discarded)
+        a.listener!!.onFinished(false, "Cancelled.")
+        assertEquals("cancel wins over pause", listOf("a"), discarded)
+        assertTrue(q.state("a") === DownloadState.Removing)
+        assertFalse(q.resume("a"))
+        finish!!()
+        assertTrue(q.state("a") === DownloadState.Cancelled)
+        b.listener!!.onFinished(false, "Network")
+        assertTrue(q.entry("b")!!.resumable)
+        q.cancel("b"); finish!!()
+        assertEquals(listOf("a", "b"), discarded)
+        assertTrue(q.state("b") === DownloadState.Cancelled)
+    }
+
+    @Test fun aDownloadThatCompletesWhileItIsPausedIsDone() {
+        val q = newQueue()
+        val a = FakeTask("a")
+        q.enqueue(a); q.pause("a")
+        a.listener!!.onFinished(true, null)
+        assertTrue(q.state("a") is DownloadState.Done)
+    }
+
+    @Test fun stoppedDownloadsOfAnEarlierRunComeBackPausedAndReplaceOnlyTheirHistory() {
+        val q = newQueue()
+        val running = FakeTask("r")
+        q.restore(listOf(DownloadEntry("a", "Test", "a", "Game a", 1000, DownloadState.Failed("old"), 0, 5)))
+        q.enqueue(running)
+        fun stopped(id: String) = DownloadEntry(id, "Test", id, "Game $id", 1000, DownloadState.Paused(300, 1000), 0, 0, FakeTask(id), 300)
+        q.restoreStopped(listOf(stopped("a"), stopped("r")))
+        assertTrue(q.state("a") is DownloadState.Paused)
+        assertTrue(q.state("r") is DownloadState.Running)
+        assertEquals(2, q.entries.value.size)
     }
 }

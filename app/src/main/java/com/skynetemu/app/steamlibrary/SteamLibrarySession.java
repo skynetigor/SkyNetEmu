@@ -42,13 +42,16 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import kotlinx.coroutines.CompletableJob;
+import kotlinx.coroutines.JobKt;
+
 /**
  * One signed-in connection to Steam for the library and the downloads (JavaSteam, GameNative's fork). Like the sign-in's connection it logs on with the
  * stored token under our own login id, never sends a logoff, and is closed by a plain disconnect. Only this class (and the sign-in backend) touches JavaSteam.
  */
 public final class SteamLibrarySession implements AutoCloseable, DepotEngine, CloudEngine {
     private static final int LOGIN_ID = 0x534b4e33;
-    private static final long CONNECT_SECONDS = 20, LOGON_SECONDS = 30, LICENSE_SECONDS = 60, QUERY_SECONDS = 90;
+    private static final long CONNECT_SECONDS = 20, LOGON_SECONDS = 30, LICENSE_SECONDS = 60, QUERY_SECONDS = 90, STOP_SECONDS = 30;
 
     private final SteamClient client = new SteamClient(SteamConfiguration.create(builder -> builder
             .withProtocolTypes(EnumSet.of(ProtocolTypes.WEB_SOCKET))
@@ -321,10 +324,17 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
         private final DepotProgress progress;
         private volatile DepotDownloader downloader;
         private volatile boolean cancelled;
+        /** The parent of all the downloader's work: it ends when nothing writes to the game's folder any more. */
+        private final CompletableJob work = JobKt.Job(null);
+        private final CompletableFuture<Object> workEnded = new CompletableFuture<>();
 
         Download(DepotRequest request, DepotProgress progress) {
             this.request = request;
             this.progress = progress;
+            work.invokeOnCompletion(cause -> {
+                workEnded.complete(this);
+                return kotlin.Unit.INSTANCE;
+            });
             Thread thread = new Thread(this::run, "steam-depot-download");
             thread.setDaemon(true);
             thread.start();
@@ -335,7 +345,7 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
             String[] failure = {null};
             try {
                 List<License> list = await(licenses, LICENSE_SECONDS);
-                DepotDownloader dd = new DepotDownloader(client, list, false, false, 8, 8, false, null, true);
+                DepotDownloader dd = new DepotDownloader(client, list, false, false, 8, 8, false, work, true);
                 downloader = dd;
                 dd.addListener(new IDownloadListener() {
                     @Override public void onStatusUpdate(String message) { progress.onMessage(message); }
@@ -351,8 +361,16 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
                         false, request.language, false, request.depots, request.manifests, false, false);
                 dd.add(item);
                 dd.finishAdding();
-                dd.getCompletion().get();
-                dd.close();
+                // It came before there was a downloader to stop.
+                if (cancelled) stop(dd);
+                // A stopped downloader never completes its own future.
+                CompletableFuture.anyOf(dd.getCompletion(), workEnded).get();
+                stop(dd);
+                try {
+                    workEnded.get(STOP_SECONDS, TimeUnit.SECONDS);
+                } catch (TimeoutException e) {
+                    // A write that hangs must not keep the queue waiting for ever.
+                }
                 if (cancelled) progress.onFinished(false, "Cancelled.");
                 else if (failure[0] != null) progress.onFinished(false, failure[0]);
                 else progress.onFinished(true, null);
@@ -368,9 +386,12 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
         public void cancel() {
             cancelled = true;
             DepotDownloader dd = downloader;
-            if (dd != null) {
-                try { dd.close(); } catch (RuntimeException e) { /* already closing */ }
-            }
+            if (dd != null) stop(dd);
+        }
+
+        private void stop(DepotDownloader dd) {
+            try { dd.close(); } catch (RuntimeException e) { /* already closing */ }
+            work.complete();
         }
     }
 

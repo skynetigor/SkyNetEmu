@@ -119,7 +119,8 @@ internal fun SteamSignInPanel(model: SteamSignInModel, autoFocus: Boolean = true
             modifier = Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().imePadding(),
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
+                // A page that gives no height scrolls by itself, and a scroll inside a scroll crashes.
+                (if (fillHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (val s = state) {
@@ -458,8 +459,7 @@ internal fun RuntimeRows() {
         "Installed. Linux games can start with this Steam sign-in.",
         RuntimeAccess({ linux.isInstalled() }, { linux.downloadSize / 1_000_000 }, { p -> linux.install { f, t -> p(f, t) } }),
     )
-    // Steam lets one device play at a time: the newest wins. Offline mode would avoid this and is not available yet.
-    Hint("A game started this way puts your account online on this device. If a game is running on another device of yours, it stops.")
+    Hint("Steam lets an account play on one device at a time: a game started online stops the one running on another device of yours. Offline mode in the game's settings (General) avoids that.")
 }
 
 private fun relative(atMillis: Long): String {

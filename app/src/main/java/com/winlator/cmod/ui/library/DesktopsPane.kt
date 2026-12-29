@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DesktopWindows
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,6 +39,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +55,7 @@ import com.skynetemu.app.downloads.DownloadFormat
 import com.skynetemu.app.platform.AppPlatforms
 import com.skynetemu.app.setup.EnvironmentKind
 import com.skynetemu.app.setup.WindowsRuntime
+import com.winlator.cmod.R
 import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
@@ -158,7 +160,7 @@ internal fun DesktopsPane() {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(Modifier.size(48.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(contentAlignment = Alignment.Center) { Icon(if (d.linux) Icons.Outlined.Terminal else Icons.Outlined.DesktopWindows, null, Modifier.size(26.dp)) }
+                            Box(contentAlignment = Alignment.Center) { SystemLogo(d.linux, Modifier.size(28.dp)) }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -221,8 +223,8 @@ private fun AddDesktopDialog(onDismiss: () -> Unit, onChoose: (linux: Boolean) -
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Choose the kind of system. Next you set it up: Wine or Proton build, emulator, graphics and the rest.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ChoiceRow(Icons.Outlined.DesktopWindows, "Windows", "Runs Windows programs with Wine or Proton, through Box64 or FEX.") { onChoose(false) }
-                ChoiceRow(Icons.Outlined.Terminal, "Linux", "Its own Linux system with its own home folder, apart from the one Steam and Linux games share.") { onChoose(true) }
+                ChoiceRow(false, "Windows", "Runs Windows programs with Wine or Proton, through Box64 or FEX.") { onChoose(false) }
+                ChoiceRow(true, "Linux", "Its own Linux system with its own home folder, apart from the one Steam and Linux games share.") { onChoose(true) }
             }
         },
         confirmButton = {},
@@ -230,14 +232,24 @@ private fun AddDesktopDialog(onDismiss: () -> Unit, onChoose: (linux: Boolean) -
     )
 }
 
+/** The penguin for Linux, the window for Windows: the logos of the game tiles, in their own colours. */
 @Composable
-private fun ChoiceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, onClick: () -> Unit) {
+private fun SystemLogo(linux: Boolean, modifier: Modifier) {
+    Icon(
+        painterResource(if (linux) R.drawable.library_os_linux else R.drawable.library_os_windows),
+        stringResource(if (linux) R.string.library_os_linux else R.string.library_os_windows),
+        modifier, tint = Color.Unspecified
+    )
+}
+
+@Composable
+private fun ChoiceRow(linux: Boolean, title: String, text: String, onClick: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(28.dp))
+            SystemLogo(linux, Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

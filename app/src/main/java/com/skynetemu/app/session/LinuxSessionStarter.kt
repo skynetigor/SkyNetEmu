@@ -388,7 +388,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
         val appId = LinuxSession.steamAppId(shortcut.path)
         if (!appId.matches(Regex("\\d+"))) return true
         if (GameProfiles.resolve(activity, container, shortcut)?.runsWithoutSteam() == true) return true
-        val game = LinuxSteamGames.game(container, appId) ?: return true
+        val game = LinuxSteamGames.game(container, shortcut) ?: return true
         val problems = SteamRuntimeCheck.problems(container, game)
         if (problems.isEmpty()) return true
         val list = problems.joinToString("\n") {

@@ -12,22 +12,24 @@ import java.io.File
 object SteamCloudLaunch {
     private const val TAG = "SteamCloudLaunch"
     private val lock = Any()
-    private val watching = HashSet<Int>()
+
+    /** One session of a game whose saves are still to be sent. */
+    private class Watch(val app: Int, val folder: File, val stopFile: File) { @Volatile var done = false }
+
+    /** The last session of each game. A new one takes its place: a quick restart is watched too. */
+    private val watches = HashMap<Int, Watch>()
 
     /** Before the game starts (blocking: a few seconds). [steamFolder] holds the host's `userdata`. */
     @JvmStatic
     fun beforeGame(context: Context, steamFolder: File, appId: Long) {
         val app = appId.toInt()
         val account = SteamAccounts.account(context) ?: return
+        val folder = SteamCloudSync.appFolder(steamFolder, account.steamId and 0xffffffffL, app)
+        // Another version of the game ended a moment ago in another environment: its saves go up first, or this start would not see them.
+        val pending = synchronized(watches) { watches[app] }
+        if (pending != null && pending.folder != folder && pending.stopFile.exists()) send(context, pending)
         synchronized(lock) {
-            SteamCloudSync.logged("Before the game $app") {
-                val session = SteamLibraryHub.acquire(context)
-                try {
-                    SteamCloudSync(session, app, SteamCloudSync.appFolder(steamFolder, account.steamId and 0xffffffffL, app)).beforeGame()
-                } finally {
-                    SteamLibraryHub.release()
-                }
-            }
+            SteamCloudSync.logged("Before the game $app") { withSession(context) { SteamCloudSync(it, app, folder).beforeGame() } }
         }
     }
 
@@ -39,29 +41,36 @@ object SteamCloudLaunch {
     fun afterGame(context: Context, steamFolder: File, stopFile: File, appId: Long) {
         val app = appId.toInt()
         val account = SteamAccounts.account(context) ?: return
-        synchronized(lock) { if (!watching.add(app)) return }
+        val watch = Watch(app, SteamCloudSync.appFolder(steamFolder, account.steamId and 0xffffffffL, app), stopFile)
+        synchronized(watches) { watches[app] = watch }
         val appContext = context.applicationContext
         Thread({
             try {
                 val deadline = System.currentTimeMillis() + 24L * 3600 * 1000
-                while (!stopFile.exists() && System.currentTimeMillis() < deadline) Thread.sleep(2000)
-                if (!stopFile.exists()) return@Thread
+                while (current(watch) && !stopFile.exists() && System.currentTimeMillis() < deadline) Thread.sleep(2000)
+                if (!current(watch) || !stopFile.exists()) return@Thread
                 Thread.sleep(12_000)   // the host ends and the game's last writes are done
-                synchronized(lock) {
-                    SteamCloudSync.logged("After the game $app") {
-                        val session = SteamLibraryHub.acquire(appContext)
-                        try {
-                            SteamCloudSync(session, app, SteamCloudSync.appFolder(steamFolder, account.steamId and 0xffffffffL, app)).afterGame()
-                        } finally {
-                            SteamLibraryHub.release()
-                        }
-                    }
-                }
+                if (current(watch)) send(appContext, watch)
             } catch (e: InterruptedException) {
                 Log.w(TAG, "Watching the game $app was interrupted")
             } finally {
-                synchronized(lock) { watching.remove(app) }
+                synchronized(watches) { if (watches[app] === watch) watches.remove(app) }
             }
         }, "steam-cloud-after-$app").apply { isDaemon = true }.start()
+    }
+
+    /** False once a newer session of the game took over (its start sent these saves) or they were sent. */
+    private fun current(watch: Watch) = !watch.done && synchronized(watches) { watches[watch.app] === watch }
+
+    private fun send(context: Context, watch: Watch) = synchronized(lock) {
+        if (watch.done) return@synchronized
+        watch.done = true
+        SteamCloudSync.logged("After the game ${watch.app}") { withSession(context) { SteamCloudSync(it, watch.app, watch.folder).afterGame() } }
+        Unit
+    }
+
+    private fun <T> withSession(context: Context, work: (SteamLibrarySession) -> T): T {
+        val session = SteamLibraryHub.acquire(context)
+        try { return work(session) } finally { SteamLibraryHub.release() }
     }
 }

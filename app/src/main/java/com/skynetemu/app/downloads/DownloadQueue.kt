@@ -5,12 +5,15 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The line of downloads: one runs at a time (they share one network connection and one disk), the rest wait in order, and the ones that ended stay as a short history.
- * It has no Android in it: [starter] begins a task's work and [now] is the clock, so the rules are tested on the host.
+ * A paused one keeps its place in the list and does not hold up the others.
+ * It has no Android in it: [starter] begins a task's work, [discarder] deletes what a cancelled one had fetched (and then calls its second argument, from any thread), and
+ * [now] is the clock, so the rules are tested on the host.
  */
 class DownloadQueue(
     private val now: () -> Long,
     private val starter: (DownloadTask, DownloadTask.Listener) -> DownloadTask.Handle,
     private val historyLimit: Int = 30,
+    private val discarder: (DownloadTask, () -> Unit) -> Unit = { _, done -> done() },
 ) {
     private val list = ArrayList<DownloadEntry>()
     private val state = MutableStateFlow<List<DownloadEntry>>(emptyList())
@@ -21,6 +24,7 @@ class DownloadQueue(
     private var handle: DownloadTask.Handle? = null
     private var stats: DownloadStats? = null
     private var cancelRequested = false
+    private var pauseRequested = false
 
     /** Called (outside the lock, on the thread that reported it) when a download ended, with its final entry. */
     @Volatile var onEnded: ((DownloadEntry) -> Unit)? = null
@@ -35,7 +39,19 @@ class DownloadQueue(
         publish()
     }
 
-    /** False when the same download already waits or runs. A finished entry of the same id is replaced. */
+    /** Adds downloads that stopped in an earlier run ([DownloadState.Paused] or [DownloadState.Failed], with a task that can go on). One that is here already is left alone. */
+    fun restoreStopped(stopped: List<DownloadEntry>) {
+        synchronized(this) {
+            val new = stopped.filter { it.resumable }.filter { s -> list.none { it.id == s.id && (!it.state.finished || it.resumable) } }
+            if (new.isEmpty()) return
+            list.removeAll { old -> new.any { it.id == old.id } }
+            list.addAll(new)
+            publish()
+        }
+        historyChanged()
+    }
+
+    /** False when the same download already waits, runs or is paused. A finished entry of the same id is replaced. */
     fun enqueue(task: DownloadTask): Boolean {
         synchronized(this) {
             val existing = list.firstOrNull { it.id == task.id }
@@ -56,30 +72,84 @@ class DownloadQueue(
     @Synchronized
     fun running(): DownloadEntry? = list.firstOrNull { it.state is DownloadState.Running }
 
-    /** Waiting and running downloads. */
+    /** Waiting and running downloads (and one whose files are being deleted). */
     @Synchronized
-    fun activeCount(): Int = list.count { !it.state.finished }
+    fun activeCount(): Int = list.count { it.state.active }
 
-    /** Cancels a waiting download (it goes to the history) or the running one (its task reports the end). */
+    /** Cancels a download and has its files deleted: at once when it is not running, else when its task has stopped. */
     fun cancel(id: String) {
         var cancelHandle: DownloadTask.Handle? = null
+        var toDiscard: DownloadEntry? = null
         synchronized(this) {
             val entry = list.firstOrNull { it.id == id } ?: return
             when (entry.state) {
-                is DownloadState.Queued -> {
-                    replace(entry.with(DownloadState.Cancelled, now()))
-                    publish()
-                }
                 is DownloadState.Running -> {
                     cancelRequested = true
                     cancelHandle = handle
+                    showStopping(entry, "Cancelling…")
+                }
+                DownloadState.Queued, is DownloadState.Paused, is DownloadState.Failed -> {
+                    if (entry.task == null) return
+                    toDiscard = entry.with(DownloadState.Removing).also { replace(it); publish() }
                 }
                 else -> return
             }
         }
         // Outside the lock: a task may call back from inside cancel().
         try { cancelHandle?.cancel() } catch (e: RuntimeException) { /* the task is ending anyway */ }
+        toDiscard?.let { discard(it) }
         historyChanged()
+    }
+
+    private fun discard(entry: DownloadEntry) {
+        val finish = {
+            var ended: DownloadEntry? = null
+            synchronized(this) {
+                list.firstOrNull { it.id == entry.id && it.state === DownloadState.Removing }?.let {
+                    ended = it.with(DownloadState.Cancelled, now(), 0)
+                    replace(ended!!)
+                    publish()
+                }
+            }
+            historyChanged()
+            ended?.let { onEnded?.invoke(it) }
+            Unit
+        }
+        val task = entry.task
+        if (task == null) finish() else discarder(task, finish)
+    }
+
+    /** Stops a running or waiting download and keeps what it fetched; the next one starts. False when it cannot be paused (now, or at all). */
+    fun pause(id: String): Boolean {
+        val stop: DownloadTask.Handle?
+        synchronized(this) {
+            val entry = list.firstOrNull { it.id == id && it.pausable } ?: return false
+            if (entry.state === DownloadState.Queued) {
+                replace(entry.with(DownloadState.Paused(entry.fetched, entry.totalBytes)))
+                publish()
+                return true
+            }
+            pauseRequested = true
+            stop = handle
+            showStopping(entry, "Pausing…")
+        }
+        try { stop?.cancel() } catch (e: RuntimeException) { /* the task is ending anyway */ }
+        return true
+    }
+
+    /** Lets a paused or failed download go on: it is the next one to run, and runs at once when nothing else does. */
+    fun resume(id: String): Boolean {
+        synchronized(this) {
+            val entry = list.firstOrNull { it.id == id && it.resumable } ?: return false
+            list.remove(entry)
+            val firstQueued = list.indexOfFirst { it.state === DownloadState.Queued }
+            list.add(if (firstQueued < 0) list.size else firstQueued, entry.with(DownloadState.Queued, 0))
+            pump()
+            publish()
+        }
+        launchPending()
+        historyChanged()
+        return true
     }
 
     /** Makes a waiting download the next one to run. */
@@ -92,13 +162,14 @@ class DownloadQueue(
         publish()
     }
 
-    /** Queues a failed or cancelled download again (not possible for an entry restored from the history: its task is gone). */
+    /** Queues a cancelled download again, or lets a failed or paused one go on (not possible for an entry restored from the history: its task is gone). */
     fun retry(id: String): Boolean {
         val task = synchronized(this) {
             val entry = list.firstOrNull { it.id == id } ?: return false
-            if (entry.state !is DownloadState.Failed && entry.state !== DownloadState.Cancelled) return false
-            entry.task
-        } ?: return false
+            if (entry.resumable) return@synchronized null
+            if (entry.state !== DownloadState.Cancelled) return false
+            entry.task ?: return false
+        } ?: return resume(id)
         return enqueue(task)
     }
 
@@ -117,6 +188,12 @@ class DownloadQueue(
     }
 
     // ---- inside the lock ----
+
+    private fun showStopping(entry: DownloadEntry, message: String) {
+        val running = entry.state as? DownloadState.Running ?: return
+        replace(entry.with(DownloadState.Running(message, running.done, running.total, 0, -1, running.startedAtMillis, stopping = true)))
+        publish()
+    }
 
     private fun replace(next: DownloadEntry) {
         val index = list.indexOfFirst { it.id == next.id }
@@ -141,6 +218,7 @@ class DownloadQueue(
         runningId = next.id
         val token = ++runToken
         cancelRequested = false
+        pauseRequested = false
         stats = DownloadStats(startedAt)
         replace(next.with(DownloadState.Running("Starting…", 0, next.totalBytes, 0, -1, startedAt)))
         val listener = Listener(next.id, token)
@@ -156,8 +234,8 @@ class DownloadQueue(
         try {
             val started = starter(task, listener)
             synchronized(this) { if (token == runToken && runningId != null) handle = started }
-            // A cancel that came before the handle existed.
-            val cancelNow = synchronized(this) { token == runToken && cancelRequested }
+            // A cancel or pause that came before the handle existed.
+            val cancelNow = synchronized(this) { token == runToken && (cancelRequested || pauseRequested) }
             if (cancelNow) try { started.cancel() } catch (e: RuntimeException) { /* ending anyway */ }
         } catch (e: RuntimeException) {
             listener.onFinished(false, e.message ?: "The download could not start.")
@@ -200,14 +278,16 @@ class DownloadQueue(
         private fun update() {
             val entry = list.firstOrNull { it.id == id } ?: return
             val running = entry.state as? DownloadState.Running ?: return
+            if (running.stopping) return
             val s = stats
             val shownTotal = if (total > 0) total else entry.totalBytes
-            replace(entry.with(DownloadState.Running(message, done, shownTotal, s?.bytesPerSecond ?: 0, s?.etaSeconds ?: -1, running.startedAtMillis)))
+            replace(entry.with(DownloadState.Running(message, done, shownTotal, s?.bytesPerSecond ?: 0, s?.etaSeconds ?: -1, running.startedAtMillis), fetched = maxOf(entry.fetched, done)))
             publish()
         }
 
         override fun onFinished(ok: Boolean, error: String?) {
             var ended: DownloadEntry? = null
+            var removing: DownloadEntry? = null
             synchronized(this@DownloadQueue) {
                 if (token != runToken || runningId != id) return
                 val entry = list.firstOrNull { it.id == id }
@@ -215,20 +295,24 @@ class DownloadQueue(
                 if (entry != null) {
                     val next = when {
                         ok -> DownloadState.Done(stats?.elapsedSeconds(at) ?: 0, note)
-                        cancelRequested -> DownloadState.Cancelled
+                        cancelRequested -> DownloadState.Removing
+                        pauseRequested -> DownloadState.Paused(maxOf(entry.fetched, done), if (total > 0) total else entry.totalBytes)
                         else -> DownloadState.Failed(error ?: "The download did not finish.")
                     }
-                    ended = entry.with(next, at)
-                    replace(ended!!)
+                    val changed = entry.with(next, if (next.finished) at else 0)
+                    replace(changed)
+                    if (next.finished) ended = changed else if (next === DownloadState.Removing) removing = changed
                 }
                 runningId = null
                 handle = null
                 stats = null
                 cancelRequested = false
+                pauseRequested = false
                 pump()
                 publish()
             }
             launchPending()
+            removing?.let { discard(it) }
             historyChanged()
             ended?.let { onEnded?.invoke(it) }
         }

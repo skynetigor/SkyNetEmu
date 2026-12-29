@@ -263,6 +263,11 @@ public class ShortcutsFragment extends Fragment {
                             openOwnedSteamGame(shortcutPath.substring("steam-owned:".length()));
                             return;
                         }
+                        if (shortcutPath.startsWith("steam-download:")) {
+                            // "steam-download:steam:<app id>[:<copy>]"
+                            openSteamGamePage(Long.parseLong(shortcutPath.split(":")[2]));
+                            return;
+                        }
                         Shortcut shortcut = findShortcut(shortcutPath);
                         if (shortcut != null) openGameDetails(shortcut);
                     }
@@ -565,6 +570,7 @@ public class ShortcutsFragment extends Fragment {
                     (autoIcon.exists() ? autoIcon.getPath() : null);
 
             long steamAppId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut);
+            com.skynetemu.app.steamlibrary.InstalledSteamGame installed = steamAppId == 0 ? null : com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut);
             items.add(new LibraryItem(
                     shortcut.file.getPath(),
                     shortcut.file.getPath(),
@@ -584,7 +590,11 @@ public class ShortcutsFragment extends Fragment {
                     shortcut.container.isLinux(),
                     steamAppId,
                     0L,
-                    steamAppId != 0 && com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut) != null
+                    installed != null,
+                    com.skynetemu.app.steamlibrary.SteamCopies.of(shortcut),
+                    "",
+                    false,
+                    installed != null ? installed.getInstalledAtMillis() : 0L
             ));
         }
         libraryController.setItems(items);
@@ -681,28 +691,33 @@ public class ShortcutsFragment extends Fragment {
         }
     }
 
-    /** A notification asked for a Steam game's page: the installed game's details, or else the page with its install. */
+    /** A notification asked for a Steam game's page: the page with its downloads and versions, or else the installed game's details. */
     private void openRequestedSteamGame() {
         long appId = com.skynetemu.app.steamlibrary.SteamNavigation.take();
-        if (appId == 0 || manager == null) return;
+        if (appId == 0 || manager == null || openSteamGamePage(appId)) return;
         for (Shortcut shortcut : manager.loadShortcuts()) {
             if (shortcut != null && shortcut.file != null && com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut) == appId) {
                 openGameDetails(shortcut);
                 return;
             }
         }
-        openOwnedSteamGame(String.valueOf(appId));
     }
 
-    /** A game of the Steam account that is not installed: its page (platform, version, Install). */
     private void openOwnedSteamGame(String appId) {
-        com.skynetemu.app.steamlibrary.OwnedGame game = com.skynetemu.app.steamlibrary.SteamTab.owned(requireContext(), appId);
-        if (game == null) return;
+        openSteamGamePage(Long.parseLong(appId));
+    }
+
+    /** The page of a Steam game (what is installed and downloading, and its other versions); false when neither the account's list nor a download knows the game. */
+    private boolean openSteamGamePage(long appId) {
+        com.skynetemu.app.steamlibrary.OwnedGame game = com.skynetemu.app.steamlibrary.SteamTab.owned(requireContext(), String.valueOf(appId));
+        if (game == null) game = com.skynetemu.app.steamlibrary.SteamDownloads.gameOf(appId);
+        if (game == null) return false;
         getParentFragmentManager().beginTransaction()
                 .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)
                 .addToBackStack(null)
                 .replace(R.id.FLFragmentContainer, com.skynetemu.app.steamlibrary.SteamGameDetailFragment.create(game))
                 .commit();
+        return true;
     }
 
     private void openGameDetails(Shortcut shortcut) {

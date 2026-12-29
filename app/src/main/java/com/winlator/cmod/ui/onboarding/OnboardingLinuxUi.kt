@@ -94,7 +94,7 @@ internal fun OnboardingLinuxScreen(onContinue: () -> Unit, back: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "But no worries, you can skip this and do it later: open Containers, tap the + button and choose Linux (or Steam). " +
+                "But no worries, you can skip this and do it later: in the Library open Desktops, tap Add desktop and choose Linux. " +
                     "The download starts there, and Windows games do not need it.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

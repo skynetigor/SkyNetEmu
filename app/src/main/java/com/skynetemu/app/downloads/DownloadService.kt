@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps the process alive while anything downloads or waits (the screen may be closed, the app in the background) and shows the running download as a notification with
- * Cancel; what finishes leaves its own notification. It ends itself when the queue is empty. It works for every provider: it only reads [DownloadCenter].
+ * Pause and Cancel; what finishes leaves its own notification. It ends itself when the queue is empty. It works for every provider: it only reads [DownloadCenter].
  */
 class DownloadService : Service() {
     private var wake: PowerManager.WakeLock? = null
@@ -39,8 +39,8 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CANCEL) {
-            DownloadCenter.cancelRunning()
+        if (intent?.action == ACTION_PAUSE) {
+            DownloadCenter.pauseRunning()
             return START_NOT_STICKY
         }
         val running = DownloadCenter.running()
@@ -79,7 +79,7 @@ class DownloadService : Service() {
         }
         val running = entries.firstOrNull { it.state is DownloadState.Running }
         val waiting = entries.count { it.state is DownloadState.Queued }
-        if (running == null && waiting == 0) {
+        if (entries.none { it.state.active }) {
             stopForeground(true)
             stopSelf()
             return
@@ -87,7 +87,7 @@ class DownloadService : Service() {
         val state = running?.state as? DownloadState.Running
         val title = running?.title ?: "Downloads"
         val text = when {
-            state == null -> "Starting the next download…"
+            state == null -> if (waiting > 0) "Starting the next download…" else "Removing the files…"
             state.total > 0 && state.done > 0 -> "${DownloadFormat.size(state.done)} of ${DownloadFormat.size(state.total)} · ${DownloadFormat.speed(state.bytesPerSecond)} · " +
                 (if (state.etaSeconds >= 0) "${DownloadFormat.duration(state.etaSeconds)} left" else "time left unknown")
             else -> state.message
@@ -96,7 +96,8 @@ class DownloadService : Service() {
     }
 
     private fun notification(title: String, text: String, state: DownloadState.Running?, waiting: Int): Notification {
-        val cancel = PendingIntent.getService(this, 1, Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE)
+        val pause = PendingIntent.getService(this, 1, Intent(this, DownloadService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE)
+        val running = DownloadCenter.running()
         val builder = NotificationCompat.Builder(this, MainActivity.NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_sky_monochrome)
             .setContentTitle("Downloading $title")
@@ -106,7 +107,9 @@ class DownloadService : Service() {
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(DownloadNavigation.pendingIntent(this))
-            .addAction(0, "Cancel", cancel)
+        if (running?.pausable == true) builder.addAction(0, "Pause", pause)
+        // Cancelling deletes gigabytes: the app asks first.
+        if (running != null) builder.addAction(0, "Cancel", DownloadNavigation.cancelIntent(this, running.id))
         if (state != null && state.total > 0) builder.setProgress(1000, ((state.done.toDouble() / state.total) * 1000).toInt().coerceIn(0, 1000), false)
         else builder.setProgress(0, 0, true)
         return builder.build()
@@ -121,7 +124,7 @@ class DownloadService : Service() {
     companion object {
         private const val NOTIFICATION_ID = 7421
         private const val RESULT_ID = 7500
-        const val ACTION_CANCEL = "com.skynetemu.app.downloads.CANCEL"
+        const val ACTION_PAUSE = "com.skynetemu.app.downloads.PAUSE"
     }
 }
 
@@ -133,5 +136,24 @@ object DownloadNavigation {
             .putExtra("selected_menu_item_id", R.id.main_menu_downloads)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return PendingIntent.getActivity(context, 7421, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private const val EXTRA_CANCEL = "cancel_download_id"
+
+    /** The download a notification's Cancel asked about; the Downloads screen shows the question and clears it. */
+    val cancelAsked = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** Opens the Downloads screen with the question whether to cancel [id]. */
+    fun cancelIntent(context: Context, id: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra("selected_menu_item_id", R.id.main_menu_downloads).putExtra(EXTRA_CANCEL, id)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(context, 7422, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** Called by the activity with each intent it gets. */
+    @JvmStatic
+    fun fromIntent(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_CANCEL)?.let { cancelAsked.value = it; intent.removeExtra(EXTRA_CANCEL) }
     }
 }

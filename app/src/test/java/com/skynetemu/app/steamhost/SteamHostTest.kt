@@ -161,8 +161,7 @@ class SteamHostTest {
         val lines = bat.trimEnd().split("\r\n")
         assertEquals("@echo off", lines.first())
         assertTrue(lines.any { it.startsWith("start \"\" /b \"%SKY%\\steamhost.exe\"") })
-        assertTrue(lines.indexOf(":wait") < lines.indexOf(":ready"))
-        assertTrue(lines.contains("if exist \"%SKY%\\ready\" goto ready"))
+        assertTrue("the game waits for the host", lines.indexOfFirst { it.contains("--wait") } in lines.indexOfFirst { it.startsWith("start ") }..lines.indexOf(":play"))
         assertTrue(lines.contains("set \"SteamAppId=1222140\""))
         assertTrue(lines.contains("set \"SteamGameId=1222140\""))
         assertTrue(lines.contains("cd /d \"D:\\Games\\Detroit Become Human\""))
@@ -175,12 +174,39 @@ class SteamHostTest {
     fun anOfflineLaunchStartsTheHostOfflineAndItsLoginFileHasNoToken() {
         val bat = SteamLaunchScript.build("D:\\g", "a.exe", "", "1", offline = true)
         assertTrue(bat.contains("steamhost.exe\" \"%SKY%\" --offline\r\n"))
-        assertFalse(SteamLaunchScript.build("D:\\g", "a.exe", "", "1").contains("--offline"))
+        assertFalse(SteamLaunchScript.build("D:\\g", "a.exe", "", "1").contains("--offline\r\n"))
         val folder = File(tmp.root, "h").also { it.mkdirs() }
         SteamHostFiles.writeLogin(folder, "jdoe", 7656L, null)
         assertEquals(listOf("jdoe", "7656"), File(folder, "login.dat").readLines())
         File(folder, "host.status").writeText("state=offline\ndetail=\nsteamid=1\n")
         assertTrue(SteamHostFiles.readState(folder)!!.offline)
+    }
+
+    @Test
+    fun aLaunchThatCannotReachSteamGoesOnOfflineOnce() {
+        val lines = SteamLaunchScript.build("D:\\g", "a.exe", "", "1").split("\r\n")
+        val again = lines.indexOfFirst { it.endsWith("--offline-no-connection") }
+        assertTrue("only when the host left its mark", lines.indexOf("if not exist \"%SKY%\\noconnect\" goto play") in 1 until again)
+        assertTrue("the mark is gone before the second start", lines.indexOfFirst { it.startsWith("del \"%SKY%\\noconnect\"") } < again)
+        assertTrue(lines.indexOf(":play") > again && lines.indexOf(":play") < lines.indexOf("\"a.exe\""))
+        assertTrue("the second start is waited for too", lines.indexOfLast { it.contains("--wait") } in again..lines.indexOf(":play"))
+        assertFalse("no fixed wait before the game", lines.any { it.contains("ping") })
+    }
+
+    @Test
+    fun aGameStartsOfflineWhenAskedOrWithoutANetworkButOnlyAfterAnOnlineStart() {
+        assertEquals(SteamOffline.Start.ONLINE, SteamOffline.decide("", hasNetwork = true, savedLogin = false))
+        assertEquals(SteamOffline.Start.ONLINE, SteamOffline.decide("0", hasNetwork = true, savedLogin = true))
+        assertEquals(SteamOffline.Start.OFFLINE, SteamOffline.decide("1", hasNetwork = true, savedLogin = true))
+        assertEquals(SteamOffline.Start.OFFLINE, SteamOffline.decide("0", hasNetwork = false, savedLogin = true))
+        assertEquals(SteamOffline.Start.NEVER_ONLINE, SteamOffline.decide("1", hasNetwork = true, savedLogin = false))
+        assertEquals(SteamOffline.Start.NEVER_ONLINE, SteamOffline.decide("", hasNetwork = false, savedLogin = false))
+
+        val steam = File(tmp.root, "Steam")
+        assertFalse(SteamOffline.savedLogin(steam, 76561198440318675L))
+        for (path in listOf("config/config.vdf", "userdata/480052947/config/licensecache")) File(steam, path).apply { parentFile!!.mkdirs() }.writeText("x")
+        assertTrue(SteamOffline.savedLogin(steam, 76561198440318675L))
+        assertFalse("another account", SteamOffline.savedLogin(steam, 76561198440318676L))
     }
 
     @Test

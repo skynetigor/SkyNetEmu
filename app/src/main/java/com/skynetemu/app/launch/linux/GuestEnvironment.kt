@@ -64,11 +64,6 @@ data class Box64GuestFacts(
     val logEnabled: Boolean,
     /** `KEY=value` pairs of the Box64 preset. */
     val presetPairs: List<String>,
-    /**
-     * The staged host library that answers a system call Android's filter refuses (instead of the process dying of SIGSYS); null when it could not be staged.
-     * The launcher preloads it into the Box64 process only (see `skynet-launcher.sh`).
-     */
-    val sigsysShim: String? = null,
 )
 
 data class FexGuestFacts(
@@ -308,7 +303,6 @@ object GuestEnvironment {
         }
         b.launcher?.let { e["SKY_LAUNCHER"] = it }
         b.mimallocStub?.let { e["SKY_MIMALLOC_STUB"] = it }
-        b.sigsysShim?.let { e["SKY_BOX64_HOST_SIGSYS"] = it }
         val preload = StringBuilder()
         for (shim in b.shims) {
             if (preload.isNotEmpty()) preload.append(':')

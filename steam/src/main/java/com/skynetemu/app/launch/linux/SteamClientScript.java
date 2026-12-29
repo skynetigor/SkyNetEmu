@@ -25,20 +25,12 @@ final class SteamClientScript {
                         + "rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; "
                         // what an earlier session left in shared memory (the library's object with the games) may stay locked
                         + "rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; sky_stage host_start; "
-                        // The library's start-up hangs now and then (its main loop "stalls" before the account is logged on, or after a crash and a start again):
-                        // a host that is not logged on after 20 s is stopped and started again, up to five times; the game starts only when it is on, or failed.
-                        // (The host deletes login.dat as soon as it has read it: a copy is kept for the starts again, and wiped when the host is on or gave up.)
-                        + "if [ -f \"$H/login.dat\" ]; then cp -f \"$H/login.dat\" \"$H/login.keep\" && chmod 600 \"$H/login.keep\"; fi; "
-                        + "sky_host() { rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; "
-                        + "if [ ! -f \"$H/login.dat\" ] && [ -f \"$H/login.keep\" ]; then cp -f \"$H/login.keep\" \"$H/login.dat\" && chmod 600 \"$H/login.dat\"; fi; "
+                        // The host starts its worker again when the library's start-up fails and goes offline when Steam cannot be reached, so it always ends in ready or
+                        // failed; "ready" is the library's own word, a game can start at once. The limit is only for a host that is gone.
                         + "( cd \"$H\" && exec env SKY_INPUT_DIR=/nonexistent SDL_JOYSTICK_DISABLE=1 SDL_GAMECONTROLLER_IGNORE_DEVICES=all LD_LIBRARY_PATH=\"$H/arm64\" "
                         + "./steamhost \"$H/arm64\" \"$H\" $sky_offline ) >\"$log_dir/linux-steamhost.log\" 2>&1 & hostpid=$!; "
-                        + "for i in $(seq 1 20); do [ -e \"$H/ready\" ] && return 0; [ -e \"$H/failed\" ] && return 0; sleep 1; done; return 1; }; "
-                        + "for attempt in 1 2 3 4 5; do sky_host && break; echo \"== steam host not logged on after 20 s (attempt $attempt): started again\"; "
-                        // TERM first: the host's supervisor then ends its worker and what the worker started; KILL only if it stays
-                        + "kill -TERM $hostpid 2>/dev/null; for j in 1 2 3; do kill -0 $hostpid 2>/dev/null || break; sleep 1; done; kill -KILL $hostpid 2>/dev/null; wait $hostpid 2>/dev/null; done; "
-                        + "if [ -f \"$H/login.keep\" ]; then : > \"$H/login.keep\"; rm -f \"$H/login.keep\"; fi; "
-                        + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; sleep ${SKY_HOST_SETTLE:-4}; "
+                        + "for i in $(seq 1 1300); do [ -e \"$H/ready\" ] && break; [ -e \"$H/failed\" ] && break; kill -0 $hostpid 2>/dev/null || break; sleep 0.1; done; "
+                        + "echo \"== steam host: $(tr '\\n' ' ' < \"$H/host.status\" 2>/dev/null)\"; sky_stage host_done; sleep ${SKY_HOST_SETTLE:-0}; "
                         + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\" SKY_STEAM_HOST=1; "
                         + "echo \"== game start: app=$1 program=$5\"; sky_stage game_start; "
                         // A game that dies with a segmentation fault within 120 s of its start (the emulated start-up now and then does; it takes about 40 s itself) is started again, twice at most.

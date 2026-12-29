@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
@@ -80,6 +81,9 @@ interface GameDetailCallbacks {
     fun onRemove()
     /** The destructive button's words: "Remove" (the shortcut) or, for a Steam game the app installed, "Delete game files". */
     fun removeLabel(): String
+    /** A Steam game: its page with the other versions can be opened. */
+    fun hasVersions(): Boolean
+    fun onVersions()
 }
 
 object GameDetailComposeHost {
@@ -195,6 +199,10 @@ private fun LandscapeDetail(title: String, subtitle: String, artwork: Bitmap?, f
                         DetailAction(Icons.Outlined.Folder, "Saves", Modifier.weight(1f), callbacks::onSaves)
                         DetailAction(Icons.Outlined.Storage, storageText, Modifier.weight(1f), callbacks::onStorage)
                     }
+                    if (callbacks.hasVersions()) {
+                        Spacer(Modifier.height(10.dp))
+                        DetailAction(Icons.Outlined.Layers, "Other versions", Modifier.fillMaxWidth(), callbacks::onVersions)
+                    }
                     Spacer(Modifier.height(10.dp))
                     DetailAction(Icons.Outlined.DeleteOutline, callbacks.removeLabel(), Modifier.fillMaxWidth(), callbacks::onRemove, true)
                 }
@@ -229,6 +237,7 @@ private fun PortraitDetail(title: String, subtitle: String, artwork: Bitmap?, fa
             DetailAction(Icons.Outlined.PlayArrow, "Enter container", Modifier.fillMaxWidth(), callbacks::onArguments)
             DetailAction(Icons.Outlined.Folder, "Saves", Modifier.fillMaxWidth(), callbacks::onSaves)
             DetailAction(Icons.Outlined.Storage, storageText, Modifier.fillMaxWidth(), callbacks::onStorage)
+            if (callbacks.hasVersions()) DetailAction(Icons.Outlined.Layers, "Other versions", Modifier.fillMaxWidth(), callbacks::onVersions)
             DetailAction(Icons.Outlined.DeleteOutline, callbacks.removeLabel(), Modifier.fillMaxWidth(), callbacks::onRemove, true)
             Spacer(Modifier.height(12.dp))
         }
