@@ -8,6 +8,7 @@ import android.widget.Spinner;
 
 import com.winlator.cmod.R;
 import com.winlator.cmod.contents.AdrenotoolsManager;
+import com.winlator.cmod.contents.RendererDriverCatalog;
 import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.UnitUtils;
 
@@ -85,7 +86,7 @@ public class RendererOptionsDialog extends ContentDialog {
         AdrenotoolsManager atm = new AdrenotoolsManager(ctx);
         List<String> driverLabels = new ArrayList<>();
         List<String> driverIds    = new ArrayList<>();
-        driverLabels.add("Auto (match GPU)"); driverIds.add("auto");
+        driverLabels.add("Auto"); driverIds.add("auto");
         driverLabels.add("System");  driverIds.add("system");
         for (String id : atm.enumerateRendererDrivers()) {
             driverLabels.add(atm.getDriverName(id) + " " + atm.getDriverVersion(id));
@@ -98,6 +99,13 @@ public class RendererOptionsDialog extends ContentDialog {
             if (driverIds.get(i).equals(curDrv)) { drvSel = i; break; }
         }
         spDriver.setSelection(drvSel);
+        new Thread(() -> {
+            String label = RendererDriverCatalog.autoLabel(ctx, "auto", false);
+            spDriver.post(() -> {
+                driverLabels.set(0, label);
+                ((ArrayAdapter<?>) spDriver.getAdapter()).notifyDataSetChanged();
+            });
+        }, "AutoDriverLabel").start();
 
         String[] filterLabels = isNativeMode ? FILTER_LABELS_EGL : FILTER_LABELS_VULKAN;
         setAmoledAdapter(ctx, spFilter, filterLabels);

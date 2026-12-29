@@ -11,12 +11,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.winlator.cmod.contents.RendererDriverCatalog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class RendererDriverPickerState {
-    var options by mutableStateOf(listOf(DriverOption("auto", "Auto (match GPU)", true), DriverOption("system", "System", true)))
+    var options by mutableStateOf(listOf(DriverOption("auto", "Auto", true), DriverOption("system", "System", true)))
     var installing by mutableStateOf<Set<String>>(emptySet())
     var loading by mutableStateOf(true)
+    var autoLabel by mutableStateOf("Auto")
     var install: (DriverOption) -> Unit = {}
 }
 
@@ -69,12 +73,32 @@ internal fun rememberRendererDriverPicker(
     return state
 }
 
-/** Android AdrenoTools drivers, shared with Wine; Linux's glibc Turnip packages are separate. */
+/**
+ * What "Auto" means for the game's driver in a Linux session: the container's own driver when it names an installed one. With none named the
+ * game inherits the driver of the screen renderer ("auto" there is the catalog's choice). Software output has no such renderer: "" (unknown).
+ */
+internal fun linuxGameAutoDriver(containerDriver: String, installed: Boolean, rendererDriver: String, nativeOutput: Boolean): String = when {
+    containerDriver.equals("system", ignoreCase = true) -> "system"
+    containerDriver.isNotEmpty() && !containerDriver.equals("auto", ignoreCase = true) && installed -> containerDriver
+    !nativeOutput -> ""
+    else -> rendererDriver.ifEmpty { "auto" }
+}
+
+/**
+ * Android AdrenoTools drivers, shared with Wine; Linux's glibc Turnip packages are separate. [autoDriver]: the driver "Auto" stands for in
+ * this row (see RendererDriverCatalog.autoLabel); a Linux session needs one that imports dma-bufs.
+ */
 @Composable
 internal fun RendererDriverPicker(
-    selected: String, state: RendererDriverPickerState, label: String = "Renderer driver", onSelected: (String) -> Unit
+    selected: String, state: RendererDriverPickerState, label: String = "Renderer driver", autoDriver: String = "auto",
+    onSelected: (String) -> Unit
 ) {
-    SettingDriverChoice(label, selected, state.options, state.installing, state.install, {
+    val context = LocalContext.current
+    LaunchedEffect(autoDriver, state.options) {
+        state.autoLabel = withContext(Dispatchers.IO) { RendererDriverCatalog.autoLabel(context, autoDriver, true) }
+    }
+    val options = state.options.map { if (it.id == "auto") it.copy(label = state.autoLabel) else it }
+    SettingDriverChoice(label, selected, options, state.installing, state.install, {
         if (state.installing.isEmpty()) onSelected(it)
     })
     if (state.loading) Text("Loading available drivers…")

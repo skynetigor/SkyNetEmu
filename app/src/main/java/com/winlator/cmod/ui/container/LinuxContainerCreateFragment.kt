@@ -553,8 +553,10 @@ private fun LinuxContainerEditorBody(
         container.putExtra("scaleGameWindow", if (scaleWindow) "1" else if (AppPlatforms.steam().containers().isManaged(container)) "0" else "")
         container.putExtra(LinuxDriverManager.EXTRA_DRIVER, driverId)
         container.setRendererDriverId(if (bionic) "auto" else rendererDriverId)
-        if (bionic && !rendererDriverId.equals("auto", ignoreCase = true)) {
-            // The game's Turnip driver is the "version" of the graphics driver config; the renderer's is chosen at launch.
+        val gameDriver = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(container.graphicsDriverConfig)["version"].orEmpty().ifEmpty { "auto" }
+        if (bionic && !(rendererDriverId.equals("auto", ignoreCase = true) && gameDriver.equals("auto", ignoreCase = true))) {
+            // The game's Turnip driver is the "version" of the graphics driver config; the renderer's is chosen at launch. Going back to Auto
+            // is written too, else the driver chosen earlier would stay.
             val config = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(
                 container.graphicsDriverConfig.ifBlank { Container.DEFAULT_GRAPHICSDRIVERCONFIG })
             config["version"] = if (rendererDriverId.equals("system", ignoreCase = true)) "System" else rendererDriverId
@@ -850,7 +852,8 @@ private fun LinuxContainerEditorBody(
                     SettingsDivider()
                     // On bionic this is the game's Turnip driver; the renderer picks its own.
                     RendererDriverPicker(rendererDriverId, rendererDriverPicker,
-                        if (gpuSystem) "Vulkan driver" else if (bionic) "Turnip driver" else "Renderer driver") { rendererDriverId = it }
+                        if (gpuSystem) "Vulkan driver" else if (bionic) "Turnip driver" else "Renderer driver",
+                        if (softwareOutput) "" else "auto") { rendererDriverId = it }
                 }
                 if (!gpuSystem) {
                     SettingsDivider()

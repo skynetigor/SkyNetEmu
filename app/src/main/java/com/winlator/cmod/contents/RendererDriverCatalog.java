@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -129,9 +130,8 @@ public final class RendererDriverCatalog {
         for (Entry entry : entries) {
             if (!entry.matches(renderer, Build.VERSION.SDK_INT, requireDmaBuf)) continue;
             matched = true;
-            if (usable(manager, entry.id)) return entry.id;
-            for (String installed : manager.enumarateInstalledDrivers())
-                if (entry.url.equals(manager.getDriverSourceUrl(installed)) && usable(manager, installed)) return installed;
+            String present = installedAs(manager, entry, id -> usable(manager, id));
+            if (!present.isEmpty()) return present;
             if (progress != null) progress.accept("Downloading Android renderer driver: " + entry.id + "…");
             String installed = RemoteDriverCatalog.install(context, entry.url, entry.sha256);
             if (installed != null && !installed.isEmpty() && usable(manager, installed)) return installed;
@@ -143,9 +143,57 @@ public final class RendererDriverCatalog {
                 + ". Select a compatible Renderer driver manually. Native Vulkan output requires DMA-BUF import support.");
     }
 
+    /** The installed driver that is this entry: the one with its id, else one downloaded from its address. "" when there is none. */
+    private static String installedAs(AdrenotoolsManager manager, Entry entry, Function<String, Boolean> usable) {
+        if (usable.apply(entry.id)) return entry.id;
+        for (String installed : manager.enumarateInstalledDrivers())
+            if (entry.url.equals(manager.getDriverSourceUrl(installed)) && usable.apply(installed)) return installed;
+        return "";
+    }
+
+    /**
+     * The driver {@link #resolve} would select for "auto", for a settings label: nothing is downloaded or extracted. A driver that is not
+     * installed yet is named by its catalog id. "" when it cannot be told. Reads files: not for the UI thread.
+     */
+    public static String autoPick(Context context, boolean requireDmaBuf) {
+        boolean turnipEvidence = GpuDriverType.forDevice(context) == GpuDriverType.TURNIP;
+        String renderer = GpuIdentity.identified();
+        GpuIdentity.Kind kind = GpuIdentity.classify(renderer);
+        if (GpuIdentity.useSystemDriver(kind, turnipEvidence)) return "system";
+        if (kind == GpuIdentity.Kind.UNKNOWN) return "";
+        AdrenotoolsManager manager = new AdrenotoolsManager(context);
+        return pick(load(context), renderer, Build.VERSION.SDK_INT, requireDmaBuf,
+                entry -> installedAs(manager, entry, id -> manager.isFromResources(id) || hasLibrary(manager, id)));
+    }
+
+    static String pick(List<Entry> entries, String renderer, int api, boolean requireDmaBuf, Function<Entry, String> installed) {
+        for (Entry entry : entries) {
+            if (!entry.matches(renderer, api, requireDmaBuf)) continue;
+            String id = installed.apply(entry);
+            return id.isEmpty() ? entry.id : id;
+        }
+        return requireDmaBuf ? "" : "system";
+    }
+
+    /**
+     * The label of an "Auto" row: "Auto (driver)", or "Auto" when the driver is not known. {@code driver} is what Auto stands for in that
+     * row: "auto" for the catalog's choice, a driver id, "system", or "" for unknown. Reads files: not for the UI thread.
+     */
+    public static String autoLabel(Context context, String driver, boolean requireDmaBuf) {
+        String id = AUTO.equalsIgnoreCase(driver) ? autoPick(context, requireDmaBuf) : driver;
+        if (id.isEmpty()) return "Auto";
+        if ("system".equalsIgnoreCase(id)) return "Auto (System)";
+        String name = new AdrenotoolsManager(context).getDriverName(id);
+        return "Auto (" + (name.trim().isEmpty() ? id : name.trim()) + ")";
+    }
+
     private static boolean usable(AdrenotoolsManager manager, String id) {
         if (manager.isFromResources(id) && !new File(manager.getDriverPath(id), "meta.json").isFile())
             manager.extractDriverFromResources(id);
+        return hasLibrary(manager, id);
+    }
+
+    private static boolean hasLibrary(AdrenotoolsManager manager, String id) {
         String library = manager.getLibraryName(id);
         return !library.isEmpty() && !library.contains("/") && !library.contains("\\")
                 && new File(manager.getDriverPath(id), library).isFile();

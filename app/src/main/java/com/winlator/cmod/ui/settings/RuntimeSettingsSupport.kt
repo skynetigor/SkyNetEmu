@@ -287,12 +287,14 @@ internal suspend fun loadSettingsCatalog(
     val adreno = AdrenotoolsManager(context)
     // A GPU without a Turnip build runs on the phone's own Vulkan driver: that is its only driver. The Turnip builds are for Adreno GPUs only.
     val systemDriver = GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM
-    val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf("auto" to "Auto (match GPU)", "system" to "System")
+    // Windows sessions: the game's driver and the screen renderer's are both the catalog's choice, resolved at launch.
+    val autoLabel = if (systemDriver) "" else com.winlator.cmod.contents.RendererDriverCatalog.autoLabel(context, "auto", false)
+    val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf("auto" to autoLabel, "system" to "System")
     val driverOptions = linkedMapOf<String, DriverOption>()
     val remoteEntries = if (systemDriver) emptyList() else runCatching { RemoteDriverCatalog.load(context) }.getOrNull().orEmpty()
     val fitter = DriverFitter(context, remoteEntries)
     // The catalog's pick for this GPU, resolved at launch (the renderer driver list has the same entry); where the container starts.
-    if (!systemDriver) driverOptions["auto"] = DriverOption("auto", "Auto (match GPU)", true)
+    if (!systemDriver) driverOptions["auto"] = DriverOption("auto", autoLabel, true)
 
     context.resources.getStringArray(R.array.wrapper_graphics_driver_version_entries).forEach { version ->
         if (version.equals("System", ignoreCase = true) || (!systemDriver && GPUInformation.isDriverSupported(version, context))) {
@@ -934,7 +936,7 @@ internal suspend fun loadAdrenoDriverOptions(
     context: Context, selectedDriver: String = "", includeRemote: Boolean = true, forRenderer: Boolean = false
 ): List<DriverOption> = withContext(Dispatchers.IO) {
     val adreno = AdrenotoolsManager(context)
-    val options = linkedMapOf("auto" to DriverOption("auto", "Auto (match GPU)", true), "system" to DriverOption("system", "System", true))
+    val options = linkedMapOf("auto" to DriverOption("auto", "Auto", true), "system" to DriverOption("system", "System", true))
     val sources = mutableSetOf<String>()
     val remoteEntries = if (includeRemote) RemoteDriverCatalog.load(context) else emptyList()
     val fitter = DriverFitter(context, remoteEntries, forRenderer)

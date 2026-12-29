@@ -211,6 +211,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val gpuNames = remember { loadShortcutGpuNamesV2(context) }
     val gameDriverPicker = rememberRendererDriverPicker(gameDriverShown()) { chooseTurnip(it) }
     val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId.ifEmpty { "auto" }, forRenderer = true) { rendererDriverId = it }
+    val containerDriverInstalled = remember {
+        val id = containerGraphics["version"].orEmpty()
+        val drivers = com.winlator.cmod.contents.AdrenotoolsManager(context)
+        id.isNotEmpty() && (drivers.isFromResources(id) || id in drivers.enumarateInstalledDrivers())
+    }
     var driverId by remember { mutableStateOf(shortcut.getExtra(LinuxDriverManager.EXTRA_DRIVER)) }
     var gpuMemory by remember { mutableStateOf(LinuxGpuMemory.resolve(shortcut.getExtra("graphicsDriverConfig"), shortcut.getExtra(LinuxGpuMemory.EXTRA))) }
     var glDriver by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_GL_DRIVER)) }
@@ -669,9 +674,11 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 ) { glDriver = it }
                 SettingsDivider()
                 // The game's driver; a Linux session has no other.
-                RendererDriverPicker(if (gpuSystem) "system" else gameDriverShown(), gameDriverPicker, "Vulkan Driver") { chooseTurnip(it) }
+                RendererDriverPicker(if (gpuSystem) "system" else gameDriverShown(), gameDriverPicker, "Vulkan Driver",
+                    com.winlator.cmod.ui.settings.linuxGameAutoDriver(
+                        containerGraphics["version"].orEmpty(), containerDriverInstalled, rendererDriverId, nativeOutput)) { chooseTurnip(it) }
                 Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
-                    else "The Turnip build the game uses. The screen renderer has its own driver (Renderer Driver). Auto follows the environment's. Restart the game to apply.",
+                    else "The Turnip build the game uses. Auto is the environment's driver, or the Renderer Driver when the environment names none. Restart the game to apply.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 val effectiveDriver = graphicsConfigValue("version", "auto")
