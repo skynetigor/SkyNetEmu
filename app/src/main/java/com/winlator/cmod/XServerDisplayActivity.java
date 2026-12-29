@@ -37,6 +37,7 @@ import com.skynetemu.app.session.SessionHostContext;
 import com.skynetemu.app.session.SessionSettings;
 import com.skynetemu.app.session.SessionStarter;
 import com.skynetemu.app.session.SidebarPanels;
+import com.skynetemu.app.session.SidebarPerformancePresenter;
 import com.skynetemu.app.session.WindowEvents;
 import com.skynetemu.app.session.WindowEventsHost;
 import com.skynetemu.app.session.WindowsEnvironmentSetup;
@@ -208,7 +209,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private static final boolean DISABLE_TOUCHSCREEN_AUTO_HIDE = SidebarInputPresenter.DISABLE_TOUCHSCREEN_AUTO_HIDE;
     public final AtomicBoolean exiting = new AtomicBoolean(false);
     public final SidebarPanels sidebarPanels = new SidebarPanels(
-            this, () -> { if (this.taskManagerSidebar != null) this.taskManagerSidebar.stop(); });
+            this, () -> {
+                if (this.taskManagerSidebar != null) this.taskManagerSidebar.stop();
+                this.sidebarPerformancePresenter.stop();
+            },
+            panelId -> { if (panelId == R.id.LLSubPerformance) this.sidebarPerformancePresenter.start(); });
     private final ProgramExitDialog programExitDialog = new ProgramExitDialog(
             this, exiting::get, () -> this.preloaderDialog.closeOnUiThread(), this::exit);
     private final WindowsEnvironmentSetup windowsEnvironmentSetup = new WindowsEnvironmentSetup(new ActivitySessionHosts.WindowsEnvironmentSetupAdapter(this));
@@ -227,6 +232,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public ImageFs imageFs;
     private final SidebarHost sidebarHost = new ActivitySessionHosts.SidebarAdapter(this);
     private final SidebarGraphicsPresenter sidebarGraphicsPresenter = new SidebarGraphicsPresenter(sidebarHost);
+    private final SidebarPerformancePresenter sidebarPerformancePresenter = new SidebarPerformancePresenter(sidebarHost);
     public final SidebarInputPresenter sidebarInputPresenter = new SidebarInputPresenter(new ActivitySessionHosts.SidebarInputAdapter(this));
     private final HudState hudState = new HudState();
     private final SidebarHudPresenter sidebarHudPresenter = new SidebarHudPresenter(sidebarHost, hudState);
@@ -243,7 +249,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     private final SessionNotification sessionNotification = new SessionNotification(new ActivitySessionHosts.SessionNotificationAdapter(this));
     public final RendererChoice rendererChoice = new RendererChoice(new ActivitySessionHosts.RendererChoiceAdapter(this));
     private final UiSetup uiSetup = new UiSetup(new ActivitySessionHosts.UiSetupAdapter(this), rendererChoice, displayRefresh, hudState,
-            inputHost, linuxKeyboard, sidebarInputPresenter, sidebarHudPresenter, sidebarGraphicsPresenter);
+            inputHost, linuxKeyboard, sidebarInputPresenter, sidebarHudPresenter, sidebarGraphicsPresenter, sidebarPerformancePresenter);
     public Shortcut shortcut;
     private final SessionStarter sessionStarter = new SessionStarter(new ActivitySessionHosts.SessionStarterAdapter(this), displayRefresh, linuxSessionStarter, sidebarMousePresenter,
             windowEvents, sessionNotification, rendererChoice, uiSetup, sidebarInputPresenter);

@@ -84,6 +84,7 @@ class UiSetup(
     private val inputPresenter: SidebarInputPresenter,
     private val hudPresenter: SidebarHudPresenter,
     private val graphicsPresenter: SidebarGraphicsPresenter,
+    private val performancePresenter: SidebarPerformancePresenter,
 ) {
     fun setup() {
         val activity = host.activity
@@ -235,6 +236,7 @@ class UiSetup(
 
         hudPresenter.setup()
         graphicsPresenter.setup()
+        performancePresenter.setup()
         if (FramePipelineDiagnostics.enabled()) {
             val probeLayout = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,

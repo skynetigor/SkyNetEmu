@@ -42,7 +42,7 @@ public final class PerformanceSession implements AutoCloseable {
     private final int primeMask = detectPrimeCores();
     private final boolean sustainedSupported;
     private final CpuFrameHints cpuHints;
-    private volatile String status = "Waiting for session";
+    private volatile String status = "Starting";
     private static volatile String latest = "";
     private static final class State {
         final int tid, owner; final long birth; final int nice; final long mask;
@@ -103,12 +103,13 @@ public final class PerformanceSession implements AutoCloseable {
         restoreDisabled(priority, cores || prime);
         if ((priority || cores || prime) && root>0 && android.os.SystemClock.elapsedRealtime()>=readyAt) tune(priority,cores,prime);
         lastPriority=priority; lastCores=cores; lastPrime=prime;
-        status="Sustained: " + (sustained ? (sustainedSupported ? "requested" : "unsupported") : "off")
-                + "\nPriority: " + changedNice + " boosted threads; cores: " + changedAffinity + " restricted threads"
-                + "\nGPU turbo: disabled after performance regression"
-                + (prefs.getBoolean(GPU_PENDING,false) ? " · restore pending (errno " + gpuError + ")" : "")
-                + "\nCPU speed request: " + (hintsWanted ? cpuHints.status() : "off")
-                + "\nThread operation failures: " + failures;
+        List<String> lines=new ArrayList<>();
+        if (hintsWanted) lines.add("CPU speed: " + cpuHints.status());
+        if (priority) lines.add("Raised priority: " + changedNice + " threads");
+        if (cores || prime) lines.add(changedAffinity>0 ? "Moved to chosen cores: " + changedAffinity + " threads" : "Cores: nothing to change");
+        if (sustained && sustainedSupported) lines.add("Sustained performance: on");
+        if (failures>0) lines.add("Refused by Android: " + failures + " changes");
+        status=lines.isEmpty() ? "Nothing is tuned." : String.join("\n", lines);
         String diagnostics="tuning_sustained="+(sustained?1:0)+" tuning_sustained_supported="+(sustainedSupported?1:0)
                 +" tuning_priority="+(priority?1:0)+" tuning_cores="+(cores?1:0)+" tuning_prime="+(prime?1:0)+" tuning_prime_mask="+Integer.toUnsignedString(primeMask)+" tuning_big_mask="+Integer.toUnsignedString(bigMask)
                 +" tuning_boosted="+changedNice+" tuning_affinity="+changedAffinity+" tuning_failures="+failures

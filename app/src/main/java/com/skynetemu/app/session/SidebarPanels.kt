@@ -6,16 +6,19 @@ import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.View
 import com.winlator.cmod.R
+import java.util.function.IntConsumer
 
 /**
  * The left sidebar's navigation state: which panel is open, which item is highlighted and how both animate.
  *
  * The views are looked up in [activity] each time (the sidebar is inflated with the activity's layout);
  * [onPanelsHidden] runs whenever the open panel is being replaced, so a panel that polls (the task manager) can stop.
+ * [onPanelShown] gets the id of a panel each time it is opened, also when the sidebar itself is opened again.
  */
 class SidebarPanels(
     private val activity: Activity,
     private val onPanelsHidden: Runnable,
+    private val onPanelShown: IntConsumer,
 ) {
     private var activeItemId = R.id.BTItemFPS
     private var activePanelId = R.id.LLSubFPS
@@ -25,6 +28,7 @@ class SidebarPanels(
         R.id.LLSubMouse,
         R.id.LLSubFPS,
         R.id.LLSubGraphics,
+        R.id.LLSubPerformance,
         R.id.LLSubScreen,
         R.id.LLSubTaskManager,
     )
@@ -34,6 +38,7 @@ class SidebarPanels(
         R.id.BTItemMouse,
         R.id.BTItemFPS,
         R.id.BTItemGraphics,
+        R.id.BTItemPerformance,
         R.id.BTItemScreen,
         R.id.BTItemTaskManager,
     )
@@ -85,6 +90,7 @@ class SidebarPanels(
             activeItemId = parentId
             activePanelId = subId
         }
+        onPanelShown.accept(subId)
     }
 
     /** Makes a click on the item [parentId] open the panel [subId] (when both views exist). */
@@ -103,6 +109,7 @@ class SidebarPanels(
         openOnClick(R.id.BTItemFPS, R.id.LLSubFPS)
         openOnClick(R.id.BTItemGraphics, R.id.LLSubGraphics)
         openOnClick(R.id.BTItemScreen, R.id.LLSubScreen)
+        openOnClick(R.id.BTItemPerformance, R.id.LLSubPerformance)
         open(R.id.BTItemFPS, R.id.LLSubFPS)
     }
 }

@@ -1,24 +1,14 @@
 package com.winlator.cmod.ui.settings
 
-import android.app.Activity
-import android.app.Dialog
-import androidx.activity.ComponentDialog
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.preference.PreferenceManager
 import com.winlator.cmod.container.Shortcut
-import com.winlator.cmod.perf.PerformanceSession
 import com.winlator.cmod.perf.PerformanceTuning
-import com.winlator.cmod.ui.theme.WinZTheme
 
 private val tuningLabels = listOf("Sustained performance", "Boost thread priority", "Prefer performance cores", "GPU turbo", "Prime cores for main and render threads", "CPU speed target")
 private val tuningHelp = listOf(
@@ -29,7 +19,7 @@ private val tuningHelp = listOf(
     "Linux games only. Put the game's main thread and its Vulkan render threads on the fastest (prime) cores and keep its other threads on the remaining cores. Needs a CPU with distinct prime cores (the two on 8 Elite); does nothing on other CPUs.",
     "Ask Android for a faster CPU while the game is below this frame rate, never more than the screen or the FPS limit can show. Maximum asks all the time. Higher targets use more power and heat, and a hot device slows down. Helps games limited by the CPU, not by the GPU. Needs Android 12 or newer."
 )
-private val cpuLevels = linkedMapOf("0" to "Off", "60" to "60 FPS", "90" to "90 FPS", "120" to "120 FPS", "1" to "Screen refresh rate", PerformanceTuning.CPU_LEVEL_MAX to "Maximum (hot)")
+private val cpuLevels = PerformanceTuning.cpuLevels()
 
 internal class PerformanceTuningEditorState(shortcut: Shortcut) {
     val values = mutableStateMapOf<String, String>().apply {
@@ -53,7 +43,7 @@ private fun FramePipelineDiagnosticsToggle() {
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     SettingToggle("Frame pipeline diagnostics", enabled,
-        description = "Global setting for all games. Restart the game after changing this. Frame counters appear in the overlay and in-game Performance tuning dialog.") {
+        description = "Global setting for all games. Restart the game after changing this. Frame counters appear in the overlay and in the Performance tab of the in-game sidebar.") {
         prefs.edit().putBoolean(key, it).apply()
     }
 }
@@ -107,42 +97,5 @@ internal fun PerformanceTuningGameCard(state: PerformanceTuningEditorState, onCh
             )) { state.values[key] = it; onChanged() }
             Text(tuningHelp[i], Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall)
         }
-    }
-}
-
-object PerformanceTuningDialog {
-    @JvmStatic fun show(activity: Activity, shortcut: Shortcut?, session: PerformanceSession?): Dialog {
-        val dialog = ComponentDialog(activity)
-        val content = ComposeView(activity).apply {
-            setContent {
-                WinZTheme {
-                    Surface {
-                        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Performance tuning", style = MaterialTheme.typography.titleLarge)
-                            if (shortcut != null) {
-                                val state = remember { PerformanceTuningEditorState(shortcut) }
-                                PerformanceTuningGameCard(state) { state.saveTo(shortcut); shortcut.saveData(); session?.refresh() }
-                            } else PerformanceTuningGlobalCard()
-                            var status by remember { mutableStateOf(session?.status().orEmpty()) }
-                            DisposableEffect(session) {
-                                val handler = Handler(Looper.getMainLooper())
-                                val poll = object : Runnable {
-                                    override fun run() { status = session?.status().orEmpty() + "\n\n" + com.winlator.cmod.linux.FramePipelineDiagnostics.display(); handler.postDelayed(this, 1000) }
-                                }
-                                handler.post(poll)
-                                onDispose { handler.removeCallbacks(poll) }
-                            }
-                            Text(status, style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { dialog.dismiss() }) { Text("Done") }
-                        }
-                    }
-                }
-            }
-        }
-        dialog.setContentView(content)
-        dialog.setOnDismissListener { content.disposeComposition() }
-        dialog.show()
-        dialog.window?.setLayout((activity.resources.displayMetrics.widthPixels * .85).toInt(), (activity.resources.displayMetrics.heightPixels * .85).toInt())
-        return dialog
     }
 }

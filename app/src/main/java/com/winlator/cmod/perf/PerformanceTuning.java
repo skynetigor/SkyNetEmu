@@ -3,14 +3,29 @@ package com.winlator.cmod.perf;
 import android.content.Context;
 import androidx.preference.PreferenceManager;
 import com.winlator.cmod.container.Shortcut;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Missing shortcut values inherit the global default; explicit zero always overrides it. */
 public final class PerformanceTuning {
     public static final String[] KEYS = {"perfSustained", "perfPriority", "perfBigCores", "perfGpuTurbo", "perfPrimeCores", "perfCpuHints"};
+    /** Indexes in KEYS. */
+    public static final int SUSTAINED = 0, PRIORITY = 1, BIG_CORES = 2, PRIME_CORES = 4;
     /** Index in KEYS of the CPU speed request. Unlike the others it holds a level: "0" off, "1" the screen's rate, "max", or a frame rate. */
     public static final int CPU_HINTS = 5;
-    public static final String CPU_LEVEL_MAX = "max";
+    public static final String CPU_LEVEL_SCREEN = "1", CPU_LEVEL_MAX = "max";
     private PerformanceTuning() {}
+    /** The levels a user can choose, with their names, lowest first. */
+    public static Map<String, String> cpuLevels() {
+        Map<String, String> levels = new LinkedHashMap<>();
+        levels.put("0", "Off");
+        levels.put("60", "60 FPS");
+        levels.put("90", "90 FPS");
+        levels.put("120", "120 FPS");
+        levels.put(CPU_LEVEL_SCREEN, "Screen refresh rate");
+        levels.put(CPU_LEVEL_MAX, "Maximum (hot)");
+        return levels;
+    }
     /** The default for every game. */
     public static String globalCpuLevel(Context context) {
         Object value = PreferenceManager.getDefaultSharedPreferences(context).getAll().get(KEYS[CPU_HINTS]);
@@ -25,7 +40,7 @@ public final class PerformanceTuning {
      * a higher target would never be met, and would keep the clocks up for nothing.
      */
     public static int cpuTargetFps(String level, int reachable) {
-        if (level.equals("1") || level.equals(CPU_LEVEL_MAX)) return reachable;
+        if (level.equals(CPU_LEVEL_SCREEN) || level.equals(CPU_LEVEL_MAX)) return reachable;
         try {
             int fps = Integer.parseInt(level);
             return fps <= 0 ? 0 : Math.min(fps, reachable);

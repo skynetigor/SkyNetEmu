@@ -176,11 +176,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
-                <Button
-                    android:id="@+id/BTPerformanceTuning"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Performance tuning" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -917,6 +912,145 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Show Logs"
+                        android:textColor="#DDF6FF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <ScrollView
+            android:id="@+id/LLSubPerformance"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            android:scrollbars="none">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Performance"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+                <Spinner
+                    android:id="@+id/SPCpuSpeedTarget"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/sidebar_spinner" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="0dp"
+                    android:text="Asks for a faster CPU while the game is below this rate. Higher targets run hotter."
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <Switch
+                    android:id="@+id/SWTuningPriority"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Boost thread priority"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-8dp"
+                    android:layout_marginBottom="10dp"
+                    android:text="Runs the game's threads before other work. Android may refuse."
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <Switch
+                    android:id="@+id/SWTuningBigCores"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Performance cores"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-8dp"
+                    android:layout_marginBottom="10dp"
+                    android:text="Keeps the game off the slow cores."
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <Switch
+                    android:id="@+id/SWTuningPrimeCores"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Prime cores"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+                <TextView
+                    android:id="@+id/TVTuningPrimeCores"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-8dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="Gives the main and render threads the fastest cores."
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <Switch
+                    android:id="@+id/SWTuningSustained"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Sustained performance"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+                <TextView
+                    android:id="@+id/TVTuningSustained"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-8dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="A steadier speed in long sessions, with a lower peak."
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/TVTuningStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="0dp"
+                    android:text=""
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <Switch
+                    android:id="@+id/SWFramePipeline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Frame diagnostics"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-8dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="For all games. Restart the game to apply."
+                    android:textColor="?attr/ingameSidebarOnSurfaceVariant"
+                    android:textSize="12sp" />
+                <LinearLayout
+                    android:id="@+id/BTResetTuning"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:background="@drawable/sidebar_action">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Reset Performance"
                         android:textColor="#DDF6FF"
                         android:textSize="14sp"
                         android:textStyle="bold" />

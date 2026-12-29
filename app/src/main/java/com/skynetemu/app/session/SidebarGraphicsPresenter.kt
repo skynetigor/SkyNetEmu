@@ -15,7 +15,6 @@ import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.lsfg.LsfgManager
-import com.winlator.cmod.ui.settings.PerformanceTuningDialog
 import com.winlator.cmod.widget.SeekBar
 import com.winlator.cmod.widget.VulkanXServerView
 import com.winlator.cmod.widget.XServerView
@@ -37,9 +36,6 @@ class SidebarGraphicsPresenter(private val host: SidebarHost) {
     private fun upscalerMode(position: Int): Int = UpscalerFeatures.filterModeAtPosition(position)
 
     fun setup() {
-        activity.findViewById<View>(R.id.BTPerformanceTuning).setOnClickListener {
-            PerformanceTuningDialog.show(activity, shortcut, host.performanceSession)
-        }
         val renderer = host.xServerView
         val isVulkanRenderer = renderer is VulkanXServerView
 

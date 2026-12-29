@@ -132,6 +132,15 @@ public class IngameSidebarThemeLayout extends FrameLayout {
         View frameGen = findViewById(R.id.LLFrameGenOptions);
         flattenSection(frameGen);
 
+        insertSectionLabelBefore(findViewById(R.id.SPCpuSpeedTarget), "CPU SPEED TARGET");
+        insertSectionLabelBefore(findViewById(R.id.SWTuningPriority), "THREADS AND CORES");
+        insertSectionLabelBefore(findViewById(R.id.SWTuningSustained), "POWER");
+        insertSectionLabelBefore(findViewById(R.id.TVTuningStatus), "STATUS");
+        insertSectionLabelBefore(findViewById(R.id.SWFramePipeline), "DIAGNOSTICS");
+        View resetTuning = findViewById(R.id.BTResetTuning);
+        insertSectionLabelBefore(resetTuning, "ACTIONS");
+        compactActionRow(resetTuning);
+
         View savePreset = findViewById(R.id.BTSaveGraphicsPreset);
         insertSectionLabelBefore(savePreset, "PRESETS");
         compactActionRow(savePreset);

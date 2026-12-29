@@ -62,8 +62,8 @@ final class CpuFrameHints {
 
     String status() {
         return manager == null ? "unsupported" : session == null ? "waiting"
-                : maximum ? String.format(Locale.US, "%d threads, %.0f FPS, maximum", hinted.size(), fps)
-                : String.format(Locale.US, "%d threads, %.0f of %.0f FPS", hinted.size(), fps, 1e9 / targetNs);
+                : maximum ? String.format(Locale.US, "%.0f FPS, no limit (%d threads)", fps, hinted.size())
+                : String.format(Locale.US, "%.0f FPS, target %.0f (%d threads)", fps, 1e9 / targetNs, hinted.size());
     }
 
     private void close() {
