@@ -1503,11 +1503,18 @@ void VulkanRendererContext::renderLoop() {
                 resize = fbResized.load() || swapchainRetryPending.load();
                 if (!resize && needsRender.load() && !hostLsfgFrameReady
                         && presentCadenceEnabled.load(std::memory_order_relaxed)) {
-                    // Hold the first damage of a burst for two refreshes so the 8 ms duplicate
+                    // Hold the first damage of a burst for two 120 Hz refreshes so the 8 ms duplicate
                     // (cursor or a second damage) is included in the same present. A learned
                     // full-frame slot chased GPU hitch noise and that chase was the stutter.
-                    auto deadline = std::chrono::steady_clock::now()
-                        + std::chrono::nanoseconds(vsyncPeriodNs() * 2);
+                    // A game whose frames arrive faster than the hold has no such pair, and holding
+                    // it capped the screen at 1 / (hold + render): 28 FPS on a 60 Hz panel.
+                    const int64_t vsync = vsyncPeriodNs();
+                    const int64_t hold = std::min<int64_t>(vsync * 2, 16666667LL);
+                    const int64_t longestGap = longestProducerGapNs.load(std::memory_order_relaxed);
+                    const bool fast = longestGap > 0 && longestGap < hold + vsync;
+                    auto deadline = fast
+                        ? std::chrono::steady_clock::time_point(std::chrono::nanoseconds(lastPresentSteadyNs + vsync - 2000000))
+                        : std::chrono::steady_clock::now() + std::chrono::nanoseconds(hold);
                     dirtyCV.wait_until(lock, deadline, stopped);
                     if (!isRunning) break;
                     if (surfaceDetached.load() || version != pacingVersion) continue;
@@ -1757,6 +1764,12 @@ void VulkanRendererContext::noteProducerFrame() {
     int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     std::lock_guard<std::mutex> lk(producerMutex);
+    if (lastProducerFrameNs != 0) {
+        producerGapsNs[producerGapIndex++ % producerGapsNs.size()] = now - lastProducerFrameNs;
+        longestProducerGapNs.store(*std::max_element(producerGapsNs.begin(), producerGapsNs.end()),
+                                   std::memory_order_relaxed);
+    }
+    lastProducerFrameNs = now;
     int64_t prev = lastProducerArrivalNs;
     if (prev == 0) {
         lastProducerArrivalNs = now;

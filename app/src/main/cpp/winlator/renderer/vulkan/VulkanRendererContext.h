@@ -119,6 +119,7 @@ struct VkTable {
 #include <algorithm>
 #include <utility>
 #include <thread>
+#include <array>
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -452,6 +453,11 @@ public:
     int64_t cadencePhaseNs = 0;
     std::atomic<int64_t> producerIntervalNs{0};
     int64_t lastProducerArrivalNs = 0;
+    // The last gaps between game frames, duplicates included. Starts long, so a new window counts as slow.
+    std::array<int64_t, 8> producerGapsNs{{INT64_MAX, INT64_MAX, INT64_MAX, INT64_MAX, INT64_MAX, INT64_MAX, INT64_MAX, INT64_MAX}};
+    size_t producerGapIndex = 0;
+    int64_t lastProducerFrameNs = 0;
+    std::atomic<int64_t> longestProducerGapNs{INT64_MAX};
     std::mutex producerMutex;
     int64_t vsyncPeriodNs() const;
     int64_t generatedPresentTimeNs();
