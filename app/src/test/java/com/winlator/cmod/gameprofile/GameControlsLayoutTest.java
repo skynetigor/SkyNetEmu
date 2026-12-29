@@ -30,7 +30,7 @@ public class GameControlsLayoutTest {
     @Test public void layoutsHaveResolvedIconsAndPinnedBindings() throws Exception {
         GameProfile.Controls controls = GameProfile.parse(ets2()).controls;
         assertNotNull(controls);
-        assertEquals("ETS2 Racing (wheel)", controls.name);
+        assertEquals("ETS2 Racing (arrows)", controls.name);
         assertEquals(2, controls.layouts.size());
         Map<String, String> expected = new HashMap<>();
         expected.put("accel", "KEY_W"); expected.put("brake", "KEY_S");
@@ -85,7 +85,7 @@ public class GameControlsLayoutTest {
         assertNull(GameProfile.parse(root.toString()).controls);
 
         root = new JSONObject(ets2());
-        root.getJSONObject("controls").getJSONArray("layouts").getJSONObject(1).put("default", true);
+        root.getJSONObject("controls").getJSONArray("layouts").getJSONObject(0).put("default", true);
         assertNull(GameProfile.parse(root.toString()).controls);
 
         root = new JSONObject(ets2());

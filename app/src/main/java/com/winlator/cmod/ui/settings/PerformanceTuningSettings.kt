@@ -20,14 +20,16 @@ import com.winlator.cmod.perf.PerformanceSession
 import com.winlator.cmod.perf.PerformanceTuning
 import com.winlator.cmod.ui.theme.WinZTheme
 
-private val tuningLabels = listOf("Sustained performance", "Boost thread priority", "Prefer performance cores", "GPU turbo", "Prime cores for main and render threads")
+private val tuningLabels = listOf("Sustained performance", "Boost thread priority", "Prefer performance cores", "GPU turbo", "Prime cores for main and render threads", "CPU speed target")
 private val tuningHelp = listOf(
     "Ask Android for a sustainable performance policy. Requires device support and can reduce peak speed.",
     "Try higher priority for game threads and audio/render workers. Android may deny the request.",
     "Keep game threads on cores at least 70% as fast as the fastest core, within your CPU selection. May keep all cores on 8 Elite.",
     "Unavailable: the legacy KGSL override caused severe performance regressions. Saved On values are ignored.",
-    "Linux games only. Put the game's main thread and its Vulkan render threads on the fastest (prime) cores and keep its other threads on the remaining cores. Needs a CPU with distinct prime cores (the two on 8 Elite); does nothing on other CPUs."
+    "Linux games only. Put the game's main thread and its Vulkan render threads on the fastest (prime) cores and keep its other threads on the remaining cores. Needs a CPU with distinct prime cores (the two on 8 Elite); does nothing on other CPUs.",
+    "Ask Android for a faster CPU while the game is below this frame rate, never more than the screen or the FPS limit can show. Maximum asks all the time. Higher targets use more power and heat, and a hot device slows down. Helps games limited by the CPU, not by the GPU. Needs Android 12 or newer."
 )
+private val cpuLevels = linkedMapOf("0" to "Off", "60" to "60 FPS", "90" to "90 FPS", "120" to "120 FPS", "1" to "Screen refresh rate", PerformanceTuning.CPU_LEVEL_MAX to "Maximum (hot)")
 
 internal class PerformanceTuningEditorState(shortcut: Shortcut) {
     val values = mutableStateMapOf<String, String>().apply {
@@ -72,7 +74,12 @@ internal fun PerformanceTuningGlobalCard() {
         tuningLabels.forEachIndexed { i, label ->
             SettingsDivider()
             @Suppress("UNUSED_EXPRESSION") revision
-            SettingToggle(label, i != 3 && prefs.getBoolean(PerformanceTuning.KEYS[i], false), enabled = i != 3, description = tuningHelp[i]) {
+            if (i == PerformanceTuning.CPU_HINTS) {
+                SettingMappedChoice(label, PerformanceTuning.globalCpuLevel(LocalContext.current), cpuLevels) {
+                    prefs.edit().putString(PerformanceTuning.KEYS[i], it).apply()
+                }
+                Text(tuningHelp[i], Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall)
+            } else SettingToggle(label, i != 3 && prefs.getBoolean(PerformanceTuning.KEYS[i], false), enabled = i != 3, description = tuningHelp[i]) {
                 prefs.edit().putBoolean(PerformanceTuning.KEYS[i], it).apply()
             }
         }
@@ -90,6 +97,11 @@ internal fun PerformanceTuningGameCard(state: PerformanceTuningEditorState, onCh
             SettingsDivider()
             val key = PerformanceTuning.KEYS[i]
             if (i == 3) SettingToggle(label, false, enabled = false) {}
+            else if (i == PerformanceTuning.CPU_HINTS) {
+                val global = PerformanceTuning.globalCpuLevel(LocalContext.current)
+                SettingMappedChoice(label, state.values[key] ?: "",
+                    linkedMapOf("" to "Inherit global (${cpuLevels[global] ?: global})").apply { putAll(cpuLevels) }) { state.values[key] = it; onChanged() }
+            }
             else SettingMappedChoice(label, state.values[key] ?: "", linkedMapOf(
                 "" to "Inherit global (${if (prefs.getBoolean(key, false)) "On" else "Off"})", "1" to "On", "0" to "Off"
             )) { state.values[key] = it; onChanged() }

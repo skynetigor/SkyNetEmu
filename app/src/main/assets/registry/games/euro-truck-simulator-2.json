@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 3,
+  "revision": 5,
   "id": "euro-truck-simulator-2",
   "name": "Euro Truck Simulator 2",
   "steam": {
@@ -16,6 +16,9 @@
       "args": [],
       "env": {
         "FEX_TSOENABLED": "1"
+      },
+      "extras": {
+        "perfCpuHints": "90"
       },
       "resolution": "1280x720"
     }
@@ -50,7 +53,6 @@
     "layouts": [
       {
         "name": "ETS2 Racing (wheel)",
-        "default": true,
         "layout": {
           "cursorSpeed": 1,
           "elements": [
@@ -418,6 +420,7 @@
       },
       {
         "name": "ETS2 Racing (arrows)",
+        "default": true,
         "layout": {
           "cursorSpeed": 1,
           "elements": [

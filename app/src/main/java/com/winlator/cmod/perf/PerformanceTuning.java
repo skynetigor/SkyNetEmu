@@ -6,8 +6,33 @@ import com.winlator.cmod.container.Shortcut;
 
 /** Missing shortcut values inherit the global default; explicit zero always overrides it. */
 public final class PerformanceTuning {
-    public static final String[] KEYS = {"perfSustained", "perfPriority", "perfBigCores", "perfGpuTurbo", "perfPrimeCores"};
+    public static final String[] KEYS = {"perfSustained", "perfPriority", "perfBigCores", "perfGpuTurbo", "perfPrimeCores", "perfCpuHints"};
+    /** Index in KEYS of the CPU speed request. Unlike the others it holds a level: "0" off, "1" the screen's rate, "max", or a frame rate. */
+    public static final int CPU_HINTS = 5;
+    public static final String CPU_LEVEL_MAX = "max";
     private PerformanceTuning() {}
+    /** The default for every game. */
+    public static String globalCpuLevel(Context context) {
+        Object value = PreferenceManager.getDefaultSharedPreferences(context).getAll().get(KEYS[CPU_HINTS]);
+        return value instanceof String ? (String) value : "0";
+    }
+    public static String cpuLevel(Context context, Shortcut shortcut) {
+        String value = shortcut == null ? null : shortcut.getExtra(KEYS[CPU_HINTS], null);
+        return value == null ? globalCpuLevel(context) : value;
+    }
+    /**
+     * The frame rate a level aims for, 0 for off. {@code reachable} is the most the game can show (screen rate or FPS limit):
+     * a higher target would never be met, and would keep the clocks up for nothing.
+     */
+    public static int cpuTargetFps(String level, int reachable) {
+        if (level.equals("1") || level.equals(CPU_LEVEL_MAX)) return reachable;
+        try {
+            int fps = Integer.parseInt(level);
+            return fps <= 0 ? 0 : Math.min(fps, reachable);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
     public static boolean resolve(Context context, Shortcut shortcut, int option) {
         String value = shortcut == null ? null : shortcut.getExtra(KEYS[option], null);
         return value == null ? PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEYS[option], false)

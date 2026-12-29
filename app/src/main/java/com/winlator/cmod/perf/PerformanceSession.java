@@ -32,6 +32,7 @@ public final class PerformanceSession implements AutoCloseable {
     };
     private final Map<Integer, State> states = new HashMap<>();
     private volatile boolean foreground, closed;
+    private volatile String cpuLevel = "0";
     private int root = -1;
     private long rootBirth;
     private long readyAt;
@@ -40,6 +41,7 @@ public final class PerformanceSession implements AutoCloseable {
     private final int bigMask = detectCores();
     private final int primeMask = detectPrimeCores();
     private final boolean sustainedSupported;
+    private final CpuFrameHints cpuHints;
     private volatile String status = "Waiting for session";
     private static volatile String latest = "";
     private static final class State {
@@ -50,14 +52,20 @@ public final class PerformanceSession implements AutoCloseable {
             appliedNice=nice; appliedMask=mask;
         }
     }
-    public PerformanceSession(Activity activity, Shortcut shortcut) {
+    public PerformanceSession(Activity activity, Shortcut shortcut, java.util.function.IntSupplier reachableFps) {
         this.activity=activity; this.shortcut=shortcut;
         prefs=PreferenceManager.getDefaultSharedPreferences(activity);
         PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
         sustainedSupported=pm != null && pm.isSustainedPerformanceModeSupported();
+        cpuHints=new CpuFrameHints(activity, reachableFps);
         prefs.registerOnSharedPreferenceChangeListener(listener);
         worker.scheduleWithFixedDelay(this::tickSafely, 5, 5, TimeUnit.SECONDS);
+        worker.scheduleWithFixedDelay(() -> {
+            try { cpuHints.update(cpuLevel); } catch (Exception e) { Log.w("PerformanceTuning", "CPU hints unavailable", e); }
+        }, 5000, CpuFrameHints.PERIOD_MS, TimeUnit.MILLISECONDS);
     }
+    /** One frame of the game arrived (any thread). */
+    public static void frame() { CpuFrameHints.frame(); }
     public void setGuestRoot(int pid) {
         submit(() -> { root=pid; rootBirth=birth(pid); readyAt=android.os.SystemClock.elapsedRealtime()+4000; });
     }
@@ -79,6 +87,9 @@ public final class PerformanceSession implements AutoCloseable {
         boolean cores=active && PerformanceTuning.resolve(activity,shortcut,2);
         boolean gpuRequested=active && PerformanceTuning.resolve(activity,shortcut,3);
         boolean prime=active && primeMask!=0 && PerformanceTuning.resolvePrime(activity,shortcut);
+        cpuLevel=active ? PerformanceTuning.cpuLevel(activity,shortcut) : "0";
+        boolean hintsWanted=!cpuLevel.equals("0");
+        if (!hintsWanted) cpuHints.update("0");
         // Quarantined after a severe device regression. Saved overrides must never invoke it.
         activity.runOnUiThread(() -> activity.getWindow().setSustainedPerformanceMode(
                 foreground && !closed && sustained && sustainedSupported));
@@ -96,11 +107,13 @@ public final class PerformanceSession implements AutoCloseable {
                 + "\nPriority: " + changedNice + " boosted threads; cores: " + changedAffinity + " restricted threads"
                 + "\nGPU turbo: disabled after performance regression"
                 + (prefs.getBoolean(GPU_PENDING,false) ? " · restore pending (errno " + gpuError + ")" : "")
+                + "\nCPU speed request: " + (hintsWanted ? cpuHints.status() : "off")
                 + "\nThread operation failures: " + failures;
         String diagnostics="tuning_sustained="+(sustained?1:0)+" tuning_sustained_supported="+(sustainedSupported?1:0)
                 +" tuning_priority="+(priority?1:0)+" tuning_cores="+(cores?1:0)+" tuning_prime="+(prime?1:0)+" tuning_prime_mask="+Integer.toUnsignedString(primeMask)+" tuning_big_mask="+Integer.toUnsignedString(bigMask)
                 +" tuning_boosted="+changedNice+" tuning_affinity="+changedAffinity+" tuning_failures="+failures
-                +" tuning_gpu_requested="+(gpuRequested?1:0)+" tuning_gpu_blocked=1"+" tuning_gpu_accepted="+(gpuOwned?1:0)+" tuning_gpu_errno="+gpuError;
+                +" tuning_gpu_requested="+(gpuRequested?1:0)+" tuning_gpu_blocked=1"+" tuning_gpu_accepted="+(gpuOwned?1:0)+" tuning_gpu_errno="+gpuError
+                +" tuning_cpu_hints="+(hintsWanted ? cpuHints.status().replace(' ','_') : "off");
         if (active) latest=diagnostics;
         Log.d("PerformanceTuning", diagnostics);
     }

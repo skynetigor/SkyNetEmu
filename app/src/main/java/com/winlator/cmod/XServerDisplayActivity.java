@@ -370,7 +370,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
             finish();
             return;
         }
-        performanceSession = new com.winlator.cmod.perf.PerformanceSession(this, shortcut);
+        performanceSession = new com.winlator.cmod.perf.PerformanceSession(this, shortcut, this::reachableFrameRate);
         if (linuxSession) {
             if (!linuxSessionStarter.resolveRuntime(shortcutPath)) return;
         }
@@ -708,6 +708,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     public void setRefreshRate(float refreshRate) {
         displayRefresh.setRefreshRate(refreshRate);
+    }
+
+    /** The most frames per second that can be shown: the rate of the panel now, or the lower FPS limit. */
+    private int reachableFrameRate() {
+        int refresh = Math.round(getWindowManager().getDefaultDisplay().getRefreshRate());
+        int limit = xServerView != null ? xServerView.getFpsLimit() : 0;
+        return limit > 0 ? Math.min(limit, refresh) : refresh;
     }
 
     public float getRefreshRate() {

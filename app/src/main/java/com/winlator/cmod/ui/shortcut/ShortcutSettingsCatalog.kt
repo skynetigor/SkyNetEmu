@@ -125,7 +125,7 @@ internal object ShortcutSettingsCatalog {
      */
     val otherKeys: Set<String> = setOf(
         "linuxSettingsVersion", "customCoverArtPath", "lastRunAt", "nativeFpsLimit", "experimentalFrameCoordination", "graphicsSharpness",
-        "graphicsPostFXMode", "graphicsColorMode", "fileCache", "perfPriority", "perfPrimeCores", "perfSustained", "perfBigCores", "perfGpuTurbo",
+        "graphicsPostFXMode", "graphicsColorMode", "fileCache", "perfPriority", "perfPrimeCores", "perfSustained", "perfBigCores", "perfGpuTurbo", "perfCpuHints",
         "beamng", "beamngearth", "beamngearthCacheGb", "beammp", "linuxProotMode", "disableMouse",
     )
 }
