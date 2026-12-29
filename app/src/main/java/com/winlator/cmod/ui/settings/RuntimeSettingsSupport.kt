@@ -99,22 +99,24 @@ internal class DriverFitter(
         runCatching { GpuDriverType.forDevice(context) }
         com.winlator.cmod.contents.DriverCompatibility.gpuClass(com.winlator.cmod.core.GpuIdentity.identified())
     }
+    private val key = com.winlator.cmod.contents.RendererDriverCatalog.gpuKey(com.winlator.cmod.core.GpuIdentity.identified())
     private val mapping = runCatching { com.winlator.cmod.contents.RendererDriverCatalog.load(context) }.getOrNull().orEmpty()
 
     fun annotate(option: DriverOption, sourceUrl: String? = null): DriverOption {
         val url = sourceUrl ?: option.remoteUrl
         val entry = remote.firstOrNull { (url != null && it.url == url) || it.name.equals(option.id, true) || it.name.equals(option.label, true) }
-        val mapped = mapping.firstOrNull { url != null && it.url == url }
+        // One driver can have an entry per group of GPUs: this GPU's, when there is one.
+        val mapped = mapping.filter { url != null && it.url == url }.let { same -> same.firstOrNull { key in it.gpus } ?: same.firstOrNull() }
         // Only the registry's own tags rule a driver out. The Auto mapping says which driver is the pick for a GPU, not that the others fail there:
         // it can say a driver fits (and was tested), never that it does not.
         val tags = if (entry != null && entry.gpus.isNotEmpty()) entry.tags() else null
-        val tested = mapped != null && gpu.model.isNotEmpty() && mapped.testedGpus.contains(gpu.model)
+        val tested = mapped != null && key.isNotEmpty() && mapped.testedGpus.contains(key)
         if (forRenderer) {
-            val known = mapped != null && gpu.model.isNotEmpty() && mapped.gpus.contains(gpu.model) && mapped.dmaBufImport
+            val known = mapped != null && key.isNotEmpty() && mapped.gpus.contains(key) && mapped.dmaBufImport
             val fit = if (known) com.winlator.cmod.contents.DriverFit.FITS else com.winlator.cmod.contents.DriverFit.NO
             return option.copy(fit = fit, note = if (known && tested) "tested on your GPU" else "")
         }
-        val mappedForThisGpu = mapped != null && gpu.model.isNotEmpty() && mapped.gpus.contains(gpu.model)
+        val mappedForThisGpu = mapped != null && key.isNotEmpty() && mapped.gpus.contains(key)
         val fit = if (mappedForThisGpu && tags == null) com.winlator.cmod.contents.DriverFit.FITS
             else com.winlator.cmod.contents.DriverCompatibility.fit(gpu, tags, option.id)
         return option.copy(fit = fit, note = com.winlator.cmod.contents.DriverCompatibility.note(fit, tested))
@@ -285,16 +287,19 @@ internal suspend fun loadSettingsCatalog(
     }
 
     val adreno = AdrenotoolsManager(context)
-    // A GPU without a Turnip build runs on the phone's own Vulkan driver: that is its only driver. The Turnip builds are for Adreno GPUs only.
-    val systemDriver = GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM
+    // A GPU the catalog has no driver for runs on the phone's own Vulkan driver: that is its only one.
+    val systemDriver = com.winlator.cmod.contents.RendererDriverCatalog.systemOnly(context)
     // Windows sessions: the game's driver and the screen renderer's are both the catalog's choice, resolved at launch.
-    val autoLabel = if (systemDriver) "" else com.winlator.cmod.contents.RendererDriverCatalog.autoLabel(context, "auto", false)
-    val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf("auto" to autoLabel, "system" to "System")
+    fun autoLabel(use: com.winlator.cmod.contents.RendererDriverCatalog.Use) =
+        com.winlator.cmod.contents.RendererDriverCatalog.autoLabel(context, "auto", use)
+    val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf(
+        "auto" to autoLabel(com.winlator.cmod.contents.RendererDriverCatalog.Use.RENDERER), "system" to "System")
     val driverOptions = linkedMapOf<String, DriverOption>()
     val remoteEntries = if (systemDriver) emptyList() else runCatching { RemoteDriverCatalog.load(context) }.getOrNull().orEmpty()
     val fitter = DriverFitter(context, remoteEntries)
     // The catalog's pick for this GPU, resolved at launch (the renderer driver list has the same entry); where the container starts.
-    if (!systemDriver) driverOptions["auto"] = DriverOption("auto", autoLabel, true)
+    if (!systemDriver) driverOptions["auto"] = DriverOption(
+        "auto", autoLabel(com.winlator.cmod.contents.RendererDriverCatalog.Use.GAME), true)
 
     context.resources.getStringArray(R.array.wrapper_graphics_driver_version_entries).forEach { version ->
         if (version.equals("System", ignoreCase = true) || (!systemDriver && GPUInformation.isDriverSupported(version, context))) {
@@ -524,15 +529,26 @@ private fun WallpaperPreview() {
     }
 }
 
-/** The driver version a settings screen shows: a GPU without a Turnip build has only the System driver, whatever an older or imported config names. */
-internal fun shownDriverVersion(context: Context, stored: String): String =
-    if (GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM) "System" else stored
+/** The driver version a settings screen shows: what a launch would use when an older or imported config names a driver for another GPU. */
+internal fun shownDriverVersion(context: Context, stored: String): String {
+    val catalog = com.winlator.cmod.contents.RendererDriverCatalog.otherGpuEntry(context)
+    return when {
+        com.winlator.cmod.contents.RendererDriverCatalog.systemOnly(context) -> "System"
+        catalog == null || stored.equals("System", ignoreCase = true) -> stored
+        com.winlator.cmod.contents.RendererDriverCatalog.fitsOtherGpu(context, stored) -> stored
+        else -> "auto"
+    }
+}
 
-/** The device's GPU driver type (Turnip or System): shown, not selectable, because the GPU decides which one can work. */
+/** The device's GPU driver type (Turnip, RADV, PanVK or System): shown, not selectable, because the GPU decides which one can work. */
 @Composable
 internal fun SettingGpuDriverType() {
     val context = LocalContext.current
-    val type = remember { GpuDriverType.forDevice(context) }
+    val type = remember {
+        if (com.winlator.cmod.contents.RendererDriverCatalog.otherGpuEntry(context) == null) GpuDriverType.forDevice(context).label
+        else com.winlator.cmod.contents.DriverCompatibility.driverType(
+            com.winlator.cmod.contents.DriverCompatibility.gpuClass(com.winlator.cmod.core.GpuIdentity.identified()).family)
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -540,7 +556,7 @@ internal fun SettingGpuDriverType() {
         Column(Modifier.weight(1f)) {
             Text("GPU Driver Type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                type.label,
+                type,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)

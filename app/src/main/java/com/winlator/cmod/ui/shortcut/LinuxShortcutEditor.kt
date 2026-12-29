@@ -112,6 +112,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var runtimeId by remember { mutableStateOf(shortcut.getExtra(LinuxShortcutDefaults.RUNTIME)) }
     // A GPU without a Turnip driver (System type): programs run on bionic with the phone's own Vulkan driver, nothing else works there.
     val gpuSystem = remember { com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM }
+    // A GPU without a Turnip build can still have a driver of its own in the catalog (RADV for Xclipse, PanVK for Mali).
+    val systemOnly = remember { com.winlator.cmod.contents.RendererDriverCatalog.systemOnly(context) }
     // A program of a shortcut always runs without PRoot and on bionic where it can (the session decides); only the Steam client and the games it starts keep their own settings.
     val nonSteam = remember { !LinuxSession.isSteam(shortcut.path) && !LinuxSession.isSteamGame(shortcut.path) }
     // The Steam shortcut's stored execution mode: carried along, set with the bionic choice (bionic needs no PRoot), never read for another program.
@@ -674,10 +676,13 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 ) { glDriver = it }
                 SettingsDivider()
                 // The game's driver; a Linux session has no other.
-                RendererDriverPicker(if (gpuSystem) "system" else gameDriverShown(), gameDriverPicker, "Vulkan Driver",
+                RendererDriverPicker(if (systemOnly) "system" else com.winlator.cmod.ui.settings.shownDriverVersion(context, gameDriverShown()), gameDriverPicker, "Vulkan Driver",
                     com.winlator.cmod.ui.settings.linuxGameAutoDriver(
-                        containerGraphics["version"].orEmpty(), containerDriverInstalled, rendererDriverId, nativeOutput)) { chooseTurnip(it) }
-                Text(if (gpuSystem) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
+                        containerGraphics["version"].orEmpty(),
+                        containerDriverInstalled && (!gpuSystem || com.winlator.cmod.contents.RendererDriverCatalog.fitsOtherGpu(context, containerGraphics["version"].orEmpty())),
+                        if (gpuSystem) "auto" else rendererDriverId, nativeOutput || gpuSystem)) { chooseTurnip(it) }
+                Text(if (systemOnly) "The phone's own Vulkan driver, used by the game. Restart the game to apply."
+                    else if (gpuSystem) "The Vulkan driver the game uses. Auto is the environment's driver, or the one for your GPU when the environment names none. Restart the game to apply."
                     else "The Turnip build the game uses. Auto is the environment's driver, or the Renderer Driver when the environment names none. Restart the game to apply.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

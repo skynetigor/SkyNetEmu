@@ -15,6 +15,7 @@ import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.contentdialog.DXVKConfigDialog
 import com.winlator.cmod.contentdialog.WineD3DConfigDialog
 import com.winlator.cmod.contents.AdrenotoolsManager
+import com.winlator.cmod.contents.RendererDriverCatalog
 import com.winlator.cmod.contents.ContentProfile
 import com.winlator.cmod.contents.ContentsManager
 import com.winlator.cmod.core.AppUtils
@@ -492,19 +493,16 @@ class WindowsEnvironmentSetup(private val host: Host) {
     private fun extractGraphicsDriverFiles() {
         val graphicsDriverConfig = host.graphicsDriverConfig
         var adrenoToolsDriverId = graphicsDriverConfig["version"]
-        // Turnip builds are for Adreno only: a GPU without one runs on the system driver.
-        if (com.winlator.cmod.core.GpuDriverType.forDevice(activity) == com.winlator.cmod.core.GpuDriverType.SYSTEM) {
-            adrenoToolsDriverId = "System"
-            graphicsDriverConfig["version"] = adrenoToolsDriverId
-        }
         // "auto": the AdrenoTools driver the renderer catalog maps to this device's GPU (System when none is mapped), so one
-        // container config suits every phone.
-        if (com.winlator.cmod.contents.RendererDriverCatalog.AUTO.equals(adrenoToolsDriverId, ignoreCase = true)) {
-            val resolved = com.winlator.cmod.contents.RendererDriverCatalog.resolve(activity.applicationContext,
-                    com.winlator.cmod.contents.RendererDriverCatalog.AUTO, false) { text -> host.preloaderDialog.setStatusText(text) }
+        // container config suits every phone. Turnip builds are for Adreno only: on a GPU without one every choice goes through the
+        // catalog, which answers with a driver for that GPU or System.
+        val requested = adrenoToolsDriverId.orEmpty().ifEmpty { RendererDriverCatalog.AUTO }
+        val otherGpu = com.winlator.cmod.core.GpuDriverType.forDevice(activity) == com.winlator.cmod.core.GpuDriverType.SYSTEM
+        if (otherGpu || RendererDriverCatalog.AUTO.equals(adrenoToolsDriverId, ignoreCase = true)) {
+            val resolved = RendererDriverCatalog.resolve(activity.applicationContext, requested, RendererDriverCatalog.Use.GAME) { text -> host.preloaderDialog.setStatusText(text) }
             adrenoToolsDriverId = if ("system".equals(resolved, ignoreCase = true)) "System" else resolved
             graphicsDriverConfig["version"] = adrenoToolsDriverId
-            Log.i("GraphicsDriverExtraction", "requested=auto selected=$adrenoToolsDriverId")
+            Log.i("GraphicsDriverExtraction", "requested=$requested selected=$adrenoToolsDriverId")
         }
 
         Log.d("GraphicsDriverExtraction", "Adrenotools DriverID: $adrenoToolsDriverId")
@@ -550,6 +548,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
         // non-x.y.z string, and a bare [2] would crash the whole activity.
         val vulkanVersionParts = GPUInformation.getVulkanVersion(adrenoToolsDriverId, activity).split("\\.".toRegex()).toTypedArray()
         val vulkanVersionPatch = if (vulkanVersionParts.size > 2) vulkanVersionParts[2] else "0"
+        val gpuEntry = if ("System" == adrenoToolsDriverId) null else RendererDriverCatalog.otherGpuEntry(activity)
         val wrapperEntries = WrapperEnvironment.entries(WrapperEnvironmentFacts(
             config = graphicsDriverConfig,
             vulkanPatch = vulkanVersionPatch,
@@ -560,6 +559,8 @@ class WindowsEnvironmentSetup(private val host: Host) {
             gpuIdentity = { name ->
                 WineD3DConfigDialog.getDeviceIdFromGPUName(activity, name) to WineD3DConfigDialog.getVendorIdFromGPUName(activity, name)
             },
+            nativeBcn = gpuEntry?.nativeBcn == true,
+            disabledExtensions = gpuEntry?.disabledExtensions.orEmpty(),
         ))
         for ((name, value) in wrapperEntries) envVars.put(name, value)
 

@@ -24,6 +24,6 @@ internal fun cleanContainerEnvironment(raw: String): String = envPut(envPut(raw,
 
 internal fun isTurnipDriver(version: String): Boolean {
     val value = version.lowercase()
-    // "auto" is the catalog's Turnip for the GPU (the settings screens show System instead on a GPU without a Turnip build)
+    // "auto" is the catalog's driver for the GPU: a Turnip build on an Adreno only, so ask OpenGLDriverDefaults.usesTurnip where the device matters
     return value.contains("turnip") || value.startsWith("tu-") || value.startsWith("mesa-turnip") || value == "auto"
 }

@@ -2,10 +2,11 @@ package com.winlator.cmod.contents
 
 import java.util.Locale
 
-/** The kind of GPU a renderer string names. Only [ADRENO] has Turnip and the other adrenotools drivers; every other named GPU runs on the phone's own driver. */
+/** The kind of GPU a renderer string names. [ADRENO] has Turnip and the other adrenotools drivers, [XCLIPSE] has RADV and [MALI] PanVK (see RendererDriverCatalog for
+ * which ones Auto uses); every other named GPU runs on the phone's own driver. */
 enum class GpuFamily(val tag: String) { ADRENO("adreno"), MALI("mali"), POWERVR("powervr"), XCLIPSE("xclipse"), OTHER("other"), UNKNOWN("unknown") }
 
-/** A GPU as far as driver compatibility goes: its family, and for an Adreno its model ("840") and generation (8). */
+/** A GPU as far as driver compatibility goes: its family, its model ("840", "g68" for a Mali) and for an Adreno the generation (8). */
 data class GpuClass(val family: GpuFamily, val model: String = "") {
     /** The first digit of an Adreno model: 6 for 650, 7 for 750, 8 for 840; 0 when there is no model. */
     val generation: Int get() = model.firstOrNull()?.takeIf { it.isDigit() }?.digitToInt() ?: 0
@@ -15,7 +16,7 @@ data class GpuClass(val family: GpuFamily, val model: String = "") {
 enum class DriverFit { FITS, UNTESTED, NO }
 
 /**
- * What the registry says a driver is for: [gpus] are Adreno models ("840") or generations ("8xx"), [family] the GPU family
+ * What the registry says a driver is for: [gpus] are models ("840") or generations ("8xx") of the family, [family] the GPU family
  * (`adreno` when the entry does not say). An entry with no [gpus] is untagged.
  */
 data class DriverTags(val gpus: List<String>, val family: String = "adreno") {
@@ -28,6 +29,10 @@ data class DriverTags(val gpus: List<String>, val family: String = "adreno") {
  */
 object DriverCompatibility {
     private val ADRENO = Regex("\\badreno\\s*(?:\\(tm\\)\\s*)?([0-9]{3,4})(?:v[0-9]+)?\\b", RegexOption.IGNORE_CASE)
+    private val XCLIPSE = Regex("\\bxclipse\\s*(?:\\(tm\\)\\s*)?([0-9]{3,4})\\b", RegexOption.IGNORE_CASE)
+    private val MALI = Regex("\\b(?:mali|immortalis)-(g[0-9]{1,3})\\b", RegexOption.IGNORE_CASE)
+    private val XCLIPSE_DRIVER = Regex("radv|radeon|xclipse", RegexOption.IGNORE_CASE)
+    private val MALI_DRIVER = Regex("panvk|panfrost|mali", RegexOption.IGNORE_CASE)
 
     /** The GPU a Vulkan renderer string names ("Adreno (TM) 840", "Mali-G720-Immortalis MC12", "PowerVR ...", "Samsung Xclipse 940"). Empty or "unknown" is [GpuFamily.UNKNOWN]. */
     @JvmStatic
@@ -36,11 +41,27 @@ object DriverCompatibility {
         if (name.isEmpty() || name.contains("unknown")) return GpuClass(GpuFamily.UNKNOWN)
         return when {
             name.contains("adreno") -> GpuClass(GpuFamily.ADRENO, ADRENO.find(renderer.orEmpty())?.groupValues?.get(1).orEmpty())
-            name.contains("mali") || name.contains("immortalis") -> GpuClass(GpuFamily.MALI)
+            name.contains("mali") || name.contains("immortalis") -> GpuClass(GpuFamily.MALI, MALI.find(renderer.orEmpty())?.groupValues?.get(1).orEmpty().lowercase(Locale.ROOT))
             name.contains("powervr") -> GpuClass(GpuFamily.POWERVR)
-            name.contains("xclipse") -> GpuClass(GpuFamily.XCLIPSE)
+            name.contains("xclipse") -> GpuClass(GpuFamily.XCLIPSE, XCLIPSE.find(renderer.orEmpty())?.groupValues?.get(1).orEmpty())
             else -> GpuClass(GpuFamily.OTHER)
         }
+    }
+
+    /** Whether a driver's name or library says it is one for [family]: a RADV build for Xclipse, a PanVK one for Mali. Adreno drivers are judged by [fit]. */
+    @JvmStatic
+    fun namesDriverFor(family: GpuFamily, name: String): Boolean = when (family) {
+        GpuFamily.XCLIPSE -> XCLIPSE_DRIVER.containsMatchIn(name)
+        GpuFamily.MALI -> MALI_DRIVER.containsMatchIn(name)
+        else -> false
+    }
+
+    /** What the settings call the kind of driver a GPU without Turnip has in the catalog. */
+    @JvmStatic
+    fun driverType(family: GpuFamily): String = when (family) {
+        GpuFamily.XCLIPSE -> "RADV"
+        GpuFamily.MALI -> "PanVK"
+        else -> "System"
     }
 
     /** Turnip supports Adreno 6xx and newer; an older Adreno (or one without a readable model) is not ruled out by generation here. */
@@ -69,13 +90,15 @@ object DriverCompatibility {
 
     /**
      * How [name] (with its registry [tags], when it has them) stands against [gpu]. A GPU that is not an Adreno fits only a driver tagged for its own
-     * family. An Adreno takes the tags first, then the name's generation, and an untagged driver the name says nothing about is [DriverFit.UNTESTED].
+     * family (and model, when both are known); it also takes an untagged driver named as one for its family. An Adreno takes the tags first, then the name's generation, and an untagged driver the name says nothing about is [DriverFit.UNTESTED].
      */
     @JvmStatic
     fun fit(gpu: GpuClass, tags: DriverTags?, name: String): DriverFit {
         if (gpu.family == GpuFamily.UNKNOWN) return DriverFit.UNTESTED
         if (gpu.family != GpuFamily.ADRENO) {
-            return if (tags != null && tags.family.equals(gpu.family.tag, ignoreCase = true)) DriverFit.FITS else DriverFit.NO
+            if (tags == null) return if (namesDriverFor(gpu.family, name)) DriverFit.UNTESTED else DriverFit.NO
+            val model = !tags.tagged || gpu.model.isEmpty() || tags.gpus.any { tagMatches(it, gpu) }
+            return if (tags.family.equals(gpu.family.tag, ignoreCase = true) && model) DriverFit.FITS else DriverFit.NO
         }
         if (tags != null && !tags.family.equals(GpuFamily.ADRENO.tag, ignoreCase = true)) return DriverFit.NO
         if (gpu.model.isNotEmpty() && gpu.generation < FIRST_TURNIP_GENERATION) return DriverFit.NO

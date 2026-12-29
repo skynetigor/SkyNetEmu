@@ -407,18 +407,20 @@ private fun LinuxContainerEditorBody(
     var screenSize by remember { mutableStateOf(editing?.screenSize ?: Container.DEFAULT_SCREEN_SIZE) }
     var chosenRuntimeId by remember { mutableStateOf(editing?.let { LinuxRuntime.resolve(context, it)?.id } ?: "") }
     var driverId by remember { mutableStateOf(editing?.getExtra(LinuxDriverManager.EXTRA_DRIVER) ?: steam?.defaults?.driver ?: "") }
-    // A GPU without a Turnip driver (System type): Linux programs run on bionic with the phone's own Vulkan driver, nothing else works there.
+    // A GPU without a Turnip driver: Linux programs run on bionic, with the phone's own Vulkan driver or the catalog's for it (RADV, PanVK).
     val gpuSystem = remember { GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM }
+    val systemOnly = remember { com.winlator.cmod.contents.RendererDriverCatalog.systemOnly(context) }
     var rendererDriverId by remember {
         // On bionic this picks the game's Turnip driver alone (the screen renderer chooses its own at launch): show the game's.
         val gameTurnip = editing?.takeIf { it.getExtra(LinuxBionicSession.EXTRA) == "1" }
             ?.let { GraphicsDriverConfigDialog.parseGraphicsDriverConfig(it.graphicsDriverConfig)["version"].orEmpty() }.orEmpty()
         mutableStateOf(
-            if (gpuSystem) "system"
+            if (systemOnly) "system"
             else if (gameTurnip.equals("System", ignoreCase = true)) "system"
+            else if (gpuSystem) com.winlator.cmod.ui.settings.shownDriverVersion(context, gameTurnip.ifEmpty { "auto" })
             else gameTurnip.ifEmpty { editing?.rendererDriverId ?: "auto" })
     }
-    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId, forRenderer = true) { rendererDriverId = it }
+    val rendererDriverPicker = rememberRendererDriverPicker(rendererDriverId, forRenderer = !gpuSystem) { rendererDriverId = it }
     var emulator by remember { mutableStateOf(editing?.let { LinuxEmulator.choice(it) } ?: if (steam != null) LinuxEmulator.BOX64 else LinuxEmulator.NONE) }
     var emulatorId by remember { mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_ID) ?: steam?.defaults?.emulator ?: "") }
     var emulatorPreset by remember {
@@ -718,7 +720,8 @@ private fun LinuxContainerEditorBody(
                 }
                 if (gpuSystem) {
                     SettingGpuDriverType()
-                    Text("On this GPU Linux programs run on Android's own libraries (bionic) on the phone's Vulkan driver. " +
+                    Text("On this GPU Linux programs run on Android's own libraries (bionic)" +
+                        (if (systemOnly) " on the phone's Vulkan driver. " else ". ") +
                         "The Steam client itself still runs on the glibc runtime.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -853,7 +856,7 @@ private fun LinuxContainerEditorBody(
                     // On bionic this is the game's Turnip driver; the renderer picks its own.
                     RendererDriverPicker(rendererDriverId, rendererDriverPicker,
                         if (gpuSystem) "Vulkan driver" else if (bionic) "Turnip driver" else "Renderer driver",
-                        if (softwareOutput) "" else "auto") { rendererDriverId = it }
+                        if (softwareOutput && !gpuSystem) "" else "auto") { rendererDriverId = it }
                 }
                 if (!gpuSystem) {
                     SettingsDivider()

@@ -42,13 +42,16 @@ data class NativeEnvironmentFacts(
     val wrapperIcd: String?,
     /** The container's graphics driver config, parsed: `version` picks the driver, the rest is what `WrapperEnvironment` maps. */
     val graphics: Map<String, String>,
-    /** The device has no Adreno GPU (`GpuDriverType.SYSTEM`): the Turnip choice is ignored. */
+    /** The phone's own driver is the only one for this GPU (`RendererDriverCatalog.systemOnly`): the driver choice is ignored. */
     val systemDriver: Boolean,
     val driver: AdrenotoolsDriverFacts?,
     /** Whether the device GPU is a Qualcomm one; asked only when the BCn compute path is chosen. */
     val qualcomm: () -> Boolean = { false },
     /** The device id and vendor id a GPU name stands for; asked only when a GPU name is chosen. */
     val gpuIdentity: (String) -> Pair<String, String> = { "" to "" },
+    /** See the fields of the same names in [WrapperEnvironmentFacts]. */
+    val nativeBcn: Boolean = false,
+    val disabledExtensions: List<String> = emptyList(),
 )
 
 /**
@@ -66,7 +69,7 @@ object NativeEnvironment {
     fun driverId(graphics: Map<String, String>, systemDriver: Boolean): String? =
         if (systemDriver) "System" else graphics["version"]
 
-    /** Whether [driverId] asks for a Turnip build to be loaded. */
+    /** Whether [driverId] asks for a driver build to be loaded. */
     @JvmStatic
     fun usesDriver(driverId: String?): Boolean = driverId != null && driverId.isNotEmpty() && "System" != driverId
 
@@ -101,7 +104,7 @@ object NativeEnvironment {
         plan.setEnv("VK_LAYER_PATH", "$root/usr/share/vulkan/implicit_layer.d:$root/usr/share/vulkan/explicit_layer.d")
         plan.setEnv("WRAPPER_LAYER_PATH", "$root/usr/lib")
         plan.setEnv("WRAPPER_CACHE_PATH", "$root/usr/var/cache")
-        // Turnip builds are for Adreno only; the driver fact is empty when the id says no driver (or the device could not supply it).
+        // The driver fact is empty when the id says no driver (or the device could not supply it).
         f.driver?.takeIf { usesDriver(driverId(f.graphics, f.systemDriver)) }?.let {
             plan.setEnv("ADRENOTOOLS_DRIVER_PATH", it.driverPath)
             plan.setEnv("ADRENOTOOLS_HOOKS_PATH", it.hooksPath)
@@ -113,6 +116,7 @@ object NativeEnvironment {
         val wrapper = WrapperEnvironment.entries(WrapperEnvironmentFacts(
             config = f.graphics, vulkanPatch = WRAPPER_VK_PATCH, spoofGpuName = true, limitMemory = false, dri3Disabled = false,
             qualcomm = f.qualcomm, gpuIdentity = f.gpuIdentity,
+            nativeBcn = f.nativeBcn, disabledExtensions = f.disabledExtensions,
         ))
         for ((name, value) in wrapper) plan.setEnv(name, value)
     }

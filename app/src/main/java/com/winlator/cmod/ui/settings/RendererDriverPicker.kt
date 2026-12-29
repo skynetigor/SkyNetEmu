@@ -31,8 +31,8 @@ internal fun rememberRendererDriverPicker(
 ): RendererDriverPickerState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // A GPU without a Turnip driver has one Android driver: its own.
-    val systemDriver = remember { com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM }
+    // A GPU the catalog has no driver for has one Android driver: its own.
+    val systemDriver = remember { RendererDriverCatalog.systemOnly(context) }
     val state = remember {
         RendererDriverPickerState().also { if (systemDriver) it.options = listOf(DriverOption("system", "System", true)) }
     }
@@ -86,7 +86,7 @@ internal fun linuxGameAutoDriver(containerDriver: String, installed: Boolean, re
 
 /**
  * Android AdrenoTools drivers, shared with Wine; Linux's glibc Turnip packages are separate. [autoDriver]: the driver "Auto" stands for in
- * this row (see RendererDriverCatalog.autoLabel); a Linux session needs one that imports dma-bufs.
+ * this row (see RendererDriverCatalog.autoLabel). An Adreno's Linux session needs one that imports dma-bufs; elsewhere the row is the game's.
  */
 @Composable
 internal fun RendererDriverPicker(
@@ -95,7 +95,11 @@ internal fun RendererDriverPicker(
 ) {
     val context = LocalContext.current
     LaunchedEffect(autoDriver, state.options) {
-        state.autoLabel = withContext(Dispatchers.IO) { RendererDriverCatalog.autoLabel(context, autoDriver, true) }
+        state.autoLabel = withContext(Dispatchers.IO) {
+            val otherGpu = RendererDriverCatalog.otherGpuEntry(context) != null
+            RendererDriverCatalog.autoLabel(context, autoDriver,
+                if (otherGpu) RendererDriverCatalog.Use.GAME else RendererDriverCatalog.Use.NATIVE_RENDERER)
+        }
     }
     val options = state.options.map { if (it.id == "auto") it.copy(label = state.autoLabel) else it }
     SettingDriverChoice(label, selected, options, state.installing, state.install, {

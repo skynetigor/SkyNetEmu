@@ -22,30 +22,30 @@ class AutoDriverLabelTest {
     private val catalog = RendererDriverCatalog.parse(
         """{"schema":1,"drivers":[${entry("low", "840", 1, true)},${entry("fast", "840", 100, false)},${entry("mid", "840", 50, true)}]}""")
 
-    private fun pick(gpu: String, dmaBuf: Boolean, installed: Map<String, String> = emptyMap()) =
-        RendererDriverCatalog.pick(catalog, "Adreno (TM) $gpu", 34, dmaBuf) { installed[it.id].orEmpty() }
+    private fun pick(gpu: String, use: RendererDriverCatalog.Use, installed: Map<String, String> = emptyMap()) =
+        RendererDriverCatalog.pick(catalog, "Adreno (TM) $gpu", null, 34, use) { installed[it.id].orEmpty() }
 
     @Test
     fun theBestMatchIsPickedEvenWhenOnlyALowerOneIsInstalled() {
-        assertEquals("fast", pick("840", false, mapOf("low" to "low")))
-        assertEquals("mid", pick("840", true))
-        assertEquals("an installed copy is named by its own id", "my-mid", pick("840", true, mapOf("mid" to "my-mid")))
+        assertEquals("fast", pick("840", RendererDriverCatalog.Use.GAME, mapOf("low" to "low")))
+        assertEquals("mid", pick("840", RendererDriverCatalog.Use.NATIVE_RENDERER))
+        assertEquals("an installed copy is named by its own id", "my-mid", pick("840", RendererDriverCatalog.Use.NATIVE_RENDERER, mapOf("mid" to "my-mid")))
     }
 
     @Test
     fun aGpuWithoutAnEntryUsesTheSystemDriverUnlessDmaBufsAreNeeded() {
-        assertEquals("system", pick("750", false))
-        assertEquals("", pick("750", true))
+        assertEquals("system", pick("750", RendererDriverCatalog.Use.GAME))
+        assertEquals("", pick("750", RendererDriverCatalog.Use.NATIVE_RENDERER))
     }
 
     @Test
     fun theLabelNamesTheDriver() {
         val folder = File(context.filesDir, "contents/adrenotools/v863").apply { mkdirs() }
         File(folder, "meta.json").writeText("""{"name":"v863.1","driverVersion":"Vulkan 1.3"}""")
-        assertEquals("Auto (v863.1)", RendererDriverCatalog.autoLabel(context, "v863", true))
-        assertEquals("Auto (not-installed)", RendererDriverCatalog.autoLabel(context, "not-installed", true))
-        assertEquals("Auto (System)", RendererDriverCatalog.autoLabel(context, "System", true))
-        assertEquals("Auto", RendererDriverCatalog.autoLabel(context, "", true))
+        assertEquals("Auto (v863.1)", RendererDriverCatalog.autoLabel(context, "v863", RendererDriverCatalog.Use.NATIVE_RENDERER))
+        assertEquals("Auto (not-installed)", RendererDriverCatalog.autoLabel(context, "not-installed", RendererDriverCatalog.Use.NATIVE_RENDERER))
+        assertEquals("Auto (System)", RendererDriverCatalog.autoLabel(context, "System", RendererDriverCatalog.Use.NATIVE_RENDERER))
+        assertEquals("Auto", RendererDriverCatalog.autoLabel(context, "", RendererDriverCatalog.Use.NATIVE_RENDERER))
     }
 
     @Test

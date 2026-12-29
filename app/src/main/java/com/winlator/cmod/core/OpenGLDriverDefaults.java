@@ -3,6 +3,7 @@ package com.winlator.cmod.core;
 import android.content.Context;
 
 import com.winlator.cmod.container.Container;
+import com.winlator.cmod.contents.RendererDriverCatalog;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -26,7 +27,7 @@ public final class OpenGLDriverDefaults {
 
             String config = data.optString("graphicsDriverConfig", Container.DEFAULT_GRAPHICSDRIVERCONFIG);
             String selectedVersion = resolveDriverVersion(context, configValue(config, "version"));
-            boolean freedreno = isTurnipDriver(selectedVersion);
+            boolean freedreno = usesTurnip(context, selectedVersion);
             EnvVars environment = new EnvVars(data.optString("envVars", Container.DEFAULT_ENV_VARS));
             boolean automaticOverride = false;
 
@@ -56,7 +57,7 @@ public final class OpenGLDriverDefaults {
 
         String config = container.getGraphicsDriverConfig();
         String selectedVersion = resolveDriverVersion(context, configValue(config, "version"));
-        boolean freedreno = isTurnipDriver(selectedVersion);
+        boolean freedreno = usesTurnip(context, selectedVersion);
         EnvVars environment = new EnvVars(container.getEnvVars());
         boolean automaticOverride = false;
 
@@ -74,16 +75,25 @@ public final class OpenGLDriverDefaults {
         return true;
     }
 
+    /** "auto" and a Turnip name mean a Turnip build only on an Adreno: elsewhere "auto" is another driver, without freedreno's OpenGL. */
+    public static boolean usesTurnip(Context context, String version) {
+        return isTurnipDriver(version) && GpuDriverType.forDevice(context) == GpuDriverType.TURNIP;
+    }
+
     public static boolean isTurnipDriver(String version) {
         String value = version == null ? "" : version.toLowerCase(Locale.ROOT);
-        // "auto" is the catalog's Turnip for this GPU (resolveDriverVersion keeps it only where a Turnip build applies)
+        // "auto" is the catalog's driver for this GPU, a Turnip build on an Adreno (see usesTurnip)
         return value.contains("turnip") || value.startsWith("tu-") || value.startsWith("mesa-turnip") || value.equals(GameDriverDefaults.AUTO);
     }
 
     private static String resolveDriverVersion(Context context, String configuredVersion) {
         // a blank version is a new container that has no choice yet: the same "auto"
         if (configuredVersion == null || configuredVersion.isEmpty() || GameDriverDefaults.AUTO.equalsIgnoreCase(configuredVersion)) {
-            return GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM ? DefaultVersion.WRAPPER : GameDriverDefaults.AUTO;
+            return RendererDriverCatalog.systemOnly(context) ? DefaultVersion.WRAPPER : GameDriverDefaults.AUTO;
+        }
+        if (RendererDriverCatalog.otherGpuEntry(context) != null) {
+            boolean keep = DefaultVersion.WRAPPER.equalsIgnoreCase(configuredVersion) || RendererDriverCatalog.fitsOtherGpu(context, configuredVersion);
+            return keep ? configuredVersion : GameDriverDefaults.AUTO;
         }
         String candidate = isTurnipDriver(configuredVersion)
                 ? configuredVersion

@@ -100,7 +100,7 @@ public class RendererOptionsDialog extends ContentDialog {
         }
         spDriver.setSelection(drvSel);
         new Thread(() -> {
-            String label = RendererDriverCatalog.autoLabel(ctx, "auto", false);
+            String label = RendererDriverCatalog.autoLabel(ctx, "auto", RendererDriverCatalog.Use.RENDERER);
             spDriver.post(() -> {
                 driverLabels.set(0, label);
                 ((ArrayAdapter<?>) spDriver.getAdapter()).notifyDataSetChanged();

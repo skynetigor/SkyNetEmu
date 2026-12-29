@@ -21,6 +21,10 @@ data class WrapperEnvironmentFacts(
     val qualcomm: () -> Boolean = { false },
     /** The device id and the vendor id the GPU name stands for (from `gpu_cards.json`). */
     val gpuIdentity: (String) -> Pair<String, String> = { "" to "" },
+    /** The game's driver decodes BCn textures itself (RADV, PanVK): the automatic emulation stays off, on top of RADV's it leaves games black. */
+    val nativeBcn: Boolean = false,
+    /** Extensions that do not work with the game's driver on this GPU: hidden besides the ones the user disabled. */
+    val disabledExtensions: List<String> = emptyList(),
 )
 
 /**
@@ -61,7 +65,9 @@ object WrapperEnvironment {
         val c = f.config
 
         out["WRAPPER_VK_VERSION"] = value(c, "vulkanVersion") + "." + f.vulkanPatch
-        out["WRAPPER_EXTENSION_BLACKLIST"] = value(c, "blacklistedExtensions")
+        val disabled = value(c, "blacklistedExtensions")
+        out["WRAPPER_EXTENSION_BLACKLIST"] = if (f.disabledExtensions.isEmpty()) disabled
+            else (disabled.split(",").filter { it.isNotEmpty() } + f.disabledExtensions).distinct().joinToString(",")
 
         val gpuName = value(c, "gpuName")
         if (gpuName != "Device" && f.spoofGpuName) {
@@ -89,7 +95,7 @@ object WrapperEnvironment {
 
         val bcnEmulation = value(c, "bcnEmulation")
         val compute = value(c, "bcnEmulationType") == "compute"
-        when (bcnEmulation) {
+        when (if (bcnEmulation == "auto" && f.nativeBcn) "none" else bcnEmulation) {
             "auto" -> {
                 if (compute && !f.qualcomm()) {
                     out["ENABLE_BCN_COMPUTE"] = "1"

@@ -126,7 +126,6 @@ import com.winlator.cmod.ui.settings.filterDxvkForVkd3d
 import com.winlator.cmod.ui.settings.installAdrenoDriver
 import com.winlator.cmod.ui.settings.installRuntimeComponent
 import com.winlator.cmod.ui.settings.isDxvkCompatibleWithVkd3d
-import com.winlator.cmod.ui.settings.isTurnipDriver
 import com.winlator.cmod.ui.settings.isVkd3dEnabled
 import com.winlator.cmod.ui.settings.loadSettingsCatalog
 import com.winlator.cmod.ui.settings.loadWineRuntimeOptions
@@ -1358,7 +1357,7 @@ private fun ShortcutCategoryV2(
                 ShortcutVulkanExtensionsV2(context, s.driverVersion, s.blacklistedExtensions) {
                     s.blacklistedExtensions = it; s.graphics("blacklistedExtensions", it)
                 }
-                if (isTurnipDriver(s.driverVersion)) {
+                if (com.winlator.cmod.core.OpenGLDriverDefaults.usesTurnip(context, s.driverVersion)) {
                     SettingsDivider()
                     SettingChoice("Rendering Mode", s.renderingMode, com.winlator.cmod.ui.settings.RENDERING_MODES) { s.applyRenderingMode(it) }
                 }

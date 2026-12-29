@@ -8,9 +8,9 @@ import com.winlator.cmod.container.Container
 import com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog
 import com.winlator.cmod.contentdialog.WineD3DConfigDialog
 import com.winlator.cmod.contents.AdrenotoolsManager
+import com.winlator.cmod.contents.RendererDriverCatalog
 import com.winlator.cmod.core.EnvVars
 import com.winlator.cmod.core.GPUInformation
-import com.winlator.cmod.core.GpuDriverType
 import com.winlator.cmod.SettingsFragment
 import com.winlator.cmod.xenvironment.ImageFs
 import java.io.File
@@ -34,8 +34,17 @@ object LinuxNativeEnvironment {
         val sysvshm = File(imageFs.libDir, "libandroid-sysvshm.so")
         val icd = LinuxBionicSession.writeIcd(context, imageFs)
         val graphics = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(container.graphicsDriverConfig)
-        val systemDriver = GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM
+        val systemDriver = RendererDriverCatalog.systemOnly(context)
+        // On an Adreno an unnamed driver is inherited from the screen renderer. A GPU with another driver (Xclipse, Mali) has an EGL renderer here, so the
+        // game's driver is chosen now; one that is for a different GPU is replaced.
+        val gpuEntry = RendererDriverCatalog.otherGpuEntry(context)
+        if (gpuEntry != null) {
+            val resolved = RendererDriverCatalog.resolve(
+                context, graphics["version"].orEmpty().ifEmpty { RendererDriverCatalog.AUTO }, RendererDriverCatalog.Use.GAME, null)
+            graphics["version"] = if (resolved.equals("system", ignoreCase = true)) "System" else resolved
+        }
         val driverId = NativeEnvironment.driverId(graphics, systemDriver)
+        val quirks = gpuEntry?.takeIf { NativeEnvironment.usesDriver(driverId) }
         var driver: AdrenotoolsDriverFacts? = null
         if (NativeEnvironment.usesDriver(driverId)) driver = readDriver(context, imageFs, driverId!!)
         return NativeEnvironmentFacts(
@@ -52,6 +61,8 @@ object LinuxNativeEnvironment {
             gpuIdentity = { name ->
                 WineD3DConfigDialog.getDeviceIdFromGPUName(context, name) to WineD3DConfigDialog.getVendorIdFromGPUName(context, name)
             },
+            nativeBcn = quirks?.nativeBcn == true,
+            disabledExtensions = quirks?.disabledExtensions.orEmpty(),
         )
     }
 

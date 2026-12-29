@@ -90,7 +90,9 @@ class RendererChoice(private val host: RendererChoiceHost) {
                     if (host.linuxSession) LinuxSessionStarter.stage("renderer_selection")
                     host.preloaderDialog!!.setStatusText("Selecting Android renderer driver…")
                     resolvedRendererDriverId = RendererDriverCatalog.resolve(
-                        activity.applicationContext, "auto", host.isLinuxNativeOutput(), host.preloaderDialog!!::setStatusText)
+                        activity.applicationContext, "auto",
+                        if (host.isLinuxNativeOutput()) RendererDriverCatalog.Use.NATIVE_RENDERER else RendererDriverCatalog.Use.RENDERER,
+                        host.preloaderDialog!!::setStatusText)
                     Log.i("RendererDriver", "requested=auto selected=$resolvedRendererDriverId")
                     if (host.linuxSession) LinuxSessionStarter.stage("renderer_selected")
                     host.preloaderDialog!!.setStatusText(activity.getString(R.string.starting_up))
@@ -109,7 +111,9 @@ class RendererChoice(private val host: RendererChoiceHost) {
         val activity = host.activity
         if (linuxNativeOutput) {
             vkRenderer.requireDmaBufImport { message -> showFailure(message) }
-        } else if (resolvedRendererDriverId != null && !"system".equals(resolvedRendererDriverId, ignoreCase = true)) {
+        } else if (resolvedRendererDriverId != null && !"system".equals(resolvedRendererDriverId, ignoreCase = true)
+            // Without a Turnip build the phone's own driver is a working renderer: fall back to it instead of ending the session.
+            && RendererDriverCatalog.otherGpuEntry(activity) == null) {
             vkRenderer.requireSelectedDriver { message -> showFailure(message) }
         }
 

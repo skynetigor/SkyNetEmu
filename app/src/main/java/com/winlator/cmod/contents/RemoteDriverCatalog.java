@@ -34,7 +34,7 @@ public final class RemoteDriverCatalog {
         public final String url;
         /** "stable", "prerelease" or null. */
         public final String channel;
-        /** What the registry says the driver is for: Adreno models ("840") or generations ("8xx"); empty when the entry is untagged. */
+        /** What the registry says the driver is for: models ("840") or generations ("8xx") of the family; empty when the entry is untagged. */
         public final List<String> gpus;
         /** The GPU family the entry is for ("adreno" when it does not say). */
         public final String family;
