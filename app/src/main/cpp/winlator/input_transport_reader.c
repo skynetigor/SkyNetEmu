@@ -39,6 +39,11 @@ static int (*next_fcntl64)(int, int, ...);
 static int (*next_dup)(int);
 static int (*next_dup2)(int, int);
 static int (*next_dup3)(int, int, int);
+#ifndef __ANDROID__
+/* Looked up, not linked: a glibc program under the Android Box64 runs on Android's libc, which has no robust mutexes (a linked call jumps to nowhere). */
+static int (*set_robust)(pthread_mutexattr_t *, int);
+static int (*make_consistent)(pthread_mutex_t *);
+#endif
 static const int button_codes[] = {BTN_A, BTN_B, BTN_X, BTN_Y, BTN_TL, BTN_TR,
                                   BTN_SELECT, BTN_START, BTN_THUMBL, BTN_THUMBR};
 static const int axis_codes[] = {ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_BRAKE, ABS_GAS, ABS_HAT0X, ABS_HAT0Y};
@@ -56,6 +61,10 @@ static void initialize(void) {
     next_dup = dlsym(RTLD_NEXT, "dup");
     next_dup2 = dlsym(RTLD_NEXT, "dup2");
     next_dup3 = dlsym(RTLD_NEXT, "dup3");
+#ifndef __ANDROID__
+    set_robust = dlsym(RTLD_NEXT, "pthread_mutexattr_setrobust");
+    make_consistent = dlsym(RTLD_NEXT, "pthread_mutex_consistent");
+#endif
     if (!next_fcntl || !next_dup || !next_dup2 || !next_dup3)
         fprintf(stderr, "SkyInput: libc descriptor entry points unavailable\n");
     for (int i = 0; i < READER_FDS; i++) handles[i].fd = -1;
@@ -189,7 +198,7 @@ int sky_input_open(const char *dir, int slot, int flags, int xbox_axes) {
     pthread_mutexattr_init(&attributes);
     pthread_mutexattr_setpshared(&attributes, PTHREAD_PROCESS_SHARED);
 #ifndef __ANDROID__
-    pthread_mutexattr_setrobust(&attributes, PTHREAD_MUTEX_ROBUST);
+    if (set_robust && make_consistent) set_robust(&attributes, PTHREAD_MUTEX_ROBUST);
 #endif
     int error = pthread_mutex_init(&r->state->lock, &attributes);
     pthread_mutexattr_destroy(&attributes);
@@ -232,7 +241,7 @@ static int lock_state(struct shared_cursor *state) {
     if (error == EOWNERDEAD) {
         state->initial = 1;
         state->count = state->position = 0;
-        error = pthread_mutex_consistent(&state->lock);
+        error = make_consistent(&state->lock);
     }
 #endif
     if (error) { errno = error; return -1; }
