@@ -588,7 +588,33 @@ public final class LinuxSteamGames {
             File file = ContainerManager.addLinuxShortcut(context, container, name, LinuxSession.STEAM_GAME_PREFIX + game.appId, extras);
             takenNames.add(file.getName());
             applyDefaults(context, container, game, file);
+            com.skynetemu.app.steamlibrary.SteamSetups.complete(context, container, file, Long.parseLong(game.appId), game.copyId);
         }
+    }
+
+    /**
+     * Makes the shortcut that runs one installed copy of a game in this Linux container, also when its files were downloaded for Windows (they can hold a Linux program);
+     * the one that is there already is returned as it is. Null when the copy is not installed.
+     */
+    public static File addShortcut(Context context, Container container, String appId, String copyId) {
+        for (Game game : copies(container)) {
+            if (!game.appId.equals(appId) || !game.copyId.equals(copyId)) continue;
+            File[] files = container.getDesktopDir().listFiles((dir, name) -> name.endsWith(".desktop"));
+            if (files != null) for (File file : files) {
+                String own = valueOf(file, SteamCopies.EXTRA + "=");
+                if ((LinuxSession.STEAM_GAME_PREFIX + appId).equals(valueOf(file, "Exec=")) && copyId.equals(own == null ? "" : own)) return file;
+            }
+            String name = game.title;
+            if (ContainerManager.linuxShortcutFile(container, name).exists()) name = game.title + " (Linux)";
+            if (ContainerManager.linuxShortcutFile(container, name).exists()) name = game.name + " (" + (copyId.isEmpty() ? appId : copyId) + ")";
+            Map<String, String> extras = new HashMap<>();
+            extras.put("steamAppClient", "1");
+            if (!copyId.isEmpty()) extras.put(SteamCopies.EXTRA, copyId);
+            File file = ContainerManager.addLinuxShortcut(context, container, name, LinuxSession.STEAM_GAME_PREFIX + appId, extras);
+            applyDefaults(context, container, game, file);
+            return file;
+        }
+        return null;
     }
 
     /** The value of the first line of a shortcut that starts with {@code key} (which ends with "="), or null. */

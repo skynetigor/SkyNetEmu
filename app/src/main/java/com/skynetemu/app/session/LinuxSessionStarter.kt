@@ -350,6 +350,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
      */
     fun resolveRuntime(shortcutPath: String?): Boolean {
         val activity = host.activity
+        if (!LinuxComponentsDialog.ready(activity, host.container, host.shortcut)) return false
         host.linuxRuntime = LinuxRuntime.resolve(activity, LinuxEmulatorSetup.of(host.container, host.shortcut))
         if (host.linuxRuntime == null) {
             android.widget.Toast.makeText(activity, "This container's Linux runtime is not installed. Download it in Components.",

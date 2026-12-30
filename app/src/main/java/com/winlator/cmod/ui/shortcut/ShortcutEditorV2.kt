@@ -1160,7 +1160,9 @@ private fun ShortcutCategoryV2(
             ShortcutFrameGenerationCard(s, context)
         }
         "General" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SettingsCard { SettingText("Name", s.name) { s.name = it } }
+            // A Steam game's shortcut is a platform of one version: it has no name of its own, and a copy of it would only be a second one of the same.
+            val steamGame = com.skynetemu.app.steamlibrary.SteamGameLibrary.gameOf(s.shortcut) != 0L
+            if (!steamGame) SettingsCard { SettingText("Name", s.name) { s.name = it } }
             RunnerCard(s, runtimeOptions, installBuild, changeRunner, context)
             if (s.shortcut.getExtra(com.skynetemu.app.steamhost.SteamAppClientLaunch.EXTRA) == "1") SettingsCard {
                 var offline by remember { mutableStateOf(s.shortcut.getExtra(com.skynetemu.app.steamhost.SteamAppClientLaunch.EXTRA_OFFLINE) == "1") }
@@ -1170,7 +1172,12 @@ private fun ShortcutCategoryV2(
             }
             SettingsCard {
                 val currentLabel = environmentLabel(s.container)
-                if (containers.size > 1) {
+                if (steamGame) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("Environment", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(currentLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                    }
+                } else if (containers.size > 1) {
                     val labels = containers.associate { it.id to environmentLabel(it) }
                     SettingChoice("Environment", currentLabel, labels.values.toList()) { selected ->
                         labels.entries.firstOrNull { it.value == selected }?.key?.let(changeContainer)

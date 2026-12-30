@@ -66,15 +66,14 @@ class SteamCopiesTest {
         assertEquals("7-windows-public-1", (plan("windows") as SteamAlreadyInstalled).copy.copyId)
     }
 
-    @Test fun filesThatHoldBothPlatformsCanBeInstalledForEach() {
+    @Test fun theSameFilesAreNeverFetchedAgainForAnotherPlatform() {
         val shared = SteamAppInfo.fromTree(7, node("common" to node("name" to "Game"), "config" to node("installdir" to "Game Dir"),
             "depots" to node("71" to node("manifests" to node("public" to node("gid" to "1", "size" to "100"))), "branches" to node("public" to node("buildid" to "1")))))
         fun plan(platform: String) = SteamInstallPlanner.plan(shared, platform, "public", "english", null, library)
-        val windows = install(plan("windows"))
-        File(windows.folder, "game.exe").writeBytes(ByteArray(128).also { it[0] = 'M'.code.toByte(); it[1] = 'Z'.code.toByte() })
-        assertTrue("no Linux program: it would be the same game again", plan("linux") is SteamAlreadyInstalled)
-        File(windows.folder, "game").writeBytes(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 2, 1, 1, 0) + ByteArray(56).also { it[10] = 0x3e })
-        assertEquals("7-linux-public-1", (plan("linux") as SteamInstallPlan).copyId)
+        SteamUnfinished.write(plan("windows") as SteamInstallPlan)
+        assertEquals("a stopped download of the same files goes on", "windows", (plan("linux") as SteamInstallPlan).platform)
+        install(plan("windows"))
+        assertTrue(plan("linux") is SteamAlreadyInstalled)
         assertTrue(plan("windows") is SteamAlreadyInstalled)
     }
 

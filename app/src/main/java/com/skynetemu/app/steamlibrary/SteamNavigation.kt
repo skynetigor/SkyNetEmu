@@ -16,11 +16,12 @@ object SteamNavigation {
     /** An intent that opens [appId]'s page in the app (a request code per game keeps the extras of one notification from replacing another's). */
     @JvmStatic
     fun pendingIntent(context: Context, appId: Long): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_APP_ID, appId)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        return PendingIntent.getActivity(context, (appId and 0x7fffffff).toInt(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return PendingIntent.getActivity(context, (appId and 0x7fffffff).toInt(), intent(context, appId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
+
+    fun intent(context: Context, appId: Long): Intent = Intent(context, MainActivity::class.java)
+        .putExtra(EXTRA_APP_ID, appId)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
     /** Called by the activity with each intent it gets. */
     @JvmStatic

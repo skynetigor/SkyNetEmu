@@ -53,6 +53,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -88,21 +108,32 @@ sealed interface DetailsLoad {
     class Failed(val message: String) : DetailsLoad
 }
 
-/** One installed version of the game on its page. [shortcut] is null while it has none yet; [problem] says why it could not get one. */
-class CopyRow(val game: InstalledSteamGame, val shortcut: Shortcut?, val problem: String?)
+/** What the page adds to a [SteamWay]: read from its shortcut and the registry, in the background. */
+class WayInfo(val needsSignIn: Boolean, val note: String?)
 
-/** The state behind the page of one Steam game: its installed versions, Steam's data for it, and the choice of platform and version. The downloads are the download center's. */
+/**
+ * The state behind the page of one Steam game: what of it is on the device ([SteamGameLibrary]), Steam's data for it, and what can be installed. The downloads are the download
+ * center's. The library has read the game already, so the page can draw it at once; everything here corrects or adds to that.
+ */
 class SteamDetailsModel(private val context: Context, val appId: Long, val name: String, knownPlatforms: List<String>) : AutoCloseable {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "steam-details").apply { isDaemon = true } }
+    private val copiesWorker = Executors.newSingleThreadExecutor { Thread(it, "steam-copies").apply { isDaemon = true } }
     private val library: File = SteamPaths.APP_LIBRARY
     val load = MutableStateFlow<DetailsLoad>(DetailsLoad.Loading)
     /** Platforms to offer before Steam's own data arrives. */
-    val platformsAtFirst: List<String> = knownPlatforms
+    private val platformsAtFirst: List<String> = knownPlatforms
+    /** Whether the device was looked at since the page opened: until then "not installed" is not known. */
+    val checked = MutableStateFlow(SteamGameLibrary.games.value.containsKey(appId))
+    /** By [SteamWay.id] and version, as [infoKey]. */
+    val info = MutableStateFlow<Map<String, WayInfo>>(emptyMap())
+    val signedIn = MutableStateFlow(true)
+    /** Files of a download that was cancelled before the app kept a record of it: nothing says what they are, so they can only be deleted. */
+    val leftover = MutableStateFlow<File?>(null)
     @Volatile private var closed = false
 
-    init {
-        refresh()
-    }
+    init { refresh() }
+
+    fun infoKey(version: SteamVersion, way: SteamWay) = version.key + "|" + way.id
 
     fun refresh() {
         load.value = DetailsLoad.Loading
@@ -112,6 +143,8 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
                 try {
                     val info = session.appInfo(appId) ?: throw IOException("Steam has no data for this game.")
                     val owned = try { session.ownedAppIds() } catch (e: IOException) { null }
+                    // Steam's start options say which of the installed files are the game's programs.
+                    if (SteamGameLibrary.learn(context, info)) reload()
                     if (!closed) load.value = DetailsLoad.Ready(info, SteamInstallPlanner.platforms(info).ifEmpty { platformsAtFirst }, owned,
                         SteamPlatformChoice.linuxHasSetup(context, appId), SteamVersions.profile(context, appId))
                 } finally {
@@ -125,29 +158,23 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
         }
     }
 
-    /** The installed versions, with their shortcuts. */
-    val copies = MutableStateFlow<List<CopyRow>>(emptyList())
-    /** Files of a download that was cancelled before the app kept a record of it: nothing says what they are, so they can only be deleted. */
-    val leftover = MutableStateFlow<File?>(null)
-    private val copiesWorker = Executors.newSingleThreadExecutor { Thread(it, "steam-copies").apply { isDaemon = true } }
-
     /**
-     * Reads what is installed; reading the shortcuts also makes the missing ones. A Windows game's shortcut comes a little later (its environment is made first), so this looks
-     * again until every version has one or the reason why not.
+     * Reads again what is installed. A new game's Windows shortcut comes a little later (its environment is made first), so this looks again until the default can be played or
+     * there is a reason why not.
      */
     fun reload() {
         if (closed) return
         copiesWorker.execute {
             for (attempt in 0 until 90) {
                 if (closed) return@execute
-                val games = SteamUninstaller.copies(library, appId)
-                val shortcuts = if (games.isEmpty()) emptyList() else com.winlator.cmod.container.ContainerManager(context).loadShortcuts().filterNotNull()
-                    .filter { it.file != null && SteamGameShortcuts.appId(it) == appId }
-                val problems = com.skynetemu.app.platform.SteamWindowsGames.problems.value
-                val rows = games.map { g -> CopyRow(g, shortcuts.firstOrNull { SteamCopies.of(it) == g.copyId }, problems[g.key]?.reason) }
-                copies.value = rows
+                signedIn.value = com.skynetemu.app.steamaccount.SteamAccounts.account(context) != null
+                var game = SteamGameLibrary.reload(context)[appId]
+                if (SteamGameLibrary.findOut(context, appId)) game = SteamGameLibrary.reload(context)[appId]
+                checked.value = true
+                info.value = game?.versions.orEmpty().flatMap { v -> v.ways.map { w -> infoKey(v, w) to WayInfo(SteamGameLibrary.needsSignIn(context, w), SteamGameLibrary.note(context, w)) } }.toMap()
                 leftover.value = (load.value as? DetailsLoad.Ready)?.let { SteamUnfinished.leftover(library, appId, it.info.installDir) }
-                if (rows.none { it.shortcut == null && it.problem == null }) return@execute
+                val way = game?.default?.defaultWay ?: return@execute
+                if (way.setup != null || way.problem != null) return@execute
                 Thread.sleep(2000)
             }
         }
@@ -160,19 +187,35 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
         reload()
     }
 
-    fun versions(ready: DetailsLoad.Ready, platform: String): List<SteamVersionChoice> = SteamVersions.of(ready.info, ready.profile, platform)
-
-    /** What installing [version] would do. Reads the storage: off the main thread. */
-    fun plan(ready: DetailsLoad.Ready, platform: String, version: SteamVersionChoice): SteamPlanResult {
+    /** What installing [offer] would do on each platform. Reads the storage: off the main thread. */
+    fun plans(ready: DetailsLoad.Ready, offer: SteamOffer): Map<String, SteamPlanResult> {
         // The Steam client of a Linux container can have the game too: the app's list keeps one main copy per game, so ours becomes a further one.
         val steam = com.skynetemu.app.platform.AppPlatforms.steam().containers().find(com.winlator.cmod.container.ContainerManager(context))
         val client = steam?.let { com.winlator.cmod.linux.LinuxSteamGames.game(it, appId.toString()) }?.takeIf { it.library != library }
-        return SteamInstallPlanner.plan(ready.info, platform, version, "english", ready.owned, library, mainTaken = client != null)
+        return offer.choices.mapValues { (platform, choice) -> SteamInstallPlanner.plan(ready.info, platform, choice, "english", ready.owned, library, mainTaken = client != null) }
     }
 
-    fun start(plan: SteamInstallPlan) {
-        SteamDownloads.start(context, plan)
+    /** What Steam's own file list says about a plan: the platforms its files have a program for, and their size. Null when the list cannot be had. Blocks on the network. */
+    fun included(ready: DetailsLoad.Ready, plan: SteamInstallPlan): Included? {
+        val folder = File(context.cacheDir, "steam-file-lists/$appId")
+        return try {
+            val session = SteamLibraryHub.acquire(context)
+            val list = try {
+                session.fileList(DepotEngine.DepotRequest(appId.toInt(), plan.platform, plan.branch, plan.language, plan.picks.map { it.depot.toInt() }, plan.picks.map { it.manifest.toLong() }, folder, 0))
+            } finally { SteamLibraryHub.release() }
+            Included(SteamPlatforms.complete(SteamPlatforms.find(list.names, SteamStart.of(ready.info), ready.profile?.executables(com.winlator.cmod.gameprofile.GameProfile.Platform.WINDOWS).orEmpty(),
+                ready.profile?.executables(com.winlator.cmod.gameprofile.GameProfile.Platform.LINUX).orEmpty(), plan.branch), plan.files.keys, SteamPlatforms.ownDepots(ready.info)).map { it.platform }, list.bytes)
+        } catch (e: IOException) {
+            android.util.Log.w("SteamDetails", "No file list for $appId: ${e.message}")
+            null
+        } finally {
+            folder.deleteRecursively()
+        }
     }
+
+    class Included(val platforms: List<String>, val bytes: Long)
+
+    fun start(plan: SteamInstallPlan) { SteamDownloads.start(context, plan) }
 
     fun freeBytes(): Long {
         var check: File? = library
@@ -187,9 +230,21 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
     }
 }
 
-/** The page of a Steam game (opened from the Steam tab or a download): what is installed, what downloads, and the other versions to install. */
-class SteamGameDetailFragment : Fragment() {
+/** What the page asks of the app around it, for the shortcut that runs the selected version and platform. */
+interface SteamPageActions {
+    fun play(shortcut: Shortcut)
+    fun settings(shortcut: Shortcut)
+    fun saves(shortcut: Shortcut)
+    fun environment(shortcut: Shortcut)
+    fun folder(folder: File, shortcut: Shortcut?)
+    fun delete(files: InstalledSteamGame)
+    fun back()
+}
+
+/** The page of a Steam game: play it, choose version and platform, change their settings, install and delete versions. Every way to a Steam game leads here. */
+class SteamGameDetailFragment : Fragment(), SteamPageActions {
     private var model: SteamDetailsModel? = null
+    private var launching = false
 
     override fun onCreateView(inflater: LayoutInflater, parent: ViewGroup?, savedInstanceState: Bundle?): View {
         val appId = requireArguments().getLong(ARG_ID)
@@ -201,16 +256,36 @@ class SteamGameDetailFragment : Fragment() {
         applyAppFullscreen(activity as? MainActivity)
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { WinZTheme { SteamGameDetailScreen(m, ::openDetails) { parentFragmentManager.popBackStack() } } }
+            setContent { WinZTheme { SteamGamePage(m, this@SteamGameDetailFragment) } }
             post { applyChrome() }
         }
     }
 
-    /** The details page of an installed version (its settings, saves, folder). */
-    private fun openDetails(shortcut: Shortcut) {
-        parentFragmentManager.beginTransaction().addToBackStack(null)
-            .replace(com.winlator.cmod.R.id.FLFragmentContainer, com.winlator.cmod.GameDetailFragment(shortcut.file.path)).commit()
+    override fun play(shortcut: Shortcut) {
+        if (launching) return
+        launching = true
+        SteamGameShortcuts.launch(requireActivity(), shortcut)
     }
+
+    override fun settings(shortcut: Shortcut) = com.winlator.cmod.ui.shortcut.ShortcutSettingsComposeDialog.show(this, shortcut) { model?.reload() }
+
+    override fun saves(shortcut: Shortcut) = com.winlator.cmod.ui.library.GameSavesComposeDialog.show(this, shortcut)
+
+    override fun environment(shortcut: Shortcut) {
+        if (launching) return
+        launching = true
+        com.winlator.cmod.GameDetailFragment.launchContainer(requireActivity(), shortcut)
+    }
+
+    override fun folder(folder: File, shortcut: Shortcut?) {
+        val container = shortcut?.container ?: com.winlator.cmod.container.ContainerManager(requireContext()).containers.firstOrNull()
+        if (container == null) android.widget.Toast.makeText(requireContext(), folder.path, android.widget.Toast.LENGTH_LONG).show()
+        else (activity as? MainActivity)?.showFileManager(folder, container)
+    }
+
+    override fun delete(files: InstalledSteamGame) = SteamGameShortcuts.confirmAndDelete(requireContext(), null, files) { model?.reload() }
+
+    override fun back() { parentFragmentManager.popBackStack() }
 
     private fun applyChrome() {
         val main = activity as? MainActivity ?: return
@@ -223,6 +298,7 @@ class SteamGameDetailFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        launching = false
         applyChrome()
         model?.reload()
     }
@@ -254,109 +330,270 @@ class SteamGameDetailFragment : Fragment() {
     }
 }
 
-private fun platformLabel(platform: String) = when (platform) {
-    "linux" -> "Linux"
-    "windows" -> "Windows"
-    else -> platform.replaceFirstChar { it.uppercase() }
-}
+private val Faint = Color.White.copy(.65f)
+private val Amber = Color(0xFFE8B84A)
 
 private fun megabytes(bytes: Long): String = DownloadFormat.size(bytes)
 
 @Composable
-private fun SteamGameDetailScreen(model: SteamDetailsModel, onDetails: (Shortcut) -> Unit, onBack: () -> Unit) {
+private fun SteamGamePage(model: SteamDetailsModel, actions: SteamPageActions) {
     val context = LocalContext.current
     val load by model.load.collectAsState()
+    val games by SteamGameLibrary.games.collectAsState()
+    val game = games[model.appId]
+    val checked by model.checked.collectAsState()
     val queue by DownloadCenter.entries.collectAsState()
     val downloads = queue.filter { e -> (e.task as? SteamDownloadTask)?.plan?.appId == model.appId && e.state !== DownloadState.Cancelled && e.state !is DownloadState.Done }
-    val finished = queue.filter { (it.task as? SteamDownloadTask)?.plan?.appId == model.appId && it.state is DownloadState.Done }
-    val copies by model.copies.collectAsState()
     val leftover by model.leftover.collectAsState()
+    var installing by rememberSaveable { mutableStateOf(false) }
+    var signingIn by remember { mutableStateOf(false) }
     // A download that ended changes what is installed.
     val stage = queue.filter { it.itemKey == model.appId.toString() }.map { it.id to it.state::class }
     LaunchedEffect(stage, load) { model.reload() }
     val art by produceState<Bitmap?>(null, model.appId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, model.appId) } }
-    BackHandler(onBack = onBack)
+    BackHandler { if (signingIn) signingIn = false else if (installing) installing = false else actions.back() }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         art?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(.93f), Color.Black.copy(.72f), Color.Black.copy(.35f)))))
-        Surface(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp).size(44.dp),
-            shape = RoundedCornerShape(12.dp), color = Color.Black.copy(.62f), contentColor = Color.White,
-            border = BorderStroke(1.dp, Color.White.copy(.16f)),
-        ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, "Back", Modifier.size(24.dp)) } }
-        // A tablet or wide window: the panel on the left, centred. A narrow or short one (a phone): the panel under the back button, scrolling.
+        // A tablet or wide window: the panel on the left, from the top (it does not move when it grows). A narrow or short one (a phone): the panel under the back button, scrolling.
         val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp < 600 || it.screenHeightDp < 480 }
         Column(
             (if (compact) Modifier.align(Alignment.TopStart).padding(start = 12.dp, end = 12.dp, top = 68.dp, bottom = 12.dp)
-            else Modifier.align(Alignment.CenterStart).padding(start = 78.dp, end = 24.dp, top = 24.dp, bottom = 24.dp))
+            else Modifier.align(Alignment.TopStart).padding(start = 78.dp, end = 24.dp, top = 24.dp, bottom = 24.dp))
                 .widthIn(max = 590.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(shape = RoundedCornerShape(20.dp), color = Color.Black.copy(.5f), border = BorderStroke(1.dp, Color.White.copy(.16f)), contentColor = Color.White) {
                 Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(model.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    downloads.forEach { DownloadBlock(it) }
-                    if (copies.isNotEmpty()) {
-                        Text("On this device", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        copies.forEach { row ->
-                            CopyBlock(row, finished.firstOrNull { SteamDownloads.copyOf(it) == row.game.copyId }?.state as? DownloadState.Done, onDetails) { model.reload() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (installing) "Install ${model.name}" else model.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (game != null && !installing) IconButton(onClick = { SteamGameLibrary.setFavourite(context, game.appId, !game.favourite) }) {
+                            Icon(if (game.favourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (game.favourite) "Remove from favourites" else "Add to favourites")
                         }
                     }
-                    if (leftover != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("There are files of an earlier, cancelled download.", Modifier.weight(1f), color = Color(0xFFE8B84A))
+                    when {
+                        installing -> SteamInstallChoice(model, load, stage to game) { installing = false }
+                        game != null -> InstalledGame(model, game, downloads, actions, onSignIn = { signingIn = true })
+                        downloads.isNotEmpty() -> downloads.forEach { DownloadBlock(it) }
+                        !checked -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                        else -> SteamInstallChoice(model, load, stage) {}
+                    }
+                    if (leftover != null && !installing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("There are files of an earlier, cancelled download.", Modifier.weight(1f), color = Amber)
                         OutlinedButton(onClick = { model.deleteLeftover() }) { Text("Delete them") }
                     }
-                    if (copies.isNotEmpty() || downloads.isNotEmpty()) {
-                        androidx.compose.material3.HorizontalDivider(color = Color.White.copy(.16f))
-                        Text("Install another version", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if ((game != null || downloads.isNotEmpty()) && !installing) {
+                        HorizontalDivider(color = Color.White.copy(.16f))
+                        TextButton(onClick = { installing = true }) {
+                            Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.size(8.dp)); Text("Install another version")
+                        }
                     }
-                    Choice(model, load, stage to copies)
+                }
+            }
+        }
+        // After the panel, so that a controller finds the panel's Play first.
+        Surface(
+            onClick = { if (installing) installing = false else actions.back() },
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp).size(44.dp),
+            shape = RoundedCornerShape(12.dp), color = Color.Black.copy(.62f), contentColor = Color.White, border = BorderStroke(1.dp, Color.White.copy(.16f)),
+        ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, "Back", Modifier.size(24.dp)) } }
+        if (signingIn) SignIn { signingIn = false; model.reload(); if (load is DetailsLoad.Failed) model.refresh() }
+    }
+}
+
+/** The sign-in over the page; it goes away by itself when the person is signed in, and the page is as it was. */
+@Composable
+private fun SignIn(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val signIn = remember { com.skynetemu.app.steamaccount.SteamAccounts.newModel(context).also { it.start() } }
+    DisposableEffect(signIn) {
+        val subscription = signIn.observe {
+            if (it is com.skynetemu.app.steamaccount.SignInState.SignedIn && it.check !is com.skynetemu.app.steamaccount.CheckState.Checking) { SteamTab.enter(context); onClose() }
+        }
+        onDispose { subscription.close(); signIn.close() }
+    }
+    com.skynetemu.app.steamaccount.SteamSignInPanel(signIn, onClose = onClose)
+}
+
+/**
+ * The game when something of it is installed. One Play button that starts what is selected; the page opens with the default selected. Versions and platforms are only shown when
+ * there is a choice.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame, downloads: List<DownloadEntry>, actions: SteamPageActions, onSignIn: () -> Unit) {
+    val context = LocalContext.current
+    var versionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var wayId by rememberSaveable { mutableStateOf<String?>(null) }
+    val version = game.version(versionKey) ?: game.default
+    val way = version.way(wayId) ?: version.defaultWay
+    val setups by SteamSetups.states.collectAsState()
+    val setup = setups[SteamSetups.key(game.appId, way)]
+    val infos by model.info.collectAsState()
+    val info = infos[model.infoKey(version, way)]
+    val signedIn by model.signedIn.collectAsState()
+    var savesNote by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var askDefault by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    /** Runs [then] with the selection's shortcut, which is made first when the platform is used for the first time. */
+    fun withSetup(then: (Shortcut) -> Unit) {
+        val path = way.setup?.path
+        if (path != null) scope.launch { withContext(Dispatchers.IO) { SteamGameLibrary.shortcut(context, path) }?.let(then) ?: model.reload() }
+        else SteamSetups.make(context, game, way) { made -> SteamGameLibrary.shortcut(context, made)?.let { s -> model.reload(); if ((context as? android.app.Activity)?.isFinishing != true) then(s) } }
+    }
+    fun play() {
+        // Linux and Windows programs save in different places; the Windows environments share one.
+        val other = game.versions.flatMap { it.ways }.any { (it.setup?.lastRunAt ?: 0) > 0 && (it.platform == SteamPlatforms.LINUX) != (way.platform == SteamPlatforms.LINUX) }
+        if (other && version.ways.none { (it.setup?.lastRunAt ?: 0) > 0 && (it.platform == SteamPlatforms.LINUX) == (way.platform == SteamPlatforms.LINUX) }) savesNote = { withSetup(actions::play) }
+        else withSetup(actions::play)
+    }
+
+    val busy = setup != null && setup.failure == null
+    val waiting = way.setup == null && way.id == game.default.defaultWay.id && version === game.default && way.problem == null && setup == null && way.files?.platform == SteamPlatforms.depotPlatform(way.platform) && way.platform != SteamPlatforms.WINDOWS_ARM64
+    val problem = setup?.failure ?: way.problem
+    val blocked = info?.needsSignIn == true && !signedIn
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (com.winlator.cmod.ui.GamepadNavigation.inUse.value) runCatching { playFocus.requestFocus() } }
+    Button(
+        onClick = { if (blocked) onSignIn() else play() }, enabled = !busy && !waiting && problem == null,
+        modifier = Modifier.fillMaxWidth().height(56.dp).focusRequester(playFocus), shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color.White.copy(.25f), disabledContentColor = Color.White.copy(.8f)),
+    ) {
+        if (busy || waiting) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.5.dp) else Icon(Icons.Outlined.PlayArrow, null)
+        Spacer(Modifier.size(8.dp))
+        Text(if (busy) setup!!.text else if (waiting) "Getting it ready to play…" else if (blocked) "Sign in to play" else "Play", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OsIcon(way.platform); Spacer(Modifier.size(8.dp))
+        Text(listOfNotNull("${version.label} on ${way.label}", version.bytes.takeIf { it > 0 && game.versions.size == 1 }?.let(::megabytes)).joinToString(" · "), Modifier.weight(1f), color = Faint)
+    }
+    if (problem != null) {
+        Text(problem, color = MaterialTheme.colorScheme.error)
+        OutlinedButton(onClick = {
+            if (setup?.failure != null) { SteamSetups.forget(SteamSetups.key(game.appId, way)); withSetup(actions::play) }
+            else { way.files?.let { com.skynetemu.app.platform.SteamWindowsGames.problems.value -= it.key }; model.reload() }
+        }) { Text("Try again") }
+    }
+
+    if (game.versions.size > 1 || downloads.isNotEmpty()) {
+        SectionTitle("Version")
+        for (v in game.versions) VersionRow(v, selected = v.key == version.key, default = game.versions.size > 1 && v.key == game.default.key, onSelect = { versionKey = v.key; wayId = null }, onDelete = actions::delete)
+        downloads.forEach { DownloadBlock(it) }
+    }
+    if (version.ways.size > 1) {
+        SectionTitle("Run on")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (w in version.ways) FilterChip(
+                selected = w.id == way.id, onClick = { wayId = w.id }, label = { Text(w.label) }, leadingIcon = { OsIcon(w.platform, 16.dp) },
+                trailingIcon = if (w.id == version.defaultWay.id) ({ Icon(Icons.Outlined.Star, "Default", Modifier.size(16.dp), tint = Amber) }) else null,
+            )
+        }
+    }
+
+    // What comes and goes with the selection is below the choices, so they stay where they are under the finger.
+    if (problem == null && way.setup == null && !busy && !waiting) Text("${way.label} is set up the first time you play or open its settings.", style = MaterialTheme.typography.bodySmall, color = Faint)
+    info?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Amber) }
+    val isDefaultWay = way.id == version.defaultWay.id
+    val isDefaultVersion = version.key == game.default.key
+    if (!isDefaultWay || !isDefaultVersion) OutlinedButton(onClick = {
+        if (!isDefaultWay && !isDefaultVersion) askDefault = true
+        else SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id)
+    }) {
+        Icon(Icons.Outlined.StarBorder, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+        Text(if (isDefaultVersion) "Make ${way.label} the default" else if (isDefaultWay) "Make ${version.label} the default" else "Make default…")
+    }
+
+    // What these act on is said when there is a choice.
+    val what = if (version.ways.size > 1) " for ${way.label}" else ""
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { withSetup(actions::settings) }, enabled = !busy && !waiting && way.problem == null) { Text("Settings$what") }
+        if (way.setup != null) OutlinedButton(onClick = { withSetup(actions::saves) }) { Text("Saves") }
+        way.files?.let { files -> OutlinedButton(onClick = { scope.launch { actions.folder(files.folder, way.setup?.let { s -> withContext(Dispatchers.IO) { SteamGameLibrary.shortcut(context, s.path) } }) } }) { Text("Game folder") } }
+        More(game, version, way, blocked, onEnvironment = { withSetup(actions::environment) }, onWithoutSteam = { withSetup(actions::play) }, onDelete = actions::delete, onRemoved = { wayId = null; model.reload() })
+    }
+
+    savesNote?.let { go ->
+        AlertDialog(
+            onDismissRequest = { savesNote = null }, title = { Text("${way.label} keeps its own saves") },
+            text = { Text("Your progress from ${if (way.platform == SteamPlatforms.LINUX) "Windows" else "Linux"} may not be there: the two keep saves in different places. Nothing is lost, and you can switch back at any time.") },
+            confirmButton = { TextButton(onClick = { savesNote = null; go() }) { Text("Play") } }, dismissButton = { TextButton(onClick = { savesNote = null }) { Text("Cancel") } },
+        )
+    }
+    if (askDefault) AlertDialog(
+        onDismissRequest = { askDefault = false }, title = { Text("Make it the default") },
+        text = {
+            com.winlator.cmod.ui.GamepadNavigation.Bind()
+            Column {
+                TextButton(onClick = { askDefault = false; SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id) }) { Text("For the game: Play starts ${version.label} on ${way.label}") }
+                TextButton(onClick = { askDefault = false; SteamGameLibrary.makeDefaultPlatform(context, game.appId, version.key, way.id) }) { Text("For ${version.label} only: it starts on ${way.label}") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { askDefault = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(.72f))
+
+@Composable
+private fun OsIcon(platform: String, size: androidx.compose.ui.unit.Dp = 20.dp) =
+    Icon(androidx.compose.ui.res.painterResource(if (platform == SteamPlatforms.LINUX) com.winlator.cmod.R.drawable.library_os_linux else com.winlator.cmod.R.drawable.library_os_windows),
+        null, Modifier.size(size), tint = Color.Unspecified)
+
+@Composable
+private fun VersionRow(version: SteamVersion, selected: Boolean, default: Boolean, onSelect: () -> Unit, onDelete: (InstalledSteamGame) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Surface(onClick = onSelect, shape = RoundedCornerShape(14.dp), color = Color.White.copy(if (selected) .16f else .06f), contentColor = Color.White, modifier = Modifier.fillMaxWidth(),
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null) {
+        Row(Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected, onClick = null, Modifier.padding(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(version.label, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (default) { Spacer(Modifier.size(8.dp)); Icon(Icons.Outlined.Star, null, Modifier.size(16.dp), tint = Amber); Text(" Default", style = MaterialTheme.typography.labelMedium, color = Amber) }
+                }
+                Text(listOfNotNull(version.ways.joinToString(", ") { it.label }, version.bytes.takeIf { it > 0 }?.let(::megabytes), version.buildId.takeIf { it > 0 }?.let { "build $it" }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = Faint)
+            }
+            if (version.files.isNotEmpty()) Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More for ${version.label}") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    com.winlator.cmod.ui.GamepadNavigation.Bind()
+                    DeleteItems(version) { menu = false; onDelete(it) }
                 }
             }
         }
     }
 }
 
-/** One installed version: what it is, and Play, Details and Delete. */
+/** One entry for a version with one set of files, else one for each: they can be deleted apart. */
 @Composable
-private fun CopyBlock(row: CopyRow, justFinished: DownloadState.Done?, onDetails: (Shortcut) -> Unit, onChanged: () -> Unit) {
-    val activity = LocalContext.current as? android.app.Activity
-    val game = row.game
-    Surface(shape = RoundedCornerShape(14.dp), color = Color.White.copy(.07f), contentColor = Color.White, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(androidx.compose.ui.res.painterResource(if (game.platform == "linux") com.winlator.cmod.R.drawable.library_os_linux else com.winlator.cmod.R.drawable.library_os_windows),
-                    platformLabel(game.platform), Modifier.size(22.dp), tint = Color.Unspecified)
-                Spacer(Modifier.size(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(platformLabel(game.platform) + " · " + game.versionLabel.ifEmpty { if (game.branch == "public") "Latest when installed" else game.branch }, fontWeight = FontWeight.SemiBold)
-                    Text(listOfNotNull(game.buildId.takeIf { it > 0 }?.let { "build $it" }, game.sizeOnDisk.takeIf { it > 0 }?.let { megabytes(it) }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.65f))
-                }
-            }
-            if (justFinished != null) Text("Installed in ${DownloadFormat.duration(justFinished.elapsedSeconds)}." + if (justFinished.note.isEmpty()) "" else " " + justFinished.note,
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFFE8B84A))
-            val shortcut = row.shortcut
-            if (shortcut == null) {
-                if (row.problem == null) Text("Getting it ready to play…", style = MaterialTheme.typography.bodySmall)
-                else {
-                    Text(row.problem, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = {
-                        com.skynetemu.app.platform.SteamWindowsGames.problems.value -= game.key
-                        onChanged()
-                    }) { Text("Try again") }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (shortcut != null) {
-                    Button(onClick = { activity?.let { SteamGameShortcuts.launch(it, shortcut) } }) { Text("Play") }
-                    OutlinedButton(onClick = { onDetails(shortcut) }) { Text("Details") }
-                }
-                TextButton(onClick = { activity?.let { SteamGameShortcuts.confirmAndDelete(it, shortcut, game) { onChanged() } } }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            }
+private fun DeleteItems(version: SteamVersion, onDelete: (InstalledSteamGame) -> Unit) {
+    for (files in version.files) DropdownMenuItem(
+        text = { Text(if (version.files.size == 1) "Delete ${version.label}…" else "Delete ${version.label} for ${SteamPlatforms.label(files.platform)} (${megabytes(files.sizeOnDisk)})…", color = MaterialTheme.colorScheme.error) },
+        onClick = { onDelete(files) })
+}
+
+@Composable
+private fun More(game: SteamGame, version: SteamVersion, way: SteamWay, blocked: Boolean, onEnvironment: () -> Unit, onWithoutSteam: () -> Unit, onDelete: (InstalledSteamGame) -> Unit, onRemoved: () -> Unit) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }) { Text("More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            com.winlator.cmod.ui.GamepadNavigation.Bind()
+            if (way.setup != null) DropdownMenuItem(text = { Text("Enter container") }, onClick = { open = false; onEnvironment() })
+            // What the app does with a Windows game when nobody is signed in: it works for games that do not ask for Steam.
+            if (blocked && way.platform != SteamPlatforms.LINUX) DropdownMenuItem(text = { Text("Start without Steam") }, onClick = { open = false; onWithoutSteam() })
+            if (way.setup != null && (way.setup.own || way.id != way.platform)) DropdownMenuItem(text = { Text("Remove \"${way.label}\"…") }, onClick = {
+                open = false
+                android.app.AlertDialog.Builder(context).setTitle("Remove ${way.label}?")
+                    .setMessage("Only this setup and its settings are removed. The game's files and the other platforms stay.")
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton("Remove") { _, _ -> SteamGameLibrary.shortcut(context, way.setup.path)?.remove(context); onRemoved() }.show()
+            })
+            // With several versions each one has its own menu for it.
+            if (game.versions.size == 1) DeleteItems(version) { open = false; onDelete(it) }
         }
     }
 }
@@ -384,60 +621,78 @@ private fun DownloadBlock(entry: DownloadEntry) {
     if (cancelling) com.skynetemu.app.downloads.CancelDownloadDialog(entry) { cancelling = false }
 }
 
+/** Choosing what to install: the version first, then a platform only when Steam has the platforms in separate downloads. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choice(model: SteamDetailsModel, load: DetailsLoad, revision: Any) {
-    when (load) {
-        DetailsLoad.Loading -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SteamInstallChoice(model: SteamDetailsModel, load: DetailsLoad, revision: Any, onStarted: () -> Unit) {
+    val ready = when (load) {
+        DetailsLoad.Loading -> return Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
             Text("Asking Steam about this game…")
         }
         is DetailsLoad.Failed -> {
             Text(load.message, color = MaterialTheme.colorScheme.error)
-            OutlinedButton(onClick = { model.refresh() }) { Text("Try again") }
+            return OutlinedButton(onClick = { model.refresh() }) { Text("Try again") }
         }
-        is DetailsLoad.Ready -> ReadyChoice(model, load, revision)
+        is DetailsLoad.Ready -> load
     }
-}
-
-@Composable
-private fun ReadyChoice(model: SteamDetailsModel, ready: DetailsLoad.Ready, revision: Any) {
+    val offers = remember(ready) { SteamVersions.offers(ready.info, ready.profile, ready.platforms) }
+    var offer by remember(ready) { mutableStateOf(offers.firstOrNull()) }
     var platform by remember(ready) { mutableStateOf(SteamPlatformChoice.preselect(ready.platforms, ready.linuxHasSetup)) }
-    val versions = remember(ready, platform) { model.versions(ready, platform) }
-    var version by remember(ready, platform) { mutableStateOf(versions.firstOrNull()) }
     var menu by remember { mutableStateOf(false) }
+    val chosen = offer ?: return Text("This game has no files to install.", color = MaterialTheme.colorScheme.error)
     // What it would do depends on what is installed and downloading ([revision]).
-    val planned by produceState<Pair<SteamVersionChoice?, SteamPlanResult?>?>(null, ready, platform, version, revision) {
-        val chosen = version
-        value = chosen to if (platform.isEmpty() || chosen == null) null else withContext(Dispatchers.IO) { model.plan(ready, platform, chosen) }
-    }
+    val planned by produceState<Pair<SteamOffer, Map<String, SteamPlanResult>>?>(null, chosen, revision) { value = chosen to withContext(Dispatchers.IO) { model.plans(ready, chosen) } }
+    val plans = planned?.takeIf { it.first === chosen }?.second
 
-    Text("Platform", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(.72f))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ready.platforms.forEach { p -> FilterChip(selected = p == platform, onClick = { platform = p }, label = { Text(platformLabel(p)) }) }
-    }
-    SteamPlatformChoice.note(platform, ready.platforms, ready.linuxHasSetup)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.6f)) }
-    Text("Version", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(.72f))
+    SectionTitle("Version")
     Box {
-        OutlinedButton(onClick = { menu = true }, enabled = versions.size > 1) { Text(version?.label ?: "None") }
+        OutlinedButton(onClick = { menu = true }, enabled = offers.size > 1) { Text(chosen.label); if (offers.size > 1) Icon(Icons.Outlined.ArrowDropDown, null) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            versions.forEach { v -> DropdownMenuItem(text = { Text(v.label) }, onClick = { version = v; menu = false }) }
+            com.winlator.cmod.ui.GamepadNavigation.Bind()
+            offers.forEach { o -> DropdownMenuItem(text = { Text(o.label) }, onClick = { offer = o; menu = false }) }
         }
     }
-    // Still being worked out for the version just chosen.
-    val plan = planned?.takeIf { it.first === version }?.second
+    if (plans == null) return Text("Checking…")
+    fun files(plan: SteamPlanResult?) = when (plan) { is SteamInstallPlan -> plan.files; is SteamAlreadyInstalled -> plan.copy.manifests; else -> null }
+    val separate = plans.values.mapNotNull(::files).distinct().size > 1
+    val selected = platform.takeIf { it in plans } ?: plans.keys.first()
+    val plan = plans[selected]
+    val included by produceState<Pair<SteamOffer, SteamDetailsModel.Included?>?>(null, chosen, separate) {
+        value = chosen to if (separate || plan !is SteamInstallPlan) null else withContext(Dispatchers.IO) { model.included(ready, plan) }
+    }
+    val list = included?.takeIf { it.first === chosen }?.second
+    val games by SteamGameLibrary.games.collectAsState()
+    if (separate) {
+        SectionTitle("Download for")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((p, result) in plans.toSortedMap()) FilterChip(selected = p == selected, onClick = { platform = p }, leadingIcon = { OsIcon(p, 16.dp) },
+                label = { Text(SteamPlatforms.label(p) + if (result is SteamAlreadyInstalled) " · installed" else "") })
+        }
+        SteamPlatformChoice.note(selected, ready.platforms, ready.linuxHasSetup)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Faint) }
+    } else {
+        val here = (plan as? SteamAlreadyInstalled)?.let { p -> games[model.appId]?.versions?.firstOrNull { v -> v.files.any { it.copyId == p.copy.copyId } }?.ways?.map { it.platform } }
+        val names = list?.platforms ?: here ?: plans.keys.toList()
+        if (names.isNotEmpty()) Text((if (names.size > 1) "One download for " else "For ") + SteamPlatforms.sorted(names).joinToString(", ") { SteamPlatforms.label(it) } + ".")
+    }
     val download = (plan as? SteamInstallPlan)?.let { DownloadCenter.entry(SteamDownloads.id(it.appId, it.copyId)) }?.takeIf { it.state.active || it.resumable }
     when {
-        planned?.first !== version -> Text("Checking…")
-        plan is SteamAlreadyInstalled -> Text("This version is installed.")
-        download != null -> Text("This version is in the downloads above.")
+        plan is SteamAlreadyInstalled -> Text("This version is installed." + if (separate) "" else " Its platforms are on the game's page.")
+        download != null -> Text("This version is being downloaded.")
         plan is SteamInstallPlan -> {
+            val sized = plan.sized(list?.bytes ?: 0)
             val free = model.freeBytes()
-            Text((if (plan.downloadBytes > 0) "Download ${megabytes(plan.downloadBytes)}, " else "") + (if (plan.installBytes > 0) "${megabytes(plan.installBytes)} on disk, " else "") + "${megabytes(free)} free.")
-            Text(if (plan.copyId.isEmpty()) "Installs to SkyNetEmu/SteamLibrary." else "Installs next to the other versions, as \"${plan.title}\". It takes its own space and shares the game's saves.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.6f))
-            val installFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            Text((if (plan.downloadBytes > 0) "Download ${megabytes(plan.downloadBytes)}, " else "") + (if (sized.installBytes > 0) "${megabytes(sized.installBytes)} on disk, " else "") + "${megabytes(free)} free.")
+            Text(if (plan.copyId.isEmpty()) "Installs to SkyNetEmu/SteamLibrary." else "Takes its own space next to what is installed, and shares the game's saves.", style = MaterialTheme.typography.bodySmall, color = Faint)
+            val installFocus = remember { FocusRequester() }
             // With a controller the primary action has the focus, so A installs.
-            androidx.compose.runtime.LaunchedEffect(plan) { if (com.winlator.cmod.ui.GamepadNavigation.inUse.value) runCatching { installFocus.requestFocus() } }
-            Button(onClick = { model.start(plan) }, modifier = Modifier.fillMaxWidth().height(52.dp).focusRequester(installFocus), shape = RoundedCornerShape(12.dp)) {
+            LaunchedEffect(plan) { if (com.winlator.cmod.ui.GamepadNavigation.inUse.value) runCatching { installFocus.requestFocus() } }
+            Button(onClick = {
+                // One download for every platform starts on the one it is known to work on; the file list says whether that is really there.
+                val target = if (separate) plan else SteamPlatformChoice.preselect(list?.platforms?.map(SteamPlatforms::depotPlatform)?.distinct()?.filter { it in plans } ?: plans.keys.toList(), ready.linuxHasSetup)
+                    .let { plans[it] as? SteamInstallPlan } ?: plan
+                model.start(target.sized(list?.bytes ?: 0)); onStarted()
+            }, modifier = Modifier.fillMaxWidth().height(52.dp).focusRequester(installFocus), shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Outlined.Download, null); Spacer(Modifier.size(8.dp)); Text("Install", fontWeight = FontWeight.Bold)
             }
         }

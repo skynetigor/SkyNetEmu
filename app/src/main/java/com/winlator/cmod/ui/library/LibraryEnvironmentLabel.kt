@@ -44,9 +44,9 @@ private fun resolveLibraryLabels(context: Context, items: List<LibraryItem>, det
     val versions = if (detectVersions) ShortcutGameVersions(context) else null
     items.map { item ->
         item.copy(
-            containerName = environmentText(context, contents, item.shortcutPath, item.containerName, shortcuts),
+            containerName = environmentText(context, contents, item.describes, item.containerName, shortcuts),
             version = if (versions == null) item.version else runCatching {
-                shortcuts[item.shortcutPath]?.let(versions::label).orEmpty()
+                shortcuts[item.describes]?.let(versions::label).orEmpty()
             }.getOrDefault("")
         )
     }
@@ -62,7 +62,7 @@ internal fun resolveLibraryEnvironmentLabel(context: Context, item: LibraryItem)
 @Composable
 internal fun libraryEnvironmentLabel(item: LibraryItem): String {
     val context = LocalContext.current
-    val label by produceState(item.containerName, item.shortcutPath) {
+    val label by produceState(item.containerName, item.describes) {
         value = withContext(Dispatchers.IO) { resolveLibraryEnvironmentLabel(context, item) }
     }
     return label

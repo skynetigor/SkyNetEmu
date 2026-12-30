@@ -29,8 +29,8 @@ import java.io.File
 internal object WindowsGameInstaller {
     class Result(val desktop: File?, val container: Container?, val failure: String?)
 
-    /** [extra] are keys of the shortcut's own [Extra Data] (written after the game's defaults); [progress] gets a line of text now and then. */
-    fun add(context: Context, exe: File, name: String?, extra: Map<String, String>, progress: (String) -> Unit = {}): Result {
+    /** [extra] are keys of the shortcut's own [Extra Data] (written after the game's defaults), [moreArgs] arguments after the registry's; [progress] gets a line of text now and then. */
+    fun add(context: Context, exe: File, name: String?, extra: Map<String, String>, moreArgs: List<String> = emptyList(), progress: (String) -> Unit = {}): Result {
         val app = context.applicationContext
         val platform = GameProfile.Platform.WINDOWS
         val nativeArm64 = WindowsExecutable.detect(exe) == WindowsExecutable.Architecture.ARM64
@@ -77,7 +77,7 @@ internal object WindowsGameInstaller {
         for ((key, value) in extra) extras[key] = value
         val shortcutName = ShortcutWriter.freeName(container, name ?: found?.game?.name ?: ShortcutWriter.smartName(exe))
         if (!ShortcutWriter.ensureExternalStorageMapped(container, exe)) return Result(null, container, "No free drive letter for the storage the game is on.")
-        val desktop = ShortcutWriter.write(app, exe, container, shortcutName, extras, settings?.args)
+        val desktop = ShortcutWriter.write(app, exe, container, shortcutName, extras, settings?.args.orEmpty() + moreArgs.filter { it !in settings?.args.orEmpty() })
         return Result(desktop, container, if (desktop == null) "The shortcut could not be written." else null)
     }
 

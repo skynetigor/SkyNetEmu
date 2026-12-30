@@ -5,10 +5,17 @@ import android.util.Log
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
+import com.skynetemu.app.steamlibrary.InstalledSteamGame
 import com.skynetemu.app.steamlibrary.SteamCopies
+import com.skynetemu.app.steamlibrary.SteamGameLibrary
+import com.skynetemu.app.steamlibrary.SteamPlatforms
+import com.skynetemu.app.steamlibrary.SteamUninstaller
+import com.skynetemu.app.steamlibrary.SteamVersions
+import com.winlator.cmod.linux.SteamPaths
 import com.winlator.cmod.linux.LinuxSteamGames
 import com.winlator.cmod.ui.addgame.WindowsGameInstaller
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -31,7 +38,7 @@ object SteamWindowsGames {
 
     class ShortcutProblem(val appId: Long, val copyId: String, val title: String, val reason: String)
 
-    /** Called (on the worker thread) after shortcuts were made, so an open Library can show them; null when nobody listens. */
+    /** Called (on the worker thread) after shortcuts were made or could not be, so an open Library can show them; null when nobody listens. */
     @Volatile
     @JvmStatic
     var onShortcutsMade: Runnable? = null
@@ -53,33 +60,46 @@ object SteamWindowsGames {
         Thread({
             try {
                 var made = false
+                val before = problems.value
                 for (game in missing) {
                     val key = SteamCopies.key(game.appId.toLong(), game.copyId)
-                    val folder = LinuxSteamGames.installFolder(steam, game)
-                    val exe = folder?.let { WindowsGameExe.find(it) }
-                    if (exe == null) {
-                        Log.w(TAG, "No program found for the Windows-only game ${game.name} (${game.appId}) in $folder")
-                        problems.value = problems.value + (key to ShortcutProblem(game.appId.toLong(), game.copyId, game.title, "The game's program was not found in its files."))
-                        continue
-                    }
-                    val result = WindowsGameInstaller.add(app, exe, shortcutName(game.title),
-                        mapOf(EXTRA_APP_ID to game.appId, "steamAppClient" to "1") + (if (game.copyId.isEmpty()) emptyMap() else mapOf(SteamCopies.EXTRA to game.copyId))) { Log.i(TAG, it) }
-                    if (result.desktop == null) {
-                        Log.w(TAG, "Cannot make the Windows shortcut of ${game.name}: ${result.failure}")
-                        problems.value = problems.value + (key to ShortcutProblem(game.appId.toLong(), game.copyId, game.title, result.failure ?: "The game's shortcut could not be made."))
-                    } else {
+                    try {
+                        val files = SteamUninstaller.find(SteamPaths.APP_LIBRARY, game.appId.toLong(), game.copyId) ?: continue
+                        val desktop = make(app, files, "", SteamPlatforms.WINDOWS, shortcutName(game.title)) { Log.i(TAG, it) }
                         made = true
                         problems.value = problems.value - key
-                        Log.i(TAG, "Made the Windows shortcut ${result.desktop.name} for the Steam game ${game.name} (${game.appId})")
+                        Log.i(TAG, "Made the Windows shortcut ${desktop.name} for the Steam game ${game.name} (${game.appId})")
+                    } catch (e: IOException) {
+                        Log.w(TAG, "Cannot make the Windows shortcut of ${game.name}: ${e.message}")
+                        problems.value = problems.value + (key to ShortcutProblem(game.appId.toLong(), game.copyId, game.title, e.message.orEmpty()))
                     }
                 }
-                if (made) onShortcutsMade?.run()
+                // Also a new reason why a game cannot be played is something to show.
+                if (made || problems.value != before) onShortcutsMade?.run()
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Setting up Windows shortcuts failed", e)
             } finally {
                 running.set(false)
             }
         }, "steam-windows-games").start()
+    }
+
+    /**
+     * Makes the environment (when there is none yet) and the shortcut that runs an installed Steam game's Windows files on [platform] (Windows, or its native ARM64 program).
+     * [program] is the program in the game's folder, "" to search for it. Blocks, and downloads what is missing.
+     */
+    @Throws(IOException::class)
+    fun make(context: Context, game: InstalledSteamGame, program: String, platform: String, name: String, progress: (String) -> Unit): File {
+        val exe = File(game.folder, program).takeIf { program.isNotEmpty() && it.isFile } ?: (if (platform == SteamPlatforms.WINDOWS) WindowsGameExe.find(game.folder) else null)
+            ?: throw IOException("The game's program was not found in its files.")
+        // Some games start without Steam by their registry profile: they do not need the sign-in then.
+        val noSteam = SteamGameLibrary.settings(SteamVersions.profile(context, game.appId), game, platform)?.noSteam?.takeIf { it.enabled }
+        val extras = LinkedHashMap<String, String>()
+        extras[EXTRA_APP_ID] = game.appId.toString()
+        extras["steamAppClient"] = if (noSteam == null) "1" else "0"
+        if (game.copyId.isNotEmpty()) extras[SteamCopies.EXTRA] = game.copyId
+        val result = WindowsGameInstaller.add(context, exe, name, extras, listOfNotNull(noSteam?.arg?.takeIf { it.isNotEmpty() }), progress)
+        return result.desktop ?: throw IOException(result.failure ?: "The game's shortcut could not be made.")
     }
 
     /** The shortcut a Windows container has for this copy of a Steam game, or null. */

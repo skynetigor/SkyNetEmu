@@ -73,6 +73,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Starts a Steam game's default version from the app icon's menu. -->
+        <activity android:name="com.skynetemu.app.steamlibrary.SteamPlayActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false" android:excludeFromRecents="true" android:noHistory="true" />
         <activity android:name="com.winlator.cmod.BigPictureActivity" android:theme="@style/Theme.AppCompat" android:exported="false" />
 
         <activity

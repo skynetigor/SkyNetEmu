@@ -27,6 +27,10 @@ class SteamInstallPlan(
     /** Depot id to manifest id: two plans with the same ones fetch the same files. */
     val files: Map<Long, String> get() = picks.associate { it.depot to it.manifest }
     val key: String get() = SteamCopies.key(appId, copyId)
+
+    /** The same plan with the size of its files, when Steam's data had none (a build that is on no branch any more) and there is one depot to have it. */
+    fun sized(bytes: Long): SteamInstallPlan = if (installBytes > 0 || bytes <= 0 || picks.size != 1) this else SteamInstallPlan(appId, name, installDir, buildId, platform, branch, language,
+        listOf(DepotSelection.pick(picks[0].depot, picks[0].manifest, bytes, picks[0].download)), library, copyId, title, versionId, versionLabel)
 }
 
 /** The chosen version is on the device already. */
@@ -85,11 +89,11 @@ object SteamInstallPlanner {
         val label = if (version.manifests.isEmpty()) "" else version.label
         val versionId = if (version.manifests.isEmpty()) "" else version.versionId
         val copies = SteamUninstaller.copies(library, info.appId)
-        copies.firstOrNull { it.platform == platform && (it.manifests == files || (buildId != 0L && it.buildId == buildId && it.branch == branch)) }?.let { return SteamAlreadyInstalled(it) }
-        // The same files run differently on the other platform, so that is a version of its own, unless they have no program for it: the install would become the one that is there.
-        copies.firstOrNull { it.manifests == files && InstalledProgramCheck.check(platform, it.folder).platform == it.platform }?.let { return SteamAlreadyInstalled(it) }
+        // The same files are the same version on every platform: which one it runs on is chosen when it is played (SteamPlatforms), and nothing is fetched twice.
+        copies.firstOrNull { it.manifests == files }?.let { return SteamAlreadyInstalled(it) }
+        copies.firstOrNull { it.platform == platform && buildId != 0L && it.buildId == buildId && it.branch == branch }?.let { return SteamAlreadyInstalled(it) }
         val unfinished = SteamUnfinished.of(library, info.appId)
-        unfinished.firstOrNull { it.plan.files == files && it.plan.platform == platform }?.let { return it.plan }
+        unfinished.firstOrNull { it.plan.files == files }?.let { return it.plan }
         val installDir = info.installDir.ifEmpty { "app-" + info.appId }
         fun plan(copyId: String, title: String) =
             SteamInstallPlan(info.appId, info.name, installDir, buildId, platform, branch, language, picks, library, copyId, title, versionId, label)

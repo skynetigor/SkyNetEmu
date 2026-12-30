@@ -27,6 +27,9 @@ object InstalledProgramCheck {
         }
     }
 
+    /** Whether [folder] has some program for [platform] ("linux" or "windows"), as [check] looks for it. */
+    fun has(platform: String, folder: File): Boolean = scan(folder).let { if (platform == "linux") it.linux else it.windows }
+
     private class Found(var linux: Boolean = false, var windows: Boolean = false)
 
     private fun scan(root: File): Found {

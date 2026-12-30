@@ -426,7 +426,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
 
     val categories = listOfNotNull(
         EditorCategory("general", "General", shortcut.path, false) {
-            SettingsCard { SettingText("Name", name) { name = it } }
+            // A Steam game's shortcut is a platform of one version, and has no name of its own.
+            if (com.skynetemu.app.steamlibrary.SteamGameLibrary.gameOf(shortcut) == 0L) SettingsCard { SettingText("Name", name) { name = it } }
             SettingsCard {
                 SettingMappedChoice(
                     "Game",

@@ -825,6 +825,8 @@ public class BigPictureActivity extends AppCompatActivity {
 
     private void loadShortcutsList() {
         List<Shortcut> shortcuts = manager.loadShortcuts();
+        com.skynetemu.app.steamlibrary.SteamGameLibrary.load(this, shortcuts);
+        shortcuts = com.skynetemu.app.steamlibrary.SteamGameLibrary.onePerGame(shortcuts);
         emptyStateTextView = findViewById(R.id.TVEmptyState);
 
         if (shortcuts.isEmpty()) {
@@ -849,11 +851,12 @@ public class BigPictureActivity extends AppCompatActivity {
 
         Log.d("BigPictureActivity", "Loaded cover art path: " + shortcut.getCustomCoverArtPath());
 
-        gameTitleView.setText(shortcut.name);
+        String gameName = com.skynetemu.app.steamlibrary.SteamGameLibrary.displayName(shortcut);
+        gameTitleView.setText(gameName);
 
         SharedPreferences playtimePrefs = getSharedPreferences("playtime_stats", Context.MODE_PRIVATE);
-        long totalPlaytime = playtimePrefs.getLong(shortcut.name + "_playtime", 0);
-        int playCount = playtimePrefs.getInt(shortcut.name + "_play_count", 0);
+        long totalPlaytime = playtimePrefs.getLong(gameName + "_playtime", 0);
+        int playCount = playtimePrefs.getInt(gameName + "_play_count", 0);
         playCountView.setText("Times Played: " + playCount);
         playtimeView.setText("Playtime: " + formatPlaytime(totalPlaytime));
 
@@ -897,7 +900,7 @@ public class BigPictureActivity extends AppCompatActivity {
         Intent intent = new Intent(this, XServerDisplayActivity.class);
         intent.putExtra("container_id", shortcut.container.id);
         intent.putExtra("shortcut_path", shortcut.file.getPath());
-        intent.putExtra("shortcut_name", shortcut.name); // Pass the shortcut name for display
+        intent.putExtra("shortcut_name", com.skynetemu.app.steamlibrary.SteamGameLibrary.displayName(shortcut)); // Pass the shortcut name for display
         String disableXinputValue = shortcut.getExtra("disableXinput", "0"); // Get value from shortcut or use "0" (false) by default
         intent.putExtra("disableXinput", disableXinputValue); // Use the actual value from the shortcut
         startActivity(intent);

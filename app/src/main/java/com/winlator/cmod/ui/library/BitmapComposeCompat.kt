@@ -80,7 +80,7 @@ import com.winlator.cmod.R
 import com.winlator.cmod.ui.GamepadNavigation
 import com.skynetemu.app.steamaccount.SteamAccounts
 import com.skynetemu.app.steamlibrary.SteamArt
-import com.skynetemu.app.steamlibrary.SteamDownloads
+import com.skynetemu.app.steamlibrary.SteamDownloadTask
 import com.skynetemu.app.downloads.DownloadCenter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -154,24 +154,14 @@ internal fun LibraryRoot(
     // The Steam tab also lists what downloads and all games of the account (nowhere else) and shows the sign-in, setup and loading states of the Steam account.
     val steamTab = filter == LibraryFilter.Steam
     val steamState by SteamTab.state.collectAsState()
-    val owned = remember(steamState, items, steamTab) {
-        (steamState as? SteamTabState.Ready)?.takeIf { steamTab }?.let { ownedLibraryItems(it.games, items) }.orEmpty()
-    }
     // Only which downloads there are and their kind of state, not their progress: each tile reads that itself.
     val downloadFlow = remember { DownloadCenter.entries.distinctUntilChangedBy { list -> list.map { it.id to it.state::class } } }
     val downloadEntries by downloadFlow.collectAsState(DownloadCenter.entries.value)
-    val shortcutProblems by com.skynetemu.app.platform.SteamWindowsGames.problems.collectAsState()
-    val downloads = remember(downloadEntries, shortcutProblems, items, steamTab) {
-        if (steamTab) downloadLibraryItems(downloadEntries, items, shortcutProblems.values) else emptyList()
+    val here = remember(downloadEntries, items, steamTab) { if (steamTab) withDownloads(items, downloadEntries) else items }
+    val owned = remember(steamState, here, steamTab) {
+        (steamState as? SteamTabState.Ready)?.takeIf { steamTab }?.let { state -> ownedLibraryItems(state.games, here.map { it.steamAppId }.toSet()) }.orEmpty()
     }
-    val visible = remember(items, owned, downloads, filter, query) { filterLibraryItems(items + downloads + owned, filter, query) }
-    // A download's tile became the game's: what was selected stays selected.
-    LaunchedEffect(items, downloads) {
-        val selected = selectedShortcutPath.value
-        if (selected != null && selected.startsWith("steam-download:") && downloads.none { it.shortcutPath == selected }) {
-            items.firstOrNull { it.steamKey != null && "steam-download:" + SteamDownloads.id(it.steamAppId, it.steamCopyId) == selected }?.let { selectedShortcutPath.value = it.shortcutPath }
-        }
-    }
+    val visible = remember(here, owned, filter, query) { filterLibraryItems(here + owned, filter, query) }
     var menu by remember { mutableStateOf<LibraryItem?>(null) }
     var anchor by remember { mutableStateOf(Rect.Zero) }
     val inputMode = LocalInputModeManager.current
@@ -289,9 +279,9 @@ internal fun LibraryRoot(
                     }
                     val showAddGame = filter == LibraryFilter.Custom
                     val ids = (if (showAddGame) listOf(ADD_GAME_TILE) else emptyList()) + visible.map { it.shortcutPath }
-                    // The Steam tab is in two titled sections, "Installed" (with what downloads) and then "Owned" (every game of the account); every other filter is one plain grid.
+                    // The Steam tab is in two titled sections, "Installed" (with what downloads) and then "Not installed" (the rest of the account's games); every other filter is one plain grid.
                     val installedCount = if (steamTab) visible.count { it.ownedAppId == 0L } else 0
-                    val sections = if (steamTab) listOf("Installed" to (0 until installedCount), "Owned" to (installedCount until visible.size)).filter { !it.second.isEmpty() }
+                    val sections = if (steamTab) listOf("Installed" to (0 until installedCount), "Not installed" to (installedCount until visible.size)).filter { !it.second.isEmpty() }
                         else emptyList()
                     val layout = remember(sections, ids.size, columns, steamTab) {
                         LibraryGridLayout(if (steamTab) sections.map { it.second.count() } else listOf(ids.size), columns, titled = steamTab)
@@ -375,7 +365,8 @@ internal fun LibraryRoot(
                                 for ((title, range) in sections) {
                                     item(key = "section:$title", span = { GridItemSpan(maxLineSpan) }) {
                                         val section = visible.subList(range.first, range.last + 1)
-                                        LibrarySectionTitle(title, section.count { !it.steamClient && it.downloadId.isEmpty() }, downloadEntries.count { e -> e.state.active && section.any { it.downloadId == e.id } })
+                                        LibrarySectionTitle(title, section.count { !it.steamClient && (!it.isPage || it.ownedAppId != 0L) },
+                                            downloadEntries.count { e -> e.state.active && section.any { it.downloadId.isNotEmpty() && it.steamAppId == (e.task as? SteamDownloadTask)?.plan?.appId } })
                                     }
                                     itemsIndexed(visible.subList(range.first, range.last + 1), key = { _, item -> item.id }) { local, item -> tileAt(range.first + local, item) }
                                 }
@@ -390,12 +381,12 @@ internal fun LibraryRoot(
         }
     }
     menu?.let { selected ->
-        if (selected.downloadId.isNotEmpty()) DownloadTileMenu(selected, { cb.onOpen(selected.shortcutPath) }) { menu = null }
+        if (selected.isPage || (selected.steamGameId != 0L && (selected.hasChoice || selected.downloadId.isNotEmpty()))) SteamTileMenu(selected, cb) { menu = null }
         else LibraryItemMenu(selected, anchor, cb) { menu = null }
     }
 }
 
-/** The title row of a section of the grid ("Installed", "Owned"): the name, how many games are in it, and how many more are on their way. */
+/** The title row of a section of the grid ("Installed", "Not installed"): the name, how many games are in it, and how many more are on their way. */
 @Composable
 private fun LibrarySectionTitle(title: String, count: Int, downloading: Int) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -602,7 +593,7 @@ private fun LibraryTile(
         .semantics { customActions = listOf(CustomAccessibilityAction(actionsLabel) { showMenu(bounds); true }) }
         .combinedClickable(onClick = {
             onFocused()
-            if ((cards && !item.steamClient) || item.isPage) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
+            if ((cards && !item.steamClient) || item.opensPage) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
         }, onLongClickLabel = actionsLabel, onLongClick = { if (item.ownedAppId == 0L) showMenu(bounds) })
     Surface(
         modifier = tileModifier, shape = RoundedCornerShape(16.dp),
@@ -618,7 +609,7 @@ private fun LibraryTile(
                     Text(item.containerName, Modifier.weight(1f), color = Color.White.copy(.72f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (item.isPage) {
-                        if (!item.ownedInstalled) Icon(Icons.Outlined.Download, null, Modifier.padding(end = 12.dp, bottom = 12.dp).size(24.dp), tint = Color.White)
+                        Icon(Icons.Outlined.Download, null, Modifier.padding(end = 12.dp, bottom = 12.dp).size(24.dp), tint = Color.White)
                     } else if (!item.steamClient) {
                         IconButton(onClick = { onFocused(); cb.onRun(item.shortcutPath) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Outlined.PlayArrow, stringResource(R.string.library_play), tint = Color.White)
@@ -671,7 +662,7 @@ internal fun LibraryIconContent(
         Spacer(Modifier.height(8.dp))
         Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(
             shadow = if (customBackground) Shadow(MaterialTheme.colorScheme.background, blurRadius = 4f) else null),
-            color = if (item.isPage && !item.ownedInstalled) Color(0xFFA0A4AA) else MaterialTheme.colorScheme.onBackground,
+            color = if (item.isPage) Color(0xFFA0A4AA) else MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -680,6 +671,13 @@ internal fun LibraryIconContent(
 private fun LibraryArtwork(item: LibraryItem, cover: Boolean, modifier: Modifier) {
     if (item.isPage) {
         SteamPageArtwork(item, modifier)
+        return
+    }
+    if (item.steamGameId != 0L) {
+        Box(modifier) {
+            LibraryArtwork(item.copy(steamGameId = 0, downloadId = ""), cover, Modifier.matchParentSize())
+            SteamGameMarks(item, Modifier.matchParentSize())
+        }
         return
     }
     val path = if (cover) item.iconPath?.takeIf { it.endsWith(".user.png", ignoreCase = true) }

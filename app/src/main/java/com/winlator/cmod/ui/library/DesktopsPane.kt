@@ -70,7 +70,7 @@ import java.io.File
 import java.nio.file.Files
 
 /** A desktop as the pane shows it: an environment the user made (the app's own, hidden ones are not desktops). */
-internal class DesktopInfo(val id: Int, val name: String, val linux: Boolean, val runner: String, val sizeBytes: Long, val games: Int)
+internal class DesktopInfo(val id: Int, val name: String, val linux: Boolean, val runner: String, val sizeBytes: Long, val games: Int, val steamGames: List<String> = emptyList())
 
 internal object Desktops {
     /** A desktop is an environment the user made: not one the app made for its games, and not the Steam container. */
@@ -91,7 +91,8 @@ internal object Desktops {
         return manager.containers.filter(::isDesktop).map { c ->
             val runner = if (c.isLinux) "Linux · " + LinuxContainerInfo.summary(context, c, " · ")
             else "Windows · ${c.wineVersion} · " + emulatorName(WindowsRuntime.kindOf(c, WineInfo.fromIdentifier(context, contents, c.wineVersion)))
-            DesktopInfo(c.id, c.name, c.isLinux, runner, directorySize(c.rootDir), shortcuts.count { it.container.id == c.id })
+            DesktopInfo(c.id, c.name, c.isLinux, runner, directorySize(c.rootDir), shortcuts.count { it.container.id == c.id },
+                shortcuts.filter { it.container.id == c.id && com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(it) != 0L }.map { it.name })
         }
     }
 
@@ -186,7 +187,9 @@ internal fun DesktopsPane() {
             text = {
                 Text(
                     (if (d.games > 0) "Its ${d.games} program shortcut" + (if (d.games == 1) "" else "s") + " and everything installed in it are deleted. " else "Everything installed in it is deleted. ") +
-                        "Game saves kept in the shared save folder stay."
+                        "Game saves kept in the shared save folder stay." +
+                        // The game itself is in the Steam library; only how it runs here is gone, and it is made again when it is played.
+                        if (d.steamGames.isEmpty()) "" else " The settings of ${d.steamGames.joinToString(", ")} here are lost; the game files stay."
                 )
             },
             confirmButton = {

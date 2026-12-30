@@ -16,15 +16,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
@@ -63,7 +63,6 @@ import com.skynetemu.app.downloads.DownloadCenter
 import com.skynetemu.app.downloads.DownloadEntry
 import com.skynetemu.app.downloads.DownloadFormat
 import com.skynetemu.app.downloads.DownloadState
-import com.skynetemu.app.platform.SteamWindowsGames
 import com.skynetemu.app.steamlibrary.SteamArt
 import com.winlator.cmod.ui.GamepadNavigation
 import kotlinx.coroutines.Dispatchers
@@ -79,25 +78,17 @@ private val NotHere = ColorFilter.colorMatrix(ColorMatrix().apply {
         0f, 0f, 0f, 1f, 0f)))
 })
 
-/**
- * The art of a tile that opens a Steam page. A game of the Owned list: in colour with a check mark when a version is installed, else grey. A download: grey, and the colour
- * comes up from the bottom as far as it has got, with what it is doing on a strip.
- */
+/** The art of a Steam game that is not on the device: grey, and while its first version downloads the colour comes up from the bottom as far as it has got. */
 @Composable
 internal fun SteamPageArtwork(item: LibraryItem, modifier: Modifier) {
     val context = LocalContext.current
     val appId = if (item.ownedAppId != 0L) item.ownedAppId else item.steamAppId
     val art by produceState<Bitmap?>(null, appId) { value = withContext(Dispatchers.IO) { SteamArt.cover(context, appId) } }
     val image = art
-    val entry = if (item.downloadId.isEmpty()) null else {
-        val queue by DownloadCenter.entries.collectAsState()
-        queue.firstOrNull { it.id == item.downloadId }
-    }
-    val state = entry?.state
-    val inColour = item.ownedInstalled || (item.downloadId.isNotEmpty() && (state == null || state is DownloadState.Done))
+    val entry = downloadOf(item)
+    val inColour = item.downloadId.isNotEmpty() && (entry == null || entry.state is DownloadState.Done)
     val shown by animateFloatAsState(entry?.let { fraction(it) } ?: 0f, animationSpec = tween(900), label = "download-fill")
-    BoxWithConstraints(modifier) {
-        val small = maxWidth < SMALL_TILE
+    Box(modifier) {
         if (image != null) {
             Image(image.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, colorFilter = if (inColour) null else NotHere)
             if (!inColour && shown > 0f) Image(image.asImageBitmap(), null,
@@ -107,22 +98,47 @@ internal fun SteamPageArtwork(item: LibraryItem, modifier: Modifier) {
             Text(item.name.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).map { it.first() }.joinToString("").uppercase(),
                 style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
+        // Complete, and the library does not have it yet.
+        if (item.downloadId.isNotEmpty()) DownloadMarks(entry, finishing = entry == null || entry.state is DownloadState.Done, Modifier.matchParentSize())
+    }
+}
+
+/** What an installed Steam game's tile says over its art: the state of a download of another version, that Play cannot start, and how many versions there are. */
+@Composable
+internal fun SteamGameMarks(item: LibraryItem, modifier: Modifier) {
+    val entry = downloadOf(item)
+    BoxWithConstraints(modifier) {
+        val small = maxWidth < SMALL_TILE
+        val gap = if (small) 5.dp else 8.dp
+        if (entry != null && entry.state !is DownloadState.Done) DownloadMarks(entry, finishing = false, Modifier.matchParentSize())
+        else if (item.problem) DownloadChip(Icons.Outlined.ErrorOutline, "It cannot be played", "", small, Modifier.align(Alignment.BottomStart).padding(gap), Color(0xFF8C1D18))
+        else if (item.runs.isEmpty()) DownloadChip(Icons.Outlined.Schedule, "Finishing…", "", small, Modifier.align(Alignment.BottomStart).padding(gap))
+        if (item.versionCount > 1 && entry?.state !is DownloadState.Running)
+            DownloadChip(Icons.Outlined.Layers, "${item.versionCount} versions", item.versionCount.toString(), small, Modifier.align(Alignment.BottomEnd).padding(gap))
+    }
+}
+
+@Composable
+private fun downloadOf(item: LibraryItem): DownloadEntry? {
+    if (item.downloadId.isEmpty()) return null
+    val queue by DownloadCenter.entries.collectAsState()
+    return queue.firstOrNull { it.id == item.downloadId }
+}
+
+@Composable
+private fun DownloadMarks(entry: DownloadEntry?, finishing: Boolean, modifier: Modifier) {
+    val state = entry?.state
+    val shown by animateFloatAsState(entry?.let { fraction(it) } ?: 0f, animationSpec = tween(900), label = "download-strip")
+    BoxWithConstraints(modifier) {
+        val small = maxWidth < SMALL_TILE
         val corner = Modifier.align(Alignment.BottomStart).padding(if (small) 5.dp else 8.dp)
         when {
-            item.ownedAppId != 0L -> if (item.ownedInstalled) Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp), shape = CircleShape, color = Color(0xFF2E7D32)) {
-                Icon(Icons.Outlined.Check, "Installed", Modifier.padding(3.dp).size(14.dp), tint = Color.White)
-            }
             state is DownloadState.Running -> ProgressStrip(state, shown, small, Modifier.align(Alignment.BottomStart))
             state === DownloadState.Queued -> DownloadChip(Icons.Outlined.Schedule, "Queued", "", small, corner)
             state is DownloadState.Paused -> DownloadChip(Icons.Outlined.Pause, "Paused" + percent(entry).let { if (it.isEmpty()) it else " · $it" }, percent(entry), small, corner)
             state === DownloadState.Removing -> DownloadChip(Icons.Outlined.DeleteOutline, "Removing…", "", small, corner)
             state is DownloadState.Failed -> DownloadChip(Icons.Outlined.ErrorOutline, "Download failed", "", small, corner, Color(0xFF8C1D18))
-            // Complete, and still without a shortcut.
-            else -> {
-                val problems by SteamWindowsGames.problems.collectAsState()
-                if (item.steamKey in problems) DownloadChip(Icons.Outlined.ErrorOutline, "Setup failed", "", small, corner, Color(0xFF8C1D18))
-                else DownloadChip(Icons.Outlined.Schedule, "Finishing…", "", small, corner)
-            }
+            finishing -> DownloadChip(Icons.Outlined.Schedule, "Finishing…", "", small, corner)
         }
     }
 }
@@ -171,9 +187,9 @@ private fun ProgressStrip(running: DownloadState.Running, shown: Float, small: B
     }
 }
 
-/** What can be done with a download from its tile (long press, or the menu button of a controller). */
+/** The menu of a Steam game's tile (long press, or the menu button of a controller) when it downloads or has several versions or platforms: only what is clear without naming one. */
 @Composable
-internal fun DownloadTileMenu(item: LibraryItem, onOpen: () -> Unit, close: () -> Unit) {
+internal fun SteamTileMenu(item: LibraryItem, cb: LibraryCallbacks, close: () -> Unit) {
     val queue by DownloadCenter.entries.collectAsState()
     val entry = queue.firstOrNull { it.id == item.downloadId }
     var cancelling by remember { mutableStateOf(false) }
@@ -187,12 +203,16 @@ internal fun DownloadTileMenu(item: LibraryItem, onOpen: () -> Unit, close: () -
         text = {
             GamepadNavigation.Bind()
             Column {
-                MenuRow(Icons.Outlined.Info, "Details") { close(); onOpen() }
-                if (entry?.pausable == true) MenuRow(Icons.Outlined.Pause, "Pause") { close(); DownloadCenter.pause(entry.id) }
-                if (entry?.resumable == true) MenuRow(Icons.Outlined.PlayArrow, "Continue") { close(); DownloadCenter.resume(entry.id) }
+                if (item.runs.isNotEmpty()) MenuRow(Icons.Outlined.PlayArrow, "Play ${item.runsLabel}") { close(); cb.onRun(item.shortcutPath) }
+                MenuRow(Icons.Outlined.Layers, if (item.steamGameId != 0L) "Versions and platforms" else "Details") { close(); cb.onOpen(item.shortcutPath) }
+                if (item.steamGameId != 0L) MenuRow(if (item.favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (item.favorite) "Remove from favourites" else "Add to favourites") {
+                    close(); cb.onAction(item.shortcutPath, LibraryComposeHost.ACTION_FAVORITE)
+                }
+                if (entry?.pausable == true) MenuRow(Icons.Outlined.Pause, "Pause the download") { close(); DownloadCenter.pause(entry.id) }
+                if (entry?.resumable == true) MenuRow(Icons.Outlined.Download, "Continue the download") { close(); DownloadCenter.resume(entry.id) }
                 if (entry?.state === DownloadState.Queued && queue.any { it.state is DownloadState.Running })
                     MenuRow(Icons.Outlined.KeyboardArrowUp, "Download next") { close(); DownloadCenter.moveToFront(entry.id) }
-                if (entry != null && (entry.pausable || entry.resumable)) MenuRow(Icons.Outlined.DeleteOutline, "Cancel and delete") { cancelling = true }
+                if (entry != null && (entry.pausable || entry.resumable)) MenuRow(Icons.Outlined.DeleteOutline, "Cancel the download") { cancelling = true }
             }
         },
         confirmButton = { TextButton(onClick = close) { Text("Close") } },

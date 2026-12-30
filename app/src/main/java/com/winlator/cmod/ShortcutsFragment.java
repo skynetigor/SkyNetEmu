@@ -114,6 +114,8 @@ public class ShortcutsFragment extends Fragment {
         final String bannerPath;
         final String autoIconPath;
         final Bitmap fallbackIcon;
+        /** A Steam game's entry starts the game's default, whatever that is when it is tapped; 0 for every other. */
+        long steamAppId;
 
         DynamicShortcutEntry(String id, String name, String shortcutPath, int containerId,
                              boolean favorite, long lastRunAt, String userIconPath,
@@ -263,9 +265,9 @@ public class ShortcutsFragment extends Fragment {
                             openOwnedSteamGame(shortcutPath.substring("steam-owned:".length()));
                             return;
                         }
-                        if (shortcutPath.startsWith("steam-download:")) {
-                            // "steam-download:steam:<app id>[:<copy>]"
-                            openSteamGamePage(Long.parseLong(shortcutPath.split(":")[2]));
+                        long steamGame = LibraryItem.steamGameOf(shortcutPath);
+                        if (steamGame != 0) {
+                            openSteamGamePage(steamGame);
                             return;
                         }
                         Shortcut shortcut = findShortcut(shortcutPath);
@@ -276,6 +278,8 @@ public class ShortcutsFragment extends Fragment {
                     public void onRun(@NonNull String shortcutPath) {
                         Shortcut shortcut = findShortcut(shortcutPath);
                         if (shortcut != null) runFromShortcut(shortcut);
+                        // Nothing to start yet: the page says why.
+                        else onOpen(shortcutPath);
                     }
 
                     @Override
@@ -285,6 +289,13 @@ public class ShortcutsFragment extends Fragment {
 
                     @Override
                     public void onAction(@NonNull String shortcutPath, @NonNull String action) {
+                        long steamGame = LibraryItem.steamGameOf(shortcutPath);
+                        if (steamGame != 0 && LibraryComposeHost.ACTION_FAVORITE.equals(action)) {
+                            com.skynetemu.app.steamlibrary.SteamGame game = com.skynetemu.app.steamlibrary.SteamGameLibrary.getGames().getValue().get(steamGame);
+                            if (game != null) com.skynetemu.app.steamlibrary.SteamGameLibrary.setFavourite(requireContext(), steamGame, !game.getFavourite());
+                            loadShortcutsList();
+                            return;
+                        }
                         Shortcut shortcut = findShortcut(shortcutPath);
                         if (shortcut != null) handleShortcutAction(shortcut, action);
                     }
@@ -550,7 +561,14 @@ public class ShortcutsFragment extends Fragment {
         syncDynamicAppShortcuts();
     }
 
+    /** The shortcut with this path; for a Steam game's tile the one that Play starts, or null while it has none. */
     private Shortcut findShortcut(String shortcutPath) {
+        long steamGame = LibraryItem.steamGameOf(shortcutPath);
+        if (steamGame != 0) {
+            com.skynetemu.app.steamlibrary.SteamGame game = com.skynetemu.app.steamlibrary.SteamGameLibrary.getGames().getValue().get(steamGame);
+            com.skynetemu.app.steamlibrary.SteamSetup setup = game == null ? null : game.getDefault().getDefaultWay().getSetup();
+            return setup == null ? null : findShortcut(setup.getPath());
+        }
         for (Shortcut shortcut : allShortcuts) {
             if (shortcut.file != null && shortcut.file.getPath().equals(shortcutPath)) return shortcut;
         }
@@ -570,7 +588,6 @@ public class ShortcutsFragment extends Fragment {
                     (autoIcon.exists() ? autoIcon.getPath() : null);
 
             long steamAppId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut);
-            com.skynetemu.app.steamlibrary.InstalledSteamGame installed = steamAppId == 0 ? null : com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut);
             items.add(new LibraryItem(
                     shortcut.file.getPath(),
                     shortcut.file.getPath(),
@@ -589,15 +606,29 @@ public class ShortcutsFragment extends Fragment {
                     shortcut.container.isLinux() && com.winlator.cmod.linux.LinuxTestPrograms.isDiagnosticProgram(requireContext(), shortcut.path),
                     shortcut.container.isLinux(),
                     steamAppId,
-                    0L,
-                    installed != null,
-                    com.skynetemu.app.steamlibrary.SteamCopies.of(shortcut),
-                    "",
-                    false,
-                    installed != null ? installed.getInstalledAtMillis() : 0L
+                    0L
             ));
         }
-        libraryController.setItems(items);
+        // The shortcuts of a Steam game (one for each version and platform that was used) are one tile.
+        java.util.Map<Long, com.skynetemu.app.steamlibrary.SteamGame> games = com.skynetemu.app.steamlibrary.SteamGameLibrary.load(requireContext(), allShortcuts);
+        libraryController.setItems(com.winlator.cmod.ui.library.SteamTiles.grouped(items, games.values()));
+        findOutAboutSteamGames();
+    }
+
+    private boolean findingOut;
+
+    /** Which platforms a newly installed game's files run on, and what its version is called: looked up once, off the main thread, then the tiles are drawn again. */
+    private void findOutAboutSteamGames() {
+        if (findingOut) return;
+        findingOut = true;
+        Context app = requireContext().getApplicationContext();
+        new Thread(() -> {
+            boolean changed = com.skynetemu.app.steamlibrary.SteamGameLibrary.findOut(app);
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                findingOut = false;
+                if (changed && isAdded() && manager != null && libraryController != null) publishLibraryItems();
+            });
+        }, "steam-find-out").start();
     }
 
     private long parseLastRunAt(Shortcut shortcut) {
@@ -694,24 +725,24 @@ public class ShortcutsFragment extends Fragment {
     /** A notification asked for a Steam game's page: the page with its downloads and versions, or else the installed game's details. */
     private void openRequestedSteamGame() {
         long appId = com.skynetemu.app.steamlibrary.SteamNavigation.take();
-        if (appId == 0 || manager == null || openSteamGamePage(appId)) return;
-        for (Shortcut shortcut : manager.loadShortcuts()) {
-            if (shortcut != null && shortcut.file != null && com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut) == appId) {
-                openGameDetails(shortcut);
-                return;
-            }
-        }
+        if (appId != 0 && manager != null) openSteamGamePage(appId);
     }
 
     private void openOwnedSteamGame(String appId) {
         openSteamGamePage(Long.parseLong(appId));
     }
 
-    /** The page of a Steam game (what is installed and downloading, and its other versions); false when neither the account's list nor a download knows the game. */
+    /** The page of a Steam game (play, versions, platforms, install); false when neither the device, the account's list nor a download knows the game. */
     private boolean openSteamGamePage(long appId) {
         com.skynetemu.app.steamlibrary.OwnedGame game = com.skynetemu.app.steamlibrary.SteamTab.owned(requireContext(), String.valueOf(appId));
         if (game == null) game = com.skynetemu.app.steamlibrary.SteamDownloads.gameOf(appId);
+        if (game == null) {
+            // Installed, and nobody is signed in: the page still has everything but the versions to install.
+            com.skynetemu.app.steamlibrary.SteamGame here = com.skynetemu.app.steamlibrary.SteamGameLibrary.getGames().getValue().get(appId);
+            if (here != null) game = new com.skynetemu.app.steamlibrary.OwnedGame(appId, here.getName(), new ArrayList<>());
+        }
         if (game == null) return false;
+        if (libraryController != null) libraryController.setSelectedShortcutPath(LibraryItem.steamGamePath(appId));
         getParentFragmentManager().beginTransaction()
                 .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)
                 .addToBackStack(null)
@@ -824,13 +855,14 @@ public class ShortcutsFragment extends Fragment {
         shortcut.saveData();
         syncDynamicAppShortcuts();
         if (libraryController != null) {
-            libraryController.setSelectedShortcutPath(shortcut.file.getPath());
+            long steamAppId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut);
+            libraryController.setSelectedShortcutPath(steamAppId != 0 ? LibraryItem.steamGamePath(steamAppId) : shortcut.file.getPath());
             publishLibraryItems();
         }
         Intent intent = new Intent(activity, XServerDisplayActivity.class);
         intent.putExtra("container_id", shortcut.container.id);
         intent.putExtra("shortcut_path", shortcut.file.getPath());
-        intent.putExtra("shortcut_name", shortcut.name);
+        intent.putExtra("shortcut_name", com.skynetemu.app.steamlibrary.SteamGameLibrary.displayName(shortcut));
         intent.putExtra("disableXinput", shortcut.getExtra("disableXinput", "0"));
         intent.putExtra("native_rendering", shortcut.getRendererNative());
         activity.startActivity(intent);
@@ -1054,29 +1086,34 @@ public class ShortcutsFragment extends Fragment {
         File coverDir = new File(winlatorDir, "covers");
         File bannerDir = new File(winlatorDir, "banners");
 
-        for (Shortcut shortcut : allShortcuts) {
+        java.util.Map<Long, com.skynetemu.app.steamlibrary.SteamGame> steamGames = com.skynetemu.app.steamlibrary.SteamGameLibrary.getGames().getValue();
+        for (Shortcut shortcut : com.skynetemu.app.steamlibrary.SteamGameLibrary.onePerGame(allShortcuts)) {
             if (shortcut == null || shortcut.file == null || shortcut.container == null) continue;
+            long steamAppId = com.skynetemu.app.steamlibrary.SteamGameLibrary.gameOf(shortcut);
+            com.skynetemu.app.steamlibrary.SteamGame steamGame = steamGames.get(steamAppId);
 
             String shortcutPath = shortcut.file.getPath();
             String storedUuid = shortcut.getExtra("uuid");
-            String dynamicId = storedUuid.isEmpty()
+            String dynamicId = steamGame != null ? "steam-game-" + steamAppId : storedUuid.isEmpty()
                     ? "game-" + UUID.nameUUIDFromBytes(shortcutPath.getBytes(StandardCharsets.UTF_8))
                     : storedUuid;
             String baseName = FileUtils.getBasename(shortcutPath);
 
-            snapshot.add(new DynamicShortcutEntry(
+            DynamicShortcutEntry entry = new DynamicShortcutEntry(
                     dynamicId,
-                    shortcut.name,
+                    steamGame != null ? steamGame.getName() : shortcut.name,
                     shortcutPath,
                     shortcut.container.id,
-                    "1".equals(shortcut.getExtra("favorite", "0")),
-                    parseLastRunAt(shortcut),
+                    steamGame != null ? steamGame.getFavourite() : "1".equals(shortcut.getExtra("favorite", "0")),
+                    steamGame != null ? steamGame.getLastRunAt() : parseLastRunAt(shortcut),
                     new File(iconDir, baseName + ".user.png").getPath(),
                     new File(coverDir, baseName + ".png").getPath(),
                     new File(bannerDir, baseName + ".png").getPath(),
                     new File(iconDir, baseName + ".png").getPath(),
                     shortcut.icon
-            ));
+            );
+            if (steamGame != null) entry.steamAppId = steamAppId;
+            snapshot.add(entry);
         }
         return snapshot;
     }
@@ -1185,6 +1222,7 @@ public class ShortcutsFragment extends Fragment {
                     intent.setAction(Intent.ACTION_VIEW);
                     intent.putExtra("container_id", entry.containerId);
                     intent.putExtra("shortcut_path", entry.shortcutPath);
+                    if (entry.steamAppId != 0) intent = com.skynetemu.app.steamlibrary.SteamPlayActivity.intent(appContext, entry.steamAppId);
 
                     dynamicShortcuts.add(new ShortcutInfo.Builder(appContext, entry.id)
                             .setShortLabel(entry.name)

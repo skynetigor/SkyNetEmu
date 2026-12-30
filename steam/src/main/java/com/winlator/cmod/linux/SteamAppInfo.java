@@ -67,8 +67,14 @@ public final class SteamAppInfo {
         public final String osList;
         /** "32" or "64", empty when the entry does not say. */
         public final String osArch;
+        /** The branch the entry is for ("betakey"), empty for every branch. */
+        public final String branch;
+        /** What the entry starts ("default", "none", "config", "editor", ...), empty when it does not say. */
+        public final String type;
 
-        Launch(String executable, String arguments, String osList, String osArch) {
+        Launch(String executable, String arguments, String osList, String osArch, String branch, String type) {
+            this.branch = branch;
+            this.type = type;
             this.executable = executable;
             this.arguments = arguments;
             this.osList = osList;
@@ -335,7 +341,8 @@ public final class SteamAppInfo {
                 String executable = SteamVdf.string(node, "executable", "");
                 if (executable.isEmpty()) continue;
                 launch.add(new Launch(executable, SteamVdf.string(node, "arguments", ""),
-                    SteamVdf.string(launchConfig, "oslist", "").toLowerCase(Locale.ROOT), SteamVdf.string(launchConfig, "osarch", "")));
+                    SteamVdf.string(launchConfig, "oslist", "").toLowerCase(Locale.ROOT), SteamVdf.string(launchConfig, "osarch", ""),
+                    SteamVdf.string(launchConfig, "betakey", ""), SteamVdf.string(node, "type", "")));
             }
         }
         return new SteamAppInfo(appId, SteamVdf.string(common, "name", ""), SteamVdf.string(config, "installdir", ""), SteamVdf.string(common, "type", ""), SteamVdf.string(common, "oslist", "").toLowerCase(Locale.ROOT), depots, branches, launch);

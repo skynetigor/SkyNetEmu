@@ -138,23 +138,6 @@ public class GameDetailFragment extends Fragment {
                         shortcut.saveData();
                     }
 
-                    @Override
-                    public boolean hasVersions() {
-                        return ownedGame() != null;
-                    }
-
-                    @Override
-                    public void onVersions() {
-                        com.skynetemu.app.steamlibrary.OwnedGame game = ownedGame();
-                        if (game != null) getParentFragmentManager().beginTransaction().addToBackStack(null)
-                                .replace(R.id.FLFragmentContainer, com.skynetemu.app.steamlibrary.SteamGameDetailFragment.create(game)).commit();
-                    }
-
-                    private com.skynetemu.app.steamlibrary.OwnedGame ownedGame() {
-                        long appId = com.skynetemu.app.steamlibrary.SteamGameShortcuts.appId(shortcut);
-                        return appId == 0 ? null : com.skynetemu.app.steamlibrary.SteamTab.owned(requireContext(), String.valueOf(appId));
-                    }
-
                     @NonNull
                     @Override
                     public String removeLabel() {

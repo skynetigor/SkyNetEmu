@@ -319,6 +319,37 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
         return new Download(request, progress);
     }
 
+    /**
+     * The names and the size of a build's files, without its files: only Steam's file lists are fetched (a few megabytes for a big game), into {@code request.directory}. Blocks.
+     */
+    public SteamFileList fileList(DepotRequest request) throws IOException {
+        List<License> list = await(licenses, LICENSE_SECONDS);
+        File lists = new File(request.directory, ".DepotDownloader");
+        String[] failure = {null};
+        DepotDownloader dd = new DepotDownloader(client, list, false, false, 2, 2, false, null, true);
+        try {
+            dd.addListener(new IDownloadListener() {
+                @Override public void onDownloadFailed(DownloadItem item, Throwable error) { failure[0] = String.valueOf(error.getMessage() != null ? error.getMessage() : error); }
+            });
+            dd.add(new AppItem(request.appId, false, request.directory.getAbsolutePath(), request.branch, null, false, request.os, false, "64",
+                    false, request.language, false, request.depots, request.manifests, false, true));
+            dd.finishAdding();
+            await(dd.getCompletion(), QUERY_SECONDS);
+        } finally {
+            dd.close();
+        }
+        List<String> names = new ArrayList<>();
+        long bytes = 0;
+        for (int i = 0; i < request.depots.size(); i++) {
+            // The id is unsigned in the file's name.
+            SteamFileList of = SteamPlatforms.INSTANCE.readFileList(new File(lists, request.depots.get(i) + "_" + Long.toUnsignedString(request.manifests.get(i)) + ".manifest"));
+            if (of == null) throw new IOException(failure[0] != null ? failure[0] : "Steam did not send the list of the game's files.");
+            names.addAll(of.getNames());
+            bytes += of.getBytes();
+        }
+        return new SteamFileList(names, bytes);
+    }
+
     private final class Download implements Handle {
         private final DepotRequest request;
         private final DepotProgress progress;
