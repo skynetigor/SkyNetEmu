@@ -178,9 +178,6 @@ object SteamGameLibrary {
     /** Makes this version the one Play starts, on this platform. */
     fun makeDefault(context: Context, appId: Long, version: String, way: String) = change(context, appId) { it.copy(version = version, platforms = it.platforms + (version to way)) }
 
-    /** Changes only the platform a version starts on. */
-    fun makeDefaultPlatform(context: Context, appId: Long, version: String, way: String) = change(context, appId) { it.copy(platforms = it.platforms + (version to way)) }
-
     @JvmStatic
     fun setFavourite(context: Context, appId: Long, favourite: Boolean) = change(context, appId) { it.copy(favourite = favourite) }
 

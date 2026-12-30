@@ -417,7 +417,7 @@ private fun SignIn(onClose: () -> Unit) {
 
 /**
  * The game when something of it is installed. One Play button that starts what is selected; the page opens with the default selected. What else can be done with a version is in
- * the menu of its row. Platforms are only shown when there is a choice.
+ * its row: the platforms to run it on, when there is a choice, and a menu.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -433,7 +433,6 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     val info = infos[model.infoKey(version, way)]
     val signedIn by model.signedIn.collectAsState()
     var savesNote by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var askDefault by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val known by SteamUpdates.available.collectAsState()
     val swapWaits by SteamUpdates.waiting.collectAsState()
@@ -481,39 +480,22 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     val updates = version.files.mapNotNull { SteamUpdates.of(known, it) }.filter { u -> downloads.none { it.id == SteamDownloads.id(u.appId, u.copyId) } }
     if (updates.isNotEmpty()) UpdateOffer(version, updates, waits = updates.any { it.key in swapWaits }) { updates.forEach(model::start) }
 
-    val isDefaultWay = way.id == version.defaultWay.id
-    val isDefaultVersion = version.key == game.default.key
-    fun makeDefault() {
-        if (!isDefaultWay && !isDefaultVersion) askDefault = true
-        else SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id)
-    }
     SectionTitle("Version")
     for (v in game.versions) {
         val selected = v.key == version.key
         VersionRow(
-            v, selected, choice = game.versions.size > 1, default = game.versions.size > 1 && v.key == game.default.key, update = v.files.any { SteamUpdates.of(known, it) != null },
-            onSelect = { if (!selected) { versionKey = v.key; wayId = null } },
+            v, selected, choice = game.versions.size > 1, default = v.key == game.default.key, update = v.files.any { SteamUpdates.of(known, it) != null },
+            way = way.takeIf { selected }, onSelect = { if (!selected) { versionKey = v.key; wayId = null } }, onWay = { wayId = it.id },
         ) { close ->
             VersionMenu(
-                version, way, blocked, isDefault = isDefaultWay && isDefaultVersion, canConfigure = !busy && !waiting && way.problem == null, close,
-                onMakeDefault = ::makeDefault, onConfigure = { withSetup(actions::settings) }, onSaves = { withSetup(actions::saves) },
+                version, way, blocked, isDefault = version.key == game.default.key && way.id == version.defaultWay.id, canConfigure = !busy && !waiting && way.problem == null, close,
+                onMakeDefault = { SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id) }, onConfigure = { withSetup(actions::settings) }, onSaves = { withSetup(actions::saves) },
                 onFolder = { files -> scope.launch { actions.folder(files.folder, way.setup?.let { s -> withContext(Dispatchers.IO) { SteamGameLibrary.shortcut(context, s.path) } }) } },
                 onEnvironment = { withSetup(actions::environment) }, onWithoutSteam = { withSetup(actions::play) }, onDelete = actions::delete, onRemoved = { wayId = null; model.reload() },
             )
         }
     }
     downloads.forEach { DownloadBlock(it) }
-    if (version.ways.size > 1) {
-        SectionTitle("Run on")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (w in version.ways) FilterChip(
-                selected = w.id == way.id, onClick = { wayId = w.id }, label = { Text(w.label) }, leadingIcon = { OsIcon(w.platform, 16.dp) },
-                trailingIcon = if (w.id == version.defaultWay.id) ({ Icon(Icons.Outlined.Star, "Default", Modifier.size(16.dp), tint = Amber) }) else null,
-            )
-        }
-    }
-
-    // What comes and goes with the selection is below the choices, so they stay where they are under the finger.
     if (problem == null && way.setup == null && !busy && !waiting) Text("${way.label} is set up the first time you play or open its settings.", style = MaterialTheme.typography.bodySmall, color = Faint)
     info?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Amber) }
 
@@ -524,17 +506,6 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
             confirmButton = { TextButton(onClick = { savesNote = null; go() }) { Text("Play") } }, dismissButton = { TextButton(onClick = { savesNote = null }) { Text("Cancel") } },
         )
     }
-    if (askDefault) AlertDialog(
-        onDismissRequest = { askDefault = false }, title = { Text("Make it the default") },
-        text = {
-            com.winlator.cmod.ui.GamepadNavigation.Bind()
-            Column {
-                TextButton(onClick = { askDefault = false; SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id) }) { Text("For the game: Play starts ${version.label} on ${way.label}") }
-                TextButton(onClick = { askDefault = false; SteamGameLibrary.makeDefaultPlatform(context, game.appId, version.key, way.id) }) { Text("For ${version.label} only: it starts on ${way.label}") }
-            }
-        },
-        confirmButton = { TextButton(onClick = { askDefault = false }) { Text("Cancel") } },
-    )
 }
 
 /** A newer build of what is installed. The game can be played until it is there, so Play stays the first button. */
@@ -564,28 +535,44 @@ private fun OsIcon(platform: String, size: androidx.compose.ui.unit.Dp = 20.dp) 
     Icon(androidx.compose.ui.res.painterResource(if (platform == SteamPlatforms.LINUX) com.winlator.cmod.R.drawable.library_os_linux else com.winlator.cmod.R.drawable.library_os_windows),
         null, Modifier.size(size), tint = Color.Unspecified)
 
-/** An installed version. Its menu acts on what is selected on the page, so opening it selects the version. */
+/**
+ * An installed version. The selected one shows its platforms, of which [way] is the selected one. Its menu acts on what is selected on the page, so opening it selects the
+ * version. [choice] is false when the game has no other version; [default] marks the one Play starts.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun VersionRow(version: SteamVersion, selected: Boolean, choice: Boolean, default: Boolean, update: Boolean, onSelect: () -> Unit, menuItems: @Composable (close: () -> Unit) -> Unit) {
+private fun VersionRow(version: SteamVersion, selected: Boolean, choice: Boolean, default: Boolean, update: Boolean, way: SteamWay?, onSelect: () -> Unit, onWay: (SteamWay) -> Unit, menuItems: @Composable (close: () -> Unit) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Surface(onClick = onSelect, shape = RoundedCornerShape(14.dp), color = Color.White.copy(if (selected) .16f else .06f), contentColor = Color.White, modifier = Modifier.fillMaxWidth(),
         border = if (selected && choice) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null) {
-        Row(Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (choice) RadioButton(selected, onClick = null, Modifier.padding(10.dp)) else Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(version.label, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (default) { Spacer(Modifier.size(8.dp)); Icon(Icons.Outlined.Star, null, Modifier.size(16.dp), tint = Amber); Text(" Default", style = MaterialTheme.typography.labelMedium, color = Amber) }
+        val platforms = selected && version.ways.size > 1
+        Column {
+            Row(Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (choice) RadioButton(selected, onClick = null, Modifier.padding(10.dp)) else Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(version.label, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (default && choice) { Spacer(Modifier.size(8.dp)); Icon(Icons.Outlined.Star, null, Modifier.size(16.dp), tint = Amber); Text(" Default", style = MaterialTheme.typography.labelMedium, color = Amber) }
+                    }
+                    Text(listOfNotNull(version.ways.joinToString(", ") { it.label }.takeIf { !platforms }, version.bytes.takeIf { it > 0 }?.let(::megabytes), version.buildId.takeIf { it > 0 }?.let { "build $it" }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = Faint)
+                    if (update) Text("Update available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
-                Text(listOfNotNull(version.ways.joinToString(", ") { it.label }, version.bytes.takeIf { it > 0 }?.let(::megabytes), version.buildId.takeIf { it > 0 }?.let { "build $it" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = Faint)
-                if (update) Text("Update available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Box {
+                    IconButton(onClick = { onSelect(); menu = true }) { Icon(Icons.Outlined.MoreVert, "More for ${version.label}") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        com.winlator.cmod.ui.GamepadNavigation.Bind()
+                        menuItems { menu = false }
+                    }
+                }
             }
-            Box {
-                IconButton(onClick = { onSelect(); menu = true }) { Icon(Icons.Outlined.MoreVert, "More for ${version.label}") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    com.winlator.cmod.ui.GamepadNavigation.Bind()
-                    menuItems { menu = false }
+            if (platforms) Row(Modifier.padding(start = 18.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Run on", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(.72f))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (w in version.ways) FilterChip(
+                        selected = w.id == way?.id, onClick = { onWay(w) }, label = { Text(w.label) }, leadingIcon = { OsIcon(w.platform, 16.dp) },
+                        trailingIcon = if (default && w.id == version.defaultWay.id) ({ Icon(Icons.Outlined.Star, "Default", Modifier.size(16.dp), tint = Amber) }) else null,
+                    )
                 }
             }
         }
