@@ -61,11 +61,16 @@ public final class LinuxFexBionicSession {
         return at;
     }
 
+    /** The FEXServer of a launch's FEX. */
+    static File server(Context context, LinuxSession.Launch launch) throws IOException {
+        File matching = serverMatching(launch);
+        return matching != null ? matching : stage(context, "FEXServer");
+    }
+
     public static com.winlator.cmod.core.ContainerProcess startServer(
             com.winlator.cmod.xenvironment.XEnvironment environment, LinuxSession.Launch launch,
             com.winlator.cmod.core.Callback<String> output) throws IOException, InterruptedException {
-        File executable = serverMatching(launch);
-        if (executable == null) executable = stage(environment.getContext(), "FEXServer");
+        File executable = server(environment.getContext(), launch);
         java.util.concurrent.atomic.AtomicInteger exit = new java.util.concurrent.atomic.AtomicInteger(-1);
         com.winlator.cmod.core.ContainerProcess server = environment.startProcess(
                 new String[]{executable.getPath(), "--foreground", "--persistent", "15"},

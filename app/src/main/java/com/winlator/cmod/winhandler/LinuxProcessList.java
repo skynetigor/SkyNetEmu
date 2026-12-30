@@ -24,7 +24,7 @@ final class LinuxProcessList {
     private static final int MAX_PROCESSES = 200;
     /** Words that only start another program: the name shown is the first program argument after them. */
     private static final Set<String> WRAPPERS = new HashSet<>(java.util.Arrays.asList(
-            "FEX", "FEXInterpreter", "bionic-launch-parent", "taskset", "env", "proot", "box64", "box64-bionic", "nice", "setsid",
+            "FEX", "FEXInterpreter", "bionic-launch-parent", "taskset", "env", "box64", "box64-bionic", "nice", "setsid",
             "libcontainer_supervisor.so"));
     /** The program loader's options that take the next word as their value. */
     private static final Set<String> LOADER_OPTIONS = new HashSet<>(java.util.Arrays.asList(

@@ -65,38 +65,36 @@ public final class FexComponents {
     private static final String THUNKS32_VERSION = "2610";
 
     /**
-     * Gives a FEX build the 32-bit OpenGL thunks that a 32-bit game needs to draw on the GPU (without them it falls back to the
-     * root filesystem's software OpenGL). The package of FEX {@value #THUNKS32_VERSION} that the catalog serves has none; the
-     * app carries them, built from the same FEX release (tools/linux-fex/package-fex.sh), and puts the files that are missing
-     * in place. Does nothing for another FEX version (the thunks must come from the same build), and for a build that has them
-     * (a package that includes them is left as it is). Cheap when there is nothing to do: call it before every start.
+     * Gives FEX {@value #THUNKS32_VERSION} the guest side of the 32-bit Vulkan thunk that a 32-bit game needs to draw on the GPU (the catalog's package has
+     * none; the app carries it, built from the same FEX release: thunk32/build.sh). Does nothing for another FEX version. Cheap when there is nothing
+     * to do: call it before every start.
      */
     public static void ensureThunks32(Context context, LinuxEmulator.Installed fex) {
         if (fex == null || !LinuxEmulator.FEX.equals(fex.emulator) || !THUNKS32_VERSION.equals(fex.version)) return;
         try {
-            copyMissing(context.getAssets(), "linux/fex-thunks32-" + THUNKS32_VERSION, fex.dir);
+            copyNewer(context.getAssets(), "linux/fex-thunks32-" + THUNKS32_VERSION, fex.dir);
         }
         catch (java.io.IOException e) {
             LinuxFail.w("FexComponents", "Cannot add the 32-bit thunks to " + fex.id, e);
         }
     }
 
-    private static void copyMissing(android.content.res.AssetManager assets, String assetPath, java.io.File target) throws java.io.IOException {
+    private static void copyNewer(android.content.res.AssetManager assets, String assetPath, java.io.File target) throws java.io.IOException {
         String[] children = assets.list(assetPath);
         if (children == null || children.length == 0) {
             // A file (an asset folder lists its children, a file lists none).
-            if (target.isFile()) return;
+            byte[] data;
+            try (java.io.InputStream in = assets.open(assetPath)) { data = in.readAllBytes(); }
+            if (target.isFile() && target.length() == data.length && java.util.Arrays.equals(java.nio.file.Files.readAllBytes(target.toPath()), data)) return;
             java.io.File parent = target.getParentFile();
             if (parent != null) parent.mkdirs();
             java.io.File temp = new java.io.File(target.getPath() + ".tmp");
-            try (java.io.InputStream in = assets.open(assetPath); java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
-                in.transferTo(out);
-            }
+            java.nio.file.Files.write(temp.toPath(), data);
             com.winlator.cmod.core.FileUtils.chmod(temp, 0755);
             if (!temp.renameTo(target)) throw new java.io.IOException("cannot create " + target);
             return;
         }
-        for (String child : children) copyMissing(assets, assetPath + "/" + child, new java.io.File(target, child));
+        for (String child : children) copyNewer(assets, assetPath + "/" + child, new java.io.File(target, child));
     }
 
     private static List<LinuxRuntimeCatalog.Entry> only(List<LinuxRuntimeCatalog.Entry> entries, String emulator) {

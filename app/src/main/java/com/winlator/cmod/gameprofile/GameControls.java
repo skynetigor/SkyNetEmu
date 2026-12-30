@@ -29,6 +29,11 @@ public final class GameControls {
         return "game_controls_revision_" + name;
     }
 
+    /** Whether the layout belongs to one game (a game's profile installed it). */
+    public static boolean isGameLayout(Context context, String name) {
+        return PreferenceManager.getDefaultSharedPreferences(context).contains(revisionKey(name));
+    }
+
     private static void write(File target, byte[] bytes) throws java.io.IOException {
         File temp = File.createTempFile("controls-", ".tmp", target.getParentFile());
         try {

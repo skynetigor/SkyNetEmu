@@ -39,9 +39,7 @@ public final class OldBox64BionicSessionOracle {
     private OldBox64BionicSessionOracle() {}
 
     public static boolean enabled(Container container) {
-        // An explicit proot choice takes precedence over an old experimental bionic setting.
-        return "1".equals(container.getExtra(EXTRA))
-                && !LinuxSession.prootEnabled(container.getExtra(LinuxSession.EXTRA_NO_PROOT));
+        return "1".equals(container.getExtra(EXTRA));
     }
 
     /**

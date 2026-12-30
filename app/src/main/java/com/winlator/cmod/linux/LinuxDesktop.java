@@ -63,7 +63,7 @@ public final class LinuxDesktop {
      * applications menu, and {@code skynet-run} runs any program the same way (Thunar's "Open With"). Everything is made again at
      * every start, so it follows the shortcuts; the shortcut files themselves are not touched. Steam's shortcuts are left out.
      */
-    public static void prepareLaunchers(Context context, Container container) {
+    public static void prepareLaunchers(Context context, com.winlator.cmod.xenvironment.ImageFs imageFs, Container container, LinuxRuntime.Installed runtime) {
         File home = container.getLinuxHomeDir();
         File skynet = new File(home, ".skynet");
         File scripts = new File(skynet, "launch");
@@ -77,22 +77,25 @@ public final class LinuxDesktop {
             for (File file : old) if (dir != apps || file.getName().startsWith(GENERATED)) file.delete();
         }
 
-        LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
-        File emulatorFile = new File(skynet, "emulator");
-        if (emulator != null && !LinuxEmulator.NONE.equals(LinuxEmulator.choice(container))) {
-            com.winlator.cmod.core.FileUtils.writeString(emulatorFile, LinuxEmulator.binary(emulator).getPath() + "\n");
+        for (int machine : new int[]{62, 3}) {
+            File emulated = new File(skynet, "run-x86-" + machine + ".sh");
+            emulated.delete();
+            String anyProgram = anyProgramScript(context, imageFs, container, runtime, skynet, machine);
+            if (anyProgram != null) com.winlator.cmod.core.FileUtils.writeString(emulated, anyProgram);
         }
-        else emulatorFile.delete();
 
         File run = new File(bin, "skynet-run");
         com.winlator.cmod.core.FileUtils.writeString(run, "#!/bin/bash\n"
-                + "# skynet-run PROGRAM [ARGS]: runs a program of this container as its shortcuts do (x86-64 ones through the emulator).\n"
-                + "prog=\"$1\"; shift\n"
+                + "# skynet-run PROGRAM [ARGS]: runs a program of this container as its shortcuts do (x86 ones through the emulator).\n"
+                + "prog=\"$1\"; shift; case \"$prog\" in /*) ;; *) prog=\"$PWD/$prog\" ;; esac\n"
                 + "[ -f \"$prog\" ] || { echo \"skynet-run: no program $prog\" >&2; exit 2; }\n"
                 + "chmod +x \"$prog\" 2>/dev/null; cd \"$(dirname \"$prog\")\" || exit 1\n"
                 + "case \"$prog\" in *.sh) exec bash \"$prog\" \"$@\";; esac\n"
                 + "machine=$(od -An -tu2 -j18 -N2 \"$prog\" 2>/dev/null | tr -d ' ')\n"
-                + "if [ \"$machine\" = 62 ] && [ -s \"$HOME/.skynet/emulator\" ]; then exec \"$(cat \"$HOME/.skynet/emulator\")\" \"$prog\" \"$@\"; fi\n"
+                + "if [ \"$machine\" = 62 ] || [ \"$machine\" = 3 ]; then\n"
+                + "  [ -s \"$HOME/.skynet/run-x86-$machine.sh\" ] || { echo \"skynet-run: this Linux setup has no emulator for it\" >&2; exit 2; }\n"
+                + "  prog=$(SKY_REALPATH_HOST=1 realpath \"$prog\"); dir=$(dirname \"$prog\"); . \"$HOME/.skynet/run-x86-$machine.sh\"\n"
+                + "fi\n"
                 + "exec \"$prog\" \"$@\"\n");
         com.winlator.cmod.core.FileUtils.chmod(run, 493 /* octal 0755 */);
         com.winlator.cmod.core.FileUtils.writeString(new File(apps, GENERATED + "run.desktop"), "[Desktop Entry]\nType=Application\n"
@@ -112,10 +115,18 @@ public final class LinuxDesktop {
                 if (shortcut.path == null || shortcut.path.isEmpty() || LinuxSession.isSteam(shortcut.path) || LinuxSession.isSteamGame(shortcut.path)) continue;
                 String slug = file.getName().substring(0, file.getName().length() - ".desktop".length()).replaceAll("[^A-Za-z0-9._-]", "_");
                 StringBuilder script = new StringBuilder("#!/bin/bash\nmkdir -p \"$HOME/.skynet\"\nexec >>\"$HOME/.skynet/launch.log\" 2>&1\n"
-                        + "echo \"== $(date) " + slug + "\"\nexec");
-                for (String word : LinuxSession.programCommand(context, LinuxEmulatorSetup.of(container, shortcut), shortcut)) script.append(" '").append(word.replace("'", "'\\''")).append('\'');
+                        + "echo \"== $(date) " + slug + "\"\n");
+                Container own = LinuxEmulatorSetup.of(container, shortcut);
+                String[] command = LinuxSession.programCommand(context, own, shortcut);
+                String android = androidScript(context, imageFs, own, runtime, command);
+                if (android != null) script.append(android);
+                else {
+                    script.append("exec");
+                    for (String word : command) script.append(' ').append(quoted(word));
+                    script.append('\n');
+                }
                 File launch = new File(scripts, slug + ".sh");
-                com.winlator.cmod.core.FileUtils.writeString(launch, script.append('\n').toString());
+                com.winlator.cmod.core.FileUtils.writeString(launch, script.toString());
                 com.winlator.cmod.core.FileUtils.chmod(launch, 493);
                 String entry = "[Desktop Entry]\nType=Application\nVersion=1.0\nName=" + shortcut.name + "\nExec=/root/.skynet/launch/" + slug
                         + ".sh\nTerminal=false\nIcon=applications-games\nCategories=Game;\nStartupNotify=false\n";
@@ -129,6 +140,81 @@ public final class LinuxDesktop {
         com.winlator.cmod.core.FileUtils.writeString(new File(home, ".config/user-dirs.dirs"), "XDG_DESKTOP_DIR=\"$HOME/.skynet/desktop\"\n");
     }
 
+    private static String quoted(String word) {
+        return "'" + word.replace("'", "'\\''") + "'";
+    }
+
+    /**
+     * The rest of a launcher for a program that runs on Android's C library (an x86-64 program on Box64 or FEX, a translated one): the command its own
+     * session would run, with that command's environment in place of the desktop's. Null for any other program, which runs as the desktop's child.
+     */
+    private static String androidScript(Context context, com.winlator.cmod.xenvironment.ImageFs imageFs, Container container,
+                                        LinuxRuntime.Installed runtime, String[] command) {
+        String path = LinuxSession.programGuestPath(command);
+        File program = path == null ? null : LinuxSession.hostFile(context, container, path);
+        int machine = program == null ? -1 : LinuxSession.elfMachine(program);
+        boolean lifted = machine == 183 && LinuxRuntimeSelector.isAndroidLinker(LinuxSession.elfInterpreter(program));
+        if (machine != 62 && machine != 3 && !lifted) return null;
+        try {
+            return script(context, LinuxSession.build(context, imageFs, container, runtime, command));
+        }
+        catch (java.io.IOException | RuntimeException e) {
+            android.util.Log.w("LinuxDesktop", "Cannot prepare the launcher of " + path, e);
+            return "echo " + quoted("This program cannot be started here: " + e.getMessage()) + "\nexit 1\n";
+        }
+    }
+
+    private static String script(Context context, LinuxSession.Launch launch) throws java.io.IOException {
+        // The process gets what the app itself would give it: Android's environment, then the launch's own.
+        java.util.Map<String, String> env = new java.util.LinkedHashMap<>(System.getenv());
+        env.keySet().removeIf(name -> name.endsWith("CLASSPATH") || name.endsWith("_JARS"));   // Java's, and long
+        for (String entry : launch.hostEnv) {
+            int separator = entry.indexOf('=');
+            if (separator > 0) env.put(entry.substring(0, separator), entry.substring(separator + 1));
+        }
+        StringBuilder words = new StringBuilder("env -i");
+        for (java.util.Map.Entry<String, String> entry : env.entrySet()) words.append(' ').append(quoted(entry.getKey() + "=" + entry.getValue()));
+        StringBuilder script = new StringBuilder();
+        if ("fex_bionic".equals(launch.executionMode)) {
+            File server = LinuxFexBionicSession.server(context, launch);
+            File socket = new File(server.getParentFile(), "server");
+            script.append(words).append(' ').append(quoted(server.getPath())).append(" --foreground --persistent 15 &\n")
+                    .append("for i in 1 2 3 4 5 6 7 8 9 10; do [ -S ").append(quoted(socket.getPath())).append(" ] && break; sleep 0.2; done\n");
+        }
+        if (launch.workingDir != null) script.append("cd ").append(quoted(launch.workingDir.getPath())).append(" || exit 1\n");
+        script.append("exec ").append(words);
+        for (String word : launch.argv) script.append(' ').append(quoted(word));
+        return script.append('\n').toString();
+    }
+
+    /**
+     * What {@code skynet-run} sources for an x86-64 (62) or 32-bit x86 (3) program ($prog, its folder $dir, its arguments): the launch of a stand-in program with the stand-in's
+     * path taken out. Null when the container has no emulator.
+     */
+    private static String anyProgramScript(Context context, com.winlator.cmod.xenvironment.ImageFs imageFs, Container container,
+                                           LinuxRuntime.Installed runtime, File skynet, int machine) {
+        File folder = new File(skynet, "any-program");
+        File program = new File(folder, "program");
+        folder.mkdirs();
+        byte[] header = new byte[64];
+        System.arraycopy(new byte[]{0x7f, 'E', 'L', 'F', (byte) (machine == 3 ? 1 : 2), 1, 1}, 0, header, 0, 7);
+        header[16] = 2;
+        header[18] = (byte) machine;
+        try {
+            java.nio.file.Files.write(program.toPath(), header);
+            LinuxSession.Launch launch = LinuxSession.build(context, imageFs, container, runtime,
+                    LinuxSession.programCommand(context, container, "/root/.skynet/any-program/program"));
+            if ("no_route".equals(launch.executionMode)) return null;
+            String text = script(context, launch);
+            int end = text.lastIndexOf('\n');
+            return (text.substring(0, end) + " \"$@\"\n").replace(program.getPath(), "'\"$prog\"'").replace(folder.getPath(), "'\"$dir\"'");
+        }
+        catch (java.io.IOException | RuntimeException e) {
+            android.util.Log.w("LinuxDesktop", "Cannot prepare skynet-run for x86 programs", e);
+            return null;
+        }
+    }
+
     public static String[] command(Context context, int scale) {
         File osk = LinuxSession.stageAsset(context, "linux-shim", "skynet-osk.py");
         return new String[]{"/bin/bash", "-c",
@@ -140,11 +226,13 @@ public final class LinuxDesktop {
                         // The screen is the display's own size, so a desktop is drawn at 2x on it (windows, text and the panel).
                         + "GTK_THEME=Adwaita GDK_SCALE=" + scale + "; "
                         + "mkdir -p \"$XDG_CONFIG_HOME\" \"$XDG_CACHE_HOME\" \"$XDG_DATA_HOME\"; "
-                        // gdk-pixbuf 2.44 loads images through glycin, which wants bubblewrap and cannot get it under proot. glycin runs
+                        // gdk-pixbuf 2.44 loads images through glycin, which wants bubblewrap and cannot get it here. glycin runs
                         // its decoders without a sandbox when bwrap says it may not make a namespace: this stand-in says so.
                         + "mkdir -p \"$HOME/.skynet/bin\"; "
                         + "printf '#!/bin/sh\\necho \"bwrap: setting up uid map: Permission denied\" >&2\\nexit 1\\n' > \"$HOME/.skynet/bin/bwrap\"; "
                         + "chmod 755 \"$HOME/.skynet/bin/bwrap\"; export PATH=\"$HOME/.skynet/bin:$PATH\"; "
+                        // An x86 program started by hand (a terminal) runs as skynet-run runs it.
+                        + "export SKY_X86_RUN=\"$HOME/.skynet/bin/skynet-run\"; "
                         // "Log Out" of the panel asks the session manager, which this desktop has none of: the panel ending ends the desktop.
                         + "printf '#!/bin/sh\\npkill -x xfce4-panel\\n' > \"$HOME/.skynet/bin/xfce4-session-logout\"; "
                         + "chmod 755 \"$HOME/.skynet/bin/xfce4-session-logout\"; "

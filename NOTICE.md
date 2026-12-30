@@ -22,7 +22,6 @@ These keep their own licenses, which are all compatible with GPL-3.0. Their lice
 
 | Component | Location | License |
 | --- | --- | --- |
-| PRoot | `app/src/main/cpp/proot` | GPL-2.0-or-later |
 | virglrenderer | `app/src/main/cpp/virglrenderer` | MIT |
 | libadrenotools | `app/src/main/cpp/adrenotools` | BSD-style, see the submodule |
 | lsfg-vk and Android port, pe-parse, toml11, volk, dxbc | `app/src/main/assets/lsfg_vk` | MIT / zlib, see `THIRD_PARTY_NOTICES.md` |

@@ -173,7 +173,7 @@ class GuestAudioEnvironmentStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
         plan.overrideChildEnv("PULSE_SERVER", plan.env("PULSE_SERVER") ?: "")
         if (plan.childEnv("ALSA_CONFIG_PATH") == null) plan.setChildEnv("ALSA_CONFIG_PATH", alsaConfigFile(i))
-        if (plan.childEnv("ALSA_PLUGIN_DIR") == null) plan.setChildEnv("ALSA_PLUGIN_DIR", "/usr/lib/x86_64-linux-gnu/alsa-lib")
+        if (plan.childEnv("ALSA_PLUGIN_DIR") == null) plan.setChildEnv("ALSA_PLUGIN_DIR", if (i.is32) "/usr/lib/i386-linux-gnu/alsa-lib" else "/usr/lib/x86_64-linux-gnu/alsa-lib")
     }
 }
 
@@ -262,7 +262,6 @@ class GpuMemoryLayerStep : FexStep() {
         val env = plan.environmentView()
         env[LinuxGpuMemory.ENV] = i.gpuMemory.megabytes
         env["SKY_GPU_MEMORY_LAYER_ROOT"] = i.gpuMemory.layerRoot
-        i.gpuMemory.script?.let { env["SKY_GPU_MEMORY_SCRIPT"] = it }
         env["SKY_GPU_MEMORY_VARIANT"] = "bionic"
         LinuxGpuMemory.apply(env, true, true)
     }
@@ -293,7 +292,8 @@ class FexThunkConfigFileStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
         var thunks: JSONObject? = JSONObject(i.configJson).optJSONObject("ThunksDB")
         if (i.appId != null && i.steamThunksJson != null) thunks = JSONObject(i.steamThunksJson).optJSONObject("ThunksDB")
-        if (thunks == null) thunks = JSONObject("{\"Vulkan\": 1, \"GL\": 0, \"drm\": 0, \"asound\": 0, \"WaylandClient\": 0, \"cuda\": 0}")
+        // (a 32-bit program too: the only 32-bit thunk of this route is Vulkan's)
+        if (thunks == null || i.is32) thunks = JSONObject("{\"Vulkan\": 1, \"GL\": 0, \"drm\": 0, \"asound\": 0, \"WaylandClient\": 0, \"cuda\": 0}")
         plan.addEffect(PlanEffect.WriteFile(thunkConfigFile(i), JSONObject().put("ThunksDB", thunks).toString()))
     }
 }

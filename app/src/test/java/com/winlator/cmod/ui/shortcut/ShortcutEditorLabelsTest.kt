@@ -19,7 +19,6 @@ class ShortcutEditorLabelsTest {
     }
 
     private val linuxRows = setOf(
-        "32-bit games on the GPU (OpenGL thunk)",
         "BCN Emulation",
         "Box64 Preset",
         "Cross86 Preset",

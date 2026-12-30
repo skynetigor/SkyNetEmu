@@ -5,7 +5,7 @@ arguments (3):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
   1 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
   2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive/BinLinux/BeamNG.drive.x64   [program-command@COMMAND:30]
-environment (52):
+environment (51):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
   USER=xuser   [host-base-env@ENVIRONMENT:0]
   LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
@@ -56,7 +56,6 @@ environment (52):
   XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
 childEnvironment (29):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
@@ -139,7 +138,7 @@ arguments (6):
   3 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
   4 /storage/emulated/0/Winlator/Games/BeamNG.drive/BinLinux/BeamNG.drive.x64   [program-command@COMMAND:30]
   5 -nosplash   [program-command@COMMAND:30]
-environment (52):
+environment (51):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
   USER=xuser   [host-base-env@ENVIRONMENT:0]
   LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
@@ -189,7 +188,6 @@ environment (52):
   XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
   SKY_GPU_MEMORY_MB=4096   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
 childEnvironment (30):
@@ -275,7 +273,7 @@ arguments (6):
   3 -novid   [program-command@COMMAND:30]
   4 +map   [program-command@COMMAND:30]
   5 de_dust2   [program-command@COMMAND:30]
-environment (50):
+environment (49):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
   USER=xuser   [host-base-env@ENVIRONMENT:0]
   LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
@@ -324,7 +322,6 @@ environment (50):
   XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
 childEnvironment (27):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
@@ -405,7 +402,7 @@ arguments (6):
   3 -novid   [program-command@COMMAND:30]
   4 +map   [program-command@COMMAND:30]
   5 de_dust2   [program-command@COMMAND:30]
-environment (50):
+environment (49):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
   USER=xuser   [host-base-env@ENVIRONMENT:0]
   LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
@@ -454,7 +451,6 @@ environment (50):
   XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
 childEnvironment (31):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]
@@ -536,7 +532,7 @@ arguments (3):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [program-command@COMMAND:30]
   1 /data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/FEX   [program-command@COMMAND:30]
   2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64/cs2   [program-command@COMMAND:30]
-environment (53):
+environment (52):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [host-base-env@ENVIRONMENT:0]
   USER=xuser   [host-base-env@ENVIRONMENT:0]
   LANG=C.UTF-8   [host-base-env@ENVIRONMENT:0]
@@ -588,7 +584,6 @@ environment (53):
   XDG_CACHE_HOME=/data/user/0/com.winlator.cmod.dev/files/linux-fex-bionic/cache   [fex-host-env@ENVIRONMENT:140]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@PRELOAD_AND_LAYERS:0]
 childEnvironment (29):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [guest-home-env@ENVIRONMENT:20]

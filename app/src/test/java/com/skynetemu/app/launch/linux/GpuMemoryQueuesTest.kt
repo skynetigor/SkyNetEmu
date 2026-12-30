@@ -11,7 +11,7 @@ class GpuMemoryQueuesTest {
     private val files = "/data/user/0/app/files"
 
     private fun facts(budget: String = "0", queues: String = "0") = GpuMemoryLayerFacts(
-        megabytes = budget, layerRoot = "$files/linux-gpu-memory", script = null, variant = "bionic", bionic = true, activate = true,
+        megabytes = budget, layerRoot = "$files/linux-gpu-memory", variant = "bionic", bionic = true, activate = true,
         libraries = if (budget == "0" && queues == "0") emptyMap() else mapOf("bionic" to "$files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so"),
         queues = queues,
     )

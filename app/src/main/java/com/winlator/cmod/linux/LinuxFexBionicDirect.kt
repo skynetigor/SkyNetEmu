@@ -7,6 +7,7 @@ import com.skynetemu.app.launch.PlanExecutor
 import com.skynetemu.app.launch.linux.FexBionicInputs
 import com.skynetemu.app.launch.linux.GpuMemoryFacts
 import com.skynetemu.app.launch.linux.LinuxFexBionicPlanner
+import com.skynetemu.app.launch.linux.OpenGl32
 import com.winlator.cmod.BuildConfig
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.xenvironment.ImageFs
@@ -71,6 +72,7 @@ object LinuxFexBionicDirect {
         emulator: LinuxEmulator.Installed?, rootfs: LinuxRootfs.Installed, home: File, directHome: File, executable: File,
         arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String,
     ): FexBionicInputs {
+        val is32 = LinuxSession.elfMachine(executable) == 3
         // FEX 2611 uses the same guest Vulkan thunk as FEX 2610. The host binaries are selected separately.
         val guestThunks = LinuxFexBionicSession.guestThunks(context, emulator)
         if (emulator == null || !LinuxFexBionicSession.supportedBionicBuild(emulator.id) || guestThunks == null)
@@ -78,6 +80,7 @@ object LinuxFexBionicDirect {
         val fex = LinuxFexBionicSession.stageHost(context, emulator, "FEX")
         LinuxFexBionicSession.stageHost(context, emulator, "FEXServer")
         LinuxFexBionicSession.stageHost(context, emulator, "libvulkan-host.so")
+        if (is32) LinuxFexBionicSession.stageThunks32(context, fex)
         val parent = LinuxSession.stageAsset(context, "linux-bionic", "bionic-launch-parent")
             ?: throw IOException("Android FEX launch parent is unavailable")
         val thunksDb = File(guestThunks.parentFile, "ThunksDB.json")
@@ -127,11 +130,12 @@ object LinuxFexBionicDirect {
             externalStorage = externalStorage.path,
             steamThunksJson = steamThunksJson,
             devHostEnv = devHostEnv,
-            gpuMemory = GpuMemoryFacts(gpu.getValue(LinuxGpuMemory.ENV), gpu.getValue("SKY_GPU_MEMORY_LAYER_ROOT"), gpu["SKY_GPU_MEMORY_SCRIPT"]),
+            gpuMemory = GpuMemoryFacts(gpu.getValue(LinuxGpuMemory.ENV), gpu.getValue("SKY_GPU_MEMORY_LAYER_ROOT")),
             cpuList = container.getCPUList(),
             gameRoot = "",
             resolvedGameRoot = null,
             existingDirectories = setOfNotNull(executable.parentFile?.parentFile?.takeIf { it.isDirectory }?.path),
+            is32 = is32,
         )
     }
 
@@ -166,6 +170,7 @@ object LinuxFexBionicDirect {
         }
         // The host process of a 32-bit guest needs memory below 4 GiB for what its libraries hand to the guest (handles, mapped GPU memory).
         if (is32) {
+            for ((key, value) in OpenGl32.environment(guest[OpenGl32.VENDOR])) if (command.none { it.startsWith("$key=") }) guest[key] = value
             val low = LinuxSession.stageAsset(context, "linux-shim", "libskyhostlow.so") ?: throw IOException("Android FEX 32-bit host memory shim unavailable")
             guest[LinuxFexBionicSession.HOST_PRELOAD] = low.path
         }
@@ -173,8 +178,7 @@ object LinuxFexBionicDirect {
         val configName = guest.remove(FexBionicInputs.CONFIG_NAME_ENV)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
         val extraShims = guest.remove(FexBionicInputs.EXTRA_SHIMS_ENV)?.split(':')?.filter { it.isNotEmpty() }.orEmpty()
         val shims = ArrayList<String>()
-        // A 32-bit program preloads the 32-bit shim only (the other shims have no 32-bit build yet).
-        for (name in if (is32) arrayOf("libskyshim_x86.so")
+        for (name in if (is32) arrayOf("libskysysv_x86.so", "libskysockets_x86.so", "libskyshim_x86.so", "libskyshm_x86.so")
             else arrayOf("libskyplatform_x64.so", "libskysysv_x64.so", "libskysockets_x64.so", "libskyshim_x64.so", "libcefnosb_x64.so", "libskyshm_x64.so")) {
             val asset = LinuxSession.stageAsset(context, "linux-shim", name) ?: throw IOException("Android FEX guest shim unavailable: $name")
             shims.add(asset.path)
@@ -249,12 +253,13 @@ object LinuxFexBionicDirect {
             externalStorage = externalStorage.path,
             steamThunksJson = null,
             devHostEnv = devHostEnv,
-            gpuMemory = GpuMemoryFacts(gpu.getValue(LinuxGpuMemory.ENV), gpu.getValue("SKY_GPU_MEMORY_LAYER_ROOT"), gpu["SKY_GPU_MEMORY_SCRIPT"]),
+            gpuMemory = GpuMemoryFacts(gpu.getValue(LinuxGpuMemory.ENV), gpu.getValue("SKY_GPU_MEMORY_LAYER_ROOT")),
             cpuList = container.getCPUList(),
             gameRoot = gameRoot,
             resolvedGameRoot = resolvedGameRoot?.path,
             existingDirectories = existing,
             configName = configName,
+            is32 = is32,
         )
     }
 }

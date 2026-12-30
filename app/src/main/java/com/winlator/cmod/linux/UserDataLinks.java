@@ -21,7 +21,7 @@ public final class UserDataLinks {
     /**
      * @param userPath   the user-data directory, made if it is not there
      * @param gameRoot   the game's folder as this process sees it; the targets are made in it if they are not there
-     * @param targetBase the game's folder as the program sees it (the same path, or another one under PRoot); what the links name
+     * @param targetBase the game's folder as the program sees it (the same path); what the links name
      * @param links      link name (relative to {@code userPath}) to target (relative to the game's folder)
      * @return what was left alone, one sentence each: a link name that is already a real folder or file is not touched
      */

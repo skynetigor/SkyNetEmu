@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 @Config(application = android.app.Application::class)
 class LinuxAndroidRouteTest {
     private val preset = mapOf(
-        "linuxNoProot" to "1", "linuxBionic" to "1", "linuxDirectFex" to "1", "linuxEmulator" to "fex", "linuxEmulatorId" to "fex-2610", "linuxFexPreset" to "PERFORMANCE",
+        "linuxBionic" to "1", "linuxDirectFex" to "1", "linuxEmulator" to "fex", "linuxEmulatorId" to "fex-2610", "linuxFexPreset" to "PERFORMANCE",
         "linuxTuSysmem" to "1", "envVars" to "FEX_TSOENABLED=1 FEX_X87REDUCEDPRECISION=0", "screenSize" to "1280x720",
     )
 
@@ -24,7 +24,7 @@ class LinuxAndroidRouteTest {
     @Test
     fun theRouteChangesAndThePersonsOwnSettingsStay() {
         val changes = moved("linuxEmulator" to "fex", "linuxFexPreset" to "COMPATIBILITY", "screenSize" to "native", "envVars" to "FEX_TSOENABLED=0 MINE=1")
-        assertEquals(listOf("1", "1", "1", "1"), listOf("linuxNoProot", "linuxBionic", "linuxDirectFex", "linuxTuSysmem").map { changes[it] })
+        assertEquals(listOf("1", "1", "1"), listOf("linuxBionic", "linuxDirectFex", "linuxTuSysmem").map { changes[it] })
         assertFalse("linuxFexPreset" in changes)
         assertFalse("screenSize" in changes)
         assertEquals(setOf("FEX_TSOENABLED=0", "FEX_X87REDUCEDPRECISION=0", "MINE=1"), changes["envVars"]!!.split(" ").toSet())
@@ -44,20 +44,19 @@ class LinuxAndroidRouteTest {
     fun aGameWithoutAPresetGetsFexAndKeepsItsOwnFexSettings() {
         fun moved(vararg extras: Pair<String, String>) = LinuxAndroidRoute.withoutPreset({ mapOf(*extras)[it].orEmpty() }, "fex-2610", "rootfs-1")
         val fresh = moved("linuxEmulator" to "box64", "linuxEmulatorId" to "box64-0.4.4-r3")
-        assertEquals(listOf("1", "1", "1", "fex", "fex-2610", "rootfs-1", "FEX_TSOENABLED=1"),
-            listOf("linuxNoProot", "linuxBionic", "linuxDirectFex", "linuxEmulator", "linuxEmulatorId", "linuxRootfsId", "envVars").map { fresh[it] })
+        assertEquals(listOf("1", "1", "fex", "fex-2610", "rootfs-1", "FEX_TSOENABLED=1"),
+            listOf("linuxBionic", "linuxDirectFex", "linuxEmulator", "linuxEmulatorId", "linuxRootfsId", "envVars").map { fresh[it] })
         val own = moved("linuxEmulator" to "fex", "linuxEmulatorId" to "fex-2611", "linuxRootfsId" to "mine", "envVars" to "FEX_TSOENABLED=0")
         assertFalse("linuxEmulatorId" in own || "linuxRootfsId" in own)
         assertEquals("FEX_TSOENABLED=0", own["envVars"])
     }
 
-    /** Only the 32-bit Tomb Raider cannot run this way yet. */
     @Test
     fun everyLinuxPresetOfTheRegistryIsForThisRoute() {
         val folder = listOf(File("src/main/assets/registry/containers"), File("app/src/main/assets/registry/containers")).first { it.isDirectory }
         val old = folder.listFiles { f -> f.name.endsWith(".wcfg") }!!.map { it.name to JSONObject(it.readText()).getJSONObject("container") }
             .filter { it.second.optString("type") == "linux" }
-            .filterNot { (_, c) -> c.getJSONObject("extraData").let { LinuxAndroidRoute.usesAndroid(it.optString("linuxNoProot"), it.optString("linuxBionic")) } }
-        assertEquals(listOf("tomb-raider-2013-linux-fex-performance.wcfg"), old.map { it.first })
+            .filterNot { (_, c) -> c.getJSONObject("extraData").optString("linuxBionic") == "1" }
+        assertEquals(emptyList<String>(), old.map { it.first })
     }
 }

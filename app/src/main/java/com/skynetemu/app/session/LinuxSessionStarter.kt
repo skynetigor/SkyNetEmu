@@ -91,7 +91,7 @@ interface LinuxSessionStarterHost {
 }
 
 /**
- * The Linux part of a session start: the environment the startup worker builds (X server connector, audio, proot program),
+ * The Linux part of a session start: the environment the startup worker builds (X server connector, audio, the program),
  * the Steam helpers, the program-exit failure path and the version download. The activity calls it at the same points as
  * the code it replaced; nothing here is read at wire time.
  */
@@ -150,7 +150,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
         // The x86 emulator of the program: the container's, or the one its shortcut sets (the desktop has none: it is the container's).
         var linuxContainer: Container? =
             if (host.desktopSession) host.container else LinuxEmulatorSetup.of(host.container, host.shortcut)
-        if (host.desktopSession) LinuxDesktop.prepareLaunchers(activity, host.container)
+        if (host.desktopSession) LinuxDesktop.prepareLaunchers(activity, host.imageFs, host.container, host.linuxRuntime)
         val command: Array<String> =
             if (host.desktopSession) LinuxDesktop.command(activity, LinuxDesktop.scaleFor(host.xServer!!.screenInfo.width.toInt()))
             else LinuxSession.programCommand(activity, linuxContainer, host.shortcut,
@@ -297,9 +297,8 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
     }
 
     /** A Linux program ended: a failure is explained to the user before the session is closed. */
-    private fun onProgramExit(launcher: LinuxProgramLauncherComponent, prootStatus: Int) {
+    private fun onProgramExit(launcher: LinuxProgramLauncherComponent, status: Int) {
         val activity = host.activity
-        val status = launcher.guestStatus(prootStatus)
         val downloader = versionDownloader
         if (downloader != null && !downloader.over() && !host.exiting) {
             // The Steam client the download runs in has gone: the download fails (it can be resumed) and its screen says so.

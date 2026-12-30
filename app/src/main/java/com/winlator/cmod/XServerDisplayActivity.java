@@ -263,7 +263,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     public String dxwrapper = Container.DEFAULT_DXWRAPPER;
     public KeyValueSet dxwrapperConfig;
     public WineInfo wineInfo;
-    /** True when the container is a Linux container: the session runs under proot instead of Wine. */
+    /** True when the container is a Linux container: the session runs a Linux program instead of Wine. */
     public boolean linuxSession;
     /** The shortcut or container asks for the game window to be scaled up whatever the upscaler (Scaling: game window). */
     public boolean gameWindowZoomConfigured;
@@ -573,7 +573,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
         programExitDialog.show(message);
     }
 
-    /** Starts the X server, audio and the Linux program (the desktop, or the shortcut's program) under proot. */
+    /** Starts the X server, audio and the Linux program (the desktop, or the shortcut's program). */
     /** A Linux setting: the shortcut's own when it sets one, otherwise the container's. */
     public String linuxSetting(String name) {
         return SessionSettings.linuxSetting(shortcut, container, name);

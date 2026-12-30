@@ -442,9 +442,8 @@ private fun LinuxContainerEditorBody(
     var fexThunks by remember { mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_FEX_THUNKS) != "0") }
     var tuSysmem by remember { mutableStateOf(editing?.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM) == "1") }
     var isolateGameGpu by remember { mutableStateOf(editing?.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU) == "1") }
-    // What the container says for the games Steam starts, kept as it is. Any other program is always run without PRoot, on bionic where it can.
+    // What the container says for the games Steam starts, kept as it is. Any other program runs on bionic where it can.
     val bionic by remember { mutableStateOf(gpuSystem || (editing != null && LinuxBionicSession.enabled(editing))) }
-    var fexGl32 by remember { mutableStateOf(editing?.getExtra(LinuxFex.EXTRA_GL_32) != "0") }
     var glVendor by remember { mutableStateOf(editing?.getExtra(LinuxFex.EXTRA_GL_VENDOR)?.ifEmpty { null } ?: "nvidia") }
     var glDriver by remember {
         // OpenGL 4.6 on the Adreno through Zink (over Turnip) works; new containers use it, and one without a choice keeps llvmpipe.
@@ -579,9 +578,7 @@ private fun LinuxContainerEditorBody(
         container.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, if (fexThunks) "1" else "0")
         container.putExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, if (tuSysmem) "1" else "")
         container.putExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, if (isolateGameGpu) "1" else "0")
-        container.putExtra(LinuxSession.EXTRA_NO_PROOT, if (bionic) "1" else "0")
         container.putExtra(LinuxBionicSession.EXTRA, if (bionic) "1" else "0")
-        container.putExtra(LinuxFex.EXTRA_GL_32, if (fexGl32) "1" else "0")
         container.putExtra(LinuxFex.EXTRA_GL_VENDOR, glVendor)
         container.putExtra(LinuxSession.EXTRA_TOUCHSCREEN, if (touchMode == "native") "1" else "0")
         container.putExtra("linuxTouchMode", touchMode)
@@ -804,8 +801,6 @@ private fun LinuxContainerEditorBody(
                     SettingMappedChoice("FEX preset", fexPreset, fexPresets) { fexPreset = it }
                     SettingsDivider()
                     SettingToggle("Use the runtime's Vulkan (FEX thunk)", fexThunks) { fexThunks = it }
-                    SettingsDivider()
-                    SettingToggle("32-bit games on the GPU (OpenGL thunk)", fexGl32) { fexGl32 = it }
                     SettingsDivider()
                     SettingMappedChoice(
                         "GPU a 32-bit game is told it has",

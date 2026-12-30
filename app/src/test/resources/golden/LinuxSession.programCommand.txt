@@ -1,7 +1,7 @@
 == /root/games/run.sh options=null
   [0] /bin/bash
   [1] -c
-  [2] chmod +x "$1" 2>/dev/null; cd "$(dirname "$1")" || exit 1; prog="$1"; emu="$2"; nenv="$3";...(884 chars, sha256 0d261432f813)
+  [2] chmod +x "$1" 2>/dev/null; cd "$(dirname "$1")" || exit 1; prog="$1"; emu="$2"; nenv="$3";...(624 chars, sha256 f713dcabff0f)
   [3] bannerlator-run
   [4] /root/games/run.sh
   [5] 
@@ -10,7 +10,7 @@
 == /root/games/run.sh options=FOO=1 BAR='a b' taskset -c 4-7 %command% -windowed 'two words'
   [0] /bin/bash
   [1] -c
-  [2] chmod +x "$1" 2>/dev/null; cd "$(dirname "$1")" || exit 1; prog="$1"; emu="$2"; nenv="$3";...(884 chars, sha256 0d261432f813)
+  [2] chmod +x "$1" 2>/dev/null; cd "$(dirname "$1")" || exit 1; prog="$1"; emu="$2"; nenv="$3";...(624 chars, sha256 f713dcabff0f)
   [3] bannerlator-run
   [4] /root/games/run.sh
   [5] 

@@ -12,10 +12,9 @@ import com.skynetemu.core.api.routing.ProgramRef
 import com.skynetemu.core.api.routing.ProgramRouter
 import com.skynetemu.core.api.routing.RouteDecision
 import com.skynetemu.core.api.routing.RouteHint
-import com.winlator.cmod.linux.LinuxRuntimeSelector
 
 /**
- * The Linux path. Routing questions go to the program router, the session choice to [LinuxRuntimeSelector], and the launch is built
+ * The Linux path. Routing questions go to the program router, the session's own choice is `LinuxRuntimeSelector`'s, and the launch is built
  * by the existing Linux code (`LinuxSession`, the planners) through the host. Subclassed later by the managed-library flavor.
  */
 open class LinuxPlatform(private val router: ProgramRouter = ProgramRoutes.router()) : GamePlatform {
@@ -26,9 +25,6 @@ open class LinuxPlatform(private val router: ProgramRouter = ProgramRoutes.route
     /** The route the router gives a probed program (not used by the launch path yet: today the container decides). */
     fun route(program: ProgramRef, device: DeviceFacts = DeviceFacts(), hint: RouteHint? = null): RouteDecision =
         router.route(program, device, hint)
-
-    /** The session choice for the given facts, made by the existing selector. */
-    fun selectRuntime(input: LinuxRuntimeSelector.Input): LinuxRuntimeSelector.RuntimeChoice = LinuxRuntimeSelector.select(input)
 
     override fun launcher(): GameLauncher = GameLauncher { host -> host.asPlatformHost().startLinuxEnvironment() }
 }

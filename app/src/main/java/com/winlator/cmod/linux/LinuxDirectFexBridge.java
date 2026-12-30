@@ -6,8 +6,6 @@ import android.net.LocalSocket;
 import android.util.Log;
 import com.skynetemu.app.launch.PlanExecutor;
 import com.skynetemu.app.launch.linux.SniperLibraryFact;
-import com.skynetemu.app.launch.linux.SteamBridgeAttachInputs;
-import com.skynetemu.app.launch.linux.SteamBridgeAttachPlanner;
 import com.skynetemu.app.launch.linux.SteamBridgeFinishPlanner;
 import com.skynetemu.app.launch.linux.SteamBridgeGame;
 import com.skynetemu.app.platform.SteamGameLauncher;
@@ -43,9 +41,8 @@ import org.json.JSONException;
 /**
  * One fixed Steam game, launched by the Android owner rather than a traced guest parent (inventory variant L7).
  *
- * <p>This class is the bridge's edge and its supervisor. The launch itself is planned as data: {@link SteamBridgeAttachPlanner} (the one change
- * to the Steam client's session), {@link SteamBridgePlanner} (the game's files and environment), the variant's own planner (Box64 on bionic,
- * FEX on bionic, FEX without proot) and {@link SteamBridgeFinishPlanner}. What stays here is reading the device (the checks of the request, the
+ * <p>This class is the bridge's edge and its supervisor. The launch itself is planned as data: {@link SteamBridgePlanner} (the
+ * game's files and environment), the variant's own planner (Box64, FEX or Cross86 on Android's libraries) and {@link SteamBridgeFinishPlanner}. What stays here is reading the device (the checks of the request, the
  * staged libraries, the facts about links and the sniper runtime), carrying out the plans' file effects, and the supervisor: the local socket
  * the Steam client's launcher asks over, the game's process, the Android FEX server and their stop.
  *
@@ -77,9 +74,6 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     private final LocalServerSocket server;
     private final String socketName = "skynet-fex-" + UUID.randomUUID();
     private final Map<String, String> sessionEnv = new LinkedHashMap<>();
-    private final List<String> bindings = new ArrayList<>();
-    /** The session is the app's own Steam host's (no Steam client): the games load its x86-64 client library. */
-    private boolean appHost;
     private final File directory;
     private volatile boolean stopped;
     private volatile boolean suspended;
@@ -88,10 +82,9 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     private volatile ContainerProcess bionicServer;
     private volatile LocalSocket connection;
 
-    public static boolean enabled(Container container, String[] command) {
-        return (LinuxBionicSession.enabled(container)
-                        || "1".equals(container.getExtra(EXTRA)) && LinuxEmulator.FEX.equals(LinuxEmulator.choice(container)))
-                && Arrays.asList(command).contains(LinuxSession.STEAM_MARKER);
+    /** Every Steam session has the bridge: it is what starts the games. */
+    public static boolean enabled(String[] command) {
+        return Arrays.asList(command).contains(LinuxSession.STEAM_MARKER);
     }
 
     public LinuxDirectFexBridge(XEnvironment environment, Container container,
@@ -106,12 +99,10 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     }
 
     /**
-     * The attach for the app's own Steam host (a session without proot, {@code /system/bin/env -i KEY=value... <loader> ...}): the same two entries, and
-     * the path table (SKY_PATHMAP, guest=phone pairs) as the proot-style binds the games' paths are translated with. No Android folders are bound:
-     * a session without proot sees the phone's own file system.
+     * The Steam host's session ({@code /system/bin/env -i KEY=value... <loader> ...}) with the bridge's socket and its client program as two more
+     * entries. Its environment is kept for the games.
      */
-    private LinuxSession.Launch attachDirect(LinuxSession.Launch launch) {
-        appHost = true;
+    public LinuxSession.Launch attach(LinuxSession.Launch launch) {
         List<String> argv = new ArrayList<>(Arrays.asList(launch.argv));
         int dash = argv.indexOf("-i");
         if (dash < 0) throw new IllegalArgumentException("Missing isolated Steam environment");
@@ -123,21 +114,6 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
             String name = entry.substring(0, separator);
             if (!name.equals("LD_PRELOAD") && !name.equals("SKY_PATHMAP") && !name.equals("SKY_ROOT") && !name.equals("SKY_LIBPATH")
                     && !name.equals("SKY_LOADER") && !name.equals("SKY_SELF")) sessionEnv.put(name, entry.substring(separator + 1));
-            if (entry.startsWith("SKY_PATHMAP=")) {
-                // The client is an Android program started by the session's script: the folders it and its libraries are in are the phone's own.
-                StringBuilder table = new StringBuilder(entry);
-                // (/data/app is the folder as a whole: the table splits at the first "=", which the install folder's own name has in it)
-                List<String> own = new ArrayList<>(Arrays.asList("/system", "/data/app"));
-                for (String folder : new String[]{"/apex", "/linkerconfig"}) if (new File(folder).isDirectory()) own.add(folder);
-                for (String folder : own) table.append('|').append(folder).append('=');
-                entry = table.toString();
-                argv.set(end, entry);
-                separator = entry.indexOf('=');
-                for (String pair : entry.substring(separator + 1).split("\\|")) {
-                    int eq = pair.indexOf('=');
-                    if (eq > 0 && eq + 1 < pair.length()) { bindings.add("-b"); bindings.add(pair.substring(eq + 1) + ":" + pair.substring(0, eq)); }
-                }
-            }
             end++;
         }
         argv.add(end, "SKY_DIRECT_FEX_SOCKET=" + socketName);
@@ -146,26 +122,6 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         listener.setDaemon(true);
         listener.start();
         return new LinuxSession.Launch(argv.toArray(new String[0]), launch.hostEnv, launch.workingDir, launch.executionMode);
-    }
-
-    public LinuxSession.Launch attach(LinuxSession.Launch launch, String[] command) {
-        if ("direct".equals(launch.executionMode)) return attachDirect(launch);
-        if (!"proot".equals(launch.executionMode))
-            throw new IllegalArgumentException("Direct FEX bridge requires the native Steam PRoot session");
-        List<String> optional = new ArrayList<>();
-        for (String folder : new String[]{"/apex", "/linkerconfig"})
-            if (new File(folder).isDirectory()) optional.add(folder);
-        List<String> arguments = Arrays.asList(launch.argv);
-        LaunchPlan plan = SteamBridgeAttachPlanner.plan(new SteamBridgeAttachInputs(arguments, command.length, socketName,
-                new File(environment.getContext().getApplicationInfo().nativeLibraryDir, "libdirect_fex_client.so").getPath(),
-                optional, environment.getContext().getApplicationInfo().nativeLibraryDir));
-        sessionEnv.putAll(plan.getChildEnvironment());
-        bindings.addAll(SteamBridgeAttachPlanner.bindings(arguments));
-        Thread listener = new Thread(this::serve, "linux-direct-fex");
-        listener.setDaemon(true);
-        listener.start();
-        return new LinuxSession.Launch(plan.getArguments().toArray(new String[0]), launch.hostEnv,
-                launch.workingDir, launch.executionMode);
     }
 
     private static String readText(DataInputStream input) throws IOException {
@@ -283,9 +239,8 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         bionicServer.setSuspended(suspended);
     }
 
-    /** Which stage runs the game: Box64 on bionic, FEX on bionic, or FEX without proot (from the container's settings, as the old code chose). */
-    private SteamBridgeVariant variant() {
-        if (!LinuxBionicSession.enabled(container)) return SteamBridgeVariant.FEX_GUEST;
+    /** Which emulator runs the game (the container's settings). */
+    private static SteamBridgeVariant variant(Container container) {
         if (LinuxEmulator.CROSS86.equals(LinuxEmulator.choice(container))) return SteamBridgeVariant.CROSS86_BIONIC;
         return LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
                 ? SteamBridgeVariant.FEX_BIONIC : SteamBridgeVariant.BOX64_BIONIC;
@@ -298,31 +253,34 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     private Prepared prepare(String appId, List<String> command, Map<String, String> overrides)
             throws IOException, JSONException {
         Context context = environment.getContext();
-        File home = container.getLinuxHomeDir();
+        File home = this.container.getLinuxHomeDir();
         // The game's folder in whichever Steam library holds it (the container's own, or one on shared storage).
-        File requested = LinuxSession.hostFile(context, container, command.get(0));
-        LinuxSteamGames.Game installed = LinuxSteamGames.gameOfProgram(container, appId, requested);
-        File gameRoot = installed != null ? LinuxSteamGames.installFolder(container, installed) : null;
-        LinuxRootfs.Installed rootfs = LinuxRootfs.resolve(context, container);
+        File requested = LinuxSession.hostFile(context, this.container, command.get(0));
+        LinuxSteamGames.Game installed = LinuxSteamGames.gameOfProgram(this.container, appId, requested);
+        File gameRoot = installed != null ? LinuxSteamGames.installFolder(this.container, installed) : null;
+        LinuxRootfs.Installed rootfs = LinuxRootfs.resolve(context, this.container);
         SteamBridgeGame game = SteamGameLauncher.bridgeGame(appId);
+        File scoutRuntime = new File(home, ".local/share/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime");
         if (game == null && gameRoot != null && requested != null && rootfs != null) {
-            game = com.skynetemu.app.launch.linux.SteamBridgeGames.installed(appId, gameRoot, requested, new File(rootfs.dir, "usr/lib/x86_64-linux-gnu"),
-                    new File(home, ".local/share/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime"));
+            game = com.skynetemu.app.launch.linux.SteamBridgeGames.installed(appId, gameRoot, requested, rootfs.dir, scoutRuntime);
             if (game != null) Log.i(TAG, "No adapter for " + appId + ": " + game);
         }
-        if (game == null) throw new IOException("The app cannot tell which 64-bit program starts this game (" + command.get(0) + ")");
+        if (game == null) throw new IOException("The app cannot tell which x86 program starts this game (" + command.get(0) + ")");
         if (gameRoot == null || !gameRoot.isDirectory()) gameRoot = new File(home, ".local/share/Steam/steamapps/common/" + game.getFolder());
         File executable = new File(gameRoot, game.getExecutable()).getCanonicalFile();
         if (requested == null || (!requested.getCanonicalFile().equals(executable)
                 && (game.getScript() == null || !requested.getCanonicalFile().equals(new File(gameRoot, game.getScript()).getCanonicalFile()))))
             throw new IOException("The direct FEX bridge accepts only the installed Steam entry point of " + game.getFolder() + " (" + executable + "); Steam asked for " + command);
-        if (!executable.isFile() || LinuxSession.elfMachine(executable) != 62)
-            throw new IOException(game.getFolder() + "'s installed x86-64 executable is unavailable");
+        int machine = game.is32() ? 3 : 62;
+        if (!executable.isFile() || LinuxSession.elfMachine(executable) != machine)
+            throw new IOException(game.getFolder() + "'s installed " + (game.is32() ? "x86" : "x86-64") + " executable is unavailable");
+        Container container = LinuxEmulatorSetup.forProgram(context, this.container, machine);
         LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
-        if (rootfs == null || (!LinuxBionicSession.enabled(container)
-                && (emulator == null || !LinuxEmulator.FEX.equals(emulator.emulator))))
-            throw new IOException("Direct FEX requires the selected FEX and root filesystem");
-        SteamBridgeVariant variant = variant();
+        if (rootfs == null) throw new IOException("The game needs an x86-64 root filesystem (Components, Linux Root filesystem)");
+        if (game.is32() && (emulator == null || !LinuxEmulator.FEX.equals(emulator.emulator)))
+            throw new IOException("A 32-bit game needs FEX (Components, Linux Emulator)");
+        game = com.skynetemu.app.launch.linux.SteamBridgeGames.complete(game, gameRoot, rootfs.dir, scoutRuntime);
+        SteamBridgeVariant variant = variant(container);
 
         // Read: the developer's extra variables and the libraries the variant preloads, staged out of the APK.
         String extraEnvText = null;
@@ -346,7 +304,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
             if (!Files.isSymbolicLink(path) && Files.exists(path)) inTheWay.add(place);
         }
         String fexConfig = null;
-        if (variant != SteamBridgeVariant.BOX64_BIONIC && variant != SteamBridgeVariant.CROSS86_BIONIC)
+        if (variant == SteamBridgeVariant.FEX_BIONIC)
             fexConfig = new String(Files.readAllBytes(new File(home,
                     ".skynet/steam-emulator/" + game.getAppId() + ".fex.json").toPath()), StandardCharsets.UTF_8);
         String shm = variant == SteamBridgeVariant.FEX_BIONIC && game.getSteamIpc()
@@ -355,10 +313,9 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         // Plan 1: the game's files and environment; then carry out its file effects.
         SteamBridgeInputs inputs = new SteamBridgeInputs(variant, game, command, overrides, new LinkedHashMap<>(sessionEnv), extraEnvText,
                 assets, home.getPath(), gameRoot.getPath(), executable.getPath(), steam.getPath(), directory.getPath(), rt.getPath(),
-                context.getFilesDir().getPath(), environment.getImageFs().getRootDir().getPath(), shm, rootfs.dir.getPath(),
-                variant == SteamBridgeVariant.FEX_GUEST ? LinuxEmulator.binary(emulator).getPath() : null, fexConfig, scout, inTheWay,
+                context.getFilesDir().getPath(), environment.getImageFs().getRootDir().getPath(), shm, rootfs.dir.getPath(), scout, inTheWay,
                 sniperFacts(game, steam, new File(directory, "sniper-" + game.getAppId())),
-                appHost ? new File(home, ".skynet/steamhost/x64").getPath() : null,
+                new File(home, ".skynet/steamhost/" + (game.is32() ? "x86" : "x64")).getPath(),
                 LinuxSession.inputDir(context).getPath(), com.winlator.cmod.inputcontrols.NativeInputTransport.isEnabled());
         LaunchPlan prepared = SteamBridgePlanner.plan(inputs);
         PlanExecutor.apply(prepared);
@@ -369,7 +326,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 throw new IOException("Cannot prepare the font library " + name);
         }
 
-        // Plan 2: the variant's own launch (L4, L5 or L3), through its own edge.
+        // Plan 2: the variant's own launch, through its own edge.
         LinuxSession.Launch launch;
         List<String> pairs = SteamBridgePlanner.environmentPairs(prepared);
         switch (variant) {
@@ -384,24 +341,17 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 launch = LinuxCross86BionicDirect.build(context, environment.getImageFs(), container,
                         prepared.getArguments().toArray(new String[0]), pairs, directHome, gameShims);
                 break;
-            case FEX_BIONIC:
+            default:
                 launch = LinuxFexBionicDirect.buildSteam(context, environment.getImageFs(), container, emulator, rootfs, home, directHome,
                         executable, prepared.getArguments(), prepared.getChildEnvironment(), SteamBridgePlanner.libraryPath(prepared),
                         prepared.getChildPreload(), fexConfig, game.getAppId());
                 break;
-            default:
-                launch = LinuxNoProotDirect.build(context, rt, home, SteamBridgePlanner.directBindings(bindings, rt.getPath()), pairs,
-                        prepared.getArguments().toArray(new String[0]));
-                if (launch == null) throw new IOException("Direct FEX native loader is unavailable");
-                break;
         }
 
         // Plan 3: what the bridge adds to that launch.
-        String accept = variant == SteamBridgeVariant.FEX_GUEST ? asset("libskyaccept.so").getPath() : null;
-        File folder = executable.getParentFile();
         LaunchPlan finished = SteamBridgeFinishPlanner.plan(new SteamBridgeLaunchFacts(variant, game, gameRoot.getPath(),
                 Arrays.asList(launch.argv), Arrays.asList(launch.hostEnv), launch.workingDir == null ? null : launch.workingDir.getPath(),
-                launch.executionMode, folder == null ? null : folder.getPath(), container.getCPUList(), accept));
+                launch.executionMode, container.getCPUList()));
         List<String> hostEnv = new ArrayList<>();
         for (Map.Entry<String, String> entry : finished.getEnvironment().entrySet()) hostEnv.add(entry.getKey() + "=" + entry.getValue());
         boolean fexServer = false;

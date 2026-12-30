@@ -16,7 +16,7 @@ class EuroTruckSimulator2BridgePlanTest {
         variant = variant, game = game, command = listOf("/g/ETS2/bin/linux_x64/eurotrucks2"), overrides = emptyMap(), sessionEnv = emptyMap(),
         extraEnvText = null, assets = names.associateWith { "/a/$it" }, home = "/h", gameRoot = "/g/ETS2",
         executable = "/g/ETS2/bin/linux_x64/eurotrucks2", steam = "/h/.local/share/Steam", directory = "/f/linux-session/direct-fex", rt = "/rt",
-        filesDir = "/f", imageFsRoot = "/i", sessionShmDir = "/shm", rootfsDir = "/rootfs", emulatorBinary = null, fexConfigJson = null,
+        filesDir = "/f", imageFsRoot = "/i", sessionShmDir = "/shm", rootfsDir = "/rootfs",
         scoutPresent = emptySet(), realFilesInTheWay = emptySet(), sniper = emptyMap(),
         inputDir = "/f/imagefs/dev/input", inputProtocolV2 = inputProtocolV2,
     )

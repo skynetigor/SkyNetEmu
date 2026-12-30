@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 
 /**
- * A Linux x86-64 program run the way Wine is: by a Box64 built for Android (bionic), started straight from the app, with no proot and no glibc
+ * A Linux x86-64 program run the way Wine is: by a Box64 built for Android (bionic), started straight from the app, with no glibc
  * runtime. The program's own x86-64 libraries come from the x86-64 root filesystem (and the Box64 package's), Box64 maps the C library calls
  * of the program onto Android's (the build in assets/linux/box64-bionic knows glibc's names: __errno_location, the ctype tables, ...), and the
  * display, the audio, the GPU (the Wine wrapper ICD on an adrenotools driver) and SysV shared memory are the ones of the imagefs.
@@ -34,9 +34,7 @@ public final class LinuxBionicSession {
     private LinuxBionicSession() {}
 
     public static boolean enabled(Container container) {
-        // An explicit proot choice takes precedence over an old experimental bionic setting.
-        return "1".equals(container.getExtra(EXTRA))
-                && !LinuxSession.prootEnabled(container.getExtra(LinuxSession.EXTRA_NO_PROOT));
+        return "1".equals(container.getExtra(EXTRA));
     }
 
     /**

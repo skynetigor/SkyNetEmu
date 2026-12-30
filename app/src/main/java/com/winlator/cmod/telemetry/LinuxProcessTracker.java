@@ -56,7 +56,7 @@ public final class LinuxProcessTracker {
         } else {
             String[] words = args.split("\u0000");
             String first = new File(words.length == 0 ? "" : words[0]).getName();
-            boolean wrapper = first.equals("proot") || first.equals("bash") || first.equals("sh") || first.equals("env");
+            boolean wrapper = first.equals("bash") || first.equals("sh") || first.equals("env");
             e.role = wrapper ? "helper" : "other";
             if (!wrapper) for (String arg : words) {
                 String name = new File(arg).getName();

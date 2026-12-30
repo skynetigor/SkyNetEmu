@@ -33,17 +33,13 @@ data class GuestDriverFacts(
 /** The installed emulator build the container resolves to. */
 data class EmulatorBuildFacts(val kind: String, val id: String, val dir: String, val binary: String, val hasHostLibs: Boolean)
 
-/** FEX as the second emulator of a Box64 container (only the 32-bit programs Box64 cannot run), and its 32-bit thunk selection. */
+/** FEX as the second emulator of a Box64 container (only the 32-bit programs Box64 cannot run). */
 data class Fex32Facts(
     val binary: String,
     val rootfsDir: String,
     val presetPairs: List<String>,
-    /** `LinuxFex.prepareFor32Bit(...)`: the thunk selection as the guest sees it, or null. */
-    val thunks32: String?,
-    val gl32Enabled: Boolean,
+    /** The graphics card's maker a 32-bit OpenGL program is told (see [OpenGl32]). */
     val glVendor: String,
-    /** The staged gl32 script (staged only when [thunks32] and [gl32Enabled]). */
-    val gl32Script: String?,
 )
 
 /** The program's folder, as far as the Box64 variables read it. */
@@ -73,10 +69,7 @@ data class FexGuestFacts(
     val rootfsDir: String?,
     val binary: String,
     val launcher: String?,
-    val thunks32: String?,
-    val gl32Enabled: Boolean,
     val glVendor: String,
-    val gl32Script: String?,
 )
 
 data class VenusFacts(val dir: String, val socket: String)
@@ -157,7 +150,7 @@ object GuestEnvironment {
         step("guest-vulkan-driver", 40) { plan -> vulkanDriver(f, plan) },
         step("guest-input-env", 50) { plan -> input(f, plan.childEnvironmentView()) },
         step("guest-vulkan-present", 60) { plan -> if ("native" != f.vulkanPresent) plan.childEnvironmentView()["MESA_VK_WSI_DEBUG"] = "sw" },
-        step("lsfg-host-renderer", 70) { plan -> com.skynetemu.app.features.FrameGenerationFeatures.hostStep(com.skynetemu.app.features.LinuxFrameGenRuntime.PROOT, f.lsfg).apply(NoSettingsContext, plan) },
+        step("lsfg-host-renderer", 70) { plan -> com.skynetemu.app.features.FrameGenerationFeatures.hostStep(com.skynetemu.app.features.LinuxFrameGenRuntime.RUNTIME, f.lsfg).apply(NoSettingsContext, plan) },
         step("guest-box64-env", 80) { plan -> f.box64?.let { box64(f, it, plan.childEnvironmentView()) } },
         step("guest-fex-env", 90) { plan -> f.fex?.let { fex(it, plan) } },
         step("guest-cross86-launcher", 91) { plan -> f.crossLauncher?.let { plan.childEnvironmentView()["SKY_LAUNCHER"] = it } },
@@ -196,7 +189,7 @@ object GuestEnvironment {
     /** The GPU memory layer's loader variant, as `LinuxGpuMemory.readFacts` picks it, from what the environment holds when the layer is prepared. */
     @JvmStatic
     fun gpuVariant(f: GuestEnvFacts): String =
-        GpuMemoryLayer.variant(false, f.gpuFexWithoutThunks, f.gpuElfMachine, "1" == environmentBefore(f, 140)["SKY_FEX_GL32"])
+        GpuMemoryLayer.variant(false, f.gpuFexWithoutThunks, f.gpuElfMachine)
 
     // ---- the steps ------------------------------------------------------------------------------------------------------
 
@@ -276,10 +269,6 @@ object GuestEnvironment {
         e["SDL_MOUSE_TOUCH_EVENTS"] = "0"
     }
 
-    private fun putGl32Script(script: String?, e: MutableMap<String, String>) {
-        if (script != null) e["SKY_FEX_GL32_SCRIPT"] = script
-    }
-
     private fun box64(f: GuestEnvFacts, b: Box64GuestFacts, e: MutableMap<String, String>) {
         val emulator = f.emulator!!
         b.elfCacheDir?.let { e["SKY_ELF_IMAGE_CACHE_DIR"] = it }
@@ -292,14 +281,7 @@ object GuestEnvironment {
             e["FEX_ROOTFS"] = x.rootfsDir
             e["FEX_SILENTLOG"] = "1"
             applyPairs(x.presetPairs, e)
-            if (x.thunks32 != null) {
-                e["SKY_FEX_THUNKCONFIG32"] = x.thunks32
-                if (x.gl32Enabled) {
-                    e["SKY_FEX_GL32"] = "1"
-                    e["SKY_FEX_GL_VENDOR"] = x.glVendor
-                    putGl32Script(x.gl32Script, e)
-                }
-            }
+            e[OpenGl32.VENDOR] = x.glVendor
         }
         b.launcher?.let { e["SKY_LAUNCHER"] = it }
         b.mimallocStub?.let { e["SKY_MIMALLOC_STUB"] = it }
@@ -338,14 +320,7 @@ object GuestEnvironment {
         e["SKY_X86_EMULATOR"] = x.binary
         e["SKY_X86_32_EMULATOR"] = x.binary
         x.launcher?.let { e["SKY_LAUNCHER"] = it }
-        if (x.thunks32 != null) {
-            e["SKY_FEX_THUNKCONFIG32"] = x.thunks32
-            if (x.gl32Enabled) {
-                e["SKY_FEX_GL32"] = "1"
-                e["SKY_FEX_GL_VENDOR"] = x.glVendor
-                putGl32Script(x.gl32Script, e)
-            }
-        }
+        e[OpenGl32.VENDOR] = x.glVendor
     }
 
     /** `KEY=value` strings: an entry with a name is put, one without is skipped (as the old preset loops did). */
@@ -423,7 +398,7 @@ object GuestEnvironment {
     private fun gpuMemory(f: GuestEnvFacts, plan: LaunchPlanBuilder) {
         val gpu = f.gpu ?: return
         val e = plan.childEnvironmentView()
-        val facts = gpu.copy(variant = GpuMemoryLayer.variant(false, f.gpuFexWithoutThunks, f.gpuElfMachine, "1" == e["SKY_FEX_GL32"]))
+        val facts = gpu.copy(variant = GpuMemoryLayer.variant(false, f.gpuFexWithoutThunks, f.gpuElfMachine))
         GpuMemoryLayer.applyEnvironment(facts, e)
         for (effect in GpuMemoryLayer.effects(facts)) plan.addEffect(effect)
         plan.addHook("gpu-memory-log", "budget_mib=${facts.megabytes} loader=${facts.variant} active=${facts.activate} (reported budget)")

@@ -19,32 +19,42 @@ class SteamBridgeGamesTest {
     /** An x86-64 ELF file (or, with [machine] 3, a 32-bit one) that needs [libraries]. The addresses differ from the file offsets, as in real ones. */
     private fun elf(file: File, vararg libraries: String, machine: Int = 62) {
         file.parentFile!!.mkdirs()
+        val wide = machine != 3
         val names = StringBuilder("\u0000")
         val at = libraries.map { name -> names.length.also { names.append(name).append('\u0000') } }
-        val dynamicAt = 64 + 2 * 56
-        val dynamicSize = (libraries.size + 3) * 16
+        val headerSize = if (wide) 64 else 52
+        val rowSize = if (wide) 56 else 32
+        val entrySize = if (wide) 16 else 8
+        val dynamicAt = headerSize + 2 * rowSize
+        val dynamicSize = (libraries.size + 3) * entrySize
         val stringsAt = dynamicAt + dynamicSize
         val size = stringsAt + names.length
         val b = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
-        b.putInt(0, 0x464c457f).put(4, (if (machine == 3) 1 else 2).toByte()).put(5, 1).putShort(18, machine.toShort())
-        b.putLong(32, 64).putShort(54, 56).putShort(56, 2)
+        fun word(place: Int, value: Long) { if (wide) b.putLong(place, value) else b.putInt(place, value.toInt()) }
+        b.putInt(0, 0x464c457f).put(4, (if (wide) 2 else 1).toByte()).put(5, 1).putShort(18, machine.toShort())
+        word(if (wide) 32 else 28, headerSize.toLong())
+        b.putShort(if (wide) 54 else 42, rowSize.toShort()).putShort(if (wide) 56 else 44, 2)
         fun segment(index: Int, type: Int, offset: Long, address: Long, length: Long) {
-            val p = 64 + index * 56
-            b.putInt(p, type).putLong(p + 8, offset).putLong(p + 16, address).putLong(p + 32, length)
+            val p = headerSize + index * rowSize
+            b.putInt(p, type)
+            word(p + (if (wide) 8 else 4), offset)
+            word(p + (if (wide) 16 else 8), address)
+            word(p + (if (wide) 32 else 16), length)
         }
         segment(0, 1, 0, 0x1000, size.toLong())
         segment(1, 2, dynamicAt.toLong(), 0x1000L + dynamicAt, dynamicSize.toLong())
         val entries = at.map { 1L to it.toLong() } + listOf(5L to 0x1000L + stringsAt, 10L to names.length.toLong(), 0L to 0L)
-        entries.forEachIndexed { i, (tag, value) -> b.putLong(dynamicAt + i * 16, tag).putLong(dynamicAt + i * 16 + 8, value) }
+        entries.forEachIndexed { i, (tag, value) -> word(dynamicAt + i * entrySize, tag); word(dynamicAt + i * entrySize + entrySize / 2, value) }
         names.forEachIndexed { i, c -> b.put(stringsAt + i, c.code.toByte()) }
         file.writeBytes(b.array())
     }
 
     private val root by lazy { temp.newFolder("Some Game") }
-    private val system by lazy { temp.newFolder("system") }
+    private val rootfs by lazy { temp.newFolder("rootfs") }
+    private val system get() = File(rootfs, "usr/lib/x86_64-linux-gnu")
     private val scout by lazy { temp.newFolder("scout") }
 
-    private fun game(entry: String) = SteamBridgeGames.installed("1", root, File(root, entry), system, scout)
+    private fun game(entry: String) = SteamBridgeGames.installed("1", root, File(root, entry), rootfs, scout)
 
     @Test
     fun theNamesOfTheNeededLibrariesAreRead() {
@@ -93,8 +103,26 @@ class SteamBridgeGamesTest {
     }
 
     @Test
-    fun a32BitGameIsNotForThisRoute() {
-        elf(File(root, "game"), machine = 3)
-        assertNull(game("game"))
+    fun a32BitGameTakesThe32BitLibraries() {
+        elf(File(root, "bin/game"), "libold.so.1", "libsystem.so.1", "libown.so", machine = 3)
+        elf(File(root, "lib/i686/libown.so"), "libold2.so.1", machine = 3)
+        elf(File(rootfs, "usr/lib/i386-linux-gnu/libsystem.so.1"), machine = 3)
+        elf(File(scout, "usr/lib/i386-linux-gnu/libold.so.1"), machine = 3)
+        elf(File(scout, "lib/i386-linux-gnu/libold2.so.1"), machine = 3)
+        elf(File(scout, "usr/lib/x86_64-linux-gnu/libold.so.1"))
+        val game = game("bin/game")!!
+        assertTrue(game.is32)
+        assertEquals(setOf("usr/lib/i386-linux-gnu/libold.so.1", "lib/i386-linux-gnu/libold2.so.1"), game.legacyLibraries.toSet())
+        assertTrue("lib/i686" in game.libraryDirs)
+    }
+
+    @Test
+    fun anAdaptersGameGetsItsOldLibrariesOnlyWhenItIs32BitAndNamesNone() {
+        elf(File(root, "bin/game"), "libold.so.1", machine = 3)
+        elf(File(scout, "usr/lib/i386-linux-gnu/libold.so.1"), machine = 3)
+        val known = SteamBridgeGame("1", root.name, "bin/game", null, steamIpc = true, libraryDirs = listOf("bin"), is32 = true)
+        assertEquals(listOf("usr/lib/i386-linux-gnu/libold.so.1"), SteamBridgeGames.complete(known, root, rootfs, scout).legacyLibraries)
+        assertEquals(listOf("mine"), SteamBridgeGames.complete(known.copy(legacyLibraries = listOf("mine")), root, rootfs, scout).legacyLibraries)
+        assertTrue(SteamBridgeGames.complete(known.copy(is32 = false), root, rootfs, scout).legacyLibraries.isEmpty())
     }
 }

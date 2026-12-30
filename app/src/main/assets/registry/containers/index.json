@@ -71,11 +71,11 @@
       ]
     },
     {
-      "id": "tomb-raider-2013-linux-fex-performance",
-      "name": "Linux, FEX Performance + TSO",
+      "id": "tomb-raider-2013-linux-fex-bionic",
+      "name": "Linux, FEX",
       "platform": "linux",
-      "file": "containers/tomb-raider-2013-linux-fex-performance.wcfg",
-      "description": "Tomb Raider (2013), native 32-bit Steam build 9573671. FEX 2610 Performance with TSO enabled, Ubuntu 24.04 rootfs, 32-bit OpenGL thunk, NVIDIA vendor override, Zink and the Turnip driver the app picks for the GPU (Turnip 26.3 on Adreno 8xx). Startup and an in-game scene checked on SM-F976B; long-session stability is untested. Keep the game in the container's internal storage.",
+      "file": "containers/tomb-raider-2013-linux-fex-bionic.wcfg",
+      "description": "Tomb Raider (2013), native 32-bit Steam build 9573671, run by Android FEX 2610 directly (Performance preset with TSO on: without it the screen stayed black). OpenGL through the root filesystem's 32-bit Zink and the 32-bit Vulkan thunk on the Turnip driver the app picks for the GPU, reported to the game as an NVIDIA card. The game may sit in a Steam library on shared storage.",
       "channel": "stable",
       "tags": [
         "Linux",

@@ -37,7 +37,7 @@ public final class ContainerProcess {
             int separator = item.indexOf('=');
             if (separator > 0) env.put(item.substring(0, separator), item.substring(separator + 1));
         }
-        // Guest Wine/proot preloads must not run inside the Android supervisor itself.
+        // Guest preloads must not run inside the Android supervisor itself.
         saveLoaderVariable(env, "LD_PRELOAD", "SKYNET_SUPERVISOR_PRELOAD");
         saveLoaderVariable(env, "LD_LIBRARY_PATH", "SKYNET_SUPERVISOR_LIBRARY_PATH");
         supervisor = builder.start();

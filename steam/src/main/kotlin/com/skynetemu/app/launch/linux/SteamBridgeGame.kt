@@ -55,6 +55,10 @@ data class SteamBridgeGame(
      * writes the controllers' events stands in for it (libskypathmap) and the gamepad shim finds its files (SKY_INPUT_DIR).
      */
     val gamepadInDevInput: Boolean = false,
+    /** The program is a 32-bit x86 one: it runs on bionic FEX whatever the container's emulator, with the 32-bit shims, Steam library and Vulkan thunk. */
+    val is32: Boolean = false,
+    /** Libraries of the game's own library folders to preload, by name (what its start script puts in LD_PRELOAD; a path could hold a space). FEX variants only. */
+    val ownPreloads: List<String> = emptyList(),
 ) {
     /** The game's own library folders under [gameRoot], joined as a library path. */
     fun libraryPath(gameRoot: String): String {

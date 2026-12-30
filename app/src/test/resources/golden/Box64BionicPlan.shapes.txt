@@ -8,7 +8,7 @@ arguments (6):
   3 -nosteam   [bionic-command@COMMAND:0]
   4 -gfx   [bionic-command@COMMAND:0]
   5 vk   [bionic-command@COMMAND:0]
-environment (47):
+environment (46):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -47,7 +47,6 @@ environment (47):
   SKY_UP=1   [box64-session-env@ENVIRONMENT:30]
   SKY_GPU_MEMORY_MB=4096   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
   VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory   [gpu-memory-layer@ENVIRONMENT:40]
   BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux   [box64-paths-env@ENVIRONMENT:60]
@@ -80,7 +79,7 @@ effects (19):
   [gpu-memory-layer@ENVIRONMENT:40] mkdir /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic
   [gpu-memory-layer@ENVIRONMENT:40] write /data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory/bionic/VkLayer_skynet_gpu_memory.json (302 chars)
       {"file_format_version":"1.2.0","layer":{"name":"VK_LAYER_SKYNET_gpu_memory","description":"SkyNet reported GPU memory budget","type":"GLOBAL","api_version":"1.3.0","library_path":"/data/user/0/com.winlator.cmod.dev/files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so","implementation_version":"1"}}
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3851 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3752 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64
@@ -125,7 +124,6 @@ effects (19):
       ENV SKY_UP=1
       ENV SKY_GPU_MEMORY_MB=4096
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
-      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
       ENV SKY_GPU_MEMORY_VARIANT=bionic
       ENV VK_INSTANCE_LAYERS=VK_LAYER_SKYNET_gpu_memory
       ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux
@@ -158,7 +156,7 @@ arguments (9):
   6 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game   [bionic-command@COMMAND:0]
   7 -novid   [bionic-command@COMMAND:0]
   8 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/save   [bionic-command@COMMAND:0]
-environment (44):
+environment (43):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -192,7 +190,6 @@ environment (44):
   WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
   BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin   [box64-paths-env@ENVIRONMENT:60]
   BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
@@ -226,7 +223,7 @@ effects (19):
       
   [cef-resource-links@PREPARE_FILES:30] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/icudtl.dat -> bin/icudtl.dat
   [cef-resource-links@PREPARE_FILES:30] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/v8_context_snapshot.bin -> bin/v8_context_snapshot.bin
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3679 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3580 chars)
       ARG /system/bin/sh
       ARG -c
       ARG "$@" 2>&1 | grep -B3 foo; echo "piped" >&2
@@ -269,7 +266,6 @@ effects (19):
       ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_GPU_MEMORY_MB=0
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
-      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
       ENV SKY_GPU_MEMORY_VARIANT=bionic
       ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin
       ENV BOX64_ALLOWMISSINGLIBS=1
@@ -311,7 +307,7 @@ arguments (3):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
   1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
   2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game   [bionic-command@COMMAND:0]
-environment (41):
+environment (40):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -345,7 +341,6 @@ environment (41):
   WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
   BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin   [box64-paths-env@ENVIRONMENT:60]
   BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
@@ -366,7 +361,7 @@ effects (10):
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3322 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3223 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin/game
@@ -403,7 +398,6 @@ effects (10):
       ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_GPU_MEMORY_MB=0
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
-      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
       ENV SKY_GPU_MEMORY_VARIANT=bionic
       ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/cefgame/bin
       ENV BOX64_ALLOWMISSINGLIBS=1
@@ -424,7 +418,7 @@ arguments (3):
   0 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent   [bionic-command@COMMAND:0]
   1 /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic   [bionic-command@COMMAND:0]
   2 /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64   [bionic-command@COMMAND:0]
-environment (41):
+environment (40):
   HOME=/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home   [native-environment@ENVIRONMENT:0]
   USER=xuser   [native-environment@ENVIRONMENT:0]
   LANG=C.UTF-8   [native-environment@ENVIRONMENT:0]
@@ -458,7 +452,6 @@ environment (41):
   WRAPPER_USE_BCN_CACHE=0   [native-environment@ENVIRONMENT:0]
   SKY_GPU_MEMORY_MB=0   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory   [gpu-memory-layer@ENVIRONMENT:40]
-  SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh   [gpu-memory-layer@ENVIRONMENT:40]
   SKY_GPU_MEMORY_VARIANT=bionic   [gpu-memory-layer@ENVIRONMENT:40]
   BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux   [box64-paths-env@ENVIRONMENT:60]
   BOX64_ALLOWMISSINGLIBS=1   [box64-paths-env@ENVIRONMENT:60]
@@ -479,7 +472,7 @@ effects (10):
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libOpenGL.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [nogl-links@PREPARE_FILES:0] best-effort symlink-new /data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl/libGLX_indirect.so.0 -> /data/user/0/com.winlator.cmod.dev/files/linux-bionic/libskynogl_x64.so
   [dynacache-directory@PREPARE_FILES:10] best-effort mkdir /data/user/0/com.winlator.cmod.dev/files/linux-bionic/dynacache
-  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3430 chars)
+  [launch-dump@COMMAND:10] best-effort write /storage/emulated/0/Winlator/logs/linux-bionic-launch.txt (3331 chars)
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/bionic-launch-parent
       ARG /data/user/0/com.winlator.cmod.dev/files/linux-bionic/box64-bionic
       ARG /data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux/BeamNG.drive.x64
@@ -516,7 +509,6 @@ effects (10):
       ENV WRAPPER_USE_BCN_CACHE=0
       ENV SKY_GPU_MEMORY_MB=0
       ENV SKY_GPU_MEMORY_LAYER_ROOT=/data/user/0/com.winlator.cmod.dev/files/linux-gpu-memory
-      ENV SKY_GPU_MEMORY_SCRIPT=/data/user/0/com.winlator.cmod.dev/files/linux-shim/skynet-gpu-memory.sh
       ENV SKY_GPU_MEMORY_VARIANT=bionic
       ENV BOX64_LD_LIBRARY_PATH=/data/user/0/com.winlator.cmod.dev/files/linux-bionic/nogl:/data/user/0/com.winlator.cmod.dev/files/linux-bionic/x86libs:/data/user/0/com.winlator.cmod.dev/files/containers/1/linux-home/games/BeamNG.drive-0.34/BinLinux
       ENV BOX64_ALLOWMISSINGLIBS=1

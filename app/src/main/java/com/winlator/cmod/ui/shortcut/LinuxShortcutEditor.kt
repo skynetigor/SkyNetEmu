@@ -114,10 +114,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val gpuSystem = remember { com.winlator.cmod.core.GpuDriverType.forDevice(context) == com.winlator.cmod.core.GpuDriverType.SYSTEM }
     // A GPU without a Turnip build can still have a driver of its own in the catalog (RADV for Xclipse, PanVK for Mali).
     val systemOnly = remember { com.winlator.cmod.contents.RendererDriverCatalog.systemOnly(context) }
-    // A program of a shortcut always runs without PRoot and on bionic where it can (the session decides); only the Steam client and the games it starts keep their own settings.
     val nonSteam = remember { !LinuxSession.isSteam(shortcut.path) && !LinuxSession.isSteamGame(shortcut.path) }
-    // The Steam shortcut's stored execution mode: carried along, set by a preset (bionic needs no PRoot), never read for another program.
-    var noProot by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_NO_PROOT)) }
     var fps by remember { mutableStateOf(shortcut.getExtra("graphicsFpsPreset", "0")) }
     var hud by remember { mutableStateOf(if (shortcut.getExtra(HudFeature.EXTRA_MODE, "0") == "0") "0" else "2") }
     val cpuSelected = remember {
@@ -159,7 +156,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var presetId by remember { mutableStateOf(shortcut.getExtra("containerConfig")) }
     var directFex by remember { mutableStateOf(shortcut.getExtra(com.winlator.cmod.linux.LinuxDirectFexBridge.EXTRA)) }
     // The x86 emulator: empty follows the container. The names are the container's, so the session code is shared.
-    var bionic by remember { mutableStateOf(if (gpuSystem || nonSteam) "1" else if (LinuxSession.prootEnabled(noProot)) "0" else shortcut.getExtra(com.winlator.cmod.linux.LinuxBionicSession.EXTRA)) }
+    val bionic = "1"   // x86 programs run on Android's own libraries (the session decides for a program of the runtime itself)
     var emulatorChoice by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_EMULATOR)) }
     var emulatorId by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_ID)) }
     var emulatorPreset by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_PRESET)) }
@@ -167,7 +164,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var fexPreset by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_FEX_PRESET)) }
     var cross86Preset by remember { mutableStateOf(com.winlator.cmod.linux.Cross86Presets.valid(shortcut.getExtra(LinuxEmulator.EXTRA_CROSS86_PRESET))) }
     var fexThunks by remember { mutableStateOf(shortcut.getExtra(LinuxEmulator.EXTRA_FEX_THUNKS)) }
-    var fexGl32 by remember { mutableStateOf(shortcut.getExtra(LinuxFex.EXTRA_GL_32)) }
     var tuSysmem by remember { mutableStateOf(shortcut.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM)) }
     var isolateGameGpu by remember { mutableStateOf(shortcut.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, "0")) }
     var glVendor by remember { mutableStateOf(shortcut.getExtra(LinuxFex.EXTRA_GL_VENDOR)) }
@@ -327,7 +323,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values[LinuxEmulator.EXTRA_FEX_PRESET]?.let { fexPreset = it }
         values[LinuxEmulator.EXTRA_CROSS86_PRESET]?.let { cross86Preset = com.winlator.cmod.linux.Cross86Presets.valid(it) }
         values[LinuxEmulator.EXTRA_FEX_THUNKS]?.let { fexThunks = it }
-        values[LinuxFex.EXTRA_GL_32]?.let { fexGl32 = it }
         values[LinuxFex.EXTRA_GL_VENDOR]?.let { glVendor = it }
         values[LinuxEmulatorSetup.EXTRA_TU_SYSMEM]?.let { tuSysmem = it }
         values[LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU]?.let { isolateGameGpu = it }
@@ -338,11 +333,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         values["rendererDriverId"]?.let { rendererDriverId = it }
         values["rendererPresentMode"]?.let { rendererPresentMode = it }
         values["rendererFilterMode"]?.let { rendererFilterMode = it }
-        // glibc or bionic (a Steam game's; any other program is always on bionic where it can be).
-        values[LinuxSession.EXTRA_NO_PROOT]?.let { noProot = it }
-        values[com.winlator.cmod.linux.LinuxBionicSession.EXTRA]?.let { bionic = it }
-        if (gpuSystem || nonSteam) bionic = "1"
-        if (bionic == "1") noProot = "1"
         values[com.winlator.cmod.linux.LinuxDirectFexBridge.EXTRA]?.let { directFex = it }
         androidGraphicsConfig = values["graphicsDriverConfig"].orEmpty()
     }
@@ -386,7 +376,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
 
     fun save() {
         val writes = LinuxShortcutSave.writes(LinuxShortcutValues(
-            options = options, envVars = envVars, runtimeId = runtimeId, nonSteam = nonSteam, noProot = noProot,
+            options = options, envVars = envVars, runtimeId = runtimeId, nonSteam = nonSteam,
             cpuSelected = cpuSelected.toList(), fps = fps, hud = hud, size = size, fit = fit, touch = touch,
             steamClient = steamClient, steamOffline = steamOffline, upscaler = upscaler,
             gameSettings = GameAdapters.shortcutSettings().associate { setting -> setting.extra to gameSettings[setting.extra]?.takeIf { it in setting.stored } },
@@ -395,7 +385,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             profileId = profileId, profileVersion = profileVersion, noSteam = noSteam, gameRoot = gameRoot,
             bionic = bionic, directFex = directFex, presetId = presetId,
             emulatorChoice = emulatorChoice, emulatorId = emulatorId, emulatorPreset = emulatorPreset, rootfsId = rootfsId, fexPreset = fexPreset,
-            cross86Preset = cross86Preset, fexThunks = fexThunks, fexGl32 = fexGl32, glVendor = glVendor,
+            cross86Preset = cross86Preset, fexThunks = fexThunks, glVendor = glVendor,
             tuSysmem = tuSysmem, isolateGameGpu = isolateGameGpu,
             rendererDriverId = rendererDriverId, rendererPresentMode = rendererPresentMode, rendererFilterMode = rendererFilterMode, driverId = driverId, androidGraphicsConfig = LinuxGpuMemory.withMaxDeviceMemory(androidGraphicsConfig, gpuMemory), gpuMemory = gpuMemory,
             glDriver = glDriver, vulkanPresent = vulkanPresent, keyboardButton = keyboardButton, autoKeyboard = autoKeyboard,
@@ -656,7 +646,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
         },
         EditorCategory("video", "Video", graphicsSummary, !sizeValid) {
             // The rows of the Windows editor's Video section, in its order and under its names. A Linux session is always Android-libc (bionic)
-            // without proot, so every row applies: the driver rows are mapped by WrapperEnvironment, the same code a Windows session uses.
+            // directly, so every row applies: the driver rows are mapped by WrapperEnvironment, the same code a Windows session uses.
             val nativeOutput = com.winlator.cmod.core.GpuDriverType.linuxVulkanPresent(context, vulkanPresent.ifEmpty { "native" }) == "native"
             SettingsCard {
                 ResolutionSetting(size) { size = it }
@@ -914,12 +904,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                             fexThunks,
                             linkedMapOf("1" to "On", "0" to "Off")
                         ) { fexThunks = it }
-                        SettingsDivider()
-                        SettingMappedChoice(
-                            "32-bit games on the GPU (OpenGL thunk)",
-                            fexGl32,
-                            linkedMapOf("1" to "On", "0" to "Off (software OpenGL)")
-                        ) { fexGl32 = it }
                         SettingsDivider()
                         SettingMappedChoice(
                             "GPU a 32-bit game is told it has",

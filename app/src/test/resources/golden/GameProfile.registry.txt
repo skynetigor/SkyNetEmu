@@ -164,9 +164,9 @@ game tomb-raider-2013 "Tomb Raider (2013)" steam=203160 installDir=Tomb Raider
   default=default
   [WINDOWS] without a version
     effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
-  [WINDOWS] version default status=works containers=[tomb-raider-2013-linux-fex-performance]
+  [WINDOWS] version default status=works containers=[tomb-raider-2013-linux-fex-bionic]
     effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
   [LINUX] without a version
     effective: executable=TombRaider.sh args=[-nolauncher] env={FEX_TSOENABLED=1} resolution=native extras={} noSteam=none userData=none
-  [LINUX] version default status=works containers=[tomb-raider-2013-linux-fex-performance]
+  [LINUX] version default status=works containers=[tomb-raider-2013-linux-fex-bionic]
     effective: executable=TombRaider.sh args=[-nolauncher] env={FEX_TSOENABLED=1} resolution=native extras={} noSteam=none userData=none

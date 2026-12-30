@@ -55,7 +55,7 @@ public final class BeamNgLuaJit {
         return null;
     }
 
-    /** The host file of a path the program is given: under PRoot a container path ("/root/...") is in the container's home. */
+    /** The host file of a path the program is given: a container path ("/root/...") is in the container's home. */
     private static File hostPath(Container container, File path) {
         String p = path.getPath();
         return p.startsWith("/root/") ? new File(container.getLinuxHomeDir(), p.substring("/root/".length())) : path;

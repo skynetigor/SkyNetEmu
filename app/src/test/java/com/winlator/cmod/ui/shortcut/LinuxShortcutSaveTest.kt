@@ -9,26 +9,26 @@ import org.junit.Test
 /** What the Linux shortcut editor writes: the set of keys is frozen (an older shortcut, or an older app, reads the same file) and each rule is pinned. */
 class LinuxShortcutSaveTest {
     private fun values(
-        options: String = "", envVars: String = "", nonSteam: Boolean = false, noProot: String = "", cpu: List<Boolean> = listOf(true, true),
+        options: String = "", envVars: String = "", nonSteam: Boolean = false, cpu: List<Boolean> = listOf(true, true),
         touch: String = "native", hud: String = "0", bionic: String = "0", engineChanged: Boolean = false, size: String = " 1280x720 ",
         rendererDriverId: String = "auto", rendererPresentMode: String = "", rendererFilterMode: String = "", gameSettings: Map<String, String?> = emptyMap(),
     ) = LinuxShortcutValues(
-        options = options, envVars = envVars, runtimeId = "bannerlator-r9", nonSteam = nonSteam, noProot = noProot, cpuSelected = cpu,
+        options = options, envVars = envVars, runtimeId = "bannerlator-r9", nonSteam = nonSteam, cpuSelected = cpu,
         fps = "0", hud = hud, size = size, fit = "1", touch = touch, steamClient = "", steamOffline = "1", upscaler = "",
         gameSettings = gameSettings, multiplier = "", lsfgLayer = "0", lsfgPerformance = "1", lsfgPresent = "mailbox", flowScale = "0.80",
         engineChanged = engineChanged, frameGenEngine = "zerofg", profileId = "", profileVersion = "", noSteam = "", gameRoot = "",
         bionic = bionic, directFex = "1", presetId = "", emulatorChoice = "fex", emulatorId = "fex-2611", emulatorPreset = "", rootfsId = "", fexPreset = "",
-        cross86Preset = "", fexThunks = "1", fexGl32 = "1", glVendor = "nvidia", tuSysmem = "0", isolateGameGpu = "0",
+        cross86Preset = "", fexThunks = "1", glVendor = "nvidia", tuSysmem = "0", isolateGameGpu = "0",
         rendererDriverId = rendererDriverId, rendererPresentMode = rendererPresentMode, rendererFilterMode = rendererFilterMode, driverId = "", androidGraphicsConfig = "", gpuMemory = "0", glDriver = "zink", vulkanPresent = "native",
         keyboardButton = "1", autoKeyboard = "1",
     )
 
     /** The keys the editor writes for a Steam game, one by one (the two renderer keys after rendererDriverId were added on 2026-12-25 with the Video parity). A change to this list is a change to what an old shortcut or app reads. */
     private val frozenKeys = listOf(
-        "launchOptions", "envVars", "linuxRuntime", "linuxNoProot", "cpuList", "graphicsFpsPreset", "hudMode", "screenSize", "fullscreenStretched",
+        "launchOptions", "envVars", "linuxRuntime", "cpuList", "graphicsFpsPreset", "hudMode", "screenSize", "fullscreenStretched",
         "linuxTouchMode", "simTouchScreen", "steamMinimal", "steamOffline", "graphicsFilterMode", "lsfgMultiplier", "lsfgLayer", "lsfgPerformanceMode",
         "lsfgPresentMode", "lsfgFlowScale", "gameProfile", "gameProfileVersion", "noSteam", "gameRoot", "linuxBionic", "linuxDirectFex", "containerConfig",
-        "linuxEmulator", "linuxEmulatorId", "linuxEmulatorPreset", "linuxRootfsId", "linuxFexPreset", "linuxCross86Preset", "linuxFexThunks", "linuxFexGl32",
+        "linuxEmulator", "linuxEmulatorId", "linuxEmulatorPreset", "linuxRootfsId", "linuxFexPreset", "linuxCross86Preset", "linuxFexThunks",
         "linuxGlVendor", "linuxTuSysmem", "linuxIsolateGameGpu", "rendererDriverId", "rendererPresentMode", "rendererFilterMode", "linuxVulkanDriver", "graphicsDriverConfig", "linuxGpuMemoryMB",
         "linuxGlDriver", "linuxVulkanPresent", "linuxKeyboardButton", "linuxAutoKeyboard", "linuxOwnSettings",
     )

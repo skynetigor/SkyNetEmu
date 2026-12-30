@@ -37,7 +37,6 @@ public class LinuxShortcutDefaultsGoldenTest {
             Container tuned = container(new File(work, "b"), 3, true);
             tuned.setScreenSize("1920x1080");
             tuned.putExtra("graphicsFilterMode", "2");
-            tuned.putExtra(LinuxSession.EXTRA_NO_PROOT, "1");
             tuned.putExtra(LinuxEmulator.EXTRA_FEX_THUNKS, "0");
             tuned.putExtra(LinuxSession.EXTRA_GL_DRIVER, "zink");
             tuned.putExtra(LinuxSession.EXTRA_VULKAN_PRESENT, "native");

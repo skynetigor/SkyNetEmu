@@ -91,7 +91,7 @@ class LinuxFexBionicPlanTest {
         externalStorage = external,
         steamThunksJson = null,
         devHostEnv = devHostEnv,
-        gpuMemory = GpuMemoryFacts(gpuMemory, "$files/linux-gpu-memory", "$files/linux-shim/skynet-gpu-memory.sh"),
+        gpuMemory = GpuMemoryFacts(gpuMemory, "$files/linux-gpu-memory"),
         cpuList = cpuList,
         gameRoot = gameRoot,
         resolvedGameRoot = resolvedGameRoot,

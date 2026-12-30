@@ -21,10 +21,9 @@ public final class LinuxEmulatorSetup {
     /** The shortcut extras that belong to the emulator. */
     public static final String[] EXTRAS = {
             LinuxEmulator.EXTRA_EMULATOR, LinuxEmulator.EXTRA_ID, LinuxEmulator.EXTRA_PRESET, LinuxEmulator.EXTRA_ROOTFS,
-            LinuxEmulator.EXTRA_FEX_PRESET, LinuxEmulator.EXTRA_CROSS86_PRESET, LinuxEmulator.EXTRA_FEX_THUNKS, LinuxFex.EXTRA_GL_32,
-            LinuxFex.EXTRA_GL_VENDOR, EXTRA_TU_SYSMEM, EXTRA_ISOLATE_GAME_GPU,
+            LinuxEmulator.EXTRA_FEX_PRESET, LinuxEmulator.EXTRA_CROSS86_PRESET, LinuxEmulator.EXTRA_FEX_THUNKS, LinuxFex.EXTRA_GL_VENDOR, EXTRA_TU_SYSMEM, EXTRA_ISOLATE_GAME_GPU,
             LinuxDriverManager.EXTRA_DRIVER, LinuxGpuMemory.EXTRA, LinuxSession.EXTRA_GL_DRIVER, LinuxSession.EXTRA_VULKAN_PRESENT,
-            LinuxBionicSession.EXTRA, LinuxLiftedBionicSession.EXTRA, LinuxSession.EXTRA_NO_PROOT, LinuxDirectFexBridge.EXTRA, LinuxProot.EXTRA, LinuxTouchMode.EXTRA,
+            LinuxBionicSession.EXTRA, LinuxLiftedBionicSession.EXTRA, LinuxDirectFexBridge.EXTRA, LinuxTouchMode.EXTRA,
             com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE, com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE
     };
 
@@ -42,56 +41,50 @@ public final class LinuxEmulatorSetup {
      * shortcut's settings. Choosing another emulator drops the container's build and preset (they name builds of the other one).
      */
     public static Container of(Container container, Shortcut shortcut) {
-        return noProotProgram(sharedStorageBeamNG(settings(container, shortcut), shortcut), shortcut);
+        return onAndroid(settings(container, shortcut), shortcut);
     }
 
     /**
-     * A program started from a shortcut (not the Steam client, not a Steam game) never runs under PRoot: the session is built for a copy
-     * of the container that says no PRoot and the default PRoot pair, whatever the container or shortcut stored (an old
-     * {@code linuxNoProot=0}, a {@code linuxProotMode}, or nothing), and bionic when the program is one the Android routes run (an x86-64 ELF,
-     * or an AArch64 one built for Android's linker); any other program is glibc's, for the hidden last route (the glibc loader).
-     * The stored settings are left as they are; the copy is never saved.
+     * x86 programs and Steam games run on Android's own libraries, whatever the container or the shortcut stored (an old {@code linuxBionic=0}, or
+     * nothing): the session is built for a copy that says so. A program of the runtime itself (AArch64 for glibc, a script) says the opposite. The
+     * stored settings are left as they are; the copy is never saved.
      */
-    private static Container noProotProgram(Container effective, Shortcut shortcut) {
+    private static Container onAndroid(Container effective, Shortcut shortcut) {
         if (effective == null || shortcut == null || !effective.isLinux()) return effective;
         String path = shortcut.path;
-        if (path == null || path.isEmpty() || LinuxSession.isSteam(path) || LinuxSession.isSteamGame(path)) return effective;
+        if (path == null || path.isEmpty() || LinuxSession.isSteam(path)) return effective;
         Map<String, String> over = new LinkedHashMap<>();
-        over.put(LinuxSession.EXTRA_NO_PROOT, "1");
-        over.put(LinuxBionicSession.EXTRA, androidProgram(effective, path) ? "1" : "0");
-        over.put(LinuxProot.EXTRA, "runtime");
+        if (LinuxSession.isSteamGame(path)) {
+            over.put(LinuxBionicSession.EXTRA, "1");
+            over.put(LinuxDirectFexBridge.EXTRA, "1");
+        }
+        else over.put(LinuxBionicSession.EXTRA, androidProgram(effective, path) ? "1" : "0");
         return effective.copyWithExtras(over);
     }
 
-    /** Whether the program is an x86-64 ELF or an AArch64 one built for Android (read from the file; the runtime's own programs are glibc's). */
+    /** Whether the program is an x86 ELF or an AArch64 one built for Android (read from the file; the runtime's own programs are glibc's). */
     private static boolean androidProgram(Container container, String guestPath) {
         File file = null;
         if (guestPath.startsWith("/root/")) file = new File(container.getLinuxHomeDir(), guestPath.substring(6));
         else if (guestPath.startsWith("/storage/") || guestPath.startsWith("/sdcard/") || guestPath.startsWith("/data/")) file = new File(guestPath);
         if (file == null) return false;
         int machine = LinuxSession.elfMachine(file);
-        if (machine == 62) return true;
+        if (machine == 62 || machine == 3) return true;
         String interpreter = machine == 183 ? LinuxSession.elfInterpreter(file) : null;
-        return interpreter != null && interpreter.startsWith("/system/bin/linker");
+        return LinuxRuntimeSelector.isAndroidLinker(interpreter);
     }
 
-    /**
-     * FEX under PRoot cannot map programs from noexec shared storage. For BeamNG there it is not refused: the direct Android FEX
-     * session maps guest files without PROT_EXEC and runs the game from shared storage, which needs bionic and no PRoot, so those
-     * are chosen for the session whatever the shortcut says. The shortcut itself is not changed.
-     */
-    private static Container sharedStorageBeamNG(Container effective, Shortcut shortcut) {
-        if (effective == null || shortcut == null || !effective.isLinux()
-                || !LinuxEmulator.FEX.equals(LinuxEmulator.choice(effective)) || LinuxBionicSession.enabled(effective)) return effective;
-        String path = shortcut.path;
-        File program = com.skynetemu.app.games.GameAdapters.sharedStorageProgram(path, shortcut.getExtra("gameRoot"));
-        if (program == null || !com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(program)
-                || !LinuxProgramPaths.isWithin(android.os.Environment.getExternalStorageDirectory(), program)
-                || LinuxSession.elfMachine(program) != 62) return effective;
-        Map<String, String> over = new LinkedHashMap<>();
-        over.put(LinuxBionicSession.EXTRA, "1");
-        over.put(LinuxSession.EXTRA_NO_PROOT, "1");
-        return effective.copyWithExtras(over);
+    /** {@code container} for a 32-bit x86 program: Box64 and Cross86 cannot run one, so another emulator than FEX is replaced by the installed FEX. */
+    static Container forProgram(android.content.Context context, Container container, int machine) {
+        if (machine != 3 || LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))) return container;
+        for (LinuxEmulator.Installed fex : LinuxEmulator.list(context, LinuxEmulator.FEX)) {
+            if (!LinuxFexBionicSession.supportedBionicBuild(fex.id)) continue;
+            Map<String, String> over = new LinkedHashMap<>();
+            over.put(LinuxEmulator.EXTRA_EMULATOR, LinuxEmulator.FEX);
+            over.put(LinuxEmulator.EXTRA_ID, fex.id);
+            return container.copyWithExtras(over);
+        }
+        return container;
     }
 
     private static Container settings(Container container, Shortcut shortcut) {

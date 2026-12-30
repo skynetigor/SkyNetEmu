@@ -94,12 +94,11 @@ internal object ShortcutSettingsCatalog {
             linux = listOf("lsfgMultiplier", "lsfgLayer", "lsfgPerformanceMode", "lsfgPresentMode", "lsfgFlowScale", "frameGenEngine"),
             windows = listOf("lsfgMultiplier", "lsfgLayer", "lsfgPerformanceMode", "lsfgPresentMode", "lsfgFlowScale", "frameGenEngine")),
         // Compatibility
-        s("emu.translator", "Emulator", ShortcutSection.COMPATIBILITY, linux = listOf("linuxEmulator", "linuxEmulatorId", "linuxBionic", "linuxNoProot", "linuxDirectFex"),
-            note = "Linux's x86 emulator choice, with the libraries (glibc or bionic) and the execution mode a Steam game keeps"),
+        s("emu.translator", "Emulator", ShortcutSection.COMPATIBILITY, linux = listOf("linuxEmulator", "linuxEmulatorId", "linuxBionic", "linuxDirectFex"),
+            note = "Linux's x86 emulator choice, with the execution mode a Steam game keeps"),
         s("emu.preset", "Emulator preset", ShortcutSection.COMPATIBILITY, linux = listOf("linuxEmulatorPreset", "linuxFexPreset", "linuxCross86Preset")),
         s("emu.rootfs", "x86-64 root filesystem", ShortcutSection.COMPATIBILITY, linux = listOf("linuxRootfsId")),
         s("emu.thunks", "Use the runtime's Vulkan (FEX thunk)", ShortcutSection.COMPATIBILITY, linux = listOf("linuxFexThunks")),
-        s("emu.gl32", "32-bit games on the GPU (OpenGL thunk)", ShortcutSection.COMPATIBILITY, linux = listOf("linuxFexGl32")),
         s("emu.glVendor", "GPU a 32-bit game is told it has", ShortcutSection.COMPATIBILITY, linux = listOf("linuxGlVendor")),
         // Input
         s("input.mode", "Input mode", ShortcutSection.INPUT, linux = listOf("linuxTouchMode", "simTouchScreen"), windows = listOf("touchInputMode"),
@@ -126,6 +125,6 @@ internal object ShortcutSettingsCatalog {
     val otherKeys: Set<String> = setOf(
         "linuxSettingsVersion", "customCoverArtPath", "lastRunAt", "nativeFpsLimit", "experimentalFrameCoordination", "graphicsSharpness",
         "graphicsPostFXMode", "graphicsColorMode", "fileCache", "perfPriority", "perfPrimeCores", "perfSustained", "perfBigCores", "perfGpuTurbo", "perfCpuHints",
-        "beamng", "beamngearth", "beamngearthCacheGb", "beammp", "linuxProotMode", "disableMouse",
+        "beamng", "beamngearth", "beamngearthCacheGb", "beammp", "linuxProotMode", "linuxNoProot", "linuxFexGl32", "disableMouse",
     )
 }

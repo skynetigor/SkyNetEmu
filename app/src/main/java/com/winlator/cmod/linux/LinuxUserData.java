@@ -29,20 +29,16 @@ final class LinuxUserData {
     static void apply(Container container, GameProfiles.Effective profile, LinuxLaunchOptions options) {
         GameProfile.UserData data = profile == null ? null : profile.userData;
         if (data == null || profile.rootHost == null || options.args.contains(data.arg)) return;
-        boolean proot = LinuxSession.prootEnabled(container.getExtra(LinuxSession.EXTRA_NO_PROOT));
-        // Without PRoot the program sees the host's paths; under PRoot the container's.
-        String targetBase = proot ? profile.rootGuest : profile.rootHost.getPath();
-        if (targetBase == null) return;
         File userPath = userPath(container, profile);
         try {
-            List<String> notes = UserDataLinks.make(userPath, profile.rootHost, targetBase, data.links);
+            List<String> notes = UserDataLinks.make(userPath, profile.rootHost, profile.rootHost.getPath(), data.links);
             for (String note : notes) LinuxFail.w(TAG, note);
         } catch (IOException e) {
             LinuxFail.w(TAG, "Cannot make the user-data links of " + profile.profile.id + "; the game keeps its default user folder", e);
             return;
         }
         options.args.add(data.arg);
-        options.args.add(proot ? LinuxProgramInstaller.guestPath(container, userPath) : userPath.getPath());
+        options.args.add(userPath.getPath());
     }
 
     /** The user-data directory of this game folder: in the container's home, one per game and folder. */

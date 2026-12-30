@@ -207,20 +207,8 @@ static void signal_descendants(int signal_number, int release_ptrace) {
     free(entries);
 }
 
-static int command_uses_proot(int argc, char **argv) {
-    for (int i = 2; i < argc; i++) {
-        const char *base = strrchr(argv[i], '/');
-        base = base ? base + 1 : argv[i];
-        if (!strcmp(base, "proot")) return 1;
-    }
-    return 0;
-}
-
-/* Proot is already the tracer of its guests. Seizing that tree would steal
- * its children. Its own PTRACE_O_EXITKILL covers them once this direct child
- * dies; PR_SET_PDEATHSIG makes that happen when the supervisor is SIGKILLed.
- * Every other guest is seized here so a zombie leader's live threads are
- * tracees and die with this process. */
+/* Every guest is seized, so a zombie leader's live threads are tracees and
+ * die with this process. */
 static void resume_tracee(pid_t pid, int status) {
     int event = status >> 16;
     int sig = WSTOPSIG(status);
@@ -319,7 +307,6 @@ int main(int argc, char **argv) {
     }
     /* The Android owner may disappear with its output pipe before cleanup finishes. */
     signal(SIGPIPE, SIG_IGN);
-    int uses_proot = command_uses_proot(argc, argv);
     int wake[2];
     if (pipe2(wake, O_CLOEXEC)) {
         perror("ContainerSupervisor jail pipe");
@@ -343,15 +330,10 @@ int main(int argc, char **argv) {
         }
         pid_t supervisor = getppid();
         if (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != supervisor) _exit(125);
-        if (!uses_proot) {
-            close(wake[1]);
-            char byte;
-            while (read(wake[0], &byte, 1) < 0 && errno == EINTR) ;
-            close(wake[0]);
-        } else {
-            close(wake[0]);
-            close(wake[1]);
-        }
+        close(wake[1]);
+        char byte;
+        while (read(wake[0], &byte, 1) < 0 && errno == EINTR) ;
+        close(wake[0]);
         restore_loader_environment();
         execvp(argv[2], argv + 2);
         perror("ContainerSupervisor exec");
@@ -359,11 +341,9 @@ int main(int argc, char **argv) {
     }
     close(wake[0]);
     int jailed = 0;
-    if (!uses_proot) {
-        long options = PTRACE_O_EXITKILL | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK;
-        if (ptrace(PTRACE_SEIZE, root, NULL, (void *)options) == 0) jailed = 1;
-        else fprintf(stderr, "ContainerSupervisor: ptrace jail unavailable: %s\n", strerror(errno));
-    }
+    long options = PTRACE_O_EXITKILL | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK;
+    if (ptrace(PTRACE_SEIZE, root, NULL, (void *)options) == 0) jailed = 1;
+    else fprintf(stderr, "ContainerSupervisor: ptrace jail unavailable: %s\n", strerror(errno));
     close(wake[1]);
     if (jailed) fprintf(stderr, "ContainerSupervisor: ptrace jail attached to %d\n", root);
     printf("\n%s:ready\n", argv[1]);

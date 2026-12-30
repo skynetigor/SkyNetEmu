@@ -53,7 +53,6 @@ public final class LinuxShortcutDefaults {
         values.put("cpuList", container.getCPUList(true));
         values.put("graphicsFpsPreset", container.getExtra("graphicsFpsPreset", "0"));
         values.put("hudMode", container.getExtra("hudMode", container.isShowFPS() ? "2" : "0"));
-        values.put(LinuxSession.EXTRA_NO_PROOT, off(container, LinuxSession.EXTRA_NO_PROOT));
         values.put(LinuxDirectFexBridge.EXTRA, off(container, LinuxDirectFexBridge.EXTRA));
 
         values.put(SCREEN_SIZE, container.getScreenSize());
@@ -78,11 +77,9 @@ public final class LinuxShortcutDefaults {
         values.put(LinuxEmulator.EXTRA_ROOTFS, rootfs != null ? rootfs.id : container.getExtra(LinuxEmulator.EXTRA_ROOTFS));
         values.put(LinuxEmulator.EXTRA_FEX_PRESET, LinuxFex.presetId(container));
         values.put(LinuxEmulator.EXTRA_FEX_THUNKS, on(container, LinuxEmulator.EXTRA_FEX_THUNKS));
-        values.put(LinuxFex.EXTRA_GL_32, on(container, LinuxFex.EXTRA_GL_32));
         values.put(LinuxFex.EXTRA_GL_VENDOR, LinuxFex.glVendor(container));
         values.put(LinuxEmulatorSetup.EXTRA_TU_SYSMEM, off(container, LinuxEmulatorSetup.EXTRA_TU_SYSMEM));
         values.put(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU, off(container, LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU));
-        values.put(LinuxProot.EXTRA, container.getExtra(LinuxProot.EXTRA, "runtime"));
         // Empty: the driver the Linux runtime brings. The container names no other one, so neither does the shortcut.
         // "auto" (a config made for every device): the one mapped to this device's GPU.
         values.put(LinuxDriverManager.EXTRA_DRIVER,
@@ -118,11 +115,6 @@ public final class LinuxShortcutDefaults {
         Container template = new Container(-1, manager);
         template.loadData(data);
         Map<String, String> values = of(context, template);
-        // Profiles that omit execution mode must inherit the shared container's saved choice.
-        // Defaults supplied by of() must not overwrite an explicit container choice.
-        org.json.JSONObject profileExtras = data.optJSONObject("extraData");
-        if (profileExtras == null || profileExtras.optString(LinuxSession.EXTRA_NO_PROOT).isEmpty())
-            values.remove(LinuxSession.EXTRA_NO_PROOT);
         // Older native-output profiles omit the separate Android driver. Give newly imported shortcuts Auto;
         // explicit profile choices and existing shortcuts are never migrated over a user's choice.
         if (!data.has("rendererDriverId")) {
@@ -162,7 +154,7 @@ public final class LinuxShortcutDefaults {
             // An older shortcut never gets an engine written for it: absent keeps following its container (absent there is LSFG).
             if (key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_ENGINE)) continue;
             boolean added = key.equals(RUNTIME) || key.equals("cpuList") || key.equals("graphicsFpsPreset")
-                    || key.equals("hudMode") || key.equals(LinuxSession.EXTRA_NO_PROOT)
+                    || key.equals("hudMode")
                     || key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PERFORMANCE_MODE) || key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_PRESENT_MODE)
                     || key.equals(com.skynetemu.app.features.FrameGenerationFeature.EXTRA_LAYER);
             if ((!own || added) && shortcut.getExtra(key).isEmpty()) shortcut.putExtra(key, entry.getValue());

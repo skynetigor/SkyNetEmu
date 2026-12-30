@@ -26,19 +26,14 @@ public class SteamClientScriptTest {
         }
     }
 
-    /** The compatibility launcher is also the game's start in a session without proot: that is where libskypath (the preload) does the path translation. */
     @Test
-    public void theLauncherKeepsTheSkyPathPreloadWithoutProotAndUsesShellBuiltinsThere() throws Exception {
+    public void theLauncherOnlyAsksTheAppForTheGame() throws Exception {
         File launcher = new File("src/main/assets/linux/skynet-launcher.sh");
         Assume.assumeTrue(launcher.isFile());
         String text = new String(Files.readAllBytes(launcher.toPath()), StandardCharsets.UTF_8);
-        assertTrue(text.contains("[ -n \"${SKY_PATHMAP:-}\" ] || unset LD_PRELOAD"));
-        assertTrue(!text.contains("\nunset LD_PRELOAD\n"));
-        // no external head/tr/sed for the interpreter line, no execute-bit test of the game's file without proot
-        assertTrue(!text.contains("head -c 2"));
-        assertTrue(text.contains("[ -n \"${SKY_PATHMAP:-}\" ] || [ ! -x \"${cmd[0]}\" ]"));
-        // the host's own 32-bit client library link is not replaced by the installed client's
-        assertTrue(text.contains("[ -z \"${SKY_STEAM_HOST:-}\" ] && [ -f \"$steam_root/linux32/steamclient.so\" ]"));
+        // the client is an Android program, and nothing else may start the game
+        assertTrue(text.contains("LD_PRELOAD= SKY_DIRECT_FEX_APPID=\"$app_id\" \"$SKY_DIRECT_FEX_CLIENT\" \"${cmd[@]}\" &"));
+        assertTrue(!text.contains("SKY_X86_EMULATOR") && !text.contains("\n\"${cmd[@]}\""));
         Assume.assumeTrue(new File("/bin/bash").canExecute());
         Process p = new ProcessBuilder("/bin/bash", "-n", launcher.getPath()).redirectErrorStream(true).start();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

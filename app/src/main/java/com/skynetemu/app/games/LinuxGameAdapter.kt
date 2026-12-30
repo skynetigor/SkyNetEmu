@@ -75,7 +75,7 @@ interface LinuxGameAdapter : GameAdapter {
     /** The program of this game in a game folder [gameRoot] (as the shortcut names it), for a shortcut that gives no path; null when there is none. */
     fun defaultProgram(gameRoot: String): File? = null
 
-    /** FEX with the bionic runtime may run this x86-64 [program] from shared storage as it is (no import, no PRoot). */
+    /** FEX with the bionic runtime may run this x86-64 [program] from shared storage as it is (no import). */
     fun runsOnFexFromSharedStorage(program: File): Boolean = false
 
     // ---- the game's own UI program -------------------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ interface LinuxGameAdapter : GameAdapter {
     /** Whether the device can use [setting] (asked once per editor). */
     fun deviceSupports(setting: ShortcutSetting, context: Context): Boolean = true
 
-    /** Whether the editor shows [setting] now: the game's [profile] (and version), whether PRoot is on, the launch [arguments]. */
+    /** Whether the editor shows [setting] now: the game's [profile] (and version), the launch [arguments]. */
     fun offers(setting: ShortcutSetting, profile: GameProfiles.Effective?, arguments: List<String>): Boolean = false
 
     /** Extras of a created container that the preset keeps over the game's generic defaults; asked for any platform of the game. */

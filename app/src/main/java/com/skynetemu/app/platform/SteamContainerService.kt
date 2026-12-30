@@ -90,10 +90,8 @@ class SteamContainerService(private val shortcuts: SteamShortcuts = SteamShortcu
             container.setFullscreenStretched(true)
             container.putExtra("scaleGameWindow", "1")
             if (GpuDriverType.forDevice(context) == GpuDriverType.SYSTEM) {
-                // The client stays on the glibc runtime under PRoot (its launch is never bionic); the games it starts run on Android's
-                // own libraries with the phone's Vulkan driver, and the client does not use the GPU.
+                // The games run on Android's own libraries with the phone's Vulkan driver, and the client does not use the GPU.
                 container.putExtra(LinuxSession.EXTRA_STEAM_GPU, "0")
-                container.putExtra(LinuxSession.EXTRA_NO_PROOT, "1")
                 container.putExtra(LinuxBionicSession.EXTRA, "1")
                 container.setRendererDriverId("system")
             }

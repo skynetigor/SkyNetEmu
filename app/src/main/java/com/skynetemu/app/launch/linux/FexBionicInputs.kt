@@ -7,8 +7,6 @@ data class GpuMemoryFacts(
     /** The normalised budget in MiB, "0" for none. */
     val megabytes: String,
     val layerRoot: String,
-    /** The staged helper script, or null when it could not be staged. */
-    val script: String?,
 )
 
 /**
@@ -61,6 +59,8 @@ data class FexBionicInputs(
      * the game itself (`Direct.json`) and for a Steam game (its application id).
      */
     val configName: String? = null,
+    /** The program is a 32-bit x86 one: its audio plugins are the root filesystem's i386 ones, and it draws through the 32-bit Vulkan thunk only. */
+    val is32: Boolean = false,
 ) {
     /** The folder of the staged FEX: its server socket, shared memory, data, config and cache live below it. */
     val directory: String get() = File(fexBinary).parent

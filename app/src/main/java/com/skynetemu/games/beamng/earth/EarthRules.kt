@@ -20,7 +20,6 @@ import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.linux.LinuxBionicSession
 import com.winlator.cmod.linux.LinuxDirectFexBridge
 import com.winlator.cmod.linux.LinuxEmulator
-import com.winlator.cmod.linux.LinuxProot
 import com.winlator.cmod.linux.LinuxRootfs
 import com.winlator.cmod.linux.LinuxRuntime
 import com.winlator.cmod.linux.LinuxSession
@@ -75,7 +74,7 @@ object EarthRules {
         val game: BeamNgSupport,
         /** The shortcut's effective x86 emulator ([LinuxEmulator.choice]). */
         val emulatorChoice: String,
-        /** Whether the shortcut runs on Android's own C library without PRoot (the direct FEX route). */
+        /** Whether the shortcut runs on Android's own C library (the direct FEX route). */
         val directRoute: Boolean,
         val rootfsInstalled: Boolean,
         val ramBytes: Long,
@@ -116,7 +115,7 @@ object EarthRules {
 
     /**
      * Where the world server runs when the game is a Windows program: the server is a Linux program, so a Windows session borrows the Linux side
-     * of the app. [container] is a Linux container with the settings a shortcut would give the server (FEX on Android's own C library, no PRoot),
+     * of the app. [container] is a Linux container with the settings a shortcut would give the server (FEX on Android's own C library),
      * [runtime] and [rootfs] the Linux runtime and FEX's x86-64 root filesystem it uses.
      */
     class ServerHost(val container: Container, val runtime: LinuxRuntime.Installed, val rootfs: LinuxRootfs.Installed)
@@ -141,9 +140,7 @@ object EarthRules {
         values[LinuxEmulator.EXTRA_ID] = fex.id
         values[LinuxEmulator.EXTRA_ROOTFS] = rootfs.id
         values[LinuxBionicSession.EXTRA] = "1"
-        values[LinuxSession.EXTRA_NO_PROOT] = "1"
         values[LinuxDirectFexBridge.EXTRA] = "1"
-        values[LinuxProot.EXTRA] = "runtime"
         val derived = linux.copyWithExtras(values)
         val runtime = LinuxRuntime.resolve(context, derived) ?: LinuxRuntime.listInstalled(context).firstOrNull()
             ?: return HostResult.Missing("The Linux runtime is not installed (Components, Linux Runtime).")

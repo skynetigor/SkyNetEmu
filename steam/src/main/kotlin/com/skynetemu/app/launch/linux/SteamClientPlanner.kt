@@ -14,8 +14,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /*
- * Inventory variant L8, the Steam client and its games: what the session of the Steam client needs besides the proot session itself
- * (which `ProotSessionPlanner` plans). Three plans, all pure:
+ * Inventory variant L8, the Steam client and its games: what the session of the Steam client needs besides the runtime's session itself
+ * (which `RuntimeSessionPlanner` plans). Three plans, all pure:
  *  - [SteamClientPlanner]: the command of the client's session (a shell script, the client's marker, the game to start);
  *  - [SteamGameFilesPlanner.launchOptions]: the launch options file of a game (`~/.skynet/steam-emulator/<appId>.launch`);
  *  - [SteamGameFilesPlanner.emulatorEnvironment]: the emulator files of a game (`<appId>.env`, the FEX configuration and thunk files).
@@ -122,8 +122,6 @@ data class SteamEmulatorEnvFacts(
     val isolateGameGpu: Boolean,
     /** The text of `~/.config/fex-emu/Config.json`, or null when there is no such file. */
     val fexConfig: String?,
-    /** `~/.config/fex-emu/ThunkConfig32.json` exists. */
-    val thunks32Exists: Boolean,
 )
 
 object SteamGameFilesPlanner {
@@ -131,7 +129,6 @@ object SteamGameFilesPlanner {
     const val LAUNCH_OPTIONS_STEP = "steam-launch-options-file"
     const val THUNKS64_STEP = "steam-fex-thunks64-file"
     const val FEX_CONFIG_STEP = "steam-fex-config-file"
-    const val THUNKS32_STEP = "steam-fex-thunks32-file"
     const val ENV_STEP = "steam-emulator-env-file"
 
     /** The folder the registered compatibility tool and the game launcher read: `~/.skynet/steam-emulator`. */
@@ -178,7 +175,7 @@ object SteamGameFilesPlanner {
 
     /**
      * The emulator files of a game, in the order the old code wrote them: the 64-bit thunk selection and the FEX configuration without it
-     * (both from the container's FEX configuration), the 32-bit thunk selection (a copy), then `<appId>.env` with the exports.
+     * (both from the container's FEX configuration), then `<appId>.env` with the exports.
      * An invalid FEX configuration fails the plan (before any file is written).
      */
     @JvmStatic
@@ -209,15 +206,6 @@ object SteamGameFilesPlanner {
                     config.remove("ThunksDB")
                     plan.addEffect(PlanEffect.WriteFile(java.io.File(dir, f.appId + ".fex.json").path, config.toString()))
                 },
-                steamStep(THUNKS32_STEP, LaunchPhase.PREPARE_FILES, 30) { _, plan ->
-                    if (!f.thunks32Exists) return@steamStep
-                    plan.addEffect(
-                        PlanEffect.CopyFile(
-                            java.io.File(f.home, ".config/fex-emu/ThunkConfig32.json").path,
-                            java.io.File(dir, f.appId + ".thunks.json").path,
-                        ),
-                    )
-                },
                 steamStep(ENV_STEP, LaunchPhase.PREPARE_FILES, 40) { _, plan ->
                     val text = StringBuilder(
                         "unset LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES " +
@@ -237,7 +225,6 @@ object SteamGameFilesPlanner {
                         text.append("export FEX_APP_CONFIG='").append(guestDir).append(f.appId).append(".fex.json'\n")
                         text.append("export SKY_FEX_THUNKCONFIG64='").append(guestDir).append(f.appId).append(".thunks64.json'\n")
                     }
-                    if (f.thunks32Exists) text.append("export SKY_FEX_THUNKCONFIG32='").append(guestDir).append(f.appId).append(".thunks.json'\n")
                     plan.addEffect(PlanEffect.WriteFile(java.io.File(dir, f.appId + ".env").path, text.toString()))
                 },
             ),
@@ -250,7 +237,6 @@ object SteamGameFilesPlanner {
         LAUNCH_OPTIONS_STEP -> "Cannot prepare Steam launch options for $appId"
         THUNKS64_STEP -> "Cannot prepare Steam 64-bit FEX thunks for $appId"
         FEX_CONFIG_STEP -> "Cannot prepare Steam FEX configuration for $appId"
-        THUNKS32_STEP -> "Cannot prepare Steam FEX thunks for $appId"
         ENV_STEP -> "Cannot prepare Steam emulator for $appId"
         else -> null
     }

@@ -37,9 +37,6 @@ final class LinuxFexVulkanCompat {
             File target = file.getName().equals("libvulkan-host.so") ? fixed : file;
             link(new File(overlay,file.getName()),target);
         }
-        // FEX appends _32 when a child starts a 32-bit program. Keep its existing thunks intact.
-        File original32 = new File(emulator.dir,"lib/fex-emu/HostThunks_32");
-        if (original32.isDirectory()) link(new File(overlay.getParentFile(),"HostThunks_32"),original32);
         Log.i("LinuxFexVulkanCompat","Using corrected Vulkan callback routing for "+emulator.id);
         return overlay;
     }

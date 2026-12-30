@@ -39,7 +39,6 @@ object LinuxSteamFiles {
         val facts = SteamEmulatorEnvFacts(
             appId = appId, home = home.path, guestEnv = guestEnv, isolateGameGpu = isolateGameGpu,
             fexConfig = if (fexConfig.isFile) FileUtils.readString(fexConfig) else null,
-            thunks32Exists = File(home, ".config/fex-emu/ThunkConfig32.json").isFile,
         )
         apply(SteamGameFilesPlanner.emulatorEnvironment(facts), appId)
     }

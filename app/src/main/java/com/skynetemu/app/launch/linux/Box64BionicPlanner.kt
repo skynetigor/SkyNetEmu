@@ -156,7 +156,7 @@ internal object X86LibsStep {
 
 /**
  * A game with an embedded Chromium looks for icudtl.dat and its .pak files one folder above the program's, where the depot has none:
- * relative links (so they also hold under proot) stand in for them.
+ * relative links (so they also hold inside the runtime) stand in for them.
  */
 internal object CefLinksStep {
     val NAMES = listOf("icudtl.dat", "resources.pak", "chrome_100_percent.pak", "chrome_200_percent.pak", "snapshot_blob.bin", "v8_context_snapshot.bin")

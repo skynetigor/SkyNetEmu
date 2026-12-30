@@ -83,7 +83,7 @@ public final class LinuxGpuMemory {
     }
 
     /**
-     * The edge of the GPU memory layer: reads the container and the device into {@link GpuMemoryLayerFacts} (staging the helper script and, with a
+     * The edge of the GPU memory layer: reads the container and the device into {@link GpuMemoryLayerFacts} (staging, with a
      * budget, the layer libraries out of the APK), lets the pure {@link GpuMemoryLayer} say which manifests to write and how the environment
      * changes, and applies both. Planning is in {@code com.skynetemu.app.launch.linux.GpuMemoryLayer}.
      */
@@ -102,14 +102,13 @@ public final class LinuxGpuMemory {
         Log.i("LinuxGpuMemory","budget_mib="+facts.getMegabytes()+" loader="+facts.getVariant()+" active="+facts.getActivate()+" (reported budget)");
     }
 
-    /** Reads what the plan needs (not pure: stages files out of the APK). {@code env} is read for SKY_FEX_GL32 and SKY_VK_GRAPHICS_QUEUES. */
+    /** Reads what the plan needs (not pure: stages files out of the APK). {@code env} is read for SKY_VK_GRAPHICS_QUEUES. */
     public static GpuMemoryLayerFacts readFacts(Context context, Container container, Map<String,String> env, boolean bionic, boolean activate, int elfMachine) {
         String value=normalize(container.getExtra(EXTRA));
         File root=new File(context.getFilesDir(),"linux-gpu-memory");
-        File script=LinuxSession.stageAsset(context,"linux-shim","skynet-gpu-memory.sh");
         LinuxEmulator.Installed emulator=LinuxEmulator.resolve(context,container);
         boolean fexWithoutThunks=emulator!=null && LinuxEmulator.FEX.equals(emulator.emulator) && !LinuxFex.thunksEnabled(container,emulator);
-        String variant=GpuMemoryLayer.variant(bionic,!bionic && fexWithoutThunks,elfMachine,"1".equals(env.get("SKY_FEX_GL32")));
+        String variant=GpuMemoryLayer.variant(bionic,!bionic && fexWithoutThunks,elfMachine);
         String queues=normalizeQueues(env.get(QUEUES_ENV));
         Map<String,String> libraries=new LinkedHashMap<>();
         if (!"0".equals(value) || !"0".equals(queues)) {
@@ -120,10 +119,10 @@ public final class LinuxGpuMemory {
                 libraries.put(abi,library.getAbsolutePath());
             }
         }
-        return new GpuMemoryLayerFacts(value,root.getAbsolutePath(),script==null ? null : script.getAbsolutePath(),variant,bionic,activate,libraries,queues);
+        return new GpuMemoryLayerFacts(value,root.getAbsolutePath(),variant,bionic,activate,libraries,queues);
     }
 
-    /** Shared semantics with skynet-gpu-memory.sh; preserve every unrelated layer and search path. */
+    /** Preserves every unrelated layer and search path. */
     public static void apply(Map<String,String> env, boolean bionic, boolean activate) {
         String root=env.get("SKY_GPU_MEMORY_LAYER_ROOT");
         remove(env,"VK_INSTANCE_LAYERS",LAYER,false);

@@ -85,7 +85,7 @@ object FrameGenerationFeature : Feature {
 }
 
 /** The Linux runtimes that run frame generation, one integration each (the plan's "per runtime backend"). */
-enum class LinuxFrameGenRuntime { LIFTED, FEX_BIONIC, BOX64_BIONIC, PROOT }
+enum class LinuxFrameGenRuntime { LIFTED, FEX_BIONIC, BOX64_BIONIC, RUNTIME }
 
 /**
  * Frame generation on one Linux runtime. All four arm the layer in the host compositor (the guest's Vulkan calls reach the host's loader),
@@ -126,7 +126,8 @@ object FexBionicFrameGenIntegration : LinuxHostFrameGenIntegration(LinuxFrameGen
 
 object LiftedFrameGenIntegration : LinuxHostFrameGenIntegration(LinuxFrameGenRuntime.LIFTED)
 object Box64BionicFrameGenIntegration : LinuxHostFrameGenIntegration(LinuxFrameGenRuntime.BOX64_BIONIC)
-object ProotFrameGenIntegration : LinuxHostFrameGenIntegration(LinuxFrameGenRuntime.PROOT)
+/** A session of the glibc runtime (the desktop, the Steam host, a native program). */
+object RuntimeFrameGenIntegration : LinuxHostFrameGenIntegration(LinuxFrameGenRuntime.RUNTIME)
 
 /** The Linux path's integration: dispatches to the runtime's own. */
 object LinuxFrameGenIntegration : FeatureIntegration<FrameGenerationFeature> {
@@ -134,7 +135,7 @@ object LinuxFrameGenIntegration : FeatureIntegration<FrameGenerationFeature> {
         LinuxFrameGenRuntime.LIFTED to LiftedFrameGenIntegration,
         LinuxFrameGenRuntime.FEX_BIONIC to FexBionicFrameGenIntegration,
         LinuxFrameGenRuntime.BOX64_BIONIC to Box64BionicFrameGenIntegration,
-        LinuxFrameGenRuntime.PROOT to ProotFrameGenIntegration,
+        LinuxFrameGenRuntime.RUNTIME to RuntimeFrameGenIntegration,
     )
 
     fun forRuntime(runtime: LinuxFrameGenRuntime): LinuxHostFrameGenIntegration = runtimes.getValue(runtime)

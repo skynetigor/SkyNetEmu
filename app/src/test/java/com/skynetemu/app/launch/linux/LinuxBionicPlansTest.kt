@@ -38,7 +38,7 @@ class LinuxBionicPlansTest {
     private val turnip = AdrenotoolsDriverFacts("$files/contents/adrenotools/turnip-a/", "$imagefs/usr/lib", "libvulkan_freedreno.so", "$external/Winlator/")
 
     private fun gpu(budget: String = "0", bionic: Boolean = true, activate: Boolean = true) = GpuMemoryLayerFacts(
-        megabytes = budget, layerRoot = "$files/linux-gpu-memory", script = "$files/linux-shim/skynet-gpu-memory.sh",
+        megabytes = budget, layerRoot = "$files/linux-gpu-memory",
         variant = "bionic", bionic = bionic, activate = activate,
         libraries = if (budget == "0") emptyMap() else mapOf("bionic" to "$files/linux-shim/libVkLayer_skynet_gpu_memory_bionic.so"),
     )
@@ -299,11 +299,10 @@ class LinuxBionicPlansTest {
 
     @Test
     fun gpuMemoryVariantRules() {
-        assertEquals("bionic", GpuMemoryLayer.variant(true, false, 183, false))
-        assertEquals("x86_64", GpuMemoryLayer.variant(false, true, 0, false))
-        assertEquals("aarch64", GpuMemoryLayer.variant(false, true, 183, false))
-        assertEquals("i686", GpuMemoryLayer.variant(false, false, 3, false))
-        assertEquals("aarch64", GpuMemoryLayer.variant(false, false, 3, true))
+        assertEquals("bionic", GpuMemoryLayer.variant(true, false, 183))
+        assertEquals("x86_64", GpuMemoryLayer.variant(false, true, 0))
+        assertEquals("aarch64", GpuMemoryLayer.variant(false, true, 183))
+        assertEquals("i686", GpuMemoryLayer.variant(false, false, 3))
     }
 
     @Test

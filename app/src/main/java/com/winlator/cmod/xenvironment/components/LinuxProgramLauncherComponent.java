@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Starts a Linux session (proot plus the guest program) and takes the whole process tree down on stop. */
+/** Starts a Linux session and takes the whole process tree down on stop. */
 public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     private static final String TAG = "LinuxProgramLauncher";
 
@@ -130,19 +130,20 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
             phase = "building";
             startupStage(phase);
             launch = LinuxSession.build(context, imageFs, container, runtime, guestCommand);
+            boolean bridge = com.winlator.cmod.linux.LinuxDirectFexBridge.enabled(guestCommand);
             if (launch.venusHostEnv != null) {
                 // Cross86: the program brings Mesa's Venus driver; the server runs on the phone's driver with the environment the plan made
                 com.winlator.cmod.linux.LinuxVenus.startFor(context, launch.venusHostEnv);
                 venusServer = true;
-            } else if (com.winlator.cmod.linux.LinuxVenus.selected(context)) {
+            } else if (!bridge && com.winlator.cmod.linux.LinuxVenus.selected(context)) {   // the Steam host draws nothing
                 com.winlator.cmod.linux.LinuxVenus.start(context);
                 venusServer = true;
             }
-            if (!venusServer && com.winlator.cmod.linux.LinuxDirectFexBridge.enabled(container, guestCommand)) {
+            if (bridge) {
                 try {
                     directFex = new com.winlator.cmod.linux.LinuxDirectFexBridge(
                             environment, container, runtime, outputCallback);
-                    launch = directFex.attach(launch, guestCommand);
+                    launch = directFex.attach(launch);
                 } catch (IOException error) {
                     if (directFex != null) directFex.close();
                     throw new IllegalStateException("Cannot start direct FEX Steam bridge", error);
@@ -201,7 +202,7 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
     }
 
     /**
-     * Pins the session to the container's CPU cores. proot forks the guest's first process before we know
+     * Pins the session to the container's CPU cores. The program may have forked before we know
      * its pid, so the mask is applied to the whole tree a few times while the session starts up; processes
      * started after that inherit it.
      */
@@ -246,26 +247,9 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
         return mask == all ? 0 : mask;
     }
 
-    /**
-     * The guest program's own result. proot's exit code does not say whether the program crashed, but it
-     * prints "vpid 1: terminated with signal N" or "vpid 1: exited with status N" for the first guest process.
-     */
-    public int guestStatus(int prootStatus) {
-        java.util.regex.Pattern pattern =
-                java.util.regex.Pattern.compile("vpid 1: (terminated with signal|exited with status) (\\d+)");
-        String[] lines = rawOutput.lastOutput(80).split("\n");
-        for (int i = lines.length - 1; i >= 0; i--) {
-            java.util.regex.Matcher matcher = pattern.matcher(lines[i]);
-            if (!matcher.find()) continue;
-            int value = Integer.parseInt(matcher.group(2));
-            return matcher.group(1).startsWith("terminated") ? 128 + value : value;
-        }
-        return prootStatus;
-    }
-
-    /** What the session runs on, for a report: the emulator, the runtime, and whether it is proot-less / on Android's C library. */
+    /** What the session runs on, for a report: the emulator, the runtime, and whether it is on Android's C library. */
     public String setupDescription() {
-        return "emulator=" + container.getExtra("linuxEmulator") + " runtime=" + (runtime != null ? runtime.id : "") + " noProot=" + container.getExtra("linuxNoProot")
+        return "emulator=" + container.getExtra("linuxEmulator") + " runtime=" + (runtime != null ? runtime.id : "")
                 + " executionMode=" + executionMode + " launcherPhase=" + phase + " rootPid=" + lastPid
                 + " rootExit=" + (exitStatus == Integer.MIN_VALUE ? "pending" : exitStatus)
                 + " bionic=" + container.getExtra("linuxBionic")
@@ -286,9 +270,9 @@ public class LinuxProgramLauncherComponent extends EnvironmentComponent {
         return (System.currentTimeMillis() - startedAt) / 1000;
     }
 
-    /** The last output lines worth showing to the user (proot's own sandbox warnings are left out). */
+    /** The last output lines worth showing to the user. */
     public String lastOutput(int maxLines) {
-        return rawOutput.lastOutput(maxLines).replace("proot info: ", "");
+        return rawOutput.lastOutput(maxLines);
     }
 
     public String venusProbe() { return venusProbe; }

@@ -45,7 +45,7 @@ public final class LinuxRuntime {
         File root = rootDir(context, id);
         return new File(root, "usr/bin/gamescope").exists()
                 && new File(root, "usr/local/bin/bannerlator-session").exists()
-                && new File(root, "opt/android-host/proot").exists();
+                && new File(root, "usr/lib/ld-linux-aarch64.so.1").exists();
     }
 
     /** True when at least one Linux runtime is installed. */

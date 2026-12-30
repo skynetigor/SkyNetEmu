@@ -119,7 +119,6 @@ public final class BeamNgInternalUi {
         Map<String, String> overrides = new LinkedHashMap<>();
         overrides.put(LinuxLiftedBionicSession.EXTRA, "0");
         overrides.put(LinuxBionicSession.EXTRA, "0");
-        overrides.put(LinuxSession.EXTRA_NO_PROOT, "1");
         return container.copyWithExtras(overrides);
     }
 }

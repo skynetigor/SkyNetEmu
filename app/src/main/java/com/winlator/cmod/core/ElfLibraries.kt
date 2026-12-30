@@ -7,7 +7,7 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The libraries a 64-bit ELF file says it needs (its DT_NEEDED entries). Reads the headers and names only, so a big library costs no more than a small one. */
+/** The libraries an x86, 32-bit or 64-bit, ELF file says it needs (its DT_NEEDED entries). Reads the headers and names only, so a big library costs no more than a small one. */
 object ElfLibraries {
     private const val LOAD = 1
     private const val DYNAMIC = 2
@@ -24,16 +24,22 @@ object ElfLibraries {
         emptyList()
     }
 
+    private fun ByteBuffer.word(at: Int): Long = getInt(at).toLong() and 0xffffffffL
+
     private fun read(input: RandomAccessFile): List<String> {
-        val header = input.bytes(0, 64)
-        if (header.getInt(0) != 0x464c457f || header.get(4).toInt() != 2 || header.get(5).toInt() != 1) return emptyList()
-        val table = header.getLong(32)
-        val size = header.getShort(54).toInt() and 0xffff
-        val count = header.getShort(56).toInt() and 0xffff
-        if (size < 56 || count == 0 || count > 256) return emptyList()
+        val header = input.bytes(0, 52)
+        val wide = header.get(4).toInt() == 2
+        if (header.getInt(0) != 0x464c457f || (!wide && header.get(4).toInt() != 1) || header.get(5).toInt() != 1) return emptyList()
+        val table = if (wide) header.getLong(32) else header.word(28)
+        val counts = input.bytes(if (wide) 54 else 42, 4)
+        val size = counts.getShort(0).toInt() and 0xffff
+        val count = counts.getShort(2).toInt() and 0xffff
+        if (size < (if (wide) 56 else 32) || count == 0 || count > 256) return emptyList()
         val rows = input.bytes(table, size * count)
-        fun segments(type: Int) = (0 until count).filter { rows.getInt(it * size) == type }
-            .map { Segment(rows.getLong(it * size + 8), rows.getLong(it * size + 16), rows.getLong(it * size + 32)) }
+        fun segments(type: Int) = (0 until count).map { it * size }.filter { rows.getInt(it) == type }.map {
+            if (wide) Segment(rows.getLong(it + 8), rows.getLong(it + 16), rows.getLong(it + 32))
+            else Segment(rows.word(it + 4), rows.word(it + 8), rows.word(it + 16))
+        }
 
         val dynamic = segments(DYNAMIC).firstOrNull() ?: return emptyList()
         val entries = input.bytes(dynamic.offset, dynamic.length.coerceIn(0, 1L shl 16).toInt())
@@ -41,14 +47,17 @@ object ElfLibraries {
         var strings = -1L
         var stringsSize = 0L
         var at = 0
-        while (at + 16 <= entries.limit() && entries.getLong(at) != 0L) {
-            val value = entries.getLong(at + 8)
-            when (entries.getLong(at)) {
+        val step = if (wide) 16 else 8
+        while (at + step <= entries.limit()) {
+            val tag = if (wide) entries.getLong(at) else entries.word(at)
+            if (tag == 0L) break
+            val value = if (wide) entries.getLong(at + 8) else entries.word(at + 4)
+            when (tag) {
                 DT_NEEDED -> names.add(value)
                 DT_STRTAB -> strings = value
                 DT_STRSZ -> stringsSize = value
             }
-            at += 16
+            at += step
         }
         val home = segments(LOAD).firstOrNull { strings >= it.address && strings < it.address + it.length } ?: return emptyList()
         val start = strings - home.address + home.offset

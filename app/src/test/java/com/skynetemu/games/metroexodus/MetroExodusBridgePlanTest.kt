@@ -23,7 +23,7 @@ class MetroExodusBridgePlanTest {
         variant = variant, game = game, command = listOf("/g/Metro Exodus/MetroExodus"), overrides = emptyMap(), sessionEnv = session,
         extraEnvText = null, assets = names.associateWith { "/a/$it" }, home = "/h", gameRoot = "/g/Metro Exodus",
         executable = "/g/Metro Exodus/MetroExodus", steam = "/h/.local/share/Steam", directory = "/f/linux-session/direct-fex", rt = "/rt",
-        filesDir = "/f", imageFsRoot = "/i", sessionShmDir = "/shm", rootfsDir = "/rootfs", emulatorBinary = null, fexConfigJson = null,
+        filesDir = "/f", imageFsRoot = "/i", sessionShmDir = "/shm", rootfsDir = "/rootfs",
         scoutPresent = emptySet(), realFilesInTheWay = emptySet(), sniper = emptyMap(),
     )
 

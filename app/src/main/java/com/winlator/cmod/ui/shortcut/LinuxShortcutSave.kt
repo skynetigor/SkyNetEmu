@@ -22,7 +22,7 @@ import com.winlator.cmod.linux.LinuxShortcutDefaults
 internal class LinuxShortcutValues(
     val options: String, val envVars: String, val runtimeId: String,
     /** A shortcut that is neither the Steam client nor a Steam game: its execution mode and bionic choice are the session's, never written here. */
-    val nonSteam: Boolean, val noProot: String,
+    val nonSteam: Boolean,
     /** One entry per CPU core of the device: selected or not. */
     val cpuSelected: List<Boolean>,
     val fps: String, val hud: String, val size: String, val fit: String, val touch: String,
@@ -35,7 +35,7 @@ internal class LinuxShortcutValues(
     val profileId: String, val profileVersion: String, val noSteam: String, val gameRoot: String,
     val bionic: String, val directFex: String, val presetId: String,
     val emulatorChoice: String, val emulatorId: String, val emulatorPreset: String, val rootfsId: String, val fexPreset: String,
-    val cross86Preset: String, val fexThunks: String, val fexGl32: String, val glVendor: String,
+    val cross86Preset: String, val fexThunks: String, val glVendor: String,
     val tuSysmem: String, val isolateGameGpu: String,
     val rendererDriverId: String, val rendererPresentMode: String, val rendererFilterMode: String, val driverId: String, val androidGraphicsConfig: String, val gpuMemory: String,
     val glDriver: String, val vulkanPresent: String, val keyboardButton: String, val autoKeyboard: String,
@@ -66,7 +66,6 @@ internal object LinuxShortcutSave {
         out[LinuxLaunchOptions.EXTRA] = v.options.replace('\n', ' ').trim().ifEmpty { null }
         out[LinuxLaunchOptions.EXTRA_ENV_VARS] = v.envVars.trim().ifEmpty { null }
         out[LinuxShortcutDefaults.RUNTIME] = v.runtimeId
-        if (!v.nonSteam) out[LinuxSession.EXTRA_NO_PROOT] = v.noProot.ifEmpty { null }
         out[CPU_LIST] = v.cpuSelected.indices.filter { v.cpuSelected[it] }.joinToString(",")
         out[FPS_PRESET] = v.fps
         out[HudFeature.EXTRA_MODE] = v.hud
@@ -98,7 +97,6 @@ internal object LinuxShortcutSave {
         out[LinuxEmulator.EXTRA_FEX_PRESET] = v.fexPreset.ifEmpty { null }
         out[LinuxEmulator.EXTRA_CROSS86_PRESET] = v.cross86Preset.ifEmpty { null }
         out[LinuxEmulator.EXTRA_FEX_THUNKS] = v.fexThunks.ifEmpty { null }
-        out[LinuxFex.EXTRA_GL_32] = v.fexGl32.ifEmpty { null }
         out[LinuxFex.EXTRA_GL_VENDOR] = v.glVendor.ifEmpty { null }
         out[LinuxEmulatorSetup.EXTRA_TU_SYSMEM] = v.tuSysmem.ifEmpty { null }
         out[LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU] = v.isolateGameGpu

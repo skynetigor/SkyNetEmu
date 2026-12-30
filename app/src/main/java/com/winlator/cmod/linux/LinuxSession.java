@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Builds the proot command line and environment that run a program inside a Linux runtime:
- * a glibc aarch64 rootfs, entered with the runtime's own proot, whose windows are drawn by the
+ * Builds the command line and environment that run a Linux program: on Android's own libraries, or inside a Linux
+ * runtime (a glibc aarch64 rootfs) through its own loader. Its windows are drawn by the
  * app's X server.
  */
 public final class LinuxSession {
@@ -328,11 +328,6 @@ public final class LinuxSession {
                 "chmod +x \"$1\" 2>/dev/null; cd \"$(dirname \"$1\")\" || exit 1; "
                         + "prog=\"$1\"; emu=\"$2\"; nenv=\"$3\"; nwrap=\"$4\"; shift 4; "
                         + "envs=(\"${@:1:$nenv}\"); shift \"$nenv\"; wrap=(\"${@:1:$nwrap}\"); shift \"$nwrap\"; "
-                        // A 32-bit program on FEX with the OpenGL thunk: its thunk selection and Mesa's version and vendor (as the launcher
-                        // does for a game Steam starts).
-                        + "if [ -n \"$emu\" ] && [ -n \"$SKY_FEX_THUNKCONFIG32\" ] && [ -f \"$SKY_FEX_GL32_SCRIPT\" ] && "
-                        + "[ \"$(od -An -tx1 -j4 -N1 \"$prog\" 2>/dev/null | tr -d ' \\n')\" = 01 ]; then "
-                        + "export FEX_THUNKCONFIG=\"$SKY_FEX_THUNKCONFIG32\"; . \"$SKY_FEX_GL32_SCRIPT\"; sky_gl32_mesa_env; fi; "
                         + "if [ -n \"$SKY_VENUS_PROBE_RUNNER\" ] && [ -n \"$emu\" ] && [ \"$emu\" = \"$SKY_X86_EMULATOR\" ]; then "
                         + "case \"$prog\" in */BinLinux/BeamNG.drive.x64) "
                         + "env \"${envs[@]}\" /bin/bash \"$SKY_VENUS_PROBE_RUNNER\" \"$emu\";; esac; fi; "
@@ -414,95 +409,67 @@ public final class LinuxSession {
     }
 
     /**
-     * The launch of a program of the glibc runtime. The session itself (the proot command and its binds, the guest and host environments and
-     * the files it prepares) is planned by {@code ProotSessionPlanner} and carried out by {@link LinuxProotSession}; the stages after it (the
-     * Android-libc builders, the session without proot) take the guest environment of that plan.
+     * The launch of a session: the runtime's folders, path table and guest environment ({@link LinuxRuntimeSession}), then the way the program runs
+     * ({@link LinuxRuntimeSelector}): on Android's own libraries, or through the runtime's loader.
      */
     public static Launch build(Context context, ImageFs imageFs, Container container,
                                LinuxRuntime.Installed runtime, String[] guestCommand) {
-        // Nothing of the guest is needed to say why a program cannot start, and a session without PRoot would not get as far as saying it.
+        // Nothing of the guest is needed to say why a program cannot start.
         String refused = refusalMessage(guestCommand);
-        if (refused != null) return explain(container.getLinuxHomeDir(), refused);
+        File home = container.getLinuxHomeDir();
+        if (refused != null) return explain(home, refused);
         boolean steam = java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER);
         if (steam) LinuxSteamGames.removeEmptySharedLibrary(container);
         File rt = LinuxRuntime.rootDir(context, runtime.id);
         String programGuestPath = programGuestPath(guestCommand);
-        // The session choice is made by LinuxRuntimeSelector from the facts read here (once, before anything is built).
-        LinuxRuntimeSelector.Input facts = selectorInput(context, container, guestCommand, programGuestPath);
-        // A program of a shortcut never runs under PRoot (only the Steam client does); the container desktop has no program and keeps its session.
-        boolean program = programGuestPath != null && !steam;
-        if (program) facts = withoutProot(facts);
-        LinuxRuntimeSelector.RuntimeChoice choice = LinuxRuntimeSelector.select(facts);
-        File home = container.getLinuxHomeDir();
-        if (program && (choice.predictedToThrow || choice.variant == LinuxRuntimeSelector.Variant.L1 || choice.variant == LinuxRuntimeSelector.Variant.L2))
-            return noRoute(home, facts);
+        File program = programGuestPath == null || steam ? null : hostFile(context, container, programGuestPath);
+        int machine = elfMachine(program);
+        container = LinuxEmulatorSetup.forProgram(context, container, machine);
+        LinuxRuntimeSelector.Route route = LinuxRuntimeSelector.select(program != null, machine, machine == 183 ? elfInterpreter(program) : null,
+                container.getExtra(LinuxEmulator.EXTRA_EMULATOR));
+        if (machine == 3 && !LinuxEmulator.FEX.equals(LinuxEmulator.choice(container)))
+            return noRoute(home, "This is a 32-bit x86 program: it needs FEX 2610 and an x86-64 root filesystem (Components, Linux Emulator).");
         // A Steam session writes the launch files of the container's other games first (they need the guest environment of their containers).
         if (steam) prepareSteamGames(context, rt, imageFs.getRootDir(), container);
-        LinuxProotSession.Session session = LinuxProotSession.prepare(context, imageFs, container, runtime, guestCommand, programGuestPath, choice.fastpath);
+        LinuxRuntimeSession.Session session = LinuxRuntimeSession.prepare(context, imageFs, container, runtime, guestCommand, programGuestPath);
         List<String> guestEnv = session.getGuestEnv();
         LinuxSteamFiles.writeEmulatorEnvironment(home, guestCommand, guestEnv,
                 "1".equals(container.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU)));
 
-        // Keep Venus on the glibc PRoot route for both FEX and Box64 (LinuxRuntimeSelector lists no other attempt then).
-        for (LinuxRuntimeSelector.Stage stage : choice.attempts) {
-            Launch launch = null;
-            switch (stage) {
-                case LIFTED_BIONIC:   // an AArch64 program built for Android's C library runs there, never under proot (build() returns null for any other program)
+        Launch launch;
+        try {
+            switch (route) {
+                case LIFTED:
                     launch = LinuxLiftedBionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
-                case FEX_BIONIC_DIRECT:
-                    try {
-                        return LinuxFexBionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
-                    } catch (java.io.IOException | org.json.JSONException e) {
-                        throw new IllegalStateException("Cannot prepare Android FEX direct launch", e);
-                    }
-                case CROSS86_BIONIC_DIRECT:
-                    try {
-                        return LinuxCross86BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
-                    } catch (java.io.IOException e) {
-                        throw new IllegalStateException("Cannot prepare Cross86 direct launch", e);
-                    }
-                case BOX64_BIONIC:
+                case FEX:
+                    launch = LinuxFexBionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    break;
+                case CROSS86:
+                    launch = LinuxCross86BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
+                    break;
+                case BOX64:
                     launch = LinuxBox64BionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);
                     break;
-                case NO_PROOT: {
-                    List<String> directEnv = guestEnv;
+                default:
                     if (steam) {
                         // The Steam client compares the executable of the process that connects to its web socket (/proc/<pid>/exe) with the web helper's
-                        // own path, and finds its own folders from /proc/self/exe: both are named as the guest names them, as under proot.
-                        directEnv = new ArrayList<>(guestEnv);
-                        directEnv.add("SKY_EXE_GUEST=1");
+                        // own path, and finds its own folders from /proc/self/exe: both are named as the guest names them.
+                        guestEnv = new ArrayList<>(guestEnv);
+                        guestEnv.add("SKY_EXE_GUEST=1");
                     }
-                    launch = LinuxNoProotDirect.build(context, rt, home, session.getPlan().getArguments(), directEnv, guestCommand, steam);
-                    break;
-                }
+                    return LinuxGlibcDirect.build(context, rt, home, session, guestEnv, guestCommand, steam);
             }
-            if (launch != null) return launch;
+        } catch (java.io.IOException | org.json.JSONException e) {
+            throw new IllegalStateException("Cannot start the program on Android's libraries (" + route + ")", e);
         }
-        if (program) return noRoute(home, facts);
-        return session.getLaunch();
+        return launch != null ? launch : noRoute(home,
+                "This program cannot be started here. Check that it is an x86-64 or ARM64 Linux program and that the x86 emulator and root filesystem are installed.");
     }
 
-    /**
-     * The facts of a program session without PRoot: no PRoot file on shared storage and no Venus skip (both only ever kept a session under
-     * PRoot), bionic for an x86-64 or Android-linker program (glibc's loader is for any other), the default pair, and a native AArch64 program
-     * does not count as FEX's because the container's emulator is FEX.
-     */
-    static LinuxRuntimeSelector.Input withoutProot(LinuxRuntimeSelector.Input facts) {
-        LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
-                .venus(false).steamClient(false)
-                .bionicExtra(facts.elfMachine == 62 || facts.elfMachine == 3 || LinuxRuntimeSelector.bionicProgram(facts) ? "1" : "0").noProotExtra("1").prootMode("runtime").prootFilePresent(false)
-                .emulatorExtra(facts.programKnown && facts.elfMachine == 183 ? LinuxRuntimeSelector.CHOICE_NONE : facts.emulatorExtra);
-        if (facts.programKnown) in.program(facts.elfMachine, facts.elfInterpreter);
-        return in.build();
-    }
-
-    /** A program that no route without PRoot can run: a command that says why and exits, so the usual program-stopped dialog explains it. */
-    private static Launch noRoute(File home, LinuxRuntimeSelector.Input facts) {
-        String why = facts.elfMachine == 3
-                ? "This is a 32-bit x86 program, which cannot start from a shortcut. Use a 64-bit build of the program."
-                : "This program cannot be started here. Check that it is an x86-64 or ARM64 Linux program and that the x86 emulator and root filesystem are installed.";
-        android.util.Log.w(TAG, "No route without PRoot: " + why);
+    /** A program that nothing here can run: a command that says why and exits, so the usual program-stopped dialog explains it. */
+    private static Launch noRoute(File home, String why) {
+        android.util.Log.w(TAG, "Cannot start: " + why);
         return explain(home, why);
     }
 
@@ -512,50 +479,6 @@ public final class LinuxSession {
     }
 
 
-    /**
-     * The facts LinuxSession.build's session choice reads, for {@link LinuxRuntimeSelector}. This is the only place the choice touches the
-     * container, the device and the program file.
-     */
-    static LinuxRuntimeSelector.Input selectorInput(Context context, Container container, String[] guestCommand, String programGuestPath) {
-        LinuxRuntimeSelector.Input.Builder in = LinuxRuntimeSelector.Input.builder()
-                .venus(LinuxVenus.selected(context))
-                .steamClient(java.util.Arrays.asList(guestCommand).contains(STEAM_MARKER))
-                .steamNoProot(steamNoProot(container) || appSteamHost(guestCommand))
-                .bionicExtra(container.getExtra(LinuxBionicSession.EXTRA))
-                .noProotExtra(container.getExtra(EXTRA_NO_PROOT))
-                .emulatorExtra(container.getExtra(LinuxEmulator.EXTRA_EMULATOR))
-                .prootMode(LinuxProot.mode(container))
-                .prootFilePresent(new File(Environment.getExternalStorageDirectory(), "Winlator/linux-proot").exists());
-        if (programGuestPath != null) {
-            File program = hostFile(context, container, programGuestPath);
-            int machine = elfMachine(program);
-            in.program(machine, machine == 183 ? elfInterpreter(program) : null);
-        }
-        return in.build();
-    }
-
-    /**
-     * The opt-in to run the Steam client without proot, left out when the session starts a 32-bit FEX game: that game runs in the client's own
-     * (glibc) session, and glibc FEX needs proot. Left out as well when the direct FEX bridge is on: the bridge hooks the proot command of the
-     * client ({@link LinuxDirectFexBridge#attach}), nothing hooks a client without proot yet, so a 64-bit FEX game (Counter-Strike 2) keeps
-     * the client under proot and runs itself on the Android FEX without it. Box64 containers keep the opt-in.
-     */
-    /**
-     * The sessions that start a game without the Steam client: beside the app's own Steam host (SteamClientPlanner.commandWithHost; a glibc program that aborts under proot) or
-     * with no Steam at all (commandWithoutClient). Neither runs under proot.
-     */
-    static boolean appSteamHost(String[] guestCommand) {
-        java.util.List<String> words = java.util.Arrays.asList(guestCommand);
-        return words.contains(STEAM_MARKER) && (words.contains(com.skynetemu.app.launch.linux.SteamClientPlanner.HOST)
-                || words.contains(com.skynetemu.app.launch.linux.SteamClientPlanner.NO_CLIENT));
-    }
-
-    static boolean steamNoProot(Container container) {
-        if (!"1".equals(container.getExtra(EXTRA_STEAM_NO_PROOT))) return false;
-        boolean fex = LinuxEmulator.FEX.equals(container.getExtra(LinuxEmulator.EXTRA_EMULATOR));
-        return !fex && !"1".equals(container.getExtra(LinuxDirectFexBridge.EXTRA));
-    }
-
     static File sessionDirectory(Context context, String name) {
         // Android and component-screen cleanup may evict cache files during gameplay.
         File directory = new File(context.getFilesDir(), "linux-session/" + name);
@@ -564,19 +487,8 @@ public final class LinuxSession {
         return directory;
     }
 
-    /** Opt-in container extra (experimental): "1" starts the Steam client without proot, through the glibc loader and libskypath. */
-    public static final String EXTRA_STEAM_NO_PROOT = "linuxSteamNoProot";
-
-    /** Legacy container extra: only "1" disables proot; absent values use proot. */
-    public static final String EXTRA_NO_PROOT = "linuxNoProot";
-
-    /** Proot is enabled by default. Existing explicit direct-execution choices remain valid. */
-    public static boolean prootEnabled(String noProotValue) {
-        return !"1".equals(noProotValue);
-    }
-
     /**
-     * Android's seccomp filter for apps kills a process that calls a system call it does not allow with SIGSYS; proot absorbs that signal. Without proot,
+     * Android's seccomp filter for apps kills a process that calls a system call it does not allow with SIGSYS.
      * libskypath answers such calls itself (a SIGSYS handler), but the loader and libc make two of them before any library is loaded (set_robust_list and
      * rseq, for the main thread): a copy of both has those calls replaced by "return 0" and "return ENOSYS" (robust futex lists only matter when a thread dies
      * holding a lock; glibc runs without rseq when the kernel has none). The copies are made once per runtime.

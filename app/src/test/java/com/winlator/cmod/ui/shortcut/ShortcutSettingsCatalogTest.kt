@@ -39,11 +39,11 @@ class ShortcutSettingsCatalogTest {
     fun everyKeyTheEditorWritesIsInTheCatalog() {
         val written = LinuxShortcutSave.writes(
             LinuxShortcutValues(
-                options = "", envVars = "", runtimeId = "", nonSteam = false, noProot = "", cpuSelected = listOf(true), fps = "", hud = "", size = "", fit = "",
+                options = "", envVars = "", runtimeId = "", nonSteam = false, cpuSelected = listOf(true), fps = "", hud = "", size = "", fit = "",
                 touch = "", steamClient = "", steamOffline = "", upscaler = "", gameSettings = emptyMap(), multiplier = "", lsfgLayer = "", lsfgPerformance = "",
                 lsfgPresent = "", flowScale = "", engineChanged = true, frameGenEngine = "", profileId = "", profileVersion = "", noSteam = "", gameRoot = "",
                 bionic = "", directFex = "", presetId = "", emulatorChoice = "", emulatorId = "", emulatorPreset = "", rootfsId = "", fexPreset = "",
-                cross86Preset = "", fexThunks = "", fexGl32 = "", glVendor = "", tuSysmem = "", isolateGameGpu = "", rendererDriverId = "", rendererPresentMode = "", rendererFilterMode = "", driverId = "",
+                cross86Preset = "", fexThunks = "", glVendor = "", tuSysmem = "", isolateGameGpu = "", rendererDriverId = "", rendererPresentMode = "", rendererFilterMode = "", driverId = "",
                 androidGraphicsConfig = "", gpuMemory = "", glDriver = "", vulkanPresent = "", keyboardButton = "", autoKeyboard = "",
             )
         ).keys

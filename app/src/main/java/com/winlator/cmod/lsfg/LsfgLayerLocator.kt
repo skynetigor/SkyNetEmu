@@ -26,7 +26,7 @@ internal object LsfgLayerLocator {
     /** Relative to the imagefs root. Deliberately not a vulkan/implicit_layer.d search path. */
     private const val LAYER_DIR = "usr/share/lsfg-vk/layer"
 
-    /** Linux containers: installed under the app's files, which the proot session sees at the same path. Bump when the binary changes. */
+    /** Linux containers: installed under the app's files, which the session sees at the same path. Bump when the binary changes. */
     private const val LINUX_RUNTIME_VERSION =
         "lsfg-vk-android v1.0.4-android, linux-arm64 glibc build 3 (single device, no null-instance entry point lookup)"
     private const val LINUX_ASSET_LIBRARY = "lsfg_vk/linux-arm64/liblsfg-vk.so"

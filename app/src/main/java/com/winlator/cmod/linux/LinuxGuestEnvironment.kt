@@ -14,7 +14,7 @@ import com.skynetemu.app.launch.linux.FramePipelineFacts
 import com.skynetemu.app.launch.linux.GuestDriverFacts
 import com.skynetemu.app.launch.linux.GuestEnvFacts
 import com.skynetemu.app.launch.linux.GuestEnvironment
-import com.skynetemu.app.features.ProotFrameGenIntegration
+import com.skynetemu.app.features.RuntimeFrameGenIntegration
 import com.skynetemu.app.launch.linux.ProgramFolderFacts
 import com.skynetemu.app.launch.linux.VenusFacts
 import com.skynetemu.app.launch.linux.VenusProbeFacts
@@ -83,7 +83,7 @@ object LinuxGuestEnvironment {
         val vulkanPresent = GpuDriverType.linuxVulkanPresent(context, container.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT))
 
         // Frame generation (Lossless Scaling through lsfg-vk): the host compositor arms it, the plan only declares it.
-        val lsfg = ProotFrameGenIntegration.readFacts(context, container)
+        val lsfg = RuntimeFrameGenIntegration.readFacts(context, container)
 
         val emulator = LinuxEmulator.resolve(context, container)
         var box64: Box64GuestFacts? = null
@@ -163,7 +163,7 @@ object LinuxGuestEnvironment {
         val gpu = LinuxGpuMemory.readFacts(context, container, gpuEnv, false, directProgram && !bionicEnabled, elfMachine)
         facts = facts.copy(gpu = gpu)
         if (emulator != null && LinuxEmulator.BOX64 == emulator.emulator && !bionicEnabled) {
-            val generatesFrames = ProotFrameGenIntegration.generatesFrames(context, container)
+            val generatesFrames = RuntimeFrameGenIntegration.generatesFrames(context, container)
             val scratch = LinkedHashMap<String, String>()
             FramePipelineDiagnostics.prepare(context, scratch, generatesFrames)
             val layerDir = scratch["VK_ADD_LAYER_PATH"]
@@ -196,15 +196,10 @@ object LinuxGuestEnvironment {
         if (fexBuilds.isNotEmpty() && rootfsList.isNotEmpty()) {
             FexComponents.ensureThunks32(context, fexBuilds[0])
             val pairs = FEXCorePresetManager.getEnvVars(context, LinuxFex.presetId(container)).toStringArray().toList()
-            val thunks32 = LinuxFex.prepareFor32Bit(context, container, fexBuilds[0], rootfsList[0])
-            val gl32 = thunks32 != null && LinuxFex.gl32Enabled(container, fexBuilds[0])
-            val script = if (gl32) LinuxSession.stageAsset(context, "linux-shim", "skynet-gl32.sh") else null
-            fex32 = Fex32Facts(
-                LinuxEmulator.binary(fexBuilds[0]).path, rootfsList[0].dir.path, pairs, thunks32, gl32,
-                if (gl32) LinuxFex.glVendor(container) else "", script?.path,
-            )
+            LinuxFex.prepareFor32Bit(context, container, fexBuilds[0], rootfsList[0])
+            fex32 = Fex32Facts(LinuxEmulator.binary(fexBuilds[0]).path, rootfsList[0].dir.path, pairs, LinuxFex.glVendor(container))
         }
-        // Steam starts a game through Valve's FEX tool, which needs what proot cannot give; this stands in for it.
+        // Steam starts a game through Valve's FEX tool, which needs a container of its own; this stands in for it.
         val launcher = LinuxSession.stageAsset(context, "linux-shim", "skynet-launcher.sh")
         val mimallocStub = LinuxSession.stageAsset(context, "linux-shim", "libmimalloc.so.3")
         val shims = ArrayList<String>()
@@ -229,18 +224,12 @@ object LinuxGuestEnvironment {
         FexComponents.ensureThunks32(context, emulator)
         val scratch = LinkedHashMap<String, String>()
         val problem = LinuxFex.prepare(context, container, emulator, scratch)
-        if (problem != null) return FexGuestFacts(problem, emptyList(), null, "", null, null, false, "", null)
+        if (problem != null) return FexGuestFacts(problem, emptyList(), null, "", null, "")
         val pairs = FEXCorePresetManager.getEnvVars(context, LinuxFex.presetId(container)).toStringArray().toList()
         val binary = LinuxEmulator.binary(emulator).path
-        // The launcher looks in the root filesystem for the libraries a 32-bit game's runtime would add (see skynet-launcher.sh).
         val rootfs = LinuxRootfs.resolve(context, container)
         val launcher = LinuxSession.stageAsset(context, "linux-shim", "skynet-launcher.sh")
-        val thunks32 = LinuxFex.writeThunkConfig32(container, emulator)
-        val gl32 = thunks32 != null && LinuxFex.gl32Enabled(container, emulator)
-        val script = if (gl32) LinuxSession.stageAsset(context, "linux-shim", "skynet-gl32.sh") else null
-        return FexGuestFacts(
-            null, pairs, rootfs?.dir?.path, binary, launcher?.path, thunks32, gl32, if (gl32) LinuxFex.glVendor(container) else "", script?.path,
-        )
+        return FexGuestFacts(null, pairs, rootfs?.dir?.path, binary, launcher?.path, LinuxFex.glVendor(container))
     }
 
     /** Debug builds only: the lines of `Winlator/linux-env.txt`, null when there is no such file. */
@@ -273,14 +262,14 @@ object LinuxPlanEdge {
                 PlanExecutor.apply(planned.effect, reporter)
             } catch (e: IOException) {
                 when (planned.writer.plugin.value) {
-                    com.skynetemu.app.launch.linux.ProotSessionPlanner.SESSION_CLEAR_STEP -> throw IllegalStateException("Cannot clear Linux session temporary files")
+                    com.skynetemu.app.launch.linux.RuntimeSessionPlanner.SESSION_CLEAR_STEP -> throw IllegalStateException("Cannot clear Linux session temporary files")
                     GuestEnvironment.GPU_STEP -> throw IllegalStateException("Cannot prepare GPU memory budget", e)
                     else -> throw e
                 }
             }
         }
         // The arming of frame generation the plan declares as a hook (conf.toml, the compositor's multiplier), by the applier of LsfgManager.
-        ProotFrameGenIntegration.apply(context, container, lsfg)
+        RuntimeFrameGenIntegration.apply(context, container, lsfg)
         for (hook in plan.hooks) {
             if (hook.name == "gpu-memory-log") Log.i("LinuxGpuMemory", hook.detail)
         }

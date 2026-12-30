@@ -575,7 +575,8 @@ public class XInput2Extension implements Extension, XResourceManager.OnResourceL
         int x = xServer.pointer.getClampedX();
         int y = xServer.pointer.getClampedY();
         short[] local = window != null ? window.rootPointToLocal((short)x, (short)y) : new short[]{(short)x, (short)y};
-        Window point = xServer.inputDeviceManager.getPointWindow();
+        // The child of the asked window, never the window itself: GTK asks again for each child until there is none (a tooltip's window was looked for forever).
+        Window child = window != null ? window.getChildByCoords((short)x, (short)y) : null;
 
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
@@ -583,7 +584,7 @@ public class XInput2Extension implements Extension, XResourceManager.OnResourceL
             outputStream.writeShort(client.getSequenceNumber());
             outputStream.writeInt(7);
             outputStream.writeInt(xServer.windowManager.rootWindow.id);
-            outputStream.writeInt(point != null && point != xServer.windowManager.rootWindow ? point.id : 0);
+            outputStream.writeInt(child != null ? child.id : 0);
             outputStream.writeInt(x << 16);
             outputStream.writeInt(y << 16);
             outputStream.writeInt(local[0] << 16);

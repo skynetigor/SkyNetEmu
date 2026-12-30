@@ -389,11 +389,14 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
             // A game that names its own on-screen controls gets them (and sees them: the overlay is how it is played); the global choice is left as it was.
             inputControlsView.isShowTouchscreenControls = true
             showInputControls(perGameProfile)
-        } else if (!gameControlsDisabled && selectedProfileIndex >= 0 && selectedProfileIndex < inputControlsManager.profiles.size) {
-            val profile = inputControlsManager.profiles[selectedProfileIndex]
-            showInputControls(profile)
         } else {
-            hideInputControls()
+            // The Linux desktop is used by touch: controls lie over its icons and are shown only when they were switched on for it.
+            val desktop = host.shortcut == null && host.container?.isLinux == true
+            val profile = inputControlsManager.profiles.getOrNull(selectedProfileIndex)
+            if (gameControlsDisabled || profile == null || desktop && storedShowControls() != true) hideInputControls()
+            // The choice for all games can name one game's own layout, which is of no use in another.
+            else if (GameControls.isGameLayout(activity, profile.name)) showDefaultVirtualGamepad(isShowTouchscreenControls)
+            else showInputControls(profile)
         }
 
         if (isTimeoutEnabled && inputControlsView.visibility == View.VISIBLE) {
@@ -462,7 +465,7 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
      * The on-screen gamepad of a Steam session, shown by its toggle button (Steam is played with a gamepad, but the pad covers
      * Steam's own keyboard, so it starts hidden).
      */
-    fun showDefaultVirtualGamepad() {
+    fun showDefaultVirtualGamepad(visible: Boolean = true) {
         val inputControlsManager = host.inputControlsManager!!
         var gamepad: ControlsProfile? = null
         for (profile in inputControlsManager.getProfiles(true)) {
@@ -473,7 +476,7 @@ class SidebarInputPresenter(private val host: SidebarInputHost) {
         }
         if (gamepad == null) gamepad = inputControlsManager.getProfile(3)
         if (gamepad == null) return
-        host.inputControlsView!!.isShowTouchscreenControls = true
+        host.inputControlsView!!.isShowTouchscreenControls = visible
         showInputControls(gamepad)
     }
 

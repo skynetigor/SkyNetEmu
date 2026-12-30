@@ -16,7 +16,7 @@ object ShortcutMove {
 
     /** The Linux counterpart: what is tied to the emulator a Linux shortcut runs on (changing Box64 to FEX takes the new emulator's defaults). */
     val LINUX_RUNNER_BOUND: Set<String> = linkedSetOf(
-        "linuxEmulatorId", "linuxEmulatorPreset", "linuxFexPreset", "linuxFexThunks", "linuxFexGl32", "linuxRootfsId",
+        "linuxEmulatorId", "linuxEmulatorPreset", "linuxFexPreset", "linuxFexThunks", "linuxRootfsId",
     )
 
     /** True when the program is inside the container's own files (the prefix or the Linux home): the shortcut belongs to that container and is not moved. */

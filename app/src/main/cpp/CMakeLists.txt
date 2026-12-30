@@ -7,7 +7,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function
 add_subdirectory(patchelf)
 add_subdirectory(adrenotools)
 
-# Package an executable like libproot.so so it runs from Android's executable native library directory.
+# Named like a library so that it is packaged and runs from Android's executable native library directory.
 add_executable(libcontainer_supervisor.so winlator/container_supervisor.c)
 target_compile_options(libcontainer_supervisor.so PRIVATE -Wall -Wextra -Werror)
 

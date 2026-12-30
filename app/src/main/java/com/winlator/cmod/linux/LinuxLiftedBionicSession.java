@@ -6,7 +6,7 @@ import java.io.File;
 
 /**
  * A statically translated Linux program (an AArch64 executable that links the translated x86-64 program and its libraries with a runtime built for
- * Android's C library) started straight from the app: no proot, no glibc runtime and no emulator process. The environment is the one of the
+ * Android's C library) started straight from the app: no glibc runtime and no emulator process. The environment is the one of the
  * Android Box64 and FEX sessions (the imagefs's X server socket, PulseAudio, the Wine wrapper ICD over an adrenotools driver); the program reads
  * the game's folder on shared storage itself.
  *
@@ -19,7 +19,7 @@ import java.io.File;
 public final class LinuxLiftedBionicSession {
     private static final String TAG = "LinuxLiftedBionic";
 
-    /** Container extra: "1" starts the shortcut's AArch64 program on Android's C library, without proot. */
+    /** Container extra: "1" starts the shortcut's AArch64 program on Android's C library. */
     public static final String EXTRA = "linuxLiftedBionic";
 
     private LinuxLiftedBionicSession() {}

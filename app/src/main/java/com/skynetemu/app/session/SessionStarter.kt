@@ -478,6 +478,8 @@ class SessionStarter(
         }
         host.touchInputMode = if (host.linuxSession) LinuxTouchMode.resolve(container, shortcut, host.gameProfile)
         else TouchInputMode.resolve(container, shortcut, host.gameProfile)
+        // The desktop's own windows are made for a mouse and do not answer to touches: a finger is the mouse there.
+        if (host.desktopSession && host.touchInputMode == LinuxTouchMode.NATIVE) host.touchInputMode = LinuxTouchMode.MOUSE
         host.simulateTouchScreen = "native" == host.touchInputMode || "touchscreen" == host.touchInputMode
 
         if (!host.simulateTouchScreen) host.isMouseDisabled = false

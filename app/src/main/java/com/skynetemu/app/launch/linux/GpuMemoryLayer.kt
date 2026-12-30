@@ -9,16 +9,14 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * What `LinuxGpuMemory.prepare` needs to know, read once at the edge: the container's budget, where the layer manifests go, the staged
- * helper script, which loader the process uses, and the layer libraries staged out of the APK (only when a budget is set).
+ * What `LinuxGpuMemory.prepare` needs to know, read once at the edge: the container's budget, where the layer manifests go,
+ * which loader the process uses, and the layer libraries staged out of the APK (only when a budget is set).
  */
 data class GpuMemoryLayerFacts(
     /** The normalised budget in MiB, "0" for none. */
     val megabytes: String,
     /** Absolute path of the folder with one sub-folder of manifests per loader ABI. */
     val layerRoot: String,
-    /** The staged helper script, or null when it could not be staged. */
-    val script: String?,
     /** `aarch64`, `x86_64`, `i686` or `bionic`. */
     val variant: String,
     val bionic: Boolean,
@@ -41,11 +39,11 @@ object GpuMemoryLayer {
 
     /** The Vulkan loader variant: `bionic` for the Android-libc sessions, else by emulator and program (see `LinuxGpuMemory.prepare`). */
     @JvmStatic
-    fun variant(bionic: Boolean, fexWithoutThunks: Boolean, elfMachine: Int, gl32: Boolean): String {
+    fun variant(bionic: Boolean, fexWithoutThunks: Boolean, elfMachine: Int): String {
         var variant = "aarch64"
         if (bionic) variant = "bionic" else if (fexWithoutThunks) variant = "x86_64"
         if (!bionic && elfMachine == 183) variant = "aarch64"
-        if (!bionic && elfMachine == 3) variant = if (gl32) "aarch64" else "i686"
+        if (!bionic && elfMachine == 3) variant = "i686"
         return variant
     }
 
@@ -75,7 +73,6 @@ object GpuMemoryLayer {
             env["tu_emulate_second_queue"] = "true"
         } else env.remove(LinuxGpuMemory.QUEUES_ENV)
         env["SKY_GPU_MEMORY_LAYER_ROOT"] = f.layerRoot
-        f.script?.let { env["SKY_GPU_MEMORY_SCRIPT"] = it }
         env["SKY_GPU_MEMORY_VARIANT"] = f.variant
         LinuxGpuMemory.apply(env, f.bionic, f.activate)
     }

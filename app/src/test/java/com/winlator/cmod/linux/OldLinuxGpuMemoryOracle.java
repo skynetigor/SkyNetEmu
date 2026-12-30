@@ -39,14 +39,12 @@ public final class OldLinuxGpuMemoryOracle {
         env.put(ENV,value);
         File root=new File(context.getFilesDir(),"linux-gpu-memory");
         env.put("SKY_GPU_MEMORY_LAYER_ROOT",root.getAbsolutePath());
-        File script=LinuxSession.stageAsset(context,"linux-shim","skynet-gpu-memory.sh");
-        if (script!=null) env.put("SKY_GPU_MEMORY_SCRIPT",script.getAbsolutePath());
         String variant="aarch64";
         LinuxEmulator.Installed emulator=LinuxEmulator.resolve(context,container);
         if (bionic) variant="bionic";
         else if (emulator!=null && LinuxEmulator.FEX.equals(emulator.emulator) && !LinuxFex.thunksEnabled(container,emulator)) variant="x86_64";
         if (!bionic && elfMachine==183) variant="aarch64";
-        if (!bionic && elfMachine==3) variant="1".equals(env.get("SKY_FEX_GL32")) ? "aarch64" : "i686";
+        if (!bionic && elfMachine==3) variant="i686";
         env.put("SKY_GPU_MEMORY_VARIANT",variant);
         if (!"0".equals(value)) {
             try {
@@ -68,7 +66,7 @@ public final class OldLinuxGpuMemoryOracle {
         Log.i("LinuxGpuMemory","budget_mib="+value+" loader="+variant+" active="+activate+" (reported budget)");
     }
 
-    /** Shared semantics with skynet-gpu-memory.sh; preserve every unrelated layer and search path. */
+    /** Preserve every unrelated layer and search path. */
     public static void apply(Map<String,String> env, boolean bionic, boolean activate) {
         String root=env.get("SKY_GPU_MEMORY_LAYER_ROOT");
         remove(env,"VK_INSTANCE_LAYERS",LAYER,false);

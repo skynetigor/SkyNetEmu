@@ -43,8 +43,6 @@ object GameVersionShortcut {
         val extras = LinkedHashMap<String, String?>()
         extras.putAll(linuxSettings)
         if (gameExtras != null) extras.putAll(gameExtras)
-        // Execution mode belongs to the selected Linux preset, not the game's generic defaults.
-        linuxSettings["linuxNoProot"]?.takeIf { it.isNotEmpty() }?.let { extras["linuxNoProot"] = it }
         extras[Shortcut.EXTRA_LIBRARY_ORIGIN] = Shortcut.ORIGIN_MANUAL
         if (game != null) {
             extras[GameProfiles.EXTRA_PROFILE] = game.id
