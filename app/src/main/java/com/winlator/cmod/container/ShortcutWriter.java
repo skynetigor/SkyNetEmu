@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Environment;
 
 import com.winlator.cmod.core.ExeIconExtractor;
-import com.winlator.cmod.core.EnvVars;
 import com.winlator.cmod.core.ExecutableKind;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.WindowsExecutable;
@@ -101,16 +100,8 @@ public final class ShortcutWriter {
             for (Map.Entry<String, String> entry : com.skynetemu.app.display.DisplayScalingDefaults.shortcutDefaults(container).entrySet())
                 shortcutExtras.putIfAbsent(entry.getKey(), entry.getValue());
             shortcutExtras.put(Shortcut.EXTRA_LIBRARY_ORIGIN, Shortcut.ORIGIN_MANUAL);
-            if (architecture == WindowsExecutable.Architecture.ARM64
-                    && exe.getName().equalsIgnoreCase("BeamNG.drive.arm64.exe")) {
-                String execArgs = shortcutExtras.get("execArgs");
-                String profile = shortcutExtras.get("gameProfile");
-                if (execArgs == null || execArgs.isEmpty()) shortcutExtras.put("execArgs", "-gfx vk -nosteam");
-                if (profile == null || profile.isEmpty()) shortcutExtras.put("gameProfile", "beamng-drive");
-                EnvVars env = new EnvVars("WINEESYNC=0 WINEFSYNC=0 WINEDLLOVERRIDES=browseui=;windows.ui=d");
-                env.putAll(shortcutExtras.get("envVars"));
-                shortcutExtras.put("envVars", env.toString());
-            }
+            com.skynetemu.app.games.WindowsGameAdapter game = com.skynetemu.app.games.GameAdapters.forWindowsProgram(exe);
+            if (game != null) game.newWindowsShortcut(exe, shortcutExtras);
             File dir = container.getDesktopDir();
             if (!dir.exists() && !dir.mkdirs()) return null;
             File desktop = new File(dir, displayName + ".desktop");

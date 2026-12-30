@@ -80,7 +80,15 @@ interface GameDetailCallbacks {
     fun onRemove()
     /** The destructive button's words: "Remove" (the shortcut) or, for a Steam game the app installed, "Delete game files". */
     fun removeLabel(): String
+    /** The page's shortcut as it is on the disk now. */
+    fun shortcut(): com.winlator.cmod.container.Shortcut?
+    /** The page changed the shortcut on the disk. */
+    fun shortcutChanged()
 }
+
+@Composable
+private fun Renderer(callbacks: GameDetailCallbacks) =
+    com.skynetemu.app.games.GameRendererButton(com.skynetemu.app.games.rememberGameRenderer(callbacks, callbacks::shortcutChanged, callbacks::shortcut))
 
 object GameDetailComposeHost {
     @JvmStatic
@@ -185,6 +193,7 @@ private fun LandscapeDetail(title: String, subtitle: String, artwork: Bitmap?, f
                         Spacer(Modifier.size(8.dp))
                         Text("Play", fontWeight = FontWeight.Bold)
                     }
+                    Renderer(callbacks)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         DetailAction(Icons.Outlined.Settings, "Configure", Modifier.weight(1f), callbacks::onConfigure)
@@ -225,6 +234,7 @@ private fun PortraitDetail(title: String, subtitle: String, artwork: Bitmap?, fa
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
             ) { Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.size(8.dp)); Text("Play", fontWeight = FontWeight.Bold) }
+            Renderer(callbacks)
             DetailAction(Icons.Outlined.Settings, "Configure", Modifier.fillMaxWidth(), callbacks::onConfigure)
             DetailAction(Icons.Outlined.PlayArrow, "Enter container", Modifier.fillMaxWidth(), callbacks::onArguments)
             DetailAction(Icons.Outlined.Folder, "Saves", Modifier.fillMaxWidth(), callbacks::onSaves)

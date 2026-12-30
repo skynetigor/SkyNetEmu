@@ -53,6 +53,20 @@ object GameAdapters {
     @JvmStatic
     fun forLinuxProgram(program: String?): LinuxGameAdapter? = registry.find(linuxProgram(program)) as? LinuxGameAdapter
 
+    /** The Windows adapter for the game whose executable is [program], or null when it is no known game. */
+    @JvmStatic
+    fun forWindowsProgram(program: File?): WindowsGameAdapter? =
+        if (program == null) null else registry.find(GameRef(ProgramRoutes.WINDOWS, program = program.path)) as? WindowsGameAdapter
+
+    /** The folder a native ARM64 Windows [program] starts in: its own, unless its game says another. */
+    @JvmStatic
+    fun windowsWorkingFolder(program: File): File? = forWindowsProgram(program)?.windowsWorkingFolder(program) ?: program.parentFile
+
+    /** The arguments to start a Windows game with, given the shortcut's own; those for a program that is no known game. */
+    @JvmStatic
+    fun windowsArguments(launch: WindowsGameLaunch, arguments: String): String =
+        forWindowsProgram(launch.program)?.windowsArguments(launch, arguments) ?: arguments
+
     /** The arguments to start the program with under an emulator; the options' own when the program is no known game. */
     @JvmStatic
     fun emulatedArguments(container: Container, program: File?, runsOnFex: Boolean, options: LinuxLaunchOptions): List<String> {

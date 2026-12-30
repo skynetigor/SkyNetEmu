@@ -5,7 +5,10 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.util.Log
 import com.skynetemu.app.display.DisplayServers
+import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.games.GameFeatureHost
+import com.skynetemu.app.games.GameRendererHost
+import com.skynetemu.app.games.WindowsGameLaunch
 import com.skynetemu.app.launch.WrapperEnvironment
 import com.skynetemu.app.launch.WrapperEnvironmentFacts
 import com.skynetemu.app.launch.sidecar.SidecarStartException
@@ -108,6 +111,9 @@ class WindowsEnvironmentSetup(private val host: Host) {
     /** The arguments the game is started with (the game's features read them: a user folder, say). */
     private var gameArguments: List<String> = emptyList()
 
+    /** The shortcut's own arguments with what the game's adapter changed in them. */
+    private var shortcutArguments = ""
+
     private val activity: Activity get() = host.activity
     private val container: Container get() = host.container
     private val shortcut: Shortcut? get() = host.shortcut
@@ -133,6 +139,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
                 }?.let { throw IllegalArgumentException(it) }
             }
             setupWineSystemFiles()
+            prepareGame(plan)
             plan.installHelper(activity, container)
             extractGraphicsDriverFiles()
             changeWineAudioDriver()
@@ -144,6 +151,18 @@ class WindowsEnvironmentSetup(private val host: Host) {
             failed(e)
         } catch (e: IllegalArgumentException) {
             failed(e)
+        }
+    }
+
+    /** What the game's adapter says about its start: the arguments, and what its renderer needs in place. */
+    private fun prepareGame(plan: WindowsLaunchPlan) {
+        val own = shortcut?.getExtra("execArgs").orEmpty()
+        shortcutArguments = own
+        val launch = WindowsGameLaunch(activity, container, shortcut ?: return, plan.executable ?: return, plan.inlineArguments)
+        shortcutArguments = GameAdapters.windowsArguments(launch, own)
+        GameRendererHost.prepareLaunch(launch, shortcutArguments)?.let { note ->
+            Log.i("GameRenderer", note)
+            activity.runOnUiThread { android.widget.Toast.makeText(activity, note, android.widget.Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -275,7 +294,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
 
             val plan = host.windowsLaunchPlan!!
             if (plan.nativeArm64) {
-                val arguments = ArrayList<String>(plan.wineArguments(host.xServer.screenInfo.toString(), shortcut).toList())
+                val arguments = ArrayList<String>(plan.wineArguments(host.xServer.screenInfo.toString(), shortcutArguments).toList())
                 appendWindowsProfileArguments(arguments)
                 launcher.setNativeArm64Arguments(arguments.toTypedArray())
                 gameArguments = arguments
@@ -297,6 +316,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
 
             applyOpenGLDriverEnvVars()
             plan.applyEnvironment(envVars)
+            plan.executable?.let { GameAdapters.forWindowsProgram(it)?.windowsEnvironment(it, envVars) }
 
             if (host.wineCpuTopologyValue.isNotEmpty()) {
                 envVars.put("WINE_CPU_TOPOLOGY", host.wineCpuTopologyValue)
@@ -753,8 +773,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
 
         if (shortcut != null) {
             val sc = shortcut!!
-            var execArgs = sc.getExtra("execArgs")
-            execArgs = if (execArgs.isNotEmpty()) " $execArgs" else ""
+            var execArgs = if (shortcutArguments.isNotEmpty()) " $shortcutArguments" else ""
 
             if (!container.isLinux) execArgs += windowsProfileArgumentSuffix(execArgs)
             if (sc.path.endsWith(".lnk")) {

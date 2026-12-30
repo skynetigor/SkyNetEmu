@@ -1,6 +1,9 @@
 package com.skynetemu.games.beamng
 
+import com.skynetemu.app.games.GameRenderers
 import com.skynetemu.app.games.LinuxGameAdapter
+import com.skynetemu.app.games.WindowsGameAdapter
+import com.skynetemu.app.games.WindowsGameLaunch
 import com.skynetemu.app.routing.ProgramRoutes
 import com.skynetemu.app.routing.RegistryProfiles
 import com.skynetemu.core.api.LaunchContext
@@ -24,9 +27,13 @@ import com.skynetemu.games.beamng.earth.EarthWindows
 import com.skynetemu.games.beamng.multiplayer.BeamMpFeature
 import com.skynetemu.games.beamng.multiplayer.BeamMpLinux
 import com.skynetemu.games.beamng.multiplayer.BeamMpWindows
+import com.skynetemu.games.beamng.renderer.BeamNgRenderers
 import com.winlator.cmod.gameprofile.GameProfileCatalog
 import com.winlator.cmod.gameprofile.GameVersionMatcher
 import com.winlator.cmod.container.Container
+import com.winlator.cmod.core.EnvVars
+import com.winlator.cmod.core.WindowsExecutable
+import com.winlator.cmod.core.WindowsLaunchPlan
 import com.winlator.cmod.linux.LinuxLaunchOptions
 import java.io.File
 
@@ -36,9 +43,10 @@ import java.io.File
  * arguments under FEX, and how its executable routes.
  * Slice 3c moved here the rest of the Linux game: the lifted arguments and web UI extension, the working folder and game root rules, the internal UI (L9),
  * the shared-storage rule, `SKY_EXE_PATH`, and the Lua JIT, shader and UI classes.
- * Not moved: the Windows build (3d) and the Steam launcher script's BeamNG case.
+ * The Windows builds (`Bin64`, `BinArm64` and the root program): how they start, and their renderers ([BeamNgRenderers]).
+ * Not moved: the Steam launcher script's BeamNG case.
  */
-object BeamNgAdapter : LinuxGameAdapter {
+object BeamNgAdapter : LinuxGameAdapter, WindowsGameAdapter {
     override val id = AdapterId("beamng")
 
     /** The registry profile ids of the game: the x86-64 build and the translated build. */
@@ -181,7 +189,7 @@ object BeamNgAdapter : LinuxGameAdapter {
     }
 
     /** BeamNG's Windows executables: the root program, and the x64 and ARM64 builds in `Bin64` and `BinArm64` (any Wine route). */
-    private val WINDOWS_PROGRAMS = setOf("beamng.drive.exe", "beamng.drive.x64.exe", "beamng.drive.arm64.exe")
+    private val WINDOWS_PROGRAMS = setOf("beamng.drive.exe", "beamng.drive.x64.exe", ARM64_PROGRAM)
 
     /**
      * The same rule for the Windows build of the game: the BeamMP launcher is an Android program that runs beside the Wine session, so only the
@@ -201,23 +209,75 @@ object BeamNgAdapter : LinuxGameAdapter {
         windowsCompanionSupport(context, program, "BeamNG.Earth", EarthGameVersion::unsupportedReason)
 
     private fun windowsCompanionSupport(context: Context, program: File, companion: String, rule: (String) -> String?): BeamNgSupport {
-        if (program.name.lowercase() !in WINDOWS_PROGRAMS) return BeamNgSupport.NotOffered
-        val folder = program.parentFile ?: return BeamNgSupport.NotOffered
-        val root = listOfNotNull(folder, folder.parentFile).firstOrNull { File(it, "integrity.json").isFile }
+        if (program.name.lowercase() !in WINDOWS_PROGRAMS || program.parentFile == null) return BeamNgSupport.NotOffered
+        val root = windowsRoot(program)
             ?: return BeamNgSupport.Unavailable("The game version could not be read (integrity.json), so $companion cannot be offered.")
         return versionSupport(context, root, companion, rule)
     }
+
+    /** The game folder of a Windows program: the program's own folder (the root program) or the one above it. */
+    private fun windowsRoot(program: File): File? =
+        listOfNotNull(program.parentFile, program.parentFile?.parentFile).firstOrNull { File(it, "integrity.json").isFile }
+
+    private fun installedVersion(context: Context, root: File): String =
+        GameProfileCatalog.game(context, X86_PROFILE.value, false)?.let { GameVersionMatcher.installedLabel(it, root, -1) }.orEmpty()
+
+    /** The 34 of a Windows game that is 0.34.2; null when its version cannot be read. */
+    fun windowsMinorVersion(context: Context, program: File): Int? =
+        windowsRoot(program)?.let { Regex("^0\\.(\\d+)").find(installedVersion(context, it))?.groupValues?.get(1)?.toIntOrNull() }
 
     /**
      * The game folder [root]'s version, read from `integrity.json`, checked by [rule] (null accepts, a line is the reason it does not): available,
      * or unavailable with the reason; an unreadable version is unavailable too. [companion] names the program in the reasons.
      */
     private fun versionSupport(context: Context, root: File, companion: String, rule: (String) -> String?): BeamNgSupport {
-        val profile = GameProfileCatalog.game(context, X86_PROFILE.value, false)
-        val version = if (profile == null) "" else GameVersionMatcher.installedLabel(profile, root, -1)
+        val version = installedVersion(context, root)
         if (version.isEmpty()) return BeamNgSupport.Unavailable("The game version could not be read (integrity.json), so $companion cannot be offered.")
         rule(version)?.let { return BeamNgSupport.Unavailable(it) }
         return BeamNgSupport.Available(root)
+    }
+
+    // ---- the Windows builds ---------------------------------------------------------------------------------------------------
+
+    /** The native ARM64 build, `BinArm64/BeamNG.drive.arm64.exe` (lower case: Windows names are compared like that). */
+    const val ARM64_PROGRAM = "beamng.drive.arm64.exe"
+
+    private fun isArm64Program(program: File) = program.name.lowercase() == ARM64_PROGRAM
+
+    override fun renderers(): GameRenderers = BeamNgRenderers
+
+    /** The ARM64 build looks for its data from the game's root folder. */
+    override fun windowsWorkingFolder(program: File): File? =
+        program.parentFile?.takeIf { isArm64Program(program) && it.name.equals("BinArm64", ignoreCase = true) }?.parentFile
+
+    override fun windowsArguments(launch: WindowsGameLaunch, arguments: String): String {
+        val result = BeamNgRenderers.launchArguments(launch, arguments)
+        // The ARM64 build has no Steam library. The x64 builds get this from the game's profile, where it can be switched off.
+        if (!isArm64Program(launch.program) || "-nosteam" in WindowsLaunchPlan.parseArguments(launch.inlineArguments + " " + result)) return result
+        return "$result -nosteam".trimStart()
+    }
+
+    override fun windowsEnvironment(program: File, env: EnvVars) {
+        // The x64 builds ask Vulkan for the extensions of Wine's VR support. Proton reads their list from this variable without checking that there is one, and
+        // only a running VR session sets it: the game died while it created the Vulkan device. One harmless extension, which the game asks for anyway.
+        if (!env.has(WINE_VR_EXTENSIONS)) env.put(WINE_VR_EXTENSIONS, "VK_KHR_image_format_list")
+        if (!isArm64Program(program)) return
+        val overrides = env.get("WINEDLLOVERRIDES")
+        val libraries = overrides.split(';').filter { '=' in it }.flatMap { it.substringBefore('=').split(',') }.map { it.trim().lowercase() }
+        if ("browseui" !in libraries) env.put("WINEDLLOVERRIDES", if (overrides.isEmpty()) "browseui=" else "$overrides;browseui=")
+        for (sync in listOf("WINEESYNC", "WINEFSYNC")) if (!env.has(sync)) env.put(sync, "0")
+    }
+
+    private const val WINE_VR_EXTENSIONS = "__WINE_OPENXR_VK_DEVICE_EXTENSIONS"
+
+    override fun newWindowsShortcut(program: File, extras: MutableMap<String, String>) {
+        // The file decides, not its name alone: these are for a program that really is ARM64.
+        if (!isArm64Program(program) || WindowsExecutable.detect(program) != WindowsExecutable.Architecture.ARM64) return
+        if (extras["execArgs"].isNullOrEmpty()) extras["execArgs"] = "-nosteam"
+        if (extras["gameProfile"].isNullOrEmpty()) extras["gameProfile"] = X86_PROFILE.value
+        val env = EnvVars("WINEESYNC=0 WINEFSYNC=0 WINEDLLOVERRIDES=browseui=;windows.ui=d")
+        env.putAll(extras["envVars"])
+        extras["envVars"] = env.toString()
     }
 
     // ---- the internal UI (L9) --------------------------------------------------------------------------------------------------

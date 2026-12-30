@@ -5,6 +5,9 @@ import static com.winlator.cmod.testing.Fixtures.pe;
 import static com.winlator.cmod.testing.Fixtures.scrub;
 import static com.winlator.cmod.testing.Fixtures.shortcut;
 
+import com.skynetemu.app.games.GameAdapters;
+import com.skynetemu.app.games.WindowsGameAdapter;
+import com.skynetemu.app.games.WindowsGameLaunch;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.Shortcut;
 import com.winlator.cmod.testing.Golden;
@@ -43,6 +46,11 @@ public class WindowsLaunchPlanGoldenTest {
         Golden.check("WindowsLaunchPlan.arguments", out.toString());
     }
 
+    /** As the launch asks for them. */
+    private static String gameArguments(Container c, Shortcut s, WindowsLaunchPlan plan) {
+        return GameAdapters.windowsArguments(new WindowsGameLaunch(null, c, s, plan.executable, plan.inlineArguments), s.getExtra("execArgs"));
+    }
+
     private WineInfo nativeWine(File dir) throws Exception {
         File elf = new File(dir, "bin/wine");
         elf.getParentFile().mkdirs();
@@ -76,21 +84,23 @@ public class WindowsLaunchPlanGoldenTest {
         StringBuilder out = new StringBuilder();
         for (String[] k : cases) {
             Shortcut s = shortcut(c, new File(work, "desktop"), k[0], k[1], Collections.singletonMap("execArgs", k[2]));
-            WindowsLaunchPlan plan = WindowsLaunchPlan.resolve(fs, c, s, wine);
+            WindowsLaunchPlan plan = WindowsLaunchPlan.resolve(fs, c, s, wine, GameAdapters::windowsWorkingFolder);
             out.append("== ").append(k[0]).append("\n  architecture=").append(plan.architecture)
-                    .append(" nativeArm64=").append(plan.nativeArm64).append(" beamng=").append(plan.isBeamNG()).append('\n')
+                    .append(" nativeArm64=").append(plan.nativeArm64).append('\n')
                     .append("  nativeExecutablePath=").append(plan.nativeExecutablePath).append('\n')
                     .append("  nativeWorkingDirectory=").append(plan.nativeWorkingDirectory).append('\n');
             if (plan.nativeArm64) {
-                for (String arg : plan.wineArguments("1280x720", s)) out.append("  argv ").append(arg).append('\n');
+                for (String arg : plan.wineArguments("1280x720", gameArguments(c, s, plan))) out.append("  argv ").append(arg).append('\n');
                 EnvVars env = new EnvVars("HODLL=libwow64fex.dll WINE_NO_DUPLICATE_EXPLORER=1 WINEDLLOVERRIDES=ddraw=n WINEESYNC=1 CUSTOM=kept");
                 plan.applyEnvironment(env);
+                WindowsGameAdapter game = GameAdapters.forWindowsProgram(plan.executable);
+                if (game != null) game.windowsEnvironment(plan.executable, env);
                 out.append("  env ").append(env).append('\n');
             }
         }
         // Rejections are part of the behaviour too.
         try {
-            WindowsLaunchPlan.resolve(fs, c, shortcut(c, new File(work, "desktop"), "no-native-wine", "\"" + generic + "\"", Collections.emptyMap()), new WineInfo("proton", "9.0", "arm64ec", (String) null));
+            WindowsLaunchPlan.resolve(fs, c, shortcut(c, new File(work, "desktop"), "no-native-wine", "\"" + generic + "\"", Collections.emptyMap()), new WineInfo("proton", "9.0", "arm64ec", (String) null), GameAdapters::windowsWorkingFolder);
             out.append("== rejected: none\n");
         } catch (IllegalArgumentException e) {
             out.append("== rejected: ").append(e.getMessage()).append('\n');
@@ -126,11 +136,11 @@ public class WindowsLaunchPlanGoldenTest {
             out.append("== ").append(k[0]).append('\n');
             try {
                 Shortcut s = shortcut(c, new File(work, "desktop"), k[0], k[1], Collections.singletonMap("execArgs", k[2]));
-                WindowsLaunchPlan plan = WindowsLaunchPlan.resolve(fs, c, s, wine);
+                WindowsLaunchPlan plan = WindowsLaunchPlan.resolve(fs, c, s, wine, GameAdapters::windowsWorkingFolder);
                 out.append("  architecture=").append(plan.architecture).append(" nativeArm64=").append(plan.nativeArm64)
-                        .append(" beamng=").append(plan.isBeamNG()).append('\n')
+                        .append('\n')
                         .append("  nativeExecutablePath=").append(plan.nativeExecutablePath).append('\n');
-                if (plan.nativeArm64) for (String arg : plan.wineArguments("1280x720", s)) out.append("  argv ").append(arg).append('\n');
+                if (plan.nativeArm64) for (String arg : plan.wineArguments("1280x720", gameArguments(c, s, plan))) out.append("  argv ").append(arg).append('\n');
             } catch (RuntimeException e) {
                 out.append("  rejected ").append(e.getClass().getSimpleName()).append(": ").append(e.getMessage()).append('\n');
             }

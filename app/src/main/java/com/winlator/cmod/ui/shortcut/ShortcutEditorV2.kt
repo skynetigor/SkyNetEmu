@@ -324,6 +324,18 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
         save()
     }
 
+    /** After the renderer choice changed the shortcut: its arguments and DirectX wrapper, as they are now. */
+    fun readRendererSettings() {
+        execArgs = shortcut.getExtra("execArgs")
+        wrapper = StringUtils.parseIdentifier(shortcut.getExtra("dxwrapper", container.getDXWrapper()))
+        wrapperConfig = shortcut.getExtra("dxwrapperConfig", container.getDXWrapperConfig())
+        dxvkVersion = readConfig(wrapperConfig, "version", ',').ifBlank { DefaultVersion.dxvk() }
+        vkd3dVersion = readConfig(wrapperConfig, "vkd3dVersion", ',').ifBlank { DefaultVersion.VKD3D }
+        async = readConfig(wrapperConfig, "async", ',') == "1"
+        asyncCache = readConfig(wrapperConfig, "asyncCache", ',') == "1"
+        ddrawWrapper = readConfig(wrapperConfig, "ddrawrapper", ',').ifBlank { "wined3d" }
+    }
+
     /**
      * DXVK on a native ARM64 game. Starts from the full default wrapper settings (a native container keeps them empty), never uses
      * VKD3D or a DDraw wrapper unless chosen later (their bundled builds are x86_64/ARM64EC), and picks a native build when none is selected.
@@ -1150,7 +1162,11 @@ private fun ShortcutCategoryV2(
                 context = context, container = s.container, shortcut = s.shortcut, profile = null,
                 live = com.skynetemu.app.games.GameEditorLive(), linux = false, persistNow = { extra, value -> s.extra(extra, value) },
             )
-            com.skynetemu.app.games.GameFeaturesContent(features)
+            val renderer = com.skynetemu.app.games.rememberGameRenderer(s.shortcut.file.path, onChanged = s::readRendererSettings) { s.shortcut }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                com.skynetemu.app.games.GameRendererCard(renderer)
+                com.skynetemu.app.games.GameFeaturesContent(features)
+            }
         }
         // Frame generation of a Windows shortcut: the same settings and rules as a Linux shortcut's.
         "Frame generation" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

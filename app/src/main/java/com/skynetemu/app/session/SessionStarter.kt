@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.preference.PreferenceManager
 import com.skynetemu.app.features.OverlayGamepadInput
+import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.platform.AppPlatforms
 import com.skynetemu.app.platform.SteamLinuxPlatform
 import com.winlator.cmod.R
@@ -379,7 +380,7 @@ class SessionStarter(
 
             host.imageFs!!.setWinePath(host.wineInfo!!.path)
             try {
-                host.windowsLaunchPlan = WindowsLaunchPlan.resolve(host.imageFs, container, host.shortcut, host.wineInfo)
+                host.windowsLaunchPlan = WindowsLaunchPlan.resolve(host.imageFs, container, host.shortcut, host.wineInfo) { GameAdapters.windowsWorkingFolder(it) }
             } catch (error: IllegalArgumentException) {
                 Toast.makeText(activity, error.message, Toast.LENGTH_LONG).show()
                 return false

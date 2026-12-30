@@ -1,5 +1,5 @@
 == generic
-  architecture=ARM64 nativeArm64=true beamng=false
+  architecture=ARM64 nativeArm64=true
   nativeExecutablePath=Z:\home\games\ARM Game with spaces\BinArm64\Game.arm64.exe
   nativeWorkingDirectory=Z:\home\games\ARM Game with spaces\BinArm64
   argv wine
@@ -16,7 +16,7 @@
   argv 
   env WINEDLLOVERRIDES=ddraw=n WINEESYNC=1 CUSTOM=kept
 == beamng
-  architecture=ARM64 nativeArm64=true beamng=true
+  architecture=ARM64 nativeArm64=true
   nativeExecutablePath=Z:\home\games\BeamNG.drive\BinArm64\BeamNG.drive.arm64.exe
   nativeWorkingDirectory=Z:\home\games\BeamNG.drive
   argv wine
@@ -31,9 +31,9 @@
   argv -gfx
   argv vk
   argv -nosteam
-  env WINEDLLOVERRIDES=ddraw=n;browseui= WINEESYNC=1 CUSTOM=kept WINEFSYNC=0
+  env WINEDLLOVERRIDES=ddraw=n;browseui= WINEESYNC=1 CUSTOM=kept __WINE_OPENXR_VK_DEVICE_EXTENSIONS=VK_KHR_image_format_list WINEFSYNC=0
 == mapped-drive
-  architecture=ARM64 nativeArm64=true beamng=false
+  architecture=ARM64 nativeArm64=true
   nativeExecutablePath=D:\ARM Game\Game.exe
   nativeWorkingDirectory=D:\ARM Game
   argv wine
@@ -45,7 +45,7 @@
   argv D:\ARM Game\Game.exe
   env WINEDLLOVERRIDES=ddraw=n WINEESYNC=1 CUSTOM=kept
 == x86-64
-  architecture=X86_64 nativeArm64=false beamng=false
+  architecture=X86_64 nativeArm64=false
   nativeExecutablePath=null
   nativeWorkingDirectory=null
 == rejected: This Windows ARM64 game needs a native ARM64 Wine/Proton runtime. Add it using the Windows ARM64 preset.

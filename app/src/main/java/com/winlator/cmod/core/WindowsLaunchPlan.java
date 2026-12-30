@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 
 /** Revalidates the selected executable; a runtime's ARM64EC name is not a guest architecture. */
 public final class WindowsLaunchPlan {
@@ -17,7 +18,8 @@ public final class WindowsLaunchPlan {
     public final boolean nativeArm64;
     public final String nativeExecutablePath;
     public final String nativeWorkingDirectory;
-    private final String inlineArguments;
+    /** Arguments the shortcut's command has after the program. */
+    public final String inlineArguments;
 
     private WindowsLaunchPlan(WindowsExecutable.Architecture architecture, File executable, String inlineArguments,
                               String nativeExecutablePath, String nativeWorkingDirectory) {
@@ -29,7 +31,8 @@ public final class WindowsLaunchPlan {
         this.nativeWorkingDirectory = nativeWorkingDirectory;
     }
 
-    public static WindowsLaunchPlan resolve(ImageFs imageFs, Container container, Shortcut shortcut, WineInfo wine) {
+    /** @param workingFolder the folder a native ARM64 program starts in (a game may need another than the program's own) */
+    public static WindowsLaunchPlan resolve(ImageFs imageFs, Container container, Shortcut shortcut, WineInfo wine, UnaryOperator<File> workingFolder) {
         if (shortcut == null) {
             if (container != null && WineInfo.NATIVE_ARM64_CONTAINER_VALUE.equals(
                     container.getExtra(WineInfo.NATIVE_ARM64_CONTAINER_KEY))) {
@@ -65,15 +68,7 @@ public final class WindowsLaunchPlan {
         if (nativeArm64 && (wine == null || !wine.supportsNativeArm64()))
             throw new IllegalArgumentException("This Windows ARM64 game needs a native ARM64 Wine/Proton runtime. Add it using the Windows ARM64 preset.");
         String nativePath = nativeArm64 ? reverseHostPath(imageFs, container, file) : null;
-        String workingDirectory = null;
-        if (nativeArm64) {
-            File directory = file.getParentFile();
-            // BeamNG locates game data from the installation root; match the working native launch from that folder.
-            if (file.getName().equalsIgnoreCase("BeamNG.drive.arm64.exe") && directory != null
-                    && directory.getName().equalsIgnoreCase("BinArm64") && directory.getParentFile() != null)
-                directory = directory.getParentFile();
-            workingDirectory = reverseHostPath(imageFs, container, directory);
-        }
+        String workingDirectory = nativeArm64 ? reverseHostPath(imageFs, container, workingFolder.apply(file)) : null;
         return new WindowsLaunchPlan(architecture, file, arguments, nativePath, workingDirectory);
     }
 
@@ -122,41 +117,21 @@ public final class WindowsLaunchPlan {
     }
 
     /** Arguments are passed directly to ProcessBuilder, including paths with spaces. */
-    public String[] wineArguments(String desktopSize, Shortcut shortcut) {
+    public String[] wineArguments(String desktopSize, String gameArguments) {
         if (!nativeArm64) throw new IllegalStateException("Native arguments requested for a translated game");
         List<String> args = new ArrayList<>();
         args.add("wine"); args.add("explorer"); args.add("/desktop=shell," + desktopSize);
         args.add("C:\\windows\\system32\\winhandler-arm64.exe");
         args.add("/dir"); args.add(nativeWorkingDirectory); args.add(nativeExecutablePath);
         args.addAll(parseArguments(inlineArguments));
-        if (shortcut != null) args.addAll(parseArguments(shortcut.getExtra("execArgs")));
-        if (isBeamNG() && !args.contains("-gfx")) { args.add("-gfx"); args.add("vk"); }
-        if (isBeamNG() && !args.contains("-nosteam")) args.add("-nosteam");
+        args.addAll(parseArguments(gameArguments));
         return args.toArray(new String[0]);
-    }
-
-    public boolean isBeamNG() {
-        return nativeArm64 && executable != null && executable.getName().equalsIgnoreCase("BeamNG.drive.arm64.exe");
     }
 
     public void applyEnvironment(EnvVars env) {
         if (!nativeArm64) return;
         env.remove("HODLL");
         env.remove("WINE_NO_DUPLICATE_EXPLORER");
-        if (isBeamNG()) {
-            String overrides = env.get("WINEDLLOVERRIDES");
-            boolean browseuiConfigured = false;
-            for (String clause : overrides.split(";")) {
-                int equals = clause.indexOf('=');
-                if (equals < 0) continue;
-                for (String dll : clause.substring(0, equals).split(","))
-                    if (dll.trim().equalsIgnoreCase("browseui")) browseuiConfigured = true;
-            }
-            if (!browseuiConfigured)
-                env.put("WINEDLLOVERRIDES", overrides.isEmpty() ? "browseui=" : overrides + ";browseui=");
-            if (!env.has("WINEESYNC")) env.put("WINEESYNC", "0");
-            if (!env.has("WINEFSYNC")) env.put("WINEFSYNC", "0");
-        }
     }
 
     /** Serializes structured arguments; raw user-entered execArgs must be left verbatim. */

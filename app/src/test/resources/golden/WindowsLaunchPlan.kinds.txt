@@ -1,8 +1,8 @@
 == x86-32
-  architecture=X86 nativeArm64=false beamng=false
+  architecture=X86 nativeArm64=false
   nativeExecutablePath=null
 == upper-case-extension
-  architecture=ARM64 nativeArm64=true beamng=false
+  architecture=ARM64 nativeArm64=true
   nativeExecutablePath=Z:\home\games\upper\GAME.EXE
   argv wine
   argv explorer
@@ -13,7 +13,7 @@
   argv Z:\home\games\upper\GAME.EXE
   argv -windowed
 == arm64-in-bin
-  architecture=ARM64 nativeArm64=true beamng=false
+  architecture=ARM64 nativeArm64=true
   nativeExecutablePath=Z:\home\games\arm\Bin\Game.exe
   argv wine
   argv explorer
@@ -26,13 +26,13 @@
   argv b c
   argv -d
 == not-a-pe
-  architecture=UNKNOWN nativeArm64=false beamng=false
+  architecture=UNKNOWN nativeArm64=false
   nativeExecutablePath=null
 == missing-file
-  architecture=UNKNOWN nativeArm64=false beamng=false
+  architecture=UNKNOWN nativeArm64=false
   nativeExecutablePath=null
 == unquoted-path
-  architecture=ARM64 nativeArm64=true beamng=false
+  architecture=ARM64 nativeArm64=true
   nativeExecutablePath=Z:\home\games\arm\Bin\Game.exe
   argv wine
   argv explorer
@@ -42,8 +42,8 @@
   argv Z:\home\games\arm\Bin
   argv Z:\home\games\arm\Bin\Game.exe
 == z-drive-path
-  architecture=UNKNOWN nativeArm64=false beamng=false
+  architecture=UNKNOWN nativeArm64=false
   nativeExecutablePath=null
 == empty-exec
-  architecture=UNKNOWN nativeArm64=false beamng=false
+  architecture=UNKNOWN nativeArm64=false
   nativeExecutablePath=null
