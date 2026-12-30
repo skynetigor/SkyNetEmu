@@ -567,6 +567,8 @@ private fun LibraryTile(
         if (requestFocus) requester.requestFocus()
     }
     val actionsLabel = stringResource(R.string.library_more)
+    // Everything about a Steam game is on its page; any other game has a menu.
+    val steamPage = item.isPage || item.steamGameId != 0L
     LaunchedEffect(item.id, cards, item.iconPath, item.fallbackIcon, item.coverPath) {
         if (item.isPage) return@LaunchedEffect
         if (cards && item.coverPath == null) cb.onArtworkNeeded(item.shortcutPath, "cover")
@@ -588,8 +590,11 @@ private fun LibraryTile(
         .semantics { customActions = listOf(CustomAccessibilityAction(actionsLabel) { showMenu(bounds); true }) }
         .combinedClickable(onClick = {
             onFocused()
-            if ((cards && !item.steamClient) || item.opensPage) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
-        }, onLongClickLabel = actionsLabel, onLongClick = { if (item.ownedAppId == 0L) showMenu(bounds) })
+            if (item.isPage) cb.onOpen(item.shortcutPath) else cb.onRun(item.shortcutPath)
+        }, onLongClickLabel = if (steamPage) stringResource(R.string.library_view_details) else actionsLabel, onLongClick = {
+            onFocused()
+            if (steamPage) cb.onOpen(item.shortcutPath) else showMenu(bounds)
+        })
     Surface(
         modifier = tileModifier, shape = RoundedCornerShape(16.dp),
         color = if (cards) MaterialTheme.colorScheme.surface else Color.Transparent,

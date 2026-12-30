@@ -41,7 +41,7 @@ class SteamTabItemsTest {
         val tile = tiles.first()
         assertEquals("the default, not the newest", "/p/Game", tile.runs)
         assertEquals(2, tile.versionCount)
-        assertTrue(tile.hasChoice && tile.opensPage && !tile.isPage)
+        assertTrue(tile.hasChoice && !tile.isPage)
         assertEquals("art chosen for another version is the game's", "/i/x.user.png", tile.iconPath)
         assertFalse("a Steam game is not a custom one", filterLibraryItems(tiles, LibraryFilter.Custom, "").any { it.steamGameId != 0L })
     }

@@ -276,6 +276,11 @@ public class ShortcutsFragment extends Fragment {
 
                     @Override
                     public void onRun(@NonNull String shortcutPath) {
+                        long steamGame = LibraryItem.steamGameOf(shortcutPath);
+                        if (steamGame != 0) {
+                            playSteamGame(steamGame);
+                            return;
+                        }
                         Shortcut shortcut = findShortcut(shortcutPath);
                         if (shortcut != null) runFromShortcut(shortcut);
                         // Nothing to start yet: the page says why.
@@ -845,6 +850,25 @@ public class ShortcutsFragment extends Fragment {
         }
 
         return null;
+    }
+
+    /** Starts the default version of a Steam game. When something is in the way (the sign-in, a problem, no setup yet) its page opens, which says what. */
+    private void playSteamGame(long appId) {
+        com.skynetemu.app.steamlibrary.SteamGame game = com.skynetemu.app.steamlibrary.SteamGameLibrary.getGames().getValue().get(appId);
+        Shortcut shortcut = findShortcut(LibraryItem.steamGamePath(appId));
+        if (game == null || shortcut == null) {
+            openSteamGamePage(appId);
+            return;
+        }
+        Context context = requireContext().getApplicationContext();
+        new Thread(() -> {
+            boolean ready = com.skynetemu.app.steamlibrary.SteamGameLibrary.canStart(context, game.getDefault().getDefaultWay());
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (!isResumed()) return;
+                if (ready) runFromShortcut(shortcut);
+                else openSteamGamePage(appId);
+            });
+        }, "steam-play").start();
     }
 
     private void runFromShortcut(Shortcut shortcut) {

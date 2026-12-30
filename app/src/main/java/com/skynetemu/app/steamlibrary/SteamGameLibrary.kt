@@ -235,6 +235,11 @@ object SteamGameLibrary {
         return SteamLinuxLaunch.enabled(shortcut) && GameProfiles.resolve(context, shortcut.container, shortcut)?.runsWithoutSteam() != true
     }
 
+    /** Whether [way] can be started right now; if not, the game's page says what is in the way. Reads files. */
+    @JvmStatic
+    fun canStart(context: Context, way: SteamWay): Boolean =
+        way.setup != null && way.problem == null && (com.skynetemu.app.steamaccount.SteamAccounts.account(context) != null || !needsSignIn(context, way))
+
     /** A sentence for a platform that nobody is known to have played this game on, or null. */
     fun note(context: Context, way: SteamWay): String? {
         if ((way.setup?.lastRunAt ?: 0) > 0) return null

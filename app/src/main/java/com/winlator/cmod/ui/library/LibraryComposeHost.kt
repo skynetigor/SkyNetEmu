@@ -58,11 +58,8 @@ data class LibraryItem @JvmOverloads constructor(
     /** A Steam game whose default cannot start. */
     val problem: Boolean = false
 ) {
-    /** It is not on the device (yet): a game of the "Not installed" list, or one whose first version downloads. */
+    /** It is not on the device (yet), so a tap opens its page instead of starting it: a game of the "Not installed" list, or one whose first version downloads. */
     val isPage: Boolean get() = ownedAppId != 0L || (downloadId.isNotEmpty() && steamGameId == 0L)
-
-    /** A tap opens a page instead of starting something. */
-    val opensPage: Boolean get() = isPage || steamGameId != 0L
 
     /** The shortcut that the badges and the environment line describe. */
     val describes: String get() = if (steamGameId != 0L) runs else shortcutPath

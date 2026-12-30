@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import com.skynetemu.app.steamaccount.SteamAccounts
 
 /**
  * Starts the default version of a Steam game, looked up when it is started: what the entries of the app icon's menu open. Anything that needs the person first (the sign-in, a
@@ -18,7 +17,7 @@ class SteamPlayActivity : Activity() {
         Thread({
             val way = try { SteamGameLibrary.reload(this)[appId]?.default?.defaultWay } catch (e: RuntimeException) { null }
             val shortcut = way?.setup?.let { SteamGameLibrary.shortcut(this, it.path) }
-            val ready = way != null && shortcut != null && (SteamAccounts.account(this) != null || !SteamGameLibrary.needsSignIn(this, way))
+            val ready = shortcut != null && SteamGameLibrary.canStart(this, way)
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 if (ready) SteamGameShortcuts.launch(this, shortcut!!) else startActivity(SteamNavigation.intent(this, appId))
