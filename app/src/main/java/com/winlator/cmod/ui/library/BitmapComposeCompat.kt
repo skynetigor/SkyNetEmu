@@ -7,7 +7,6 @@ import android.view.KeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -56,10 +55,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -68,10 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -721,73 +715,43 @@ internal fun SteamBadge(modifier: Modifier = Modifier) {
 
 @Composable
 private fun LibraryItemMenu(item: LibraryItem, anchor: Rect, cb: LibraryCallbacks, close: () -> Unit) {
-    val density = LocalDensity.current
-    val view = LocalView.current
-    val location = remember { IntArray(2) }
-    view.getLocationInWindow(location)
     val action: (String) -> Unit = { close(); cb.onAction(item.shortcutPath, it) }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        GamepadNavigation.Bind()
-        val firstAction = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            if (GamepadNavigation.inUse.value) firstAction.requestFocus()
-        }
-        BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } }.padding(12.dp)) {
-            var panelHeight by remember { mutableIntStateOf(0) }
-            val width = minOf(360.dp, maxWidth)
-            val x = with(density) { (anchor.left - location[0]).toDp().coerceIn(0.dp, (maxWidth - width).coerceAtLeast(0.dp)) }
-            val y = with(density) { (anchor.bottom - location[1]).toDp().coerceIn(0.dp,
-                (maxHeight - panelHeight.toDp()).coerceAtLeast(0.dp)) }
-            Surface(
-                modifier = Modifier.width(width).offset { IntOffset(with(density) { x.roundToPx() }, with(density) { y.roundToPx() }) }
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .onGloballyPositioned { panelHeight = it.size.height },
-                shape = RoundedCornerShape(28.dp), tonalElevation = 6.dp
-            ) {
-                Column(Modifier.heightIn(max = maxHeight)) {
-                    Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = if (item.steamClient) 12.dp else 0.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (!item.steamClient) {
-                            IconButton(onClick = { close(); cb.onOpen(item.shortcutPath) }, modifier = Modifier.focusRequester(firstAction)) {
-                                Icon(Icons.Outlined.Info, stringResource(R.string.library_view_details))
-                            }
-                        }
-                    }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        val rows = if (item.steamClient) listOf(
-                            Triple(R.string.library_saves, Icons.Outlined.Save, LibraryComposeHost.ACTION_SAVES),
-                            Triple(R.string.library_game_folder, Icons.Outlined.Storage, LibraryComposeHost.ACTION_STORAGE),
-                            Triple(R.string.library_download_version, Icons.Outlined.Download, LibraryComposeHost.ACTION_DOWNLOAD_VERSION),
-                            Triple(R.string.library_configure, Icons.Outlined.Settings, LibraryComposeHost.ACTION_SETTINGS)
-                        ) else listOf(
-                            Triple(R.string.library_configure, Icons.Outlined.Settings, LibraryComposeHost.ACTION_SETTINGS),
-                            Triple(R.string.library_enter_container, Icons.Outlined.FolderOpen, LibraryComposeHost.ACTION_ENTER),
-                            Triple(R.string.library_saves, Icons.Outlined.Save, LibraryComposeHost.ACTION_SAVES),
-                            Triple(R.string.library_game_folder, Icons.Outlined.Storage, LibraryComposeHost.ACTION_STORAGE)
-                        )
-                        rows.forEachIndexed { index, (label, icon, key) ->
-                            TextButton(onClick = { action(key) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .then(if (item.steamClient && index == 0) Modifier.focusRequester(firstAction) else Modifier),
-                                enabled = !item.steamClient || key != LibraryComposeHost.ACTION_SETTINGS) {
-                                Icon(icon, null); Spacer(Modifier.width(16.dp))
-                                Text(stringResource(label), Modifier.weight(1f))
-                            }
-                        }
-                    }
-                    HorizontalDivider()
-                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp)) {
-                        MenuStripAction(if (item.steamClient) Icons.Outlined.OpenInNew else Icons.Outlined.PlayArrow,
-                            stringResource(if (item.steamClient) R.string.library_open else R.string.library_play),
-                            Modifier.weight(1f)) { close(); cb.onRun(item.shortcutPath) }
-                        if (!item.steamClient) {
-                            MenuStripAction(if (item.favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                                stringResource(if (item.favorite) R.string.library_unfavorite else R.string.library_favorite), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_FAVORITE) }
-                            MenuStripAction(Icons.Outlined.DeleteOutline, if (item.deletable) "Delete game files" else stringResource(R.string.library_remove), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_REMOVE) }
-                        }
-                    }
+    LibraryMenu(anchor, close) { firstAction ->
+        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = if (item.steamClient) 12.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!item.steamClient) {
+                IconButton(onClick = { close(); cb.onOpen(item.shortcutPath) }, modifier = Modifier.focusRequester(firstAction)) {
+                    Icon(Icons.Outlined.Info, stringResource(R.string.library_view_details))
                 }
+            }
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            val rows = if (item.steamClient) listOf(
+                Triple(R.string.library_saves, Icons.Outlined.Save, LibraryComposeHost.ACTION_SAVES),
+                Triple(R.string.library_game_folder, Icons.Outlined.Storage, LibraryComposeHost.ACTION_STORAGE),
+                Triple(R.string.library_download_version, Icons.Outlined.Download, LibraryComposeHost.ACTION_DOWNLOAD_VERSION),
+                Triple(R.string.library_configure, Icons.Outlined.Settings, LibraryComposeHost.ACTION_SETTINGS)
+            ) else listOf(
+                Triple(R.string.library_configure, Icons.Outlined.Settings, LibraryComposeHost.ACTION_SETTINGS),
+                Triple(R.string.library_enter_container, Icons.Outlined.FolderOpen, LibraryComposeHost.ACTION_ENTER),
+                Triple(R.string.library_saves, Icons.Outlined.Save, LibraryComposeHost.ACTION_SAVES),
+                Triple(R.string.library_game_folder, Icons.Outlined.Storage, LibraryComposeHost.ACTION_STORAGE)
+            )
+            rows.forEachIndexed { index, (label, icon, key) ->
+                LibraryMenuRow(icon, stringResource(label), if (item.steamClient && index == 0) Modifier.focusRequester(firstAction) else Modifier,
+                    enabled = !item.steamClient || key != LibraryComposeHost.ACTION_SETTINGS) { action(key) }
+            }
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp)) {
+            MenuStripAction(if (item.steamClient) Icons.Outlined.OpenInNew else Icons.Outlined.PlayArrow,
+                stringResource(if (item.steamClient) R.string.library_open else R.string.library_play),
+                Modifier.weight(1f)) { close(); cb.onRun(item.shortcutPath) }
+            if (!item.steamClient) {
+                MenuStripAction(if (item.favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                    stringResource(if (item.favorite) R.string.library_unfavorite else R.string.library_favorite), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_FAVORITE) }
+                MenuStripAction(Icons.Outlined.DeleteOutline, if (item.deletable) "Delete game files" else stringResource(R.string.library_remove), Modifier.weight(1f)) { action(LibraryComposeHost.ACTION_REMOVE) }
             }
         }
     }
