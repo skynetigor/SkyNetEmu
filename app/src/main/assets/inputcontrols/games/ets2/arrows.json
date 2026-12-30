@@ -1,0 +1,27 @@
+{
+ "cursorSpeed": 1,
+ "elements": [
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_ESC", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.04, "y": 0.09, "toggleSwitch": false, "text": "MENU", "iconId": 0, "icon": "menu"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_M", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.1, "y": 0.09, "toggleSwitch": false, "text": "MAP", "iconId": 0, "icon": "map"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_9", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.59, "y": 0.09, "toggleSwitch": false, "text": "CAMERA", "iconId": 0, "icon": "camera"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_H", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.65, "y": 0.09, "toggleSwitch": false, "text": "HORN", "iconId": 0, "icon": "horn"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_L", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.71, "y": 0.09, "toggleSwitch": false, "text": "LIGHTS", "iconId": 0, "icon": "lights"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_K", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.77, "y": 0.09, "toggleSwitch": false, "text": "HIGH BEAM", "iconId": 0, "icon": "beam"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_P", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.83, "y": 0.09, "toggleSwitch": false, "text": "WIPERS", "iconId": 0, "icon": "wipers"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_C", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.89, "y": 0.09, "toggleSwitch": false, "text": "CRUISE", "iconId": 0, "icon": "cruise"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_E", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.035, "y": 0.29, "toggleSwitch": false, "text": "ENGINE", "iconId": 0, "icon": "engine"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_T", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.035, "y": 0.4, "toggleSwitch": false, "text": "TRAILER", "iconId": 0, "icon": "trailer"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_F", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.035, "y": 0.51, "toggleSwitch": false, "text": "HAZARD", "iconId": 0, "icon": "hazard"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_ENTER", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.035, "y": 0.62, "toggleSwitch": false, "text": "ENTER", "iconId": 0, "icon": "enter"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_BRACKET_LEFT", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.1, "y": 0.59, "toggleSwitch": false, "text": "BLINK L", "iconId": 0, "icon": "blink_l"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_BRACKET_RIGHT", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.2, "y": 0.59, "toggleSwitch": false, "text": "BLINK R", "iconId": 0, "icon": "blink_r"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_SPACE", "NONE", "NONE", "NONE"], "scale": 1, "x": 0.81, "y": 0.59, "toggleSwitch": false, "text": "P-BRAKE", "iconId": 0, "icon": "handbrake"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_SHIFT_L", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.95, "y": 0.44, "toggleSwitch": false, "text": "GEAR +", "iconId": 0, "icon": "gear_up"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_CTRL_L", "NONE", "NONE", "NONE"], "scale": 0.8, "x": 0.95, "y": 0.56, "toggleSwitch": false, "text": "GEAR -", "iconId": 0, "icon": "gear_down"},
+  {"type": "BUTTON", "shape": "TALL_RECT", "bindings": ["KEY_S", "NONE", "NONE", "NONE"], "scale": 1.2, "x": 0.82, "y": 0.82, "toggleSwitch": false, "text": "BRAKE", "iconId": 0, "icon": "brake"},
+  {"type": "BUTTON", "shape": "TALL_RECT", "bindings": ["KEY_W", "NONE", "NONE", "NONE"], "scale": 1.35, "x": 0.92, "y": 0.82, "toggleSwitch": false, "text": "ACCEL", "iconId": 0, "icon": "accel"},
+  {"type": "TRACKPAD", "shape": "CIRCLE", "bindings": ["MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"], "scale": 0.8, "x": 0.6, "y": 0.46, "toggleSwitch": false, "text": "LOOK", "iconId": 0, "icon": "look", "holdButton": "MOUSE_RIGHT_BUTTON"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_A", "NONE", "NONE", "NONE"], "scale": 1.25, "x": 0.105, "y": 0.81, "toggleSwitch": false, "text": "LEFT", "iconId": 0, "icon": "steer_left"},
+  {"type": "BUTTON", "shape": "CIRCLE", "bindings": ["KEY_D", "NONE", "NONE", "NONE"], "scale": 1.25, "x": 0.205, "y": 0.81, "toggleSwitch": false, "text": "RIGHT", "iconId": 0, "icon": "steer_right"}
+ ]
+}

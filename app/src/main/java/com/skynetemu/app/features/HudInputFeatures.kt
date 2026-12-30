@@ -59,7 +59,7 @@ object OverlayGamepadInput : InputPlugin {
     const val PREF_TIMEOUT = "touchscreen_timeout_enabled"
     const val PREF_HAPTICS = "touchscreen_haptics_enabled"
     const val PREF_SHOW_CONTROLS = "show_touchscreen_controls_enabled"
-    const val PREF_SELECTED_PROFILE = "selected_profile_index"
+    const val PREF_SELECTED_PROFILE = "selected_controls_profile"
     /** Additive per-game extra (shortcut, else container), "1" or "0", written only when the user toggles the sidebar switch; absent means today's behaviour. */
     const val EXTRA_SHOW_CONTROLS = "showTouchscreenControls"
 
@@ -73,12 +73,12 @@ object OverlayGamepadInput : InputPlugin {
             SettingKey.bool(id, "hide-after-idle", false, "Hide the controls after a few seconds without touch", scopes),
             SettingKey.bool(id, "haptics", false, "Vibrate on a control press", scopes),
             SettingKey.bool(id, "show-controls", false, "Show the touch controls", scopes),
-            SettingKey.int(id, "profile-index", -1, -1..Int.MAX_VALUE, "The selected controls profile, -1 for none", scopes),
+            SettingKey.text(id, "profile", "", "The controls profile of the games without a choice of their own (ControlsProfile.getKey), empty for none", scopes),
         )
     )
     override val legacyPreferences = mapOf(
         "opacity" to PREF_OPACITY, "hide-after-idle" to PREF_TIMEOUT, "haptics" to PREF_HAPTICS,
-        "show-controls" to PREF_SHOW_CONTROLS, "profile-index" to PREF_SELECTED_PROFILE,
+        "show-controls" to PREF_SHOW_CONTROLS, "profile" to PREF_SELECTED_PROFILE,
     )
 
     override fun extensions(): List<Extension> = NO_EXTENSIONS

@@ -242,6 +242,7 @@ object ActivitySessionHosts {
 
         override fun selectedRendererDriverId(): String? = a.rendererChoice.selectedRendererDriverId()
         override fun isLinuxNativeOutput(): Boolean = a.isLinuxNativeOutput()
+        override val controlsTurnedOff: Boolean get() = a.sidebarInputPresenter.controlsTurnedOff
         override fun showDefaultVirtualGamepad() = a.sidebarInputPresenter.showDefaultVirtualGamepad()
         override fun restoreStoredShowControls() = a.sidebarInputPresenter.restoreStoredShowControls()
         override fun showProgramExitDialog(message: String) = a.showProgramExitDialog(message)

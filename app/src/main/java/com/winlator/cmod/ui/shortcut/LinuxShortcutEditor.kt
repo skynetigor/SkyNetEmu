@@ -220,6 +220,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     var vulkanPresent by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_VULKAN_PRESENT)) }
     var keyboardButton by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_KEYBOARD_BUTTON)) }
     var autoKeyboard by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_AUTO_KEYBOARD)) }
+    val controls = remember { com.winlator.cmod.inputcontrols.ControlsCatalog.options(context, shortcut) }
+    var controlsProfile by remember { mutableStateOf(controls.first) }
     // Read again when a build has been downloaded from this screen.
     var boxInstallTick by remember { mutableStateOf(0) }
     val boxBuilds = remember(boxInstallTick) { LinuxEmulator.list(context, LinuxEmulator.BOX64) }
@@ -389,6 +391,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             tuSysmem = tuSysmem, isolateGameGpu = isolateGameGpu,
             rendererDriverId = rendererDriverId, rendererPresentMode = rendererPresentMode, rendererFilterMode = rendererFilterMode, driverId = driverId, androidGraphicsConfig = LinuxGpuMemory.withMaxDeviceMemory(androidGraphicsConfig, gpuMemory), gpuMemory = gpuMemory,
             glDriver = glDriver, vulkanPresent = vulkanPresent, keyboardButton = keyboardButton, autoKeyboard = autoKeyboard,
+            controlsProfile = controlsProfile,
         ))
         for ((key, value) in writes) shortcut.putExtra(key, value)
         gameFeatures.state.saveTo(shortcut)
@@ -945,6 +948,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                         "mouse" to context.getString(com.winlator.cmod.R.string.input_mode_mouse)
                     )
                 ) { touch = it }
+                SettingsDivider()
+                SettingMappedChoice("Controls Profile", controlsProfile, controls.second) { controlsProfile = it }
                 SettingsDivider()
                 SettingMappedChoice(
                     "Keyboard button on the screen",

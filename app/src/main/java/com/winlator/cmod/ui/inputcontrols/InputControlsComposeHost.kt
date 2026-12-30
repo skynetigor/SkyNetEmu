@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Gamepad
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,7 +69,10 @@ import com.winlator.cmod.ui.theme.WinZTheme
 import kotlin.math.roundToInt
 
 @Immutable
-data class InputProfileItem(val id: Int, val name: String)
+/** [game]: the short name of the one game the profile is for, or "". [readOnly]: it comes with the app and can only be cloned. */
+data class InputProfileItem(val key: String, val name: String, val game: String, val readOnly: Boolean) {
+    val title: String get() = if (game.isEmpty() || game in name) name else "$name ($game)"
+}
 
 @Immutable
 data class InputControllerItem(
@@ -81,14 +85,16 @@ data class InputControllerItem(
 @Immutable
 data class InputControlsModel(
     val profiles: List<InputProfileItem>,
-    val selectedProfileId: Int,
+    val selectedKey: String,
     val opacityPercent: Int,
     val controllers: List<InputControllerItem>
-)
+) {
+    val selected: InputProfileItem? get() = profiles.firstOrNull { it.key == selectedKey }
+}
 
 @Stable
 interface InputControlsCallbacks {
-    fun onProfileSelected(profileId: Int)
+    fun onProfileSelected(key: String)
     fun onOpacityChanged(percent: Int)
     fun onAddProfile()
     fun onEditProfile()
@@ -121,7 +127,7 @@ object InputControlsComposeHost {
 
 @Composable
 private fun InputControlsScreen(model: InputControlsModel, callbacks: InputControlsCallbacks) {
-    val selectedName = model.profiles.firstOrNull { it.id == model.selectedProfileId }?.name ?: "-- Select Profile --"
+    val selectedName = model.selected?.title ?: "-- Select Profile --"
     val configuration = LocalConfiguration.current
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val activity = LocalContext.current as? MainActivity
@@ -153,8 +159,8 @@ private fun InputControlsScreen(model: InputControlsModel, callbacks: InputContr
                 ) {
                     item { ProfileSection(model, selectedName, callbacks) }
                     item { OpacityCard(model.opacityPercent, callbacks::onOpacityChanged) }
-                    item { TransferActions(callbacks) }
-                    item { EditorButton(callbacks) }
+                    item { TransferActions(model, callbacks) }
+                    item { EditorButton(model, callbacks) }
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -171,7 +177,7 @@ private fun InputControlsScreen(model: InputControlsModel, callbacks: InputContr
                         )
                     }
                     if (model.controllers.isEmpty()) item { EmptyControllers() }
-                    else items(model.controllers, key = { "controller-${it.index}-${it.name}" }) { ControllerCard(it, callbacks) }
+                    else items(model.controllers, key = { "controller-${it.index}-${it.name}" }) { ControllerCard(it, model.selected?.readOnly == true, callbacks) }
                 }
             }
         } else {
@@ -189,8 +195,8 @@ private fun PortraitContent(model: InputControlsModel, selectedName: String, cal
     ) {
         item { ProfileSection(model, selectedName, callbacks) }
         item { OpacityCard(model.opacityPercent, callbacks::onOpacityChanged) }
-        item { TransferActions(callbacks) }
-        item { EditorButton(callbacks) }
+        item { TransferActions(model, callbacks) }
+        item { EditorButton(model, callbacks) }
         item {
             Text(
                 "EXTERNAL CONTROLLERS",
@@ -201,7 +207,7 @@ private fun PortraitContent(model: InputControlsModel, selectedName: String, cal
             )
         }
         if (model.controllers.isEmpty()) item { EmptyControllers() }
-        else items(model.controllers, key = { "controller-${it.index}-${it.name}" }) { ControllerCard(it, callbacks) }
+        else items(model.controllers, key = { "controller-${it.index}-${it.name}" }) { ControllerCard(it, model.selected?.readOnly == true, callbacks) }
     }
 }
 
@@ -213,17 +219,32 @@ private fun ProfileSection(model: InputControlsModel, selectedName: String, call
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             RoundAction(Icons.Outlined.Add, "Add profile", callbacks::onAddProfile)
             Spacer(Modifier.width(10.dp))
+            if (model.selected?.readOnly == true) {
+                OutlinedButton(onClick = callbacks::onDuplicateProfile, modifier = Modifier.height(44.dp), shape = RoundedCornerShape(22.dp)) {
+                    Icon(Icons.Outlined.ContentCopy, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Clone")
+                }
+                return@Row
+            }
             RoundAction(Icons.Outlined.Edit, "Edit profile", callbacks::onEditProfile)
             Spacer(Modifier.width(10.dp))
             RoundAction(Icons.Outlined.ContentCopy, "Duplicate profile", callbacks::onDuplicateProfile)
             Spacer(Modifier.width(10.dp))
             RoundAction(Icons.Outlined.Delete, "Remove profile", callbacks::onRemoveProfile)
         }
+        model.selected?.takeIf { it.readOnly }?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Made for ${it.game} and cannot be changed. Clone it to make your own version.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
 @Composable
-private fun TransferActions(callbacks: InputControlsCallbacks) {
+private fun TransferActions(model: InputControlsModel, callbacks: InputControlsCallbacks) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
             onClick = callbacks::onImportProfile,
@@ -233,6 +254,7 @@ private fun TransferActions(callbacks: InputControlsCallbacks) {
         ) { Icon(Icons.Outlined.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("Import") }
         OutlinedButton(
             onClick = callbacks::onExportProfile,
+            enabled = model.selected?.readOnly != true,
             modifier = Modifier.weight(1f).height(48.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -241,9 +263,10 @@ private fun TransferActions(callbacks: InputControlsCallbacks) {
 }
 
 @Composable
-private fun EditorButton(callbacks: InputControlsCallbacks) {
+private fun EditorButton(model: InputControlsModel, callbacks: InputControlsCallbacks) {
     Button(
         onClick = callbacks::onOpenEditor,
+        enabled = model.selected?.readOnly != true,
         modifier = Modifier.fillMaxWidth().height(52.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
@@ -283,15 +306,17 @@ private fun ProfilePicker(model: InputControlsModel, selectedName: String, callb
         ) {
             Row(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selectedName, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (model.selected?.readOnly == true) Icon(Icons.Outlined.Lock, "Cannot be changed", Modifier.size(18.dp))
                 Icon(Icons.Outlined.KeyboardArrowDown, null)
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.fillMaxWidth(0.82f)) {
-            DropdownMenuItem(text = { Text("-- Select Profile --") }, onClick = { expanded = false; callbacks.onProfileSelected(0) })
+            DropdownMenuItem(text = { Text("-- Select Profile --") }, onClick = { expanded = false; callbacks.onProfileSelected("") })
             model.profiles.forEach { profile ->
                 DropdownMenuItem(
-                    text = { Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    onClick = { expanded = false; callbacks.onProfileSelected(profile.id) }
+                    text = { Text(profile.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = if (profile.readOnly) ({ Icon(Icons.Outlined.Lock, "Cannot be changed", Modifier.size(18.dp)) }) else null,
+                    onClick = { expanded = false; callbacks.onProfileSelected(profile.key) }
                 )
             }
         }
@@ -343,9 +368,10 @@ private fun EmptyControllers() {
 }
 
 @Composable
-private fun ControllerCard(controller: InputControllerItem, callbacks: InputControlsCallbacks) {
+private fun ControllerCard(controller: InputControllerItem, readOnly: Boolean, callbacks: InputControlsCallbacks) {
     Surface(
         onClick = { callbacks.onOpenController(controller.index) },
+        enabled = !readOnly,
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -359,7 +385,7 @@ private fun ControllerCard(controller: InputControllerItem, callbacks: InputCont
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(controller.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${controller.bindings} bindings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (readOnly) "Clone these controls to map its buttons" else "${controller.bindings} bindings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (controller.bindings > 0) IconButton(onClick = { callbacks.onRemoveController(controller.index) }) { Icon(Icons.Outlined.Delete, "Remove controller") }
             Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

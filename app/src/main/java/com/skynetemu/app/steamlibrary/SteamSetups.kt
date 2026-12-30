@@ -8,6 +8,7 @@ import com.skynetemu.app.downloads.DownloadCenter
 import com.skynetemu.app.downloads.DownloadState
 import com.skynetemu.app.platform.AppPlatforms
 import com.skynetemu.app.platform.SteamWindowsGames
+import com.winlator.cmod.inputcontrols.ControlsCatalog
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerImporter
 import com.winlator.cmod.container.ContainerManager
@@ -112,10 +113,11 @@ object SteamSetups {
 
     /** The on-screen controls are the game's, whatever it runs on. Drivers and Proton are not taken over: those of one platform are wrong for another. */
     private fun keepControls(context: Context, from: String?, to: File) {
-        val controls = from?.let { SteamGameLibrary.shortcut(context, it) }?.getExtra("inputControlsProfile").orEmpty()
+        val old = from?.let { SteamGameLibrary.shortcut(context, it) } ?: return
         val shortcut = SteamGameLibrary.shortcut(context, to.path) ?: return
-        if (controls.isEmpty() || shortcut.getExtra("inputControlsProfile").isNotEmpty()) return
-        shortcut.putExtra("inputControlsProfile", controls)
+        val extras = listOf(ControlsCatalog.EXTRA, ControlsCatalog.LEGACY_EXTRA)
+        if (extras.any { shortcut.getExtra(it).isNotEmpty() } || extras.all { old.getExtra(it).isEmpty() }) return
+        for (extra in extras) shortcut.putExtra(extra, old.getExtra(extra).ifEmpty { null })
         shortcut.saveData()
     }
 

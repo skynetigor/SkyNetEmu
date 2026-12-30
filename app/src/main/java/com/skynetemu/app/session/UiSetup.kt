@@ -207,13 +207,6 @@ class UiSetup(
         }
 
         if (shortcut != null) {
-            val controlsProfile = shortcut.getExtra("controlsProfile")
-            if (!controlsProfile.isEmpty()) {
-                val profile = host.inputControlsManager!!.getProfile(Integer.parseInt(controlsProfile))
-                if (profile != null)
-                    inputPresenter.showInputControls(profile)
-            }
-
             touchpadView.setInputMode(host.touchInputMode, host.linuxSession)
             if (host.simulateTouchScreen) {
                 renderer.setCursorVisible(false)

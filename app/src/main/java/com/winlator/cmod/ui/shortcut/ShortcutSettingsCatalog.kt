@@ -103,6 +103,8 @@ internal object ShortcutSettingsCatalog {
         // Input
         s("input.mode", "Input mode", ShortcutSection.INPUT, linux = listOf("linuxTouchMode", "simTouchScreen"), windows = listOf("touchInputMode"),
             note = "simTouchScreen is the older key, kept in step with linuxTouchMode"),
+        s("input.controls", "Controls Profile", ShortcutSection.INPUT, linux = listOf("controlsProfile", "inputControlsProfile"), windows = listOf("controlsProfile", "inputControlsProfile"),
+            note = "ControlsCatalog: a profile's number, game:<adapter>/<layout>, or none; inputControlsProfile is the older key (a name)"),
         s("input.keyboard", "Keyboard button on the screen", ShortcutSection.INPUT, linux = listOf("linuxKeyboardButton")),
         s("input.autoKeyboard", "Open the keyboard when a text field is tapped", ShortcutSection.INPUT, linux = listOf("linuxAutoKeyboard")),
         // Environment

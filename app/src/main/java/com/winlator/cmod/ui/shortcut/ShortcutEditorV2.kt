@@ -96,7 +96,7 @@ import com.skynetemu.app.features.FrameGenerationFeature
 import com.skynetemu.app.features.FrameGenerationFeatures
 import com.winlator.cmod.lsfg.LsfgManager
 import com.winlator.cmod.fexcore.FEXCorePresetManager
-import com.winlator.cmod.inputcontrols.InputControlsManager
+import com.winlator.cmod.inputcontrols.ControlsCatalog
 import com.winlator.cmod.midi.MidiManager
 import com.winlator.cmod.ui.settings.ContainersSettingsActivity
 import com.winlator.cmod.ui.settings.CpuSelectorRow
@@ -244,7 +244,10 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
     var fexPreset by mutableStateOf(shortcut.getExtra("fexcorePreset", container.getFEXCorePreset()))
     var boxPreset by mutableStateOf(shortcut.getExtra("box64Preset", container.getBox64Preset()))
 
-    var controlsProfile by mutableStateOf(shortcut.getExtra("controlsProfile", "0"))
+    private val controls = ControlsCatalog.options(container.manager.context, shortcut)
+    val controlsOptions: Map<String, String> = controls.second
+    var controlsProfile by mutableStateOf(controls.first)
+
     // How the picture is scaled: the shortcut's own value, else its container's (the same rule as a Linux shortcut), as 0, 1 or 2.
     var scaling by mutableStateOf(
         shortcut.getExtra("fullscreenStretched").ifEmpty {
@@ -480,11 +483,6 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
     val gpuNames = remember { loadShortcutGpuNamesV2(context) }
     val fexPresets = remember { FEXCorePresetManager.getPresets(context).associate { it.id to it.name } }
     val boxPresets = remember { Box64PresetManager.getPresets("box64", context).associate { it.id to it.name } }
-    val profiles = remember {
-        linkedMapOf("0" to "None").apply {
-            InputControlsManager(context).getProfiles(true).forEach { put(it.id.toString(), it.name) }
-        }
-    }
     val catalog by produceState<SettingsCatalog?>(null, state.arm64, state.revision, state.dxvkVersion, state.vkd3dVersion, state.driverVersion) {
         value = loadSettingsCatalog(
             context, state.arm64, state.dxvkVersion, state.vkd3dVersion,
@@ -652,7 +650,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                         ShortcutCategoryV2(
                             category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
-                            profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
+                            containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
                             ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner, ::installBuild
                         )
                     }
@@ -678,7 +676,7 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
                         ShortcutCategoryV2(
                             category, state, catalog, graphicsEntries, audioEntries,
                             wrapperEntries, localeEntries, soundFonts, gpuNames, fexPresets, boxPresets,
-                            profiles, containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
+                            containers, ::environmentLabel, ::changeContainer, ::createContainer, ::enterContainer,
                             ::installRuntime, ::installDriver, context, runtimeOptions, ::changeRunner, ::installBuild
                         )
                     }
@@ -1126,7 +1124,6 @@ private fun ShortcutCategoryV2(
     gpuNames: List<String>,
     fexPresets: Map<String, String>,
     boxPresets: Map<String, String>,
-    profiles: Map<String, String>,
     containers: List<Container>,
     environmentLabel: (Container) -> String,
     changeContainer: (Int) -> Unit,
@@ -1508,7 +1505,11 @@ private fun ShortcutCategoryV2(
 
         "Input" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsCard {
-                SettingMappedChoice("Controls Profile", s.controlsProfile, profiles) { s.controlsProfile = it; s.extra("controlsProfile", it.takeUnless { id -> id == "0" }) }
+                SettingMappedChoice("Controls Profile", s.controlsProfile, s.controlsOptions) {
+                    s.controlsProfile = it
+                    s.shortcut.putExtra(ControlsCatalog.LEGACY_EXTRA, null)
+                    s.extra(ControlsCatalog.EXTRA, it.ifEmpty { null })
+                }
                 SettingsDivider()
                 SettingToggle("Exclusive Input", s.exclusive) {
                     s.exclusive = it

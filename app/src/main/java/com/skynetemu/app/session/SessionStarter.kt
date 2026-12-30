@@ -601,18 +601,13 @@ class SessionStarter(
 
     /** The notification, the UI setup on the UI thread (after a portrait rotation when the screen is tall), then the program on a worker. */
     fun launch() {
-        val controlsProfile = host.shortcut?.getExtra("controlsProfile", "") ?: ""
-
         sessionNotification.post()
 
         val runnable = Runnable {
             uiSetup.setup()
             host.applyCursorVisibility()
             sidebarInputPresenter.setupSidebarControls()
-            if (controlsProfile.isEmpty()) {
-
-                sidebarInputPresenter.simulateConfirmInputControlsDialog()
-            }
+            sidebarInputPresenter.simulateConfirmInputControlsDialog()
             // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
             Executors.newSingleThreadExecutor().execute {
                 AppPlatforms.forProgram(host.container!!, host.shortcut?.path).launcher().start(activity)

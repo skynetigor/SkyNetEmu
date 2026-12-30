@@ -28,6 +28,19 @@ sealed interface GamePolicy {
     object None : GamePolicy
 }
 
+/** One on-screen layout of a game: the app's asset `inputcontrols/games/<adapter id>/<id>.json`. [formerNames]: what the same layout was called before. */
+data class ControlLayout(val id: String, val name: String, val formerNames: List<String> = emptyList()) {
+    init { require(Regex("[a-z0-9][a-z0-9-]*").matches(id)) { "invalid layout id '$id'" } }
+}
+
+/**
+ * The on-screen controls made for one game. They are offered in that game only and cannot be changed (a person clones one to make their own).
+ * The first layout is the one the game starts with; [label] is the game's short name for the lists.
+ */
+data class GameControls(val label: String, val layouts: List<ControlLayout>) {
+    init { require(layouts.isNotEmpty() && layouts.map { it.id }.toSet().size == layouts.size) { "a game's controls need layouts with different ids" } }
+}
+
 /**
  * What one game needs on top of the shared launch, per game and platform. Every hook has a default that changes nothing, so an adapter
  * lists only what its game needs. Shared code asks the [GameAdapterRegistry]; it never checks for a game itself.
@@ -53,6 +66,9 @@ interface GameAdapter {
     fun extensions(): List<Extension> = emptyList()
 
     fun policy(): GamePolicy = GamePolicy.None
+
+    /** The on-screen controls made for this game, or null when it has none of its own. */
+    fun controls(): GameControls? = null
 
     /**
      * The features of this game on [platform] ([GameFeature]s with that platform's integration), in the order they run at launch. Nothing

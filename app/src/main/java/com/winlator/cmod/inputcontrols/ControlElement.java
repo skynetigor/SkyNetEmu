@@ -804,7 +804,7 @@ public class ControlElement {
         boolean isCustom = false;
         if (customIconPath != null) {
             if (customIconBitmap == null || customIconBitmap.isRecycled()) {
-                customIconBitmap = android.graphics.BitmapFactory.decodeFile(customIconPath);
+                customIconBitmap = ControlsCatalog.decodeIcon(inputControlsView.getContext(), customIconPath);
                 if (customIconBitmap == null && !customIconErrorReported) {
                     Log.w("ControlElement", "Cannot decode controls icon " + customIconPath);
                     customIconErrorReported = true;

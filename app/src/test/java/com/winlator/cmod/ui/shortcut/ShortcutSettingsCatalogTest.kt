@@ -44,7 +44,7 @@ class ShortcutSettingsCatalogTest {
                 lsfgPresent = "", flowScale = "", engineChanged = true, frameGenEngine = "", profileId = "", profileVersion = "", noSteam = "", gameRoot = "",
                 bionic = "", directFex = "", presetId = "", emulatorChoice = "", emulatorId = "", emulatorPreset = "", rootfsId = "", fexPreset = "",
                 cross86Preset = "", fexThunks = "", glVendor = "", tuSysmem = "", isolateGameGpu = "", rendererDriverId = "", rendererPresentMode = "", rendererFilterMode = "", driverId = "",
-                androidGraphicsConfig = "", gpuMemory = "", glDriver = "", vulkanPresent = "", keyboardButton = "", autoKeyboard = "",
+                androidGraphicsConfig = "", gpuMemory = "", glDriver = "", vulkanPresent = "", keyboardButton = "", autoKeyboard = "", controlsProfile = "",
             )
         ).keys
         val known = ShortcutSettingsCatalog.linuxKeys + ShortcutSettingsCatalog.otherKeys

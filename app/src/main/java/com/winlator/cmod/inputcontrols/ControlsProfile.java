@@ -30,10 +30,70 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
     private boolean virtualGamepad = false;
     private final Context context;
     private GamepadState gamepadState;
+    /** The layout of a game that comes with the app ("<game>/<layout>"), or null for a file of the user's. */
+    private final String gameLayout;
+    private String gameId;
+    private String replaces;
 
     public ControlsProfile(Context context, int id) {
+        this(context, id, null, null);
+    }
+
+    private ControlsProfile(Context context, int id, String gameId, String layoutId) {
         this.context = context;
         this.id = id;
+        this.gameId = gameId;
+        this.gameLayout = layoutId == null ? null : gameId + "/" + layoutId;
+    }
+
+    /** A layout that comes with the app for one game. Its number is negative: it has no file, and nothing about it can be saved. */
+    static ControlsProfile ofGame(Context context, int index, String gameId, String layoutId, String name) {
+        ControlsProfile profile = new ControlsProfile(context, -1 - index, gameId, layoutId);
+        profile.name = name;
+        JSONObject data = profile.read();
+        if (data != null) profile.cursorSpeed = (float)data.optDouble("cursorSpeed", 1);
+        return profile;
+    }
+
+    /** What a shortcut or a setting stores to name this profile. */
+    public String getKey() {
+        return gameLayout != null ? ControlsCatalog.GAME_PREFIX + gameLayout : String.valueOf(id);
+    }
+
+    /** Comes with the app: it can be used and cloned, not changed. */
+    public boolean isReadOnly() {
+        return gameLayout != null;
+    }
+
+    /** The adapter id of the one game the profile is for, or null for a profile that any game can use. */
+    public String getGameId() {
+        return gameId;
+    }
+
+    void setGameId(String gameId) {
+        this.gameId = gameId;
+    }
+
+    /** The name of the game's layout this edited copy took the place of (see GameControlsMigration), or null. */
+    String getReplaces() {
+        return replaces;
+    }
+
+    void setReplaces(String replaces) {
+        this.replaces = replaces;
+    }
+
+    /** The profile's data; null when there is none or it cannot be read. */
+    JSONObject read() {
+        try {
+            if (gameLayout != null) return new JSONObject(FileUtils.readString(context, ControlsCatalog.GAMES_FOLDER + "/" + gameLayout + ".json"));
+            File file = getProfileFile(context, id);
+            return file.isFile() ? new JSONObject(FileUtils.readString(file)) : null;
+        }
+        catch (JSONException | RuntimeException e) {
+            android.util.Log.w("ControlsProfile", "Cannot read the controls " + getKey(), e);
+            return null;
+        }
     }
 
     public String getName() {
@@ -124,12 +184,18 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
     }
 
     public void save() {
+        if (isReadOnly()) {
+            android.util.Log.e("ControlsProfile", "The controls " + getKey() + " come with the app and cannot be changed", new IllegalStateException());
+            return;
+        }
         File file = getProfileFile(context, id);
 
         try {
             JSONObject data = new JSONObject();
             data.put("id", id);
             data.put("name", name);
+            if (gameId != null) data.put("game", gameId);
+            if (replaces != null) data.put("replaces", replaces);
             data.put("cursorSpeed", Float.valueOf(cursorSpeed));
             if (themeColor != 0) data.put("themeColor", themeColor);
 
@@ -185,11 +251,10 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
         controllers.clear();
         controllersLoaded = false;
 
-        File file = getProfileFile(context, id);
-        if (!file.isFile()) return controllers;
+        JSONObject profileJSONObject = read();
+        if (profileJSONObject == null) return controllers;
 
         try {
-            JSONObject profileJSONObject = new JSONObject(FileUtils.readString(file));
             if (!profileJSONObject.has("controllers")) return controllers;
             JSONArray controllersJSONArray = profileJSONObject.getJSONArray("controllers");
             for (int i = 0; i < controllersJSONArray.length(); i++) {
@@ -222,11 +287,10 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
         elementsLoaded = false;
         virtualGamepad = false;
 
-        File file = getProfileFile(context, id);
-        if (!file.isFile()) return;
+        JSONObject profileJSONObject = read();
+        if (profileJSONObject == null) return;
 
         try {
-            JSONObject profileJSONObject = new JSONObject(FileUtils.readString(file));
             if (profileJSONObject.has("themeColor")) themeColor = profileJSONObject.getInt("themeColor");
             JSONArray elementsJSONArray = profileJSONObject.getJSONArray("elements");
             for (int i = 0; i < elementsJSONArray.length(); i++) {
@@ -246,6 +310,7 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
                 if (elementJSONObject.has("customColor")) element.setCustomColor(elementJSONObject.getInt("customColor"));
                 if (elementJSONObject.has("mouseMoveMode")) element.setMouseMoveMode(elementJSONObject.getBoolean("mouseMoveMode"));
                 if (elementJSONObject.has("customIconPath")) element.setCustomIconPath(elementJSONObject.getString("customIconPath"));
+                if (gameLayout != null && elementJSONObject.has("icon")) element.setCustomIconPath(ControlsCatalog.iconAsset(gameId, elementJSONObject.getString("icon")));
                 if (elementJSONObject.has("iconRotates")) element.setIconRotates(elementJSONObject.getBoolean("iconRotates"));
                 if (elementJSONObject.has("holdButton")) element.setHoldButton(Binding.valueOf(elementJSONObject.getString("holdButton")));
 

@@ -82,7 +82,11 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private View mainToolbar;
     public final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
     private boolean editInputControls = false;
-    private int selectedProfileId;
+    /** The controls screen of a running game: the profile it uses (ControlsProfile.getKey) and the adapter id of a game with controls of its own. */
+    public static final String EXTRA_CONTROLS = "controls_profile", EXTRA_CONTROLS_GAME = "controls_game";
+    /** The result: the clone of the game's controls that was made there. */
+    public static final String RESULT_CLONED_CONTROLS = "cloned_controls";
+    private String selectedControls, controlsGame;
     private Intent notificationService;
     private SharedPreferences sharedPreferences;
     private ContainerManager containerManager;
@@ -208,7 +212,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         com.skynetemu.app.downloads.DownloadNavigation.fromIntent(intent);
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
         if (editInputControls) {
-            selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
+            selectedControls = intent.getStringExtra(EXTRA_CONTROLS);
+            controlsGame = intent.getStringExtra(EXTRA_CONTROLS_GAME);
             if (actionBar != null) {
                 actionBar.setDisplayHomeAsUpEnabled(true);
                 actionBar.setHomeAsUpIndicator(R.drawable.ui_ic_back);
@@ -430,7 +435,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 show(new ContainersFragment(), false);
                 break;
             case R.id.main_menu_input_controls:
-                show(InputControlsFragment.newInstance(selectedProfileId), false);
+                show(InputControlsFragment.newInstance(selectedControls, controlsGame), false);
                 break;
             case R.id.main_menu_downloads:
                 show(new com.skynetemu.app.downloads.DownloadsFragment(), false);
@@ -516,7 +521,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             Fragment destination = null;
             if (menuItemId == R.id.main_menu_settings) destination = new SettingsFragment();
             else if (menuItemId == R.id.main_menu_containers) destination = new ContainersFragment();
-            else if (menuItemId == R.id.main_menu_input_controls) destination = InputControlsFragment.newInstance(selectedProfileId);
+            else if (menuItemId == R.id.main_menu_input_controls) destination = InputControlsFragment.newInstance(selectedControls, controlsGame);
             else if (menuItemId == R.id.main_menu_downloads) destination = new com.skynetemu.app.downloads.DownloadsFragment();
             if (destination != null) {
                 getSupportFragmentManager().beginTransaction()

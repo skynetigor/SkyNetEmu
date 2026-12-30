@@ -2,6 +2,7 @@ package com.winlator.cmod.ui.shortcut
 
 import com.skynetemu.app.features.FrameGenerationFeature
 import com.skynetemu.app.features.HudFeature
+import com.winlator.cmod.inputcontrols.ControlsCatalog
 import com.winlator.cmod.gameprofile.GameProfiles
 import com.winlator.cmod.linux.LinuxBionicSession
 import com.winlator.cmod.linux.LinuxDirectFexBridge
@@ -39,6 +40,8 @@ internal class LinuxShortcutValues(
     val tuSysmem: String, val isolateGameGpu: String,
     val rendererDriverId: String, val rendererPresentMode: String, val rendererFilterMode: String, val driverId: String, val androidGraphicsConfig: String, val gpuMemory: String,
     val glDriver: String, val vulkanPresent: String, val keyboardButton: String, val autoKeyboard: String,
+    /** The on-screen controls (ControlsProfile.getKey), "" for the default. */
+    val controlsProfile: String,
 )
 
 internal object LinuxShortcutSave {
@@ -111,6 +114,8 @@ internal object LinuxShortcutSave {
         out[LinuxSession.EXTRA_VULKAN_PRESENT] = v.vulkanPresent.ifEmpty { null }
         out[LinuxSession.EXTRA_KEYBOARD_BUTTON] = v.keyboardButton.ifEmpty { null }
         out[LinuxSession.EXTRA_AUTO_KEYBOARD] = v.autoKeyboard.ifEmpty { null }
+        out[ControlsCatalog.EXTRA] = v.controlsProfile.ifEmpty { null }
+        out[ControlsCatalog.LEGACY_EXTRA] = null   // the older name of the same choice
         out[LinuxShortcutDefaults.EXTRA_OWN] = "1"
         return out
     }

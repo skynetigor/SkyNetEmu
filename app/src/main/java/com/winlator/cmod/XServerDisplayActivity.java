@@ -430,7 +430,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
-            sidebarInputPresenter.onControlsEditorResult();
+            sidebarInputPresenter.onControlsEditorResult(data);
         }
     }
 
@@ -621,7 +621,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
 
     public ActivityResultLauncher<Intent> controlsEditorActivityResultLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
-            result -> sidebarInputPresenter.onControlsEditorResult());
+            result -> sidebarInputPresenter.onControlsEditorResult(result.getData()));
 
     private void wireSidebarListeners(boolean enableLogs) {
 

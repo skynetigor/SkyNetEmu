@@ -23,6 +23,7 @@ import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.Callback;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.HttpUtils;
+import com.winlator.cmod.inputcontrols.ControlsCatalog;
 import com.winlator.cmod.inputcontrols.ControlsProfile;
 import com.winlator.cmod.inputcontrols.ExternalController;
 import com.winlator.cmod.inputcontrols.InputControlsManager;
@@ -38,12 +39,13 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class InputControlsFragment extends Fragment {
     private static final String INPUT_CONTROLS_URL =
             "https://raw.githubusercontent.com/brunodev85/winlator/main/input_controls/%s";
-    private static final String ARG_SELECTED_PROFILE_ID = "selected_profile_id";
+    private static final String ARG_SELECTED = "selected", ARG_GAME = "game";
 
     private InputControlsManager manager;
     private ControlsProfile currentProfile;
@@ -51,15 +53,17 @@ public class InputControlsFragment extends Fragment {
     private SharedPreferences preferences;
     private ComposeView composeView;
     private ArrayList<ExternalController> visibleControllers = new ArrayList<>();
-    private int selectedProfileId;
+    /** The game this screen was opened from, when it brings controls of its own: they are listed too. */
+    private com.skynetemu.core.api.games.GameAdapter game;
 
     public InputControlsFragment() {
     }
 
-    public static InputControlsFragment newInstance(int selectedProfileId) {
+    public static InputControlsFragment newInstance(@Nullable String selected, @Nullable String game) {
         InputControlsFragment fragment = new InputControlsFragment();
         Bundle args = new Bundle();
-        args.putInt(ARG_SELECTED_PROFILE_ID, selectedProfileId);
+        args.putString(ARG_SELECTED, selected);
+        args.putString(ARG_GAME, game);
         fragment.setArguments(args);
         return fragment;
     }
@@ -69,9 +73,7 @@ public class InputControlsFragment extends Fragment {
         super.onCreate(savedInstanceState);
         setHasOptionsMenu(false);
         manager = new InputControlsManager(requireContext());
-        selectedProfileId = getArguments() != null
-                ? getArguments().getInt(ARG_SELECTED_PROFILE_ID, 0)
-                : 0;
+        game = getArguments() != null ? ControlsCatalog.gameById(getArguments().getString(ARG_GAME)) : null;
         preferences = PreferenceManager.getDefaultSharedPreferences(requireContext());
     }
 
@@ -83,7 +85,7 @@ public class InputControlsFragment extends Fragment {
             @Nullable Bundle savedInstanceState
     ) {
         Context context = requireContext();
-        currentProfile = selectedProfileId > 0 ? manager.getProfile(selectedProfileId) : null;
+        if (currentProfile == null && getArguments() != null) currentProfile = find(getArguments().getString(ARG_SELECTED));
         composeView = InputControlsComposeHost.create(context, buildModel(), createCallbacks());
         return composeView;
     }
@@ -131,8 +133,8 @@ public class InputControlsFragment extends Fragment {
     private InputControlsCallbacks createCallbacks() {
         return new InputControlsCallbacks() {
             @Override
-            public void onProfileSelected(int profileId) {
-                currentProfile = profileId > 0 ? manager.getProfile(profileId) : null;
+            public void onProfileSelected(@NonNull String key) {
+                currentProfile = find(key);
                 refreshCompose();
             }
 
@@ -153,7 +155,7 @@ public class InputControlsFragment extends Fragment {
 
             @Override
             public void onEditProfile() {
-                if (currentProfile == null) {
+                if (currentProfile == null || currentProfile.isReadOnly()) {
                     showNoProfileToast();
                     return;
                 }
@@ -175,19 +177,13 @@ public class InputControlsFragment extends Fragment {
                     showNoProfileToast();
                     return;
                 }
-                ContentDialog.confirm(
-                        requireContext(),
-                        R.string.do_you_want_to_duplicate_this_profile,
-                        () -> {
-                            currentProfile = manager.duplicateProfile(currentProfile);
-                            refreshCompose();
-                        }
-                );
+                if (currentProfile.isReadOnly()) duplicate();
+                else ContentDialog.confirm(requireContext(), R.string.do_you_want_to_duplicate_this_profile, () -> duplicate());
             }
 
             @Override
             public void onRemoveProfile() {
-                if (currentProfile == null) {
+                if (currentProfile == null || currentProfile.isReadOnly()) {
                     showNoProfileToast();
                     return;
                 }
@@ -229,10 +225,32 @@ public class InputControlsFragment extends Fragment {
         };
     }
 
+    /** The game's own controls (when the screen was opened from it), then every profile of the user's. */
+    private List<ControlsProfile> profiles() {
+        List<ControlsProfile> profiles = new ArrayList<>(ControlsCatalog.layouts(requireContext(), game));
+        profiles.addAll(manager.getProfiles());
+        return profiles;
+    }
+
+    private ControlsProfile find(String key) {
+        for (ControlsProfile profile : profiles()) if (profile.getKey().equals(key)) return profile;
+        return null;
+    }
+
+    private void duplicate() {
+        ControlsProfile copy = manager.duplicateProfile(currentProfile);
+        if (copy == null) return;
+        // The game this was opened from goes on with the clone of its controls.
+        if (game != null && currentProfile.isReadOnly())
+            requireActivity().setResult(Activity.RESULT_OK, new Intent().putExtra(MainActivity.RESULT_CLONED_CONTROLS, copy.getKey()));
+        currentProfile = copy;
+        refreshCompose();
+    }
+
     private InputControlsModel buildModel() {
         ArrayList<InputProfileItem> profileItems = new ArrayList<>();
-        for (ControlsProfile profile : manager.getProfiles()) {
-            profileItems.add(new InputProfileItem(profile.id, profile.getName()));
+        for (ControlsProfile profile : profiles()) {
+            profileItems.add(new InputProfileItem(profile.getKey(), profile.getName(), ControlsCatalog.label(profile), profile.isReadOnly()));
         }
 
         visibleControllers = collectVisibleControllers();
@@ -253,7 +271,7 @@ public class InputControlsFragment extends Fragment {
         ) * 100.0f);
         return new InputControlsModel(
                 profileItems,
-                currentProfile != null ? currentProfile.id : 0,
+                currentProfile != null ? currentProfile.getKey() : "",
                 opacity,
                 controllerItems
         );
@@ -306,7 +324,7 @@ public class InputControlsFragment extends Fragment {
     }
 
     private void exportCurrentProfile() {
-        if (currentProfile == null) {
+        if (currentProfile == null || currentProfile.isReadOnly()) {
             showNoProfileToast();
             return;
         }
@@ -320,7 +338,7 @@ public class InputControlsFragment extends Fragment {
     }
 
     private void openControlsEditor() {
-        if (currentProfile == null) {
+        if (currentProfile == null || currentProfile.isReadOnly()) {
             showNoProfileToast();
             return;
         }
@@ -331,7 +349,7 @@ public class InputControlsFragment extends Fragment {
     }
 
     private void openController(int index) {
-        if (currentProfile == null) {
+        if (currentProfile == null || currentProfile.isReadOnly()) {
             showNoProfileToast();
             return;
         }
@@ -345,7 +363,7 @@ public class InputControlsFragment extends Fragment {
     }
 
     private void removeController(int index) {
-        if (currentProfile == null || index < 0 || index >= visibleControllers.size()) return;
+        if (currentProfile == null || currentProfile.isReadOnly() || index < 0 || index >= visibleControllers.size()) return;
         ExternalController controller = visibleControllers.get(index);
         ContentDialog.confirm(
                 requireContext(),

@@ -36,6 +36,10 @@ public class ExternalControllerBindingsActivity extends AppCompatActivity {
         int profileId = intent.getIntExtra("profile_id", 0);
         profile = InputControlsManager.loadProfile(this, ControlsProfile.getProfileFile(this, profileId));
         String controllerId = intent.getStringExtra("controller_id");
+        if (profile == null || controllerId == null) {
+            finish();
+            return;
+        }
 
         controller = profile.getController(controllerId);
         if (controller == null) {

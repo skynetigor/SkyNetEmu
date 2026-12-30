@@ -96,12 +96,14 @@ public class InputControlsManager {
     public void loadProfiles(boolean ignoreTemplates) {
         File profilesDir = InputControlsManager.getProfilesDir(context);
         copyAssetProfilesIfNeeded();
+        GameControlsMigration.run(context);
 
         ArrayList<ControlsProfile> profiles = new ArrayList<>();
         File[] files = profilesDir.listFiles();
         if (files != null) {
             for (File file : files) {
-                ControlsProfile profile = loadProfile(context, file);
+                ControlsProfile profile = file.getName().endsWith(".icp") ? loadProfile(context, file) : null;
+                if (profile == null) continue;
                 if (!(ignoreTemplates && profile.isTemplate())) profiles.add(profile);
                 maxProfileId = Math.max(maxProfileId, profile.id);
             }
@@ -120,12 +122,13 @@ public class InputControlsManager {
         return profile;
     }
 
+    /** An editable copy, with icons of its own; a copy of a game's layout stays with that game. Null when the source cannot be read. */
     public ControlsProfile duplicateProfile(ControlsProfile source) {
         String newName;
         for (int i = 1;;i++) {
             newName = source.getName() + " ("+i+")";
             boolean found = false;
-            for (ControlsProfile profile : profiles) {
+            for (ControlsProfile profile : getProfiles()) {
                 if (profile.getName().equals(newName)) {
                     found = true;
                     break;
@@ -138,20 +141,29 @@ public class InputControlsManager {
         File newFile = ControlsProfile.getProfileFile(context, newId);
 
         try {
-            JSONObject data = new JSONObject(FileUtils.readString(ControlsProfile.getProfileFile(context, source.id)));
+            JSONObject data = source.read();
+            if (data == null) return null;
             data.put("id", newId);
             data.put("name", newName);
-            if (data.has("template")) data.remove("template");
+            data.remove("template");
+            data.remove("replaces");
+            if (source.getGameId() != null) data.put("game", source.getGameId());
+            ControlsCatalog.ownIcons(context, data, newId, source.getGameId());
             FileUtils.writeString(newFile, data.toString());
         }
-        catch (JSONException e) {}
+        catch (JSONException e) {
+            return null;
+        }
 
         ControlsProfile profile = loadProfile(context, newFile);
+        if (profile == null) return null;
         profiles.add(profile);
         return profile;
     }
 
     public void removeProfile(ControlsProfile profile) {
+        if (profile.isReadOnly()) return;
+        FileUtils.delete(ControlsCatalog.iconsFolder(context, profile.id));
         File file = ControlsProfile.getProfileFile(context, profile.id);
         if (file.isFile() && file.delete()) profiles.remove(profile);
     }
@@ -186,6 +198,7 @@ public class InputControlsManager {
     }
 
     public File exportProfile(ControlsProfile profile) {
+        if (profile.isReadOnly()) return null;
         File destination;
         SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(context);
         String winlatorPath = sp.getString("winlator_path_uri", null);
@@ -216,7 +229,7 @@ public class InputControlsManager {
             String profileName = null;
             float cursorSpeed = Float.NaN;
             int themeColor = 0;
-            int fieldsRead = 0;
+            String gameId = null, replaces = null;
 
             reader.beginObject();
             while (reader.hasNext()) {
@@ -224,30 +237,31 @@ public class InputControlsManager {
 
                 if (name.equals("id")) {
                     profileId = reader.nextInt();
-                    fieldsRead++;
                 }
                 else if (name.equals("name")) {
                     profileName = reader.nextString();
-                    fieldsRead++;
                 }
                 else if (name.equals("cursorSpeed")) {
                     cursorSpeed = (float) reader.nextDouble();
-                    fieldsRead++;
                 }
                 else if (name.equals("themeColor")) {
                     themeColor = reader.nextInt();
-                    fieldsRead++;
                 }
-                else {
-                    if (fieldsRead == 4) break;
-                    reader.skipValue();
+                else if (name.equals("game")) {
+                    gameId = reader.nextString();
                 }
+                else if (name.equals("replaces")) {
+                    replaces = reader.nextString();
+                }
+                else reader.skipValue();
             }
 
             ControlsProfile profile = new ControlsProfile(context, profileId);
             profile.setName(profileName);
             profile.setCursorSpeed(cursorSpeed);
             profile.setThemeColor(themeColor);
+            profile.setGameId(gameId);
+            profile.setReplaces(replaces);
             return profile;
         }
         catch (IOException e) {

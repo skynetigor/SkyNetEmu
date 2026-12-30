@@ -209,7 +209,7 @@ private fun SettingsScreen(model: SettingsModel, callbacks: SettingsCallbacks) {
         EditorCategory("components", "Components", "Wine, Proton, DXVK, VKD3D and runtimes", false, onOpen = callbacks::onOpenComponents),
         EditorCategory("input_controls", stringResource(R.string.input_controls), "On-screen layouts and controllers", false, onOpen = {
             activity?.supportFragmentManager?.beginTransaction()
-                ?.replace(R.id.FLFragmentContainer, com.winlator.cmod.InputControlsFragment.newInstance(0))
+                ?.replace(R.id.FLFragmentContainer, com.winlator.cmod.InputControlsFragment.newInstance(null, null))
                 ?.addToBackStack("input_controls")?.commit()
         }),
         EditorCategory("steam", "Steam", model.steamAccountSummary, false) {

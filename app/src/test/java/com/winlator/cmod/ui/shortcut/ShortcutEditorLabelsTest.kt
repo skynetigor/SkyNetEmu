@@ -21,6 +21,7 @@ class ShortcutEditorLabelsTest {
     private val linuxRows = setOf(
         "BCN Emulation",
         "Box64 Preset",
+        "Controls Profile",
         "Cross86 Preset",
         "Disable Present Wait",
         "Driver Present Mode",

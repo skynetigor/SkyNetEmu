@@ -11,7 +11,7 @@ class LinuxShortcutSaveTest {
     private fun values(
         options: String = "", envVars: String = "", nonSteam: Boolean = false, cpu: List<Boolean> = listOf(true, true),
         touch: String = "native", hud: String = "0", bionic: String = "0", engineChanged: Boolean = false, size: String = " 1280x720 ",
-        rendererDriverId: String = "auto", rendererPresentMode: String = "", rendererFilterMode: String = "", gameSettings: Map<String, String?> = emptyMap(),
+        rendererDriverId: String = "auto", rendererPresentMode: String = "", rendererFilterMode: String = "", gameSettings: Map<String, String?> = emptyMap(), controlsProfile: String = "",
     ) = LinuxShortcutValues(
         options = options, envVars = envVars, runtimeId = "bannerlator-r9", nonSteam = nonSteam, cpuSelected = cpu,
         fps = "0", hud = hud, size = size, fit = "1", touch = touch, steamClient = "", steamOffline = "1", upscaler = "",
@@ -20,7 +20,7 @@ class LinuxShortcutSaveTest {
         bionic = bionic, directFex = "1", presetId = "", emulatorChoice = "fex", emulatorId = "fex-2611", emulatorPreset = "", rootfsId = "", fexPreset = "",
         cross86Preset = "", fexThunks = "1", glVendor = "nvidia", tuSysmem = "0", isolateGameGpu = "0",
         rendererDriverId = rendererDriverId, rendererPresentMode = rendererPresentMode, rendererFilterMode = rendererFilterMode, driverId = "", androidGraphicsConfig = "", gpuMemory = "0", glDriver = "zink", vulkanPresent = "native",
-        keyboardButton = "1", autoKeyboard = "1",
+        keyboardButton = "1", autoKeyboard = "1", controlsProfile = controlsProfile,
     )
 
     /** The keys the editor writes for a Steam game, one by one (the two renderer keys after rendererDriverId were added on 2026-12-25 with the Video parity). A change to this list is a change to what an old shortcut or app reads. */
@@ -30,7 +30,7 @@ class LinuxShortcutSaveTest {
         "lsfgPresentMode", "lsfgFlowScale", "gameProfile", "gameProfileVersion", "noSteam", "gameRoot", "linuxBionic", "linuxDirectFex", "containerConfig",
         "linuxEmulator", "linuxEmulatorId", "linuxEmulatorPreset", "linuxRootfsId", "linuxFexPreset", "linuxCross86Preset", "linuxFexThunks",
         "linuxGlVendor", "linuxTuSysmem", "linuxIsolateGameGpu", "rendererDriverId", "rendererPresentMode", "rendererFilterMode", "linuxVulkanDriver", "graphicsDriverConfig", "linuxGpuMemoryMB",
-        "linuxGlDriver", "linuxVulkanPresent", "linuxKeyboardButton", "linuxAutoKeyboard", "linuxOwnSettings",
+        "linuxGlDriver", "linuxVulkanPresent", "linuxKeyboardButton", "linuxAutoKeyboard", "controlsProfile", "inputControlsProfile", "linuxOwnSettings",
     )
 
     @Test
