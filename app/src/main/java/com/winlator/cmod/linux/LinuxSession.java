@@ -499,9 +499,8 @@ public final class LinuxSession {
     /** A program that no route without PRoot can run: a command that says why and exits, so the usual program-stopped dialog explains it. */
     private static Launch noRoute(File home, LinuxRuntimeSelector.Input facts) {
         String why = facts.elfMachine == 3
-                ? "This is a 32-bit x86 program. It would need PRoot, which only the Steam client uses now, so it cannot start from a shortcut. Use a 64-bit build of the program."
-                : "This program has no way to run without PRoot (x86-64 programs run on the Android Box64, FEX or Cross86, AArch64 programs on the Android or glibc loader), "
-                        + "and PRoot is used only for the Steam client now. Check that it is an x86-64 or AArch64 Linux program and that the x86 emulator and root filesystem are installed.";
+                ? "This is a 32-bit x86 program, which cannot start from a shortcut. Use a 64-bit build of the program."
+                : "This program cannot be started here. Check that it is an x86-64 or ARM64 Linux program and that the x86 emulator and root filesystem are installed.";
         android.util.Log.w(TAG, "No route without PRoot: " + why);
         return explain(home, why);
     }

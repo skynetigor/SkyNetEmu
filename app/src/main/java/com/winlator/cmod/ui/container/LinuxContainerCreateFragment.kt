@@ -442,8 +442,8 @@ private fun LinuxContainerEditorBody(
     var fexThunks by remember { mutableStateOf(editing?.getExtra(LinuxEmulator.EXTRA_FEX_THUNKS) != "0") }
     var tuSysmem by remember { mutableStateOf(editing?.getExtra(LinuxEmulatorSetup.EXTRA_TU_SYSMEM) == "1") }
     var isolateGameGpu by remember { mutableStateOf(editing?.getExtra(LinuxEmulatorSetup.EXTRA_ISOLATE_GAME_GPU) == "1") }
-    // glibc or bionic for the games Steam starts (bionic needs no PRoot, so choosing it sets that too). Any other program is always run without PRoot, on bionic where it can.
-    var bionic by remember { mutableStateOf(gpuSystem || (editing != null && LinuxBionicSession.enabled(editing))) }
+    // What the container says for the games Steam starts, kept as it is. Any other program is always run without PRoot, on bionic where it can.
+    val bionic by remember { mutableStateOf(gpuSystem || (editing != null && LinuxBionicSession.enabled(editing))) }
     var fexGl32 by remember { mutableStateOf(editing?.getExtra(LinuxFex.EXTRA_GL_32) != "0") }
     var glVendor by remember { mutableStateOf(editing?.getExtra(LinuxFex.EXTRA_GL_VENDOR)?.ifEmpty { null } ?: "nvidia") }
     var glDriver by remember {
@@ -720,15 +720,9 @@ private fun LinuxContainerEditorBody(
                 }
                 if (gpuSystem) {
                     SettingGpuDriverType()
-                    Text("On this GPU Linux programs run on Android's own libraries (bionic)" +
-                        (if (systemOnly) " on the phone's Vulkan driver. " else ". ") +
-                        "The Steam client itself still runs on the glibc runtime.",
+                    if (systemOnly) Text("On this GPU Linux programs run on the phone's own Vulkan driver.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                if (!gpuSystem) {
-                    SettingsDivider()
-                    SettingToggle("Use bionic (Android's own libraries) instead of glibc for the games Steam starts (experimental)", bionic) { bionic = it }
                 }
             }
         },

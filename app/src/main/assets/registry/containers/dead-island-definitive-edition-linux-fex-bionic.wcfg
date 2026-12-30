@@ -5,7 +5,7 @@
   "components": [],
   "container": {
     "type": "linux",
-    "name": "Dead Island Definitive Edition, Linux (FEX + bionic, no PRoot)",
+    "name": "Dead Island Definitive Edition, Linux (FEX)",
     "screenSize": "1280x720",
     "fullscreenStretched": true,
     "rendererDriverId": "auto",
@@ -31,5 +31,6 @@
       "linuxDirectFex": "1"
     },
     "graphicsDriverConfig": "vulkanVersion=1.3;version=;blacklistedExtensions=;maxDeviceMemory=0;presentMode=mailbox;syncFrame=0;disablePresentWait=0;resourceType=auto;bcnEmulation=auto;bcnEmulationType=compute;bcnEmulationCache=0;gpuName=Device"
-  }
+  },
+  "revision": 1
 }

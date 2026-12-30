@@ -116,7 +116,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val systemOnly = remember { com.winlator.cmod.contents.RendererDriverCatalog.systemOnly(context) }
     // A program of a shortcut always runs without PRoot and on bionic where it can (the session decides); only the Steam client and the games it starts keep their own settings.
     val nonSteam = remember { !LinuxSession.isSteam(shortcut.path) && !LinuxSession.isSteamGame(shortcut.path) }
-    // The Steam shortcut's stored execution mode: carried along, set with the bionic choice (bionic needs no PRoot), never read for another program.
+    // The Steam shortcut's stored execution mode: carried along, set by a preset (bionic needs no PRoot), never read for another program.
     var noProot by remember { mutableStateOf(shortcut.getExtra(LinuxSession.EXTRA_NO_PROOT)) }
     var fps by remember { mutableStateOf(shortcut.getExtra("graphicsFpsPreset", "0")) }
     var hud by remember { mutableStateOf(if (shortcut.getExtra(HudFeature.EXTRA_MODE, "0") == "0") "0" else "2") }
@@ -489,8 +489,8 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                             title = { Text("Apply \"${chosen.name}\"?") },
                             text = {
                                 Text(
-                                    "All of this shortcut's settings will be changed to the preset's: the emulator and its build, glibc or bionic, " +
-                                        "PRoot, the drivers, the resolution and scaling, the environment variables, GPU memory, input and frame " +
+                                    "All of this shortcut's settings will be changed to the preset's: the emulator and its build, " +
+                                        "the drivers, the resolution and scaling, the environment variables, GPU memory, input and frame " +
                                         "generation. What you set by hand is replaced. The new settings are kept when you save the shortcut."
                                 )
                             },
@@ -849,17 +849,6 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                     emulatorId = ""
                     emulatorPreset = ""
                     cross86Preset = ""
-                }
-                if (!gpuSystem && !nonSteam) {
-                    SettingsDivider()
-                    SettingMappedChoice(
-                        "Libraries: glibc or bionic",
-                        bionic,
-                        linkedMapOf(
-                            "0" to "glibc: the standard Linux libraries",
-                            "1" to "bionic: Android's own libraries (experimental)"
-                        )
-                    ) { bionic = it; noProot = if (it == "1") "1" else "0" }
                 }
                 if (effectiveChoice == LinuxEmulator.CROSS86) {
                     SettingsDivider()

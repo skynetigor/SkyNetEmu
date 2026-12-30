@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 31,
+  "revision": 32,
   "id": "beamng-drive",
   "name": "BeamNG.drive",
   "steam": {
@@ -29,9 +29,6 @@
       "noSteam": {
         "default": true,
         "arg": "-nosteam"
-      },
-      "extras": {
-        "linuxNoProot": "0"
       }
     }
   },
@@ -49,7 +46,7 @@
       "preferredPlatform": "linux",
       "status": "works",
       "default": true,
-      "notes": "FEX 2610 + bionic, no PRoot, direct launch, 960x544 (preset beamng-040-linux-fex-bionic-960x544): the only preset for this version. On a Redmagic Astra 2 with BeamNG 0.40.4, Lowest graphics, West Coast, no traffic: about 73 FPS average (1% low 45) over three runs. Long-run performance is not established; uncapped testing reached Android thermal limits.",
+      "notes": "FEX 2610, run directly, 960x544 (preset beamng-040-linux-fex-bionic-960x544): the only preset for this version. On a Redmagic Astra 2 with BeamNG 0.40.4, Lowest graphics, West Coast, no traffic: about 73 FPS average (1% low 45) over three runs. Long-run performance is not established; uncapped testing reached Android thermal limits.",
       "testedOn": "Samsung Galaxy Z Fold8 Ultra (SM-F976B), Snapdragon 8 Elite Gen 5; Redmagic Astra 2 (SM8850P), Android 16 (FEX preset, 0.40.4)",
       "match": {
         "versionFile": {
@@ -102,7 +99,7 @@
         }
       },
       "status": "untested",
-      "notes": "FEX 2610 Performance (TSO off), bionic, no PRoot, direct launch, Vulkan thunks, the Turnip driver chosen by the app for the GPU (DD-Turnip v0.1.1 on Adreno 840), 960x544 with the app upscaler off (preset beamng-039-linux-fex-bionic-960x544): the only preset for this version. West Coast driving measured on a Redmagic Astra 2 and a Z Fold8 Ultra (about 100-110 FPS average at BeamNG's Lowest graphics). TSO off relaxes x86 memory ordering; some launches die at startup; long sessions are unverified. Needs an app build with the FEX + bionic BeamNG fixes.",
+      "notes": "FEX 2610 Performance (TSO off), run directly, Vulkan thunks, the Turnip driver chosen by the app for the GPU (DD-Turnip v0.1.1 on Adreno 840), 960x544 with the app upscaler off (preset beamng-039-linux-fex-bionic-960x544): the only preset for this version. West Coast driving measured on a Redmagic Astra 2 and a Z Fold8 Ultra (about 100-110 FPS average at BeamNG's Lowest graphics). TSO off relaxes x86 memory ordering; some launches die at startup; long sessions are unverified. Needs an app build with the FEX BeamNG fixes.",
       "match": {
         "versionFile": {
           "path": "integrity.json",
@@ -141,7 +138,7 @@
         "branch": "0.34.2_win7_no_updates"
       },
       "status": "works",
-      "notes": "Native Linux 0.34.2: run it with Box64 (the Linux Box64 presets listed). FEX + bionic does not start yet: its CEF library crashes about a second after the Lua VM loads (exit 139), so no FEX preset is offered for 0.34 for now. Its settings and mods are kept in the game folder (userData links from the game's 0.34 folder), tested with Box64 under PRoot.",
+      "notes": "Native Linux 0.34.2: run it with Box64 (the Linux Box64 presets listed). FEX does not start it yet: its CEF library crashes about a second after the Lua VM loads (exit 139), so no FEX preset is offered for 0.34 for now. Its settings and mods are kept in the game folder (userData links from the game's 0.34 folder), tested with Box64.",
       "match": {
         "versionFile": {
           "path": "integrity.json",

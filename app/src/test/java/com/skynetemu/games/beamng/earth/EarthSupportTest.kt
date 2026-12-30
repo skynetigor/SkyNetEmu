@@ -36,7 +36,7 @@ class EarthSupportTest {
     @Test
     fun theRouteTheEmulatorAndTheRootFilesystemAreRequired() {
         assertTrue(reason(facts(emulator = LinuxEmulator.BOX64))!!.contains("through FEX"))
-        assertTrue(reason(facts(direct = false))!!.contains("without PRoot"))
+        assertTrue(reason(facts(direct = false))!!.contains("directly through FEX"))
         assertTrue(reason(facts(rootfs = false))!!.contains("root filesystem"))
     }
 

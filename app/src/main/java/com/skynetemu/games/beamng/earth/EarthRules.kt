@@ -103,7 +103,7 @@ object EarthRules {
         if (f.emulatorChoice != LinuxEmulator.FEX)
             return Support.Unsupported("BeamNG.Earth runs its server through FEX (choose FEX as this shortcut's x86 emulator).")
         if (!f.directRoute)
-            return Support.Unsupported("BeamNG.Earth needs the shortcut to run through FEX on Android's own C library, without PRoot (the shortcut's Runtime and emulation settings).")
+            return Support.Unsupported("BeamNG.Earth needs the shortcut to run directly through FEX. Choose the game's FEX preset in the shortcut's settings.")
         if (!f.rootfsInstalled)
             return Support.Unsupported("BeamNG.Earth's server runs in FEX's x86-64 root filesystem, which is not installed (Components, Linux Root filesystem).")
         if (f.ramBytes in 1 until MIN_RAM_BYTES)

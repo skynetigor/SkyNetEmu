@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 7,
+  "revision": 8,
   "id": "beamng-drive-arm64",
   "name": "BeamNG.drive (translated ARM64)",
   "linux": {
@@ -22,7 +22,7 @@
       "preferredPlatform": "linux",
       "default": true,
       "status": "works",
-      "notes": "BeamNG's x86-64 Linux program translated ahead of time to ARM64 for Android's C library (no emulator, no PRoot): BinLinuxArm64/BeamNG.drive.x64 beside BinLinux. Runs from the game's folder on shared storage. The game's own UI is shown by the app (web UI extension).",
+      "notes": "BeamNG's x86-64 Linux program translated ahead of time to ARM64 for Android's C library (no emulator): BinLinuxArm64/BeamNG.drive.x64 beside BinLinux. Runs from the game's folder on shared storage. The game's own UI is shown by the app (web UI extension).",
       "match": {
         "versionFile": {
           "path": "integrity.json",

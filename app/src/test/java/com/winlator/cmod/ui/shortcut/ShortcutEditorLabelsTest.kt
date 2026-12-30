@@ -36,7 +36,6 @@ class ShortcutEditorLabelsTest {
         "Isolate Steam game GPU settings (experimental)",
         "Keyboard button on the screen",
         "Launch without Steam",
-        "Libraries: glibc or bionic",
         "Load frame generation",
         "Max Device Memory",
         "Multiplier",

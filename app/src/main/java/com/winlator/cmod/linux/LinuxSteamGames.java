@@ -667,12 +667,13 @@ public final class LinuxSteamGames {
                 // The profile was found only now: what it recommends is written into the shortcut, as at creation.
                 LinuxShortcutDefaults.applyProfile(context, container, shortcut);
                 // The execution mode (PRoot, bionic, direct FEX) belongs to the selected preset, not to the game's generic defaults
-                // (BeamNG's profile says linuxNoProot=0): as when the shortcut is added by hand, the preset's choice stays on top.
+                // (a profile can say linuxNoProot=0): as when the shortcut is added by hand, the preset's choice stays on top.
                 if (!executionMode.isEmpty()) {
                     for (java.util.Map.Entry<String, String> entry : executionMode.entrySet()) shortcut.putExtra(entry.getKey(), entry.getValue());
                     shortcut.saveData();
                 }
             }
+            LinuxAndroidRoute.modernize(context, container, shortcut);
         }
         catch (RuntimeException e) {
             LinuxFail.w(TAG, "Cannot set up the shortcut of " + game.name, e);

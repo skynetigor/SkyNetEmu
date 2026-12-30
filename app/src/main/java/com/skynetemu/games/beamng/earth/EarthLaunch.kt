@@ -149,7 +149,7 @@ object EarthLaunch {
             return CompanionOutcome.Failed("The BeamNG.Earth server cannot start in this shortcut: " + (guestCommand.lastOrNull() ?: "no reason given"))
         val launch = LinuxSession.build(context, imageFs, container, runtime, guestCommand)
         if (launch.executionMode != "fex_bionic")
-            return CompanionOutcome.Failed("BeamNG.Earth needs the shortcut to run through FEX on Android's own C library, without PRoot; this one runs as ${launch.executionMode}.")
+            return CompanionOutcome.Failed("BeamNG.Earth needs the shortcut to run directly through FEX; this one runs as ${launch.executionMode}.")
 
         val environment = LinkedHashMap<String, String>()
         for (entry in launch.hostEnv) {
