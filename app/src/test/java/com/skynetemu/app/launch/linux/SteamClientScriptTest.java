@@ -60,6 +60,16 @@ public class SteamClientScriptTest {
         assertTrue(branch.contains("export SteamAppId="));
     }
 
+    /** With ~/.steam/steam pointing at the client's folder, Valve's library in the host manages the app's game library: it rewrote the install records (2026-12-30). */
+    @Test
+    public void aStartWithoutSteamSetsNothingOfTheClientUpAndTheHostDropsItsLinks() {
+        String text = SteamClientScript.TEXT;
+        int withoutSteam = text.indexOf("\"$4\" = --no-client");
+        assertTrue(withoutSteam > 0 && withoutSteam < text.indexOf("SKY_STEAM_INSTALLER") && withoutSteam < text.indexOf("$HOME/.steam"));
+        String host = text.substring(text.indexOf("\"$4\" = --host"), text.indexOf("./steamhost "));
+        assertTrue(host.contains("for i in steam root; do [ ! -L \"$HOME/.steam/$i\" ] || rm -f \"$HOME/.steam/$i\"; done"));
+    }
+
     @Test
     public void theHostCommandNamesTheProgramAndOfflineWhenAsked() {
         assertArrayEquals(new String[] {"/bin/bash", "-c", SteamClientScript.TEXT, "bannerlator-steam", "203160", "0", "0", "--host", "/root/g/TombRaider.sh"},

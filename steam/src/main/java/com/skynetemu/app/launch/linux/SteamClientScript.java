@@ -12,6 +12,16 @@ final class SteamClientScript {
                         + "log_dir=\"${SKY_STEAM_LOG_DIR:-/storage/emulated/0/Winlator/logs}\"; "
                         + "mkdir -p \"$log_dir\" || exit 1; exec >\"$log_dir/linux-steam.log\" 2>&1; "
                         + "echo \"== steam start $(date) uid=$(id -u) home=$HOME\"; "
+                        // Without the client (a game's "Launch without Steam" switch): $4 is --no-client and $5 the game's program. The app's
+                        // compatibility launcher starts it as the client would have, with the variables a game takes from the client; the client
+                        // itself does not start. The game's own start script (Feral's) looks for SteamAppId and starts the client when it is missing.
+                        // Nothing of the client is set up for it: its installer links ~/.steam/steam to the client's folder, and Valve's library in the app's Steam host then takes that
+                        // folder for its own and manages (updates, rewrites the records of) every game in the libraries listed there.
+                        + "if [ \"$4\" = --no-client ]; then sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
+                        + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
+                        + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\"; "
+                        + "echo \"== steam client skipped: game=$1 program=$5\"; sky_stage game_start; "
+                        + "cd \"${5%/*}\" 2>/dev/null; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; sky_stage game_exit_$code; exit $code; fi; "
                         // The app's own Steam host instead of the client ($4 is --host, $5 the game's program, $6 maybe --offline): a small program that signs the account in
                         // with Valve's client library and registers as the running Steam; the games' copies of steamclient.so find it through ~/.steam/sdk*. The game
                         // starts through the same compatibility launcher as without the client. The host takes no gamepad (its library stalls on one) and ends when the
@@ -21,7 +31,8 @@ final class SteamClientScript {
                         + "sky_offline=\"${6:-}\"; H=\"$HOME/.skynet/steamhost\"; sky_stage() { printf '== SKY_STEAM stage=%s epoch_s=%s\\n' \"$1\" \"$(date -u +%s)\"; }; "
                         + "if [ ! -x \"$H/steamhost\" ]; then echo 'SkyNetEmu Steam host is missing' >&2; exit 1; fi; "
                         + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
-                        + "mkdir -p \"$HOME/.steam\"; ln -sfn \"$H/x64\" \"$HOME/.steam/sdk64\"; ln -sfn \"$H/x86\" \"$HOME/.steam/sdk32\"; ln -sfn \"$H/arm64\" \"$HOME/.steam/sdkarm64\"; "
+                        // (the links the old client's installer made: with them the library works in the client's folder, see above)
+                        + "mkdir -p \"$HOME/.steam\"; for i in steam root; do [ ! -L \"$HOME/.steam/$i\" ] || rm -f \"$HOME/.steam/$i\"; done; ln -sfn \"$H/x64\" \"$HOME/.steam/sdk64\"; ln -sfn \"$H/x86\" \"$HOME/.steam/sdk32\"; ln -sfn \"$H/arm64\" \"$HOME/.steam/sdkarm64\"; "
                         + "rm -f \"$H/ready\" \"$H/failed\" \"$H/stop.txt\" \"$H/host.status\"; "
                         // what an earlier session left in shared memory (the library's object with the games) may stay locked
                         + "rm -f \"/dev/shm/u$(id -u)-ValveIPCSharedObj-Steam\"; sky_stage host_start; "
@@ -72,14 +83,6 @@ final class SteamClientScript {
                         + "LD_LIBRARY_PATH=\"$steam_root/steamrtarm64:$steam_root/steamrtarm64/panorama\"; "
                         // The client exits with 42 after updating itself and wants a fresh start; an update that cannot
                         // install asks again every time, so the restarts are capped.
-                        // Without the client (a game's "Launch without Steam" switch): $4 is --no-client and $5 the game's program. The app's
-                        // compatibility launcher starts it as the client would have, with the variables a game takes from the client; the client
-                        // itself does not start. The game's own start script (Feral's) looks for SteamAppId and starts the client when it is missing.
-                        + "if [ \"$4\" = --no-client ]; then "
-                        + "if [ -z \"$SKY_LAUNCHER\" ] || [ ! -f \"$SKY_LAUNCHER\" ]; then echo 'SkyNetEmu game launcher is missing' >&2; exit 1; fi; "
-                        + "export SteamAppId=\"$1\" SteamGameId=\"$1\" SteamClientLaunch=0 STEAM_COMPAT_APP_ID=\"$1\"; "
-                        + "echo \"== steam client skipped: game=$1 program=$5\"; sky_stage game_start; "
-                        + "cd \"${5%/*}\" 2>/dev/null; /bin/bash \"$SKY_LAUNCHER\" run -- \"$5\"; code=$?; sky_stage game_exit_$code; exit $code; fi; "
                         // $1: the game to start once the client is up (empty: just the client).
                         + "game=\"$1\"; minimal=\"$2\"; extra=\"\"; "
                         // Big Picture (the Steam Deck interface) fills the screen; the desktop interface is a window of about
