@@ -63,7 +63,6 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -417,8 +416,8 @@ private fun SignIn(onClose: () -> Unit) {
 }
 
 /**
- * The game when something of it is installed. One Play button that starts what is selected; the page opens with the default selected. Versions and platforms are only shown when
- * there is a choice.
+ * The game when something of it is installed. One Play button that starts what is selected; the page opens with the default selected. What else can be done with a version is in
+ * the menu of its row. Platforms are only shown when there is a choice.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -469,7 +468,7 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OsIcon(way.platform); Spacer(Modifier.size(8.dp))
-        Text(listOfNotNull("${version.label} on ${way.label}", version.bytes.takeIf { it > 0 && game.versions.size == 1 }?.let(::megabytes)).joinToString(" · "), Modifier.weight(1f), color = Faint)
+        Text("${version.label} on ${way.label}", Modifier.weight(1f), color = Faint)
     }
     if (problem != null) {
         Text(problem, color = MaterialTheme.colorScheme.error)
@@ -482,11 +481,28 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     val updates = version.files.mapNotNull { SteamUpdates.of(known, it) }.filter { u -> downloads.none { it.id == SteamDownloads.id(u.appId, u.copyId) } }
     if (updates.isNotEmpty()) UpdateOffer(version, updates, waits = updates.any { it.key in swapWaits }) { updates.forEach(model::start) }
 
-    if (game.versions.size > 1 || downloads.isNotEmpty()) {
-        SectionTitle("Version")
-        for (v in game.versions) VersionRow(v, selected = v.key == version.key, default = game.versions.size > 1 && v.key == game.default.key, update = v.files.any { SteamUpdates.of(known, it) != null }, onSelect = { versionKey = v.key; wayId = null }, onDelete = actions::delete)
-        downloads.forEach { DownloadBlock(it) }
+    val isDefaultWay = way.id == version.defaultWay.id
+    val isDefaultVersion = version.key == game.default.key
+    fun makeDefault() {
+        if (!isDefaultWay && !isDefaultVersion) askDefault = true
+        else SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id)
     }
+    SectionTitle("Version")
+    for (v in game.versions) {
+        val selected = v.key == version.key
+        VersionRow(
+            v, selected, choice = game.versions.size > 1, default = game.versions.size > 1 && v.key == game.default.key, update = v.files.any { SteamUpdates.of(known, it) != null },
+            onSelect = { if (!selected) { versionKey = v.key; wayId = null } },
+        ) { close ->
+            VersionMenu(
+                version, way, blocked, isDefault = isDefaultWay && isDefaultVersion, canConfigure = !busy && !waiting && way.problem == null, close,
+                onMakeDefault = ::makeDefault, onConfigure = { withSetup(actions::settings) }, onSaves = { withSetup(actions::saves) },
+                onFolder = { files -> scope.launch { actions.folder(files.folder, way.setup?.let { s -> withContext(Dispatchers.IO) { SteamGameLibrary.shortcut(context, s.path) } }) } },
+                onEnvironment = { withSetup(actions::environment) }, onWithoutSteam = { withSetup(actions::play) }, onDelete = actions::delete, onRemoved = { wayId = null; model.reload() },
+            )
+        }
+    }
+    downloads.forEach { DownloadBlock(it) }
     if (version.ways.size > 1) {
         SectionTitle("Run on")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -500,24 +516,6 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     // What comes and goes with the selection is below the choices, so they stay where they are under the finger.
     if (problem == null && way.setup == null && !busy && !waiting) Text("${way.label} is set up the first time you play or open its settings.", style = MaterialTheme.typography.bodySmall, color = Faint)
     info?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Amber) }
-    val isDefaultWay = way.id == version.defaultWay.id
-    val isDefaultVersion = version.key == game.default.key
-    if (!isDefaultWay || !isDefaultVersion) OutlinedButton(onClick = {
-        if (!isDefaultWay && !isDefaultVersion) askDefault = true
-        else SteamGameLibrary.makeDefault(context, game.appId, version.key, way.id)
-    }) {
-        Icon(Icons.Outlined.StarBorder, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
-        Text(if (isDefaultVersion) "Make ${way.label} the default" else if (isDefaultWay) "Make ${version.label} the default" else "Make default…")
-    }
-
-    // What these act on is said when there is a choice.
-    val what = if (version.ways.size > 1) " for ${way.label}" else ""
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { withSetup(actions::settings) }, enabled = !busy && !waiting && way.problem == null) { Text("Settings$what") }
-        if (way.setup != null) OutlinedButton(onClick = { withSetup(actions::saves) }) { Text("Saves") }
-        way.files?.let { files -> OutlinedButton(onClick = { scope.launch { actions.folder(files.folder, way.setup?.let { s -> withContext(Dispatchers.IO) { SteamGameLibrary.shortcut(context, s.path) } }) } }) { Text("Game folder") } }
-        More(game, version, way, blocked, onEnvironment = { withSetup(actions::environment) }, onWithoutSteam = { withSetup(actions::play) }, onDelete = actions::delete, onRemoved = { wayId = null; model.reload() })
-    }
 
     savesNote?.let { go ->
         AlertDialog(
@@ -566,13 +564,14 @@ private fun OsIcon(platform: String, size: androidx.compose.ui.unit.Dp = 20.dp) 
     Icon(androidx.compose.ui.res.painterResource(if (platform == SteamPlatforms.LINUX) com.winlator.cmod.R.drawable.library_os_linux else com.winlator.cmod.R.drawable.library_os_windows),
         null, Modifier.size(size), tint = Color.Unspecified)
 
+/** An installed version. Its menu acts on what is selected on the page, so opening it selects the version. */
 @Composable
-private fun VersionRow(version: SteamVersion, selected: Boolean, default: Boolean, update: Boolean, onSelect: () -> Unit, onDelete: (InstalledSteamGame) -> Unit) {
+private fun VersionRow(version: SteamVersion, selected: Boolean, choice: Boolean, default: Boolean, update: Boolean, onSelect: () -> Unit, menuItems: @Composable (close: () -> Unit) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Surface(onClick = onSelect, shape = RoundedCornerShape(14.dp), color = Color.White.copy(if (selected) .16f else .06f), contentColor = Color.White, modifier = Modifier.fillMaxWidth(),
-        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null) {
+        border = if (selected && choice) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null) {
         Row(Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected, onClick = null, Modifier.padding(10.dp))
+            if (choice) RadioButton(selected, onClick = null, Modifier.padding(10.dp)) else Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(version.label, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -582,11 +581,11 @@ private fun VersionRow(version: SteamVersion, selected: Boolean, default: Boolea
                     style = MaterialTheme.typography.bodySmall, color = Faint)
                 if (update) Text("Update available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            if (version.files.isNotEmpty()) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More for ${version.label}") }
+            Box {
+                IconButton(onClick = { onSelect(); menu = true }) { Icon(Icons.Outlined.MoreVert, "More for ${version.label}") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     com.winlator.cmod.ui.GamepadNavigation.Bind()
-                    DeleteItems(version) { menu = false; onDelete(it) }
+                    menuItems { menu = false }
                 }
             }
         }
@@ -601,28 +600,31 @@ private fun DeleteItems(version: SteamVersion, onDelete: (InstalledSteamGame) ->
         onClick = { onDelete(files) })
 }
 
+/** What can be done with the selected [version] on the selected platform. */
 @Composable
-private fun More(game: SteamGame, version: SteamVersion, way: SteamWay, blocked: Boolean, onEnvironment: () -> Unit, onWithoutSteam: () -> Unit, onDelete: (InstalledSteamGame) -> Unit, onRemoved: () -> Unit) {
+private fun VersionMenu(
+    version: SteamVersion, way: SteamWay, blocked: Boolean, isDefault: Boolean, canConfigure: Boolean, close: () -> Unit,
+    onMakeDefault: () -> Unit, onConfigure: () -> Unit, onSaves: () -> Unit,
+    onFolder: (InstalledSteamGame) -> Unit, onEnvironment: () -> Unit, onWithoutSteam: () -> Unit, onDelete: (InstalledSteamGame) -> Unit, onRemoved: () -> Unit,
+) {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }) { Text("More") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            com.winlator.cmod.ui.GamepadNavigation.Bind()
-            if (way.setup != null) DropdownMenuItem(text = { Text("Enter container") }, onClick = { open = false; onEnvironment() })
-            // What the app does with a Windows game when nobody is signed in: it works for games that do not ask for Steam.
-            if (blocked && way.platform != SteamPlatforms.LINUX) DropdownMenuItem(text = { Text("Start without Steam") }, onClick = { open = false; onWithoutSteam() })
-            if (way.setup != null && (way.setup.own || way.id != way.platform)) DropdownMenuItem(text = { Text("Remove \"${way.label}\"…") }, onClick = {
-                open = false
-                android.app.AlertDialog.Builder(context).setTitle("Remove ${way.label}?")
-                    .setMessage("Only this setup and its settings are removed. The game's files and the other platforms stay.")
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton("Remove") { _, _ -> SteamGameLibrary.shortcut(context, way.setup.path)?.remove(context); onRemoved() }.show()
-            })
-            // With several versions each one has its own menu for it.
-            if (game.versions.size == 1) DeleteItems(version) { open = false; onDelete(it) }
-        }
+    @Composable
+    fun Item(text: String, enabled: Boolean = true, action: () -> Unit) = DropdownMenuItem(text = { Text(text) }, enabled = enabled, onClick = { close(); action() })
+    if (!isDefault) Item("Make default", action = onMakeDefault)
+    Item("Configure", canConfigure, onConfigure)
+    if (way.setup != null) Item("Saves", action = onSaves)
+    way.files?.let { files -> Item("Game folder") { onFolder(files) } }
+    if (way.setup != null) Item("Enter container", action = onEnvironment)
+    // What the app does with a Windows game when nobody is signed in: it works for games that do not ask for Steam.
+    if (blocked && way.platform != SteamPlatforms.LINUX) Item("Start without Steam", action = onWithoutSteam)
+    if (way.setup != null && (way.setup.own || way.id != way.platform)) Item("Remove \"${way.label}\"…") {
+        android.app.AlertDialog.Builder(context).setTitle("Remove ${way.label}?")
+            .setMessage("Only this setup and its settings are removed. The game's files and the other platforms stay.")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("Remove") { _, _ -> SteamGameLibrary.shortcut(context, way.setup.path)?.remove(context); onRemoved() }.show()
     }
+    if (version.files.isNotEmpty()) HorizontalDivider()
+    DeleteItems(version) { close(); onDelete(it) }
 }
 
 /** One download of the game: what it is doing, with Pause or Continue, and Cancel. */
