@@ -145,8 +145,10 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
                     val owned = try { session.ownedAppIds() } catch (e: IOException) { null }
                     // Steam's start options say which of the installed files are the game's programs.
                     if (SteamGameLibrary.learn(context, info)) reload()
+                    SteamUpdates.check(context, listOf(info), owned)
                     if (!closed) load.value = DetailsLoad.Ready(info, SteamInstallPlanner.platforms(info).ifEmpty { platformsAtFirst }, owned,
                         SteamPlatformChoice.linuxHasSetup(context, appId), SteamVersions.profile(context, appId))
+                    for (game in SteamUninstaller.copies(library, appId)) if (!closed) SteamUpdates.of(SteamUpdates.available.value, game)?.let { SteamUpdates.size(context, it) }
                 } finally {
                     SteamLibraryHub.release()
                 }
@@ -434,6 +436,8 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     var savesNote by remember { mutableStateOf<(() -> Unit)?>(null) }
     var askDefault by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val known by SteamUpdates.available.collectAsState()
+    val swapWaits by SteamUpdates.waiting.collectAsState()
 
     /** Runs [then] with the selection's shortcut, which is made first when the platform is used for the first time. */
     fun withSetup(then: (Shortcut) -> Unit) {
@@ -475,9 +479,12 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
         }) { Text("Try again") }
     }
 
+    val updates = version.files.mapNotNull { SteamUpdates.of(known, it) }.filter { u -> downloads.none { it.id == SteamDownloads.id(u.appId, u.copyId) } }
+    if (updates.isNotEmpty()) UpdateOffer(version, updates, waits = updates.any { it.key in swapWaits }) { updates.forEach(model::start) }
+
     if (game.versions.size > 1 || downloads.isNotEmpty()) {
         SectionTitle("Version")
-        for (v in game.versions) VersionRow(v, selected = v.key == version.key, default = game.versions.size > 1 && v.key == game.default.key, onSelect = { versionKey = v.key; wayId = null }, onDelete = actions::delete)
+        for (v in game.versions) VersionRow(v, selected = v.key == version.key, default = game.versions.size > 1 && v.key == game.default.key, update = v.files.any { SteamUpdates.of(known, it) != null }, onSelect = { versionKey = v.key; wayId = null }, onDelete = actions::delete)
         downloads.forEach { DownloadBlock(it) }
     }
     if (version.ways.size > 1) {
@@ -537,6 +544,25 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     )
 }
 
+/** A newer build of what is installed. The game can be played until it is there, so Play stays the first button. */
+@Composable
+private fun UpdateOffer(version: SteamVersion, updates: List<SteamInstallPlan>, waits: Boolean, onUpdate: () -> Unit) {
+    val bytes = updates.map { it.update?.downloadBytes ?: 0 }
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary.copy(.16f), contentColor = Color.White, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(.6f)), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(if (waits) "Update downloaded" else "Update available", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (waits) "It is put in place when the running game is closed."
+                    else "Build ${version.buildId} to ${updates.maxOf { it.buildId }}" + if (bytes.all { it > 0 }) " · downloads ${megabytes(bytes.sum())}" else "",
+                    style = MaterialTheme.typography.bodySmall, color = Faint,
+                )
+            }
+            if (!waits) Button(onClick = onUpdate, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Update") }
+        }
+    }
+}
+
 @Composable
 private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(.72f))
 
@@ -546,7 +572,7 @@ private fun OsIcon(platform: String, size: androidx.compose.ui.unit.Dp = 20.dp) 
         null, Modifier.size(size), tint = Color.Unspecified)
 
 @Composable
-private fun VersionRow(version: SteamVersion, selected: Boolean, default: Boolean, onSelect: () -> Unit, onDelete: (InstalledSteamGame) -> Unit) {
+private fun VersionRow(version: SteamVersion, selected: Boolean, default: Boolean, update: Boolean, onSelect: () -> Unit, onDelete: (InstalledSteamGame) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Surface(onClick = onSelect, shape = RoundedCornerShape(14.dp), color = Color.White.copy(if (selected) .16f else .06f), contentColor = Color.White, modifier = Modifier.fillMaxWidth(),
         border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null) {
@@ -559,6 +585,7 @@ private fun VersionRow(version: SteamVersion, selected: Boolean, default: Boolea
                 }
                 Text(listOfNotNull(version.ways.joinToString(", ") { it.label }, version.bytes.takeIf { it > 0 }?.let(::megabytes), version.buildId.takeIf { it > 0 }?.let { "build $it" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = Faint)
+                if (update) Text("Update available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             if (version.files.isNotEmpty()) Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More for ${version.label}") }
@@ -688,6 +715,9 @@ private fun SteamInstallChoice(model: SteamDetailsModel, load: DetailsLoad, revi
             val sized = plan.sized(list?.bytes ?: 0)
             val free = model.freeBytes()
             Text((if (plan.downloadBytes > 0) "Download ${megabytes(plan.downloadBytes)}, " else "") + (if (sized.installBytes > 0) "${megabytes(sized.installBytes)} on disk, " else "") + "${megabytes(free)} free.")
+            // Only a copy that follows the public version is behind it; the others are what they are on purpose.
+            if (plan.branch == SteamUpdateRules.BRANCH && plan.versionLabel.isEmpty() && games[model.appId]?.versions.orEmpty().any { v -> v.files.any { it.platform == plan.platform && SteamUpdateRules.follows(it) } })
+                Text("You have an older build of this version. To replace it, go back and choose Update. This keeps both.", style = MaterialTheme.typography.bodySmall, color = Amber)
             Text(if (plan.copyId.isEmpty()) "Installs to SkyNetEmu/SteamLibrary." else "Takes its own space next to what is installed, and shares the game's saves.", style = MaterialTheme.typography.bodySmall, color = Faint)
             val installFocus = remember { FocusRequester() }
             // With a controller the primary action has the focus, so A installs.

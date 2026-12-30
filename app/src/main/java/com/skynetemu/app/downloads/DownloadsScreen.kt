@@ -264,12 +264,12 @@ private fun StoppedRow(entry: DownloadEntry) {
 fun CancelDownloadDialog(entry: DownloadEntry, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Cancel the download?") },
+        title = { Text(if (entry.task?.keeps == null) "Cancel the download?" else "Cancel the update?") },
         text = {
             Text(entry.title + ": " + (if (entry.fetched > 0) "${DownloadFormat.size(entry.fetched)} that were downloaded are deleted." else "what was downloaded is deleted.") +
-                if (entry.pausable) " To go on later, pause it instead." else "")
+                (entry.task?.keeps?.let { " $it" } ?: "") + if (entry.pausable) " To go on later, pause it instead." else "")
         },
-        confirmButton = { TextButton(onClick = { onClose(); DownloadCenter.cancel(entry.id) }) { Text("Cancel and delete", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = { onClose(); DownloadCenter.cancel(entry.id) }) { Text(if (entry.task?.keeps == null) "Cancel and delete" else "Cancel the update", color = MaterialTheme.colorScheme.error) } },
         dismissButton = {
             if (entry.pausable) TextButton(onClick = { onClose(); DownloadCenter.pause(entry.id) }) { Text("Pause") }
             TextButton(onClick = onClose) { Text("Keep it") }

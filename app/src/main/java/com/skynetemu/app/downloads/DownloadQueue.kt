@@ -180,6 +180,12 @@ class DownloadQueue(
         historyChanged()
     }
 
+    /** Takes a paused or failed download out of the list and leaves its files to the caller. */
+    @Synchronized
+    fun forget(id: String) {
+        if (list.removeAll { it.id == id && it.resumable }) publish()
+    }
+
     fun clearFinished() {
         synchronized(this) {
             if (list.removeAll { it.state.finished }) publish() else return

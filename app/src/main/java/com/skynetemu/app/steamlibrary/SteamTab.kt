@@ -96,6 +96,7 @@ object SteamTab {
         }
         // Also here: at the app's first start it had no storage permission yet.
         SteamDownloads.restore()
+        SteamUpdates.load(context)
         if (!setUp(context)) return
         // The Linux runtime of a Linux game the app installed: downloaded (or its links restored) in the background.
         Thread({ SteamLinuxTools.ensureForInstalledGames(context); SteamCloudProbe.runIfRequested(context) }, "steam-linux-tools").start()
@@ -150,16 +151,20 @@ object SteamTab {
             val owned = session.ownedAppIds()
             val ids = owned.toList()
             val games = ArrayList<OwnedGame>()
+            val installed = SteamUninstaller.all(com.winlator.cmod.linux.SteamPaths.APP_LIBRARY).map { it.appId }.toSet()
+            val ofInstalled = ArrayList<com.winlator.cmod.linux.SteamAppInfo>()
             for (i in ids.indices step 40) {
                 val end = minOf(ids.size, i + 40)
                 if (showProgress) mutableState.value = SteamTabState.Loading("Loading your library… $end of ${ids.size}", end.toFloat() / ids.size)
                 for (info in session.appInfos(ids.subList(i, end)).values) {
+                    if (info.appId in installed) ofInstalled.add(info)
                     if (!info.type.equals("Game", ignoreCase = true) || info.name.isEmpty()) continue
                     val platforms = SteamInstallPlanner.platforms(info)
                     if (platforms.isEmpty()) continue
                     games.add(OwnedGame(info.appId, info.name, platforms))
                 }
             }
+            SteamUpdates.check(context, ofInstalled, owned)
             games.sortBy { it.name.lowercase() }
             return owned to games
         } finally {

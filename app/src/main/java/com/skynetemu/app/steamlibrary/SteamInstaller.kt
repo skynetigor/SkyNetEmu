@@ -17,6 +17,8 @@ class SteamInstallPlan(
     val title: String = name,
     /** An older version from the registry: its id and name there, else empty. */
     val versionId: String = "", val versionLabel: String = "",
+    /** For an update of an installed copy: what it is updated from. Null for an install. */
+    val update: SteamUpdateBase? = null,
 ) : SteamPlanResult {
     val root: File get() = SteamCopies.root(library, copyId)
     val folder: File get() = File(root, "steamapps/common/$installDir")
@@ -32,6 +34,9 @@ class SteamInstallPlan(
     fun sized(bytes: Long): SteamInstallPlan = if (installBytes > 0 || bytes <= 0 || picks.size != 1) this else SteamInstallPlan(appId, name, installDir, buildId, platform, branch, language,
         listOf(DepotSelection.pick(picks[0].depot, picks[0].manifest, bytes, picks[0].download)), library, copyId, title, versionId, versionLabel)
 }
+
+/** The build an update replaces. [downloadBytes] is what has to be fetched, 0 while that is not known. */
+class SteamUpdateBase(val buildId: Long, val manifests: Map<Long, String>, val downloadBytes: Long = 0)
 
 /** The chosen version is on the device already. */
 class SteamAlreadyInstalled(val copy: InstalledSteamGame) : SteamPlanResult
@@ -101,7 +106,7 @@ object SteamInstallPlanner {
         val mainFree = !mainTaken && !main.manifestFile.exists() && unfinished.none { it.plan.copyId.isEmpty() } &&
             !SteamUninstaller.folderUsedByOther(library, info.appId, installDir) && SteamUnfinished.leftoverFits(main)
         if (mainFree) return main
-        val copyId = SteamCopies.id(info.appId, platform, branch, buildId, versionId)
+        val copyId = SteamCopies.free(library, info.appId, SteamCopies.id(info.appId, platform, branch, buildId, versionId))
         return plan(copyId, SteamCopies.title(info.name, platform, branch, label, buildId, copies))
     }
 
@@ -147,20 +152,27 @@ class SteamInstaller(private val engine: DepotEngine, private val ownerSteamId: 
                     // The record says what the files are: the game's shortcut follows it (a "Linux" install of Windows files is a Windows game).
                     val checked = InstalledProgramCheck.check(plan.platform, plan.folder)
                     checked.note?.let { listener.onNote(it) }
-                    val text = SteamAppManifest.text(
-                        plan.appId, plan.name, plan.installDir, plan.buildId, plan.branch, plan.language,
-                        plan.picks.map { InstalledDepot(it.depot, it.manifest, it.size) }, plan.installBytes, ownerSteamId, clock(), checked.platform,
-                        plan.title, plan.versionLabel,
-                    )
-                    plan.manifestFile.parentFile?.mkdirs()
-                    val tmp = File(plan.manifestFile.parentFile, plan.manifestFile.name + ".tmp")
-                    tmp.writeText(text)
-                    if (!tmp.renameTo(plan.manifestFile)) throw java.io.IOException("Cannot write ${plan.manifestFile.name}")
+                    writeRecord(plan, checked.platform, ownerSteamId, clock())
                     listener.onFinished(true, null)
                 } catch (e: java.io.IOException) {
                     listener.onFinished(false, "The files are there but the game's record could not be written: ${e.message}")
                 }
             }
         })
+    }
+
+    companion object {
+        /** Writes the game's appmanifest: from then on the game is installed, as [plan]'s build. */
+        fun writeRecord(plan: SteamInstallPlan, platform: String, ownerSteamId: Long, nowSeconds: Long) {
+            val text = SteamAppManifest.text(
+                plan.appId, plan.name, plan.installDir, plan.buildId, plan.branch, plan.language,
+                plan.picks.map { InstalledDepot(it.depot, it.manifest, it.size) }, plan.installBytes, ownerSteamId, nowSeconds, platform,
+                plan.title, plan.versionLabel,
+            )
+            plan.manifestFile.parentFile?.mkdirs()
+            val tmp = File(plan.manifestFile.parentFile, plan.manifestFile.name + ".tmp")
+            tmp.writeText(text)
+            if (!tmp.renameTo(plan.manifestFile)) throw java.io.IOException("Cannot write ${plan.manifestFile.name}")
+        }
     }
 }

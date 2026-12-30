@@ -23,6 +23,10 @@ object SteamCopies {
     fun id(appId: Long, platform: String, branch: String, buildId: Long, versionId: String = ""): String =
         if (versionId.isNotEmpty()) "$appId-$platform-v-${safe(versionId)}" else "$appId-$platform-${safe(branch)}-$buildId"
 
+    /** [id], or with a number when an installed copy has that place: an updated copy keeps the folder that is named after its first build. */
+    fun free(library: File, appId: Long, id: String): String =
+        generateSequence(1) { it + 1 }.map { if (it == 1) id else "$id-$it" }.first { !File(root(library, it), "steamapps/appmanifest_$appId.acf").exists() }
+
     /** The name with only plain characters; when that changed anything, a few digits of its hash keep two different names apart. */
     private fun safe(name: String): String {
         val plain = name.replace(Regex("[^A-Za-z0-9._]+"), "_").take(40)

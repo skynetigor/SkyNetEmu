@@ -79,7 +79,13 @@ object SteamDownloads {
      */
     fun start(context: Context, plan: SteamInstallPlan): Boolean {
         val id = id(plan.appId, plan.copyId)
-        if (DownloadCenter.entry(id)?.resumable == true) return DownloadCenter.resume(id)
+        val before = DownloadCenter.entry(id)
+        // An update that was stopped, and a newer build came out since: this one starts anew. What was fetched for the other is of the wrong build.
+        val outdated = if (plan.update == null) null else SteamUnfinished.read(plan.library, plan.copyId, plan.appId)?.plan?.takeIf { it.files != plan.files }
+        if (outdated != null) {
+            if (before?.state?.active == true || !SteamUnfinished.discard(outdated)) return false
+            DownloadCenter.forget(id)
+        } else if (before?.resumable == true) return DownloadCenter.resume(id)
         if (SteamUnfinished.read(plan.library, plan.copyId, plan.appId) == null) SteamUnfinished.write(plan)
         return DownloadCenter.enqueue(context, SteamDownloadTask(plan))
     }
@@ -93,6 +99,8 @@ object SteamDownloads {
      */
     fun restore() {
         val stopped = SteamUnfinished.all(com.winlator.cmod.linux.SteamPaths.APP_LIBRARY)
+            // An update that only has to be put in place is no download any more.
+            .filter { it.plan.update == null || !SteamUpdateStage(it.plan).ready }
             .filter { DownloadCenter.entry(id(it.plan.appId, it.plan.copyId))?.let { e -> e.state.active || e.resumable } != true }
             .map { found ->
                 val task = SteamDownloadTask(found.plan)
@@ -127,14 +135,16 @@ class SteamDownloadTask(val plan: SteamInstallPlan) : DownloadTask {
     override val id = SteamDownloads.id(plan.appId, plan.copyId)
     override val provider = SteamDownloads.PROVIDER
     override val itemKey = plan.appId.toString()
-    override val title = plan.title
-    override val totalBytes = plan.installBytes
+    override val title = plan.title + if (plan.update == null) "" else " · update"
+    override val totalBytes = plan.update?.downloadBytes ?: plan.installBytes
     override val canPause get() = true
+    override val keeps = if (plan.update == null) null else "The installed game stays as it is."
 
     override fun discard(context: Context) { SteamUnfinished.discard(plan) }
 
     override fun start(context: Context, listener: DownloadTask.Listener): DownloadTask.Handle {
         val app = context.applicationContext
+        if (plan.update != null) return SteamUpdateRun(app, plan, listener).also { Thread(it, "steam-update").apply { isDaemon = true }.start() }
         val run = Run(app, listener)
         Thread(run, "steam-download").apply { isDaemon = true }.start()
         return run

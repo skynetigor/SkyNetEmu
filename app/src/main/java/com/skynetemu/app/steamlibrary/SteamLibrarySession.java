@@ -319,6 +319,11 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
         return new Download(request, progress);
     }
 
+    @Override
+    public void fetchLists(DepotRequest request) throws IOException {
+        fileList(request);
+    }
+
     /**
      * The names and the size of a build's files, without its files: only Steam's file lists are fetched (a few megabytes for a big game), into {@code request.directory}. Blocks.
      */
@@ -404,6 +409,7 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
                 }
                 if (cancelled) progress.onFinished(false, "Cancelled.");
                 else if (failure[0] != null) progress.onFinished(false, failure[0]);
+                else if (!listsThere()) progress.onFinished(false, "Steam did not send all of the game's files. Try again later.");
                 else progress.onFinished(true, null);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -418,6 +424,14 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
             cancelled = true;
             DepotDownloader dd = downloader;
             if (dd != null) stop(dd);
+        }
+
+        /** The downloader leaves out a depot whose file list Steam refuses, and ends as if everything was there. */
+        private boolean listsThere() {
+            File lists = new File(request.directory, ".DepotDownloader");
+            for (int i = 0; i < request.depots.size(); i++)
+                if (!new File(lists, request.depots.get(i) + "_" + Long.toUnsignedString(request.manifests.get(i)) + ".manifest").isFile()) return false;
+            return true;
         }
 
         private void stop(DepotDownloader dd) {

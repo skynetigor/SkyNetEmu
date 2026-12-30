@@ -58,6 +58,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.skynetemu.app.steamlibrary.SteamDownloads
+import com.skynetemu.app.steamlibrary.SteamGameLibrary
+import com.skynetemu.app.steamlibrary.SteamUpdates
 import com.skynetemu.app.downloads.CancelDownloadDialog
 import com.skynetemu.app.downloads.DownloadCenter
 import com.skynetemu.app.downloads.DownloadEntry
@@ -104,6 +107,16 @@ internal fun SteamPageArtwork(item: LibraryItem, modifier: Modifier) {
 }
 
 /** What an installed Steam game's tile says over its art: the state of a download of another version, that Play cannot start, and how many versions there are. */
+/** Steam has a newer build of an installed version of the game, and it is not on its way. */
+@Composable
+private fun updatable(item: LibraryItem): Boolean {
+    val updates by SteamUpdates.available.collectAsState()
+    val games by SteamGameLibrary.games.collectAsState()
+    return games[item.steamGameId]?.versions.orEmpty().any { v ->
+        v.files.any { f -> SteamUpdates.of(updates, f) != null && DownloadCenter.entry(SteamDownloads.id(f.appId, f.copyId))?.let { it.state.active || it.resumable } != true }
+    }
+}
+
 @Composable
 internal fun SteamGameMarks(item: LibraryItem, modifier: Modifier) {
     val entry = downloadOf(item)
@@ -112,6 +125,7 @@ internal fun SteamGameMarks(item: LibraryItem, modifier: Modifier) {
         val gap = if (small) 5.dp else 8.dp
         if (entry != null && entry.state !is DownloadState.Done) DownloadMarks(entry, finishing = false, Modifier.matchParentSize())
         else if (item.problem) DownloadChip(Icons.Outlined.ErrorOutline, "It cannot be played", "", small, Modifier.align(Alignment.BottomStart).padding(gap), Color(0xFF8C1D18))
+        else if (updatable(item)) DownloadChip(Icons.Outlined.Download, "Update", "", small, Modifier.align(Alignment.BottomStart).padding(gap))
         else if (item.runs.isEmpty()) DownloadChip(Icons.Outlined.Schedule, "Finishing…", "", small, Modifier.align(Alignment.BottomStart).padding(gap))
         if (item.versionCount > 1 && entry?.state !is DownloadState.Running)
             DownloadChip(Icons.Outlined.Layers, "${item.versionCount} versions", item.versionCount.toString(), small, Modifier.align(Alignment.BottomEnd).padding(gap))

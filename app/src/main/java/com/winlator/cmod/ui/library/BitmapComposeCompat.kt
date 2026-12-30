@@ -190,6 +190,7 @@ internal fun LibraryRoot(
         onDispose { lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(steamTab, resumeRevision) { if (steamTab) SteamTab.enter(context) }
+    LaunchedEffect(resumeRevision) { com.skynetemu.app.steamlibrary.SteamUpdates.look(context) }
     LaunchedEffect(selectedShortcutPath.value, filter) {
         sessionState.putString("selected_shortcut_path", selectedShortcutPath.value)
         sessionState.putString("filter", filter.name)

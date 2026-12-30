@@ -59,6 +59,9 @@ interface DownloadTask {
     /** Whether the work can be stopped and go on later where it was. */
     val canPause: Boolean get() = false
 
+    /** For something that is added to what the person has already: a sentence that says what a cancel leaves alone. */
+    val keeps: String? get() = null
+
     /** Deletes what was fetched so far; called (off the main thread) once a cancelled download has stopped. What is complete and in use is not touched. */
     fun discard(context: Context) {}
 

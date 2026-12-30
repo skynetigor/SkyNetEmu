@@ -54,12 +54,14 @@ object SteamUninstaller {
     @JvmStatic
     @JvmOverloads
     fun uninstall(library: File, appId: Long, downloading: Boolean, copyId: String = ""): UninstallResult {
-        if (downloading) return UninstallResult.Refused("This game is being downloaded. Cancel the download first.")
+        if (downloading) return UninstallResult.Refused("This game or an update of it is being downloaded. Cancel the download first.")
         val game = find(library, appId, copyId) ?: return UninstallResult.Refused("This game was not installed by SkyNetEmu's Steam library, so it is not deleted here.")
         // Some games share one folder (Half-Life and its relatives): it stays while another of them needs it.
         val shared = copyId.isEmpty() && folderUsedByOther(library, appId, game.installDir)
         val bytes = if (shared) 0 else sizeOf(game.folder)
         if (!game.manifest.delete() && game.manifest.exists()) return UninstallResult.Refused("The game's record could not be deleted.")
+        // What an update left beside the game.
+        SteamUnfinished.read(library, copyId, appId)?.plan?.takeIf { it.update != null }?.let { SteamUpdateStage(it).folder.deleteRecursively(); SteamUnfinished.remove(it) }
         val folder = if (copyId.isEmpty()) game.folder else SteamCopies.root(library, copyId)
         if (!shared && folder.exists() && !folder.deleteRecursively()) {
             return UninstallResult.Refused("Some of the game's files could not be deleted. Close the game and try again.")

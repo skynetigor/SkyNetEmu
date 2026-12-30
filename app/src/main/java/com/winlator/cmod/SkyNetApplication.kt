@@ -20,7 +20,12 @@ class SkyNetApplication : Application() {
             com.winlator.cmod.perf.PerformanceSession.recoverGpu(this)
             com.skynetemu.app.downloads.DownloadProviders.register(com.skynetemu.app.steamlibrary.SteamDownloadProvider)
             com.skynetemu.app.downloads.DownloadCenter.init(this)
-            Thread({ com.skynetemu.app.steamlibrary.SteamDownloads.restore() }, "steam-downloads-restore").start()
+            Thread({
+                // An update that was cut off while it was put in place comes first: the game is neither build until then.
+                com.skynetemu.app.steamlibrary.SteamUpdates.load(this)
+                com.skynetemu.app.steamlibrary.SteamUpdates.swapWaiting(this)
+                com.skynetemu.app.steamlibrary.SteamDownloads.restore()
+            }, "steam-downloads-restore").start()
             Telemetry.init(this)
             // The registry (game profiles, defaults) is asked of the network at every start; the saved copies are for when it cannot be reached.
             com.winlator.cmod.contents.RegistryCache.refreshInBackground(this)

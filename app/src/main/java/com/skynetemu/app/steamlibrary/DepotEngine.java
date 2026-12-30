@@ -39,4 +39,9 @@ public interface DepotEngine {
     }
 
     Handle download(DepotRequest request, DepotProgress progress);
+
+    /** Fetches only Steam's file lists of the depots, to {@code <directory>/.DepotDownloader/<depot>_<manifest>.manifest}. Blocks. */
+    default void fetchLists(DepotRequest request) throws java.io.IOException {
+        throw new java.io.IOException("No file lists.");
+    }
 }

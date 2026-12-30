@@ -347,6 +347,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        com.skynetemu.app.session.OpenSession.opened();
         AppUtils.hideSystemUI(this);
         AppUtils.keepScreenOn(this);
 
@@ -501,6 +502,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements com.sky
     @Override
     protected void onDestroy() {
         sessionHost.onDestroy();
+        com.skynetemu.app.session.OpenSession.closed(this);
         super.onDestroy();
     }
 

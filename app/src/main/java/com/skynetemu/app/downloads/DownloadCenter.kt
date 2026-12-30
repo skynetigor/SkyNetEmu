@@ -87,6 +87,9 @@ object DownloadCenter {
         return queue.retry(id)
     }
     fun remove(id: String) = queue.remove(id)
+
+    /** Takes a stopped download out of the list; its provider sees to its files. */
+    fun forget(id: String) = queue.forget(id)
     fun clearFinished() = queue.clearFinished()
     fun entry(id: String): DownloadEntry? = queue.entry(id)
     fun running(): DownloadEntry? = queue.running()

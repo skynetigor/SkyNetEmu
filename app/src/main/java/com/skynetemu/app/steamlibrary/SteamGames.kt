@@ -112,6 +112,13 @@ object SteamGames {
         return withBranch.mapValues { (key, label) -> if (label in sameTwice) "$label (build ${groups.getValue(key).firstOrNull()?.buildId ?: 0})" else label }
     }
 
+    /** [record] after the version [from] became [to]. With [keepOld] another copy still is the old version. */
+    fun moved(record: SteamGameRecord, from: String, to: String, oldFiles: String, keepOld: Boolean): SteamGameRecord {
+        val platform = record.platforms[from]
+        val platforms = (if (keepOld) record.platforms else record.platforms - from) + (if (platform != null && to !in record.platforms) mapOf(to to platform) else emptyMap())
+        return record.copy(version = if (record.version == from) to else record.version, platforms = platforms, programs = if (keepOld) record.programs else record.programs - oldFiles)
+    }
+
     /** The record with this game's defaults written down, so that playing or installing something else later does not change them; the same one when nothing is missing. */
     fun settled(game: SteamGame, record: SteamGameRecord): SteamGameRecord {
         val platforms = game.versions.associate { it.key to it.defaultWay.id }

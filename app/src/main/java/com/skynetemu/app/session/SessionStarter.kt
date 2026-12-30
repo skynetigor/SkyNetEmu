@@ -611,6 +611,7 @@ class SessionStarter(
             sidebarInputPresenter.simulateConfirmInputControlsDialog()
             // The platform of the container starts the program (it calls back startLinuxEnvironment or startWindowsEnvironment).
             Executors.newSingleThreadExecutor().execute {
+                com.skynetemu.app.steamlibrary.SteamUpdates.beforeSession(activity)
                 AppPlatforms.forProgram(host.container!!, host.shortcut?.path).launcher().start(activity)
             }
         }

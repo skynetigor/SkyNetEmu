@@ -193,6 +193,31 @@ object SteamGameLibrary {
         SteamGames.build(appId, game.name, game.versions.flatMap { it.files }, setups, record, names, problems)?.let { mutableGames.value = mutableGames.value + (appId to it) }
     }
 
+    /**
+     * An installed copy became another build ([old] to [now]): what is remembered under the old one goes over, and shortcuts that name a program which has another place now
+     * follow it. Reads the storage: off the main thread.
+     */
+    fun moved(context: Context, old: InstalledSteamGame, now: InstalledSteamGame) {
+        val from = SteamGames.versionKey(old)
+        val to = SteamGames.versionKey(now)
+        val shared = SteamUninstaller.copies(SteamPaths.APP_LIBRARY, now.appId).any { SteamGames.versionKey(it) == from }
+        val oldPrograms = records(context).get(now.appId).programs[SteamGames.filesKey(old.manifests)].orEmpty()
+        records(context).update(now.appId) { SteamGames.moved(it, from, to, SteamGames.filesKey(old.manifests), keepOld = shared) }
+        findOut(context, now.appId)
+        val programs = records(context).get(now.appId).programs[SteamGames.filesKey(now.manifests)].orEmpty()
+        for (was in oldPrograms) {
+            val program = programs.firstOrNull { it.platform == was.platform }?.path.orEmpty()
+            if (was.path.isEmpty() || program.isEmpty() || program == was.path || File(now.folder, was.path).isFile) continue
+            for (shortcut in shortcutsOf(context, now)) {
+                val text = shortcut.file.readText()
+                val moved = text.replace(File(now.folder, was.path).path, File(now.folder, program).path)
+                if (moved != text) shortcut.file.writeText(moved)
+            }
+        }
+        reload(context)
+        SteamWindowsGames.onShortcutsMade?.let { android.os.Handler(android.os.Looper.getMainLooper()).post(it) }
+    }
+
     // ---- what a start needs ----
 
     /** The game's own setting in the registry for this platform. */
