@@ -1,8 +1,7 @@
 package com.skynetemu.games.beamng.renderer
 
-import com.skynetemu.app.games.DxvkNeed
+import com.skynetemu.app.games.DirectXSetup
 import com.skynetemu.app.games.GameAdapters
-import com.skynetemu.app.games.RendererChoice
 import com.skynetemu.app.games.WindowsGameLaunch
 import com.skynetemu.games.beamng.renderer.BeamNgRenderers.DIRECTX_11
 import com.skynetemu.games.beamng.renderer.BeamNgRenderers.DIRECTX_12
@@ -16,52 +15,66 @@ import org.junit.Test
 import java.io.File
 
 class BeamNgRenderersTest {
-    private fun arm64(inline: String = "") = WindowsGameLaunch(null, null, null, File("/g/BeamNG.drive/BinArm64/BeamNG.drive.arm64.exe"), inline)
+    private val off = DirectXSetup("none")
+    private val wine = DirectXSetup("wined3d", "2.3.1", "2.14.1")
+    private val dxvk = DirectXSetup("dxvk+vkd3d", "2.3.1", "None")
+    private val vkd3d = DirectXSetup("dxvk+vkd3d", "2.3.1", "2.14.1")
+
+    private fun arm64(inline: String = "", directX: DirectXSetup = wine) =
+        WindowsGameLaunch(null, null, null, File("/g/BeamNG.drive/BinArm64/BeamNG.drive.arm64.exe"), inline, directX)
 
     @Test
-    fun theRenderersFollowTheBuildAndItsVersion() {
-        assertEquals(listOf(VULKAN, DIRECTX_11, DIRECTX_12), BeamNgRenderers.ids(arm64 = true, minor = 41))
-        assertEquals(listOf(VULKAN, DIRECTX_11, DIRECTX_12), BeamNgRenderers.ids(arm64 = false, minor = 39))
-        assertEquals(listOf(VULKAN, DIRECTX_11), BeamNgRenderers.ids(arm64 = false, minor = 34))
-        assertEquals("one renderer: nothing to choose", listOf(DIRECTX_11), BeamNgRenderers.ids(arm64 = false, minor = 20))
-        assertEquals(listOf(VULKAN, DIRECTX_11), BeamNgRenderers.ids(arm64 = false, minor = null))
+    fun theRendererFollowsTheDxWrapper() {
+        for ((arm64, minor) in listOf(true to 41, false to 41, false to 39)) {
+            fun pick(directX: DirectXSetup) = BeamNgRenderers.pick(arm64, minor, directX)
+            assertEquals(listOf(VULKAN, VULKAN, DIRECTX_11, DIRECTX_12), listOf(off, wine, dxvk, vkd3d).map(::pick))
+        }
     }
 
     @Test
-    fun autoNeverPicksDirectX12() {
-        assertEquals(VULKAN, BeamNgRenderers.autoId(arm64 = true, minor = 41, dxvk = true))
-        assertEquals(DIRECTX_11, BeamNgRenderers.autoId(arm64 = false, minor = 41, dxvk = true))
-        assertEquals(VULKAN, BeamNgRenderers.autoId(arm64 = false, minor = 41, dxvk = false))
-        assertEquals(DIRECTX_11, BeamNgRenderers.autoId(arm64 = false, minor = 34, dxvk = false))
+    fun aVersionIsNotAskedForWhatItDoesNotHave() {
+        assertEquals("DirectX 12 came with 0.39", DIRECTX_11, BeamNgRenderers.pick(false, 34, vkd3d))
+        assertEquals("an unknown version", DIRECTX_11, BeamNgRenderers.pick(false, null, vkd3d))
+        assertEquals("VKD3D needs DXVK 2", DIRECTX_11, BeamNgRenderers.pick(false, 41, DirectXSetup("dxvk+vkd3d", "1.10.3", "2.14.1")))
+        assertEquals(VULKAN, BeamNgRenderers.pick(false, 34, off))
+        assertEquals("no Vulkan yet", DIRECTX_11, BeamNgRenderers.pick(false, 20, off))
     }
 
     @Test
     fun theArgumentIsReadAsTheGameReadsIt() {
-        assertEquals(RendererChoice.Auto, BeamNgRenderers.chosen("-nosteam -nogfxbindless -gfxfallback"))
-        assertEquals(RendererChoice.Chosen(VULKAN), BeamNgRenderers.chosen("-nosteam -gfx vulkan"))
-        assertEquals(RendererChoice.Chosen(DIRECTX_11), BeamNgRenderers.chosen("-gfx DX11 -nosteam"))
-        assertEquals(RendererChoice.Invalid("-gfx dx"), BeamNgRenderers.chosen("-nogfxbindless -gfx dx"))
-        assertEquals(RendererChoice.Invalid("-gfx"), BeamNgRenderers.chosen("-gfx -nosteam"))
+        assertNull(BeamNgRenderers.named("-nosteam -nogfxbindless -gfxfallback"))
+        assertEquals(VULKAN, BeamNgRenderers.named("-nosteam -gfx vulkan"))
+        assertEquals(DIRECTX_11, BeamNgRenderers.named("-gfx DX11 -nosteam"))
+        assertNull(BeamNgRenderers.named("-nogfxbindless -gfx dx"))
+        assertNull(BeamNgRenderers.named("-gfx -nosteam"))
     }
 
     @Test
-    fun choosingChangesOnlyTheRendererInTheTypedText() {
-        val typed = "-level \"C:\\my maps\\a\"  -gfx dx -nosteam"
-        assertEquals("-level \"C:\\my maps\\a\"  -gfx dx11 -nosteam", BeamNgRenderers.withRenderer(typed, DIRECTX_11))
-        assertEquals("-level \"C:\\my maps\\a\" -nosteam", BeamNgRenderers.withRenderer(typed, null))
+    fun onlyTheRendererChangesInTheTypedText() {
+        assertEquals("-level \"C:\\my maps\\a\"  -gfx dx11 -nosteam", BeamNgRenderers.withRenderer("-level \"C:\\my maps\\a\"  -gfx dx -nosteam", DIRECTX_11))
         assertEquals("-nosteam -gfx vk", BeamNgRenderers.withRenderer("-nosteam", VULKAN))
         assertEquals("-gfx vk", BeamNgRenderers.withRenderer("", VULKAN))
-        assertEquals("", BeamNgRenderers.withRenderer("-gfx vk", null))
     }
 
     @Test
-    fun aStartUsesTheChoiceAndReplacesWhatTheGameWouldStopAt() {
-        assertEquals("-gfx vk -nosteam", GameAdapters.windowsArguments(arm64(), ""))
-        assertEquals("-gfx dx11 -nosteam", GameAdapters.windowsArguments(arm64(), "-gfx dx11"))
-        assertEquals("-nogfxbindless -gfx vk -nosteam", GameAdapters.windowsArguments(arm64(), "-nogfxbindless -gfx dx"))
+    fun aTypedRendererStaysWhenItCanStart() {
+        fun start(typed: String, directX: DirectXSetup) = GameAdapters.windowsArguments(arm64(directX = directX), typed)
+        assertEquals("-gfx vk -nosteam", start("", off))
+        assertEquals("-gfx dx11 -nosteam", start("", dxvk))
+        assertEquals("a person's own", "-nogfxbindless -gfx vk -nosteam", start("-nogfxbindless -gfx vk", dxvk))
+        assertEquals("DXVK was switched off later", "-nogfxbindless -gfx vk -nosteam", start("-nogfxbindless -gfx dx11", off))
+        assertEquals("the game does not know it", "-gfx dx11 -nosteam", start("-gfx dx", dxvk))
+        assertEquals("what the app wrote up to 0.2.4", "-gfx dx11 -nosteam", start("-gfx vk -nosteam", dxvk))
         assertEquals("the command's own argument stays", "-nosteam", GameAdapters.windowsArguments(arm64("-gfx dx11"), ""))
         val other = WindowsGameLaunch(null, null, null, File("/g/other.exe"))
         assertEquals("-gfx dx", GameAdapters.windowsArguments(other, "-gfx dx"))
+    }
+
+    @Test
+    fun anX64BuildMayBeStartedWithWinesOwnDirectX11ButNotWithNone() {
+        fun start(directX: DirectXSetup) = GameAdapters.windowsArguments(WindowsGameLaunch(null, null, null, File("/g/Bin64/BeamNG.drive.x64.exe"), "", directX), "-gfx dx11")
+        assertEquals("-gfx dx11", start(wine))
+        assertEquals("-gfx vk", start(off))
     }
 
     @Test
@@ -94,7 +107,7 @@ class BeamNgRenderersTest {
     }
 
     @Test
-    fun aNewShortcutOfTheArm64BuildLeavesTheRendererToAuto() {
+    fun aNewShortcutOfTheArm64BuildNamesNoRenderer() {
         val folder = java.nio.file.Files.createTempDirectory("shortcut").toFile()
         try {
             fun extras(machine: Int, vararg own: Pair<String, String>) = linkedMapOf(*own).also { extras ->
@@ -112,15 +125,6 @@ class BeamNgRenderersTest {
         } finally {
             folder.deleteRecursively()
         }
-    }
-
-    @Test
-    fun aDxvkMadeForAnotherProcessorIsNotPicked() {
-        val all = listOf("1.14.1-sarek-arm64", "3.1.1-cbd2206-arm64-sm8850")
-        assertEquals(all[1], DxvkNeed.pick(all, emptySet(), "SM8850P"))
-        assertEquals(all[0], DxvkNeed.pick(all, emptySet(), "SM8650"))
-        assertEquals("an installed one saves the download", all[0], DxvkNeed.pick(all, setOf(all[0]), "SM8850"))
-        assertNull(DxvkNeed.pick(all.drop(1), emptySet(), "SM8650"))
     }
 
     @Test

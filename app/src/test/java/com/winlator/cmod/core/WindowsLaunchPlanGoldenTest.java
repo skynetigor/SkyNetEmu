@@ -48,7 +48,7 @@ public class WindowsLaunchPlanGoldenTest {
 
     /** As the launch asks for them. */
     private static String gameArguments(Container c, Shortcut s, WindowsLaunchPlan plan) {
-        return GameAdapters.windowsArguments(new WindowsGameLaunch(null, c, s, plan.executable, plan.inlineArguments), s.getExtra("execArgs"));
+        return GameAdapters.windowsArguments(new WindowsGameLaunch(null, c, s, plan.executable, plan.inlineArguments, new com.skynetemu.app.games.DirectXSetup("wined3d", "", "")), s.getExtra("execArgs"));
     }
 
     private WineInfo nativeWine(File dir) throws Exception {

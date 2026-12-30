@@ -497,11 +497,6 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
         }
     }
 
-    // What a game can be drawn with, for a game that can be started with more than one.
-    way.setup?.path?.let { path ->
-        com.skynetemu.app.games.GameRendererButton(com.skynetemu.app.games.rememberGameRenderer(path) { SteamGameLibrary.shortcut(context, path) })
-    }
-
     // What comes and goes with the selection is below the choices, so they stay where they are under the finger.
     if (problem == null && way.setup == null && !busy && !waiting) Text("${way.label} is set up the first time you play or open its settings.", style = MaterialTheme.typography.bodySmall, color = Faint)
     info?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Amber) }

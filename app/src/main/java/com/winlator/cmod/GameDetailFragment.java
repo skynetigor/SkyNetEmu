@@ -145,16 +145,6 @@ public class GameDetailFragment extends Fragment {
                     }
 
                     @Override
-                    public Shortcut shortcut() {
-                        return shortcut.file.isFile() ? new Shortcut(shortcut.container, shortcut.file) : null;
-                    }
-
-                    @Override
-                    public void shortcutChanged() {
-                        reloadShortcut();
-                    }
-
-                    @Override
                     public void onRemove() {
                         com.skynetemu.app.steamlibrary.InstalledSteamGame steamGame = com.skynetemu.app.steamlibrary.SteamGameShortcuts.installedByApp(shortcut);
                         if (steamGame != null) {

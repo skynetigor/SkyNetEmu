@@ -67,6 +67,11 @@ object GameAdapters {
     fun windowsArguments(launch: WindowsGameLaunch, arguments: String): String =
         forWindowsProgram(launch.program)?.windowsArguments(launch, arguments) ?: arguments
 
+    /** Puts in place what a Windows game needs to start with [arguments]; returns the arguments to start with. Off the main thread. */
+    @JvmStatic
+    fun prepareWindowsStart(launch: WindowsGameLaunch, arguments: String, screen: WindowsGameLaunch.Screen): String =
+        forWindowsProgram(launch.program)?.prepareWindowsStart(launch, arguments, screen) ?: arguments
+
     /** The arguments to start the program with under an emulator; the options' own when the program is no known game. */
     @JvmStatic
     fun emulatedArguments(container: Container, program: File?, runsOnFex: Boolean, options: LinuxLaunchOptions): List<String> {

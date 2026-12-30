@@ -182,7 +182,7 @@ public final class ContainerImporter {
             warnings.add("Wine/Proton '" + wineVersion + "' was unavailable or incompatible; using '" + fallback + "' instead.");
             try { data.put("wineVersion", fallback); } catch (Exception ignored) {}
         }
-        if (nativeArm64 && !"wined3d".equals(data.optString("dxwrapper", ""))) {
+        if (nativeArm64 && !"wined3d".equals(data.optString("dxwrapper", "")) && !"none".equals(data.optString("dxwrapper", ""))) {
             warnings.add("Native Windows ARM64 profiles currently require Wine's built-in graphics libraries (wined3d). ARM64 DXVK/VKD3D packages are not available.");
             return new Result(null, warnings);
         }

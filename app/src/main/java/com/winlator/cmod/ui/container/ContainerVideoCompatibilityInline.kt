@@ -96,7 +96,7 @@ internal fun ContainerWrapperInline(containerId: Int, callbacks: ContainerInline
             VCToggle("Async shaders", asyncShaders) { asyncShaders = it }
             VCToggle("Async shader cache", asyncCache) { asyncCache = it }
             VCChoice("DDraw Wrapper", ddraw, arrayOf("wined3d", "cnc-ddraw")) { ddraw = it }
-        } else {
+        } else if (!StringUtils.parseIdentifier(wrapper).equals("none", true)) {
             VCToggle("CSMT", csmt) { csmt = it }
             VCToggle("Strict Shader Math", strictMath) { strictMath = it }
             VCChoice("Offscreen Rendering", offscreen, arrayOf("fbo", "backbuffer")) { offscreen = it }

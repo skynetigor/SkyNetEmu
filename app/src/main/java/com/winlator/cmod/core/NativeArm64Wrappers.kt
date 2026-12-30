@@ -58,7 +58,7 @@ object NativeArm64Wrappers {
             return "A Windows ARM64 game cannot use Windows components set to Native (Windows): they are x86/x64 DLLs. " +
                 "Set them to Builtin (Wine), or use the Windows ARM64 preset."
         }
-        if (dxwrapper.equals("wined3d", ignoreCase = true)) return null
+        if (dxwrapper.equals("wined3d", ignoreCase = true) || dxwrapper.equals("none", ignoreCase = true)) return null
         if (!dxwrapper.contains("dxvk", ignoreCase = true)) {
             return "Use the Windows ARM64 preset with Wine builtin DLLs. The selected DirectX wrapper contains x86/x64 DLLs."
         }

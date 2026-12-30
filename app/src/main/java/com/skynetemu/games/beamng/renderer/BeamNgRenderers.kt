@@ -1,20 +1,18 @@
 package com.skynetemu.games.beamng.renderer
 
-import com.skynetemu.app.games.DxvkNeed
-import com.skynetemu.app.games.GameRenderer
-import com.skynetemu.app.games.GameRenderers
-import com.skynetemu.app.games.NeedState
-import com.skynetemu.app.games.RendererChoice
-import com.skynetemu.app.games.Vkd3dNeed
+import com.skynetemu.app.games.DirectXSetup
 import com.skynetemu.app.games.WindowsGameLaunch
 import com.skynetemu.games.beamng.BeamNgAdapter
+import com.winlator.cmod.ui.settings.isDxvkCompatibleWithVkd3d
+import java.io.IOException
 
 /**
- * BeamNG's renderers on Windows and its `-gfx` argument. Native Linux builds have Vulkan only, so there is nothing to choose there.
+ * What BeamNG draws with on Windows: its `-gfx` argument. Nobody chooses it; it follows the "DX Wrapper" setting of the start. VKD3D there means Direct3D 12,
+ * DXVK alone Direct3D 11, neither Vulkan. (VKD3D is only ever on together with DXVK, so it is asked first.) Native Linux builds have Vulkan only.
  *
  * By version: Vulkan since 0.28 (the oldest one this app knows to start with it), Direct3D 12 since 0.39 (BeamNG's documentation), Direct3D 11 in all.
  */
-object BeamNgRenderers : GameRenderers {
+object BeamNgRenderers {
     const val VULKAN = "vk"
     const val DIRECTX_11 = "dx11"
     const val DIRECTX_12 = "d3d12"
@@ -28,63 +26,71 @@ object BeamNgRenderers : GameRenderers {
 
     private val ARGUMENT = Regex("(?<!\\S)-gfx(?:[ \\t]+(?!-)(\\S+))?(?!\\S)", RegexOption.IGNORE_CASE)
 
-    /** The ids for a build. [minor] is the 34 of 0.34, null when it is not known. */
-    internal fun ids(arm64: Boolean, minor: Int?): List<String> = listOfNotNull(
-        VULKAN.takeIf { arm64 || minor == null || minor >= VULKAN_SINCE },
-        DIRECTX_11,
-        DIRECTX_12.takeIf { arm64 || (minor ?: 0) >= DIRECTX_12_SINCE },
-    )
+    /** What the app itself wrote into every shortcut of the ARM64 build up to 0.2.4: not a person's choice. */
+    private const val WRITTEN_BY_THE_APP = "-gfx vk -nosteam"
 
-    /** Vulkan for ARM64. For x64 Direct3D 11, the default up to 0.38; later versions would start with Direct3D 12, which needs a wrapper that is off by default. */
-    internal fun autoId(arm64: Boolean, minor: Int?, dxvk: Boolean): String = when {
-        arm64 -> VULKAN
-        (minor ?: 0) >= DIRECTX_12_SINCE && !dxvk -> VULKAN
+    /** The renderer for a build. [minor] is the 34 of 0.34, null when it is not known. */
+    internal fun pick(arm64: Boolean, minor: Int?, directX: DirectXSetup): String = when {
+        directX.vkd3d && (arm64 || (minor ?: 0) >= DIRECTX_12_SINCE) && isDxvkCompatibleWithVkd3d(directX.dxvkVersion) -> DIRECTX_12
+        directX.dxvk -> DIRECTX_11
+        arm64 || minor == null || minor >= VULKAN_SINCE -> VULKAN
         else -> DIRECTX_11
     }
 
-    /** Whether the game's own default is not [autoId], so that it has to be told. */
-    private fun mustSay(arm64: Boolean, minor: Int?) = arm64 || (minor ?: 0) >= DIRECTX_12_SINCE
+    /** Whether a renderer a person typed can start with these settings. Wine's own Direct3D 11 crashes in the ARM64 build. */
+    private fun runs(renderer: String, arm64: Boolean, directX: DirectXSetup) = when (renderer) {
+        DIRECTX_11 -> directX.dxvk || !arm64 && !directX.none
+        DIRECTX_12 -> directX.vkd3d
+        else -> true
+    }
 
     private fun isArm64(launch: WindowsGameLaunch) = launch.program.name.equals(BeamNgAdapter.ARM64_PROGRAM, ignoreCase = true)
 
-    private fun minor(launch: WindowsGameLaunch): Int? = launch.context?.let { BeamNgAdapter.windowsMinorVersion(it, launch.program) }
-
-    private fun renderer(id: String, arm64: Boolean) = when (id) {
-        VULKAN -> GameRenderer(VULKAN, "Vulkan")
-        // Wine's own shader compiler cannot build BeamNG's shaders. The x64 builds bring Microsoft's; the ARM64 one does not.
-        DIRECTX_11 -> GameRenderer(DIRECTX_11, "DirectX 11", if (arm64) listOf(DxvkNeed, MicrosoftShaderCompiler) else listOf(DxvkNeed))
-        else -> GameRenderer(DIRECTX_12, "DirectX 12", listOf(Vkd3dNeed))
+    /** The game's word for the renderer [arguments] name, null when there is none or it is not one of the game's. */
+    internal fun named(arguments: String): String? {
+        val word = ARGUMENT.find(arguments)?.groupValues?.get(1)?.lowercase() ?: return null
+        return WORDS[word] ?: word.takeIf { it in OTHER_WORDS }
     }
 
-    override fun choices(launch: WindowsGameLaunch): List<GameRenderer> {
-        val arm64 = isArm64(launch)
-        return ids(arm64, minor(launch)).map { renderer(it, arm64) }
+    /** [arguments] with the renderer [id]; the text around it stays as it is. */
+    internal fun withRenderer(arguments: String, id: String): String {
+        val found = ARGUMENT.find(arguments) ?: return listOf(arguments.trimEnd(), "-gfx $id").filter { it.isNotBlank() }.joinToString(" ")
+        return arguments.replaceRange(found.range, "-gfx $id")
     }
 
-    override fun auto(launch: WindowsGameLaunch): String {
-        val context = launch.context
-        val shortcut = launch.shortcut
-        val dxvk = context == null || shortcut == null || DxvkNeed.state(context, shortcut) == NeedState.Ready
-        return autoId(isArm64(launch), minor(launch), dxvk)
-    }
-
-    override fun chosen(arguments: String): RendererChoice {
-        val word = (ARGUMENT.find(arguments) ?: return RendererChoice.Auto).groupValues[1]
-        WORDS[word.lowercase()]?.let { return RendererChoice.Chosen(it) }
-        return if (word.lowercase() in OTHER_WORDS) RendererChoice.Chosen(word) else RendererChoice.Invalid("-gfx $word".trim())
-    }
-
-    override fun withRenderer(arguments: String, id: String?): String {
-        val found = ARGUMENT.find(arguments)
-        val argument = id?.let { "-gfx $it" }.orEmpty()
-        if (found == null) return listOf(arguments.trimEnd(), argument).filter { it.isNotBlank() }.joinToString(" ")
-        if (argument.isNotEmpty()) return arguments.replaceRange(found.range, argument)
-        return listOf(arguments.substring(0, found.range.first).trimEnd(), arguments.substring(found.range.last + 1).trimStart()).filter { it.isNotEmpty() }.joinToString(" ")
-    }
-
-    /** The arguments of a start: a renderer the person chose stays; with none, or one the game does not know, the game is told the automatic one. */
+    /** The arguments of a start. A renderer the person typed stays when it can start; one that cannot, or that the game does not know, is replaced. */
     fun launchArguments(launch: WindowsGameLaunch, arguments: String): String {
-        if (chosen(launch.inlineArguments) != RendererChoice.Auto || chosen(arguments) is RendererChoice.Chosen) return arguments
-        return withRenderer(arguments, if (mustSay(isArm64(launch), minor(launch))) auto(launch) else null)
+        if (ARGUMENT.containsMatchIn(launch.inlineArguments)) return arguments
+        val arm64 = isArm64(launch)
+        val typed = named(arguments).takeUnless { arm64 && arguments.trim() == WRITTEN_BY_THE_APP }
+        if (typed != null && runs(typed, arm64, launch.directX)) return arguments
+        val minor = launch.context?.let { BeamNgAdapter.windowsMinorVersion(it, launch.program) }
+        return withRenderer(arguments, pick(arm64, minor, launch.directX))
+    }
+
+    /**
+     * Sees to it that what [arguments] ask for can start, and returns the arguments to start with. The ARM64 build cannot use Direct3D 11 without Microsoft's
+     * shader compiler: it is downloaded once, and when that does not work the game starts with Vulkan.
+     */
+    fun prepare(launch: WindowsGameLaunch, arguments: String, screen: WindowsGameLaunch.Screen): String {
+        val typed = launch.shortcut?.getExtra("execArgs").orEmpty()
+        val asked = ARGUMENT.find(typed)?.value
+        if (asked != null && typed.trim() != WRITTEN_BY_THE_APP && ARGUMENT.find(arguments)?.value != asked)
+            screen.note("\"$asked\" does not work with this game's DX Wrapper setting. It starts with ${name(named(arguments))}.")
+        if (!isArm64(launch) || named(arguments) != DIRECTX_11) return arguments
+        return try {
+            MicrosoftShaderCompiler.install(launch) { screen.status("Downloading Microsoft's shader compiler…") }
+            arguments
+        } catch (e: IOException) {
+            screen.note("${e.message} The game starts with Vulkan this time.")
+            withRenderer(arguments, VULKAN)
+        }
+    }
+
+    private fun name(id: String?) = when (id) {
+        VULKAN -> "Vulkan"
+        DIRECTX_11 -> "DirectX 11"
+        DIRECTX_12 -> "DirectX 12"
+        else -> id.orEmpty()
     }
 }

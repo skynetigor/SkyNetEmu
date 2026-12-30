@@ -479,14 +479,15 @@ private fun ContainerSectionScreen(
                             ChoiceSetting(Icons.Outlined.VerifiedUser, "DX Wrapper", wrapper, wrapperEntries) {
                                 wrapper = it
                             }
-                            GroupDivider()
-                            ActionSetting(
+                            val hasOptions = !wrapper.equals("none", true)
+                            if (hasOptions) GroupDivider()
+                            if (hasOptions) ActionSetting(
                                 Icons.Outlined.Tune,
                                 "Wrapper options",
                                 "DXVK / VKD3D versions and wrapper configuration",
                                 expanded = wrapperOptionsExpanded
                             ) { wrapperOptionsExpanded = !wrapperOptionsExpanded }
-                            if (wrapperOptionsExpanded) {
+                            if (hasOptions && wrapperOptionsExpanded) {
                                 WrapperOptionsPanel(
                                     dxvk = wrapper.lowercase().contains("dxvk"),
                                     dxvkVersion = dxvkVersion,

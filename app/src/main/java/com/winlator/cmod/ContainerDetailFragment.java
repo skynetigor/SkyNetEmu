@@ -1015,7 +1015,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
                 } else {
                     vDXWrapperConfig.setOnClickListener((v) -> (new WineD3DConfigDialog(vDXWrapperConfig)).show());
                 }
-                vDXWrapperConfig.setVisibility(View.VISIBLE);
+                vDXWrapperConfig.setVisibility(dxwrapper.equals("none") ? View.INVISIBLE : View.VISIBLE);
             }
 
             @Override
@@ -1046,7 +1046,7 @@ public class ContainerDetailFragment extends Fragment implements DXVKConfigDialo
                 } else {
                     vDXWrapperConfig.setOnClickListener((v) -> (new WineD3DConfigDialog(vDXWrapperConfig)).show());
                 }
-                vDXWrapperConfig.setVisibility(View.VISIBLE);
+                vDXWrapperConfig.setVisibility(dxwrapper.equals("none") ? View.INVISIBLE : View.VISIBLE);
             }
 
             @Override

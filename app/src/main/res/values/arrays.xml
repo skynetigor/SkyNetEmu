@@ -39,6 +39,7 @@
     <string-array name="dxwrapper_entries">
         <item>WineD3D</item>
         <item>DXVK+VKD3D</item>
+        <item>None</item>
     </string-array>
     <string-array name="ddrawrapper_entries">
         <item>CnC-DDraw</item>

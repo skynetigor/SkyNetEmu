@@ -1,6 +1,5 @@
 package com.skynetemu.games.beamng
 
-import com.skynetemu.app.games.GameRenderers
 import com.skynetemu.app.games.LinuxGameAdapter
 import com.skynetemu.app.games.WindowsGameAdapter
 import com.skynetemu.app.games.WindowsGameLaunch
@@ -43,7 +42,7 @@ import java.io.File
  * arguments under FEX, and how its executable routes.
  * Slice 3c moved here the rest of the Linux game: the lifted arguments and web UI extension, the working folder and game root rules, the internal UI (L9),
  * the shared-storage rule, `SKY_EXE_PATH`, and the Lua JIT, shader and UI classes.
- * The Windows builds (`Bin64`, `BinArm64` and the root program): how they start, and their renderers ([BeamNgRenderers]).
+ * The Windows builds (`Bin64`, `BinArm64` and the root program): how they start, and what they draw with ([BeamNgRenderers]).
  * Not moved: the Steam launcher script's BeamNG case.
  */
 object BeamNgAdapter : LinuxGameAdapter, WindowsGameAdapter {
@@ -244,8 +243,6 @@ object BeamNgAdapter : LinuxGameAdapter, WindowsGameAdapter {
 
     private fun isArm64Program(program: File) = program.name.lowercase() == ARM64_PROGRAM
 
-    override fun renderers(): GameRenderers = BeamNgRenderers
-
     /** The ARM64 build looks for its data from the game's root folder. */
     override fun windowsWorkingFolder(program: File): File? =
         program.parentFile?.takeIf { isArm64Program(program) && it.name.equals("BinArm64", ignoreCase = true) }?.parentFile
@@ -256,6 +253,9 @@ object BeamNgAdapter : LinuxGameAdapter, WindowsGameAdapter {
         if (!isArm64Program(launch.program) || "-nosteam" in WindowsLaunchPlan.parseArguments(launch.inlineArguments + " " + result)) return result
         return "$result -nosteam".trimStart()
     }
+
+    override fun prepareWindowsStart(launch: WindowsGameLaunch, arguments: String, screen: WindowsGameLaunch.Screen): String =
+        BeamNgRenderers.prepare(launch, arguments, screen)
 
     override fun windowsEnvironment(program: File, env: EnvVars) {
         // The x64 builds ask Vulkan for the extensions of Wine's VR support. Proton reads their list from this variable without checking that there is one, and

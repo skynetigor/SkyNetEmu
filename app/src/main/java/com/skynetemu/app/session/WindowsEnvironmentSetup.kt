@@ -7,7 +7,7 @@ import android.util.Log
 import com.skynetemu.app.display.DisplayServers
 import com.skynetemu.app.games.GameAdapters
 import com.skynetemu.app.games.GameFeatureHost
-import com.skynetemu.app.games.GameRendererHost
+import com.skynetemu.app.games.DirectXSetup
 import com.skynetemu.app.games.WindowsGameLaunch
 import com.skynetemu.app.launch.WrapperEnvironment
 import com.skynetemu.app.launch.WrapperEnvironmentFacts
@@ -154,16 +154,20 @@ class WindowsEnvironmentSetup(private val host: Host) {
         }
     }
 
-    /** What the game's adapter says about its start: the arguments, and what its renderer needs in place. */
+    /** What the game's adapter says about its start: the arguments, and what has to be in place for them. */
     private fun prepareGame(plan: WindowsLaunchPlan) {
         val own = shortcut?.getExtra("execArgs").orEmpty()
         shortcutArguments = own
-        val launch = WindowsGameLaunch(activity, container, shortcut ?: return, plan.executable ?: return, plan.inlineArguments)
-        shortcutArguments = GameAdapters.windowsArguments(launch, own)
-        GameRendererHost.prepareLaunch(launch, shortcutArguments)?.let { note ->
-            Log.i("GameRenderer", note)
-            activity.runOnUiThread { android.widget.Toast.makeText(activity, note, android.widget.Toast.LENGTH_LONG).show() }
-        }
+        val launch = WindowsGameLaunch(activity, container, shortcut ?: return, plan.executable ?: return, plan.inlineArguments,
+                DirectXSetup(host.dxwrapper, host.dxwrapperConfig.get("version"), host.dxwrapperConfig.get("vkd3dVersion")))
+        shortcutArguments = GameAdapters.prepareWindowsStart(launch, GameAdapters.windowsArguments(launch, own), object : WindowsGameLaunch.Screen {
+            override fun status(text: String) = host.preloaderDialog.setStatusText(text)
+            override fun note(text: String) {
+                Log.i("WindowsLaunch", text)
+                activity.runOnUiThread { android.widget.Toast.makeText(activity, text, android.widget.Toast.LENGTH_LONG).show() }
+            }
+        })
+        Log.i("WindowsLaunch", "dxwrapper=${host.dxwrapper} arguments=$shortcutArguments")
     }
 
     private fun failed(e: Exception) {
@@ -537,6 +541,9 @@ class WindowsEnvironmentSetup(private val host: Host) {
                 Log.d("GraphicsDriverExtraction", "Disabling Wrapper PATCH_OPCONSTCOMP SPIR-V pass")
                 envVars.put("WRAPPER_NO_PATCH_OPCONSTCOMP", "1")
             }
+        } else if (DirectXSetup(host.dxwrapper).none) {
+            // The libraries stay loadable, many games link to them; Wine only gives them no graphics.
+            envVars.put("WINE_D3D_CONFIG", "renderer=no3d")
         } else {
             WineD3DConfigDialog.setEnvVars(activity, dxwrapperConfig, envVars)
         }
@@ -660,8 +667,8 @@ class WindowsEnvironmentSetup(private val host: Host) {
             }
 
             Log.d(TAG, "Finished extraction of DXVK wrapper files, version: $dxwrapper")
-        } else if (dxwrapper.contains("wined3d")) {
-            Log.d(TAG, "Restoring original DLL files for wined3d.")
+        } else if (dxwrapper.contains("wined3d") || DirectXSetup(dxwrapper).none) {
+            Log.d(TAG, "Restoring original DLL files for $dxwrapper.")
             restoreOriginalDllFiles(*dlls)
         }
     }

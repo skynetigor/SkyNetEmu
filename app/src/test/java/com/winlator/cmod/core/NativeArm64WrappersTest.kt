@@ -43,6 +43,7 @@ class NativeArm64WrappersTest {
     @Test fun wineD3DAlwaysLaunches() {
         assertNull(NativeArm64Wrappers.launchProblem("wined3d", "", "", false, none))
         assertNull(NativeArm64Wrappers.launchProblem("wined3d", "2.3.1", "2.14.1", false, none))
+        assertNull("None is no wrapper", NativeArm64Wrappers.launchProblem("none", "2.3.1", "2.14.1", false, none))
     }
 
     @Test fun nativeWindowsComponentsStillRefuse() {
