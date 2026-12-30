@@ -195,7 +195,7 @@ public final class LinuxSession {
             }
             if (com.skynetemu.app.steamhost.SteamLinuxLaunch.enabled(shortcut)) {
                 // The app's own Steam sign-in: the game starts through the compatibility launcher beside the app's Steam host, with no Steam client.
-                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, shortcut);
+                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(context, container, shortcut);
                 // Debug builds only: a program of the guest to run in place of the game (a test program that asks for Steam and plays no game).
                 String override = shortcut.getExtra("steamAppClientProgram");
                 if (!override.isEmpty() && com.winlator.cmod.core.AppUtils.isDebugBuild(context)) program = override;
@@ -212,7 +212,7 @@ public final class LinuxSession {
             if (noSteamRequested(shortcut, profile)) {
                 // Without the Steam client, for a game that has no "no Steam" argument of its own: the compatibility launcher starts the game's
                 // program as the client would have, with its emulator, libraries and launch options.
-                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(container, shortcut);
+                String program = profile != null && profile.executableGuest != null ? profile.executableGuest : steamGameProgram(context, container, shortcut);
                 File host = program == null ? null : hostFile(context, container, program);
                 if (host == null || !host.isFile()) {
                     return refusal(program == null
@@ -253,11 +253,12 @@ public final class LinuxSession {
         return "1".equals(shortcut.getExtra(GameProfiles.EXTRA_NO_STEAM));
     }
 
-    /** The program of an installed Steam game that has no profile, as the guest names it; null when it is not clear (see {@link SteamGameProgram}). */
-    static String steamGameProgram(Container container, com.winlator.cmod.container.Shortcut shortcut) {
+    /** The program of an installed Steam game that has no profile, as the guest names it: the one Steam starts, else as {@link SteamGameProgram} finds it; null when it is not clear. */
+    static String steamGameProgram(Context context, Container container, com.winlator.cmod.container.Shortcut shortcut) {
         LinuxSteamGames.Game game = LinuxSteamGames.game(container, shortcut);
         if (game == null || game.installDir.isEmpty()) return null;
-        String relative = SteamGameProgram.find(new File(game.library, "steamapps/common/" + game.installDir), game.installDir);
+        String relative = com.skynetemu.app.steamlibrary.SteamGameLibrary.linuxProgram(context, Long.parseLong(game.appId), game.copyId);
+        if (relative == null) relative = SteamGameProgram.find(new File(game.library, "steamapps/common/" + game.installDir), game.installDir);
         return relative == null ? null : game.commonGuest() + game.installDir + "/" + relative;
     }
 
@@ -539,10 +540,14 @@ public final class LinuxSession {
      * client ({@link LinuxDirectFexBridge#attach}), nothing hooks a client without proot yet, so a 64-bit FEX game (Counter-Strike 2) keeps
      * the client under proot and runs itself on the Android FEX without it. Box64 containers keep the opt-in.
      */
-    /** The app's own Steam host session (SteamClientPlanner.commandWithHost): a glibc program that aborts under proot, so it never runs there. */
+    /**
+     * The sessions that start a game without the Steam client: beside the app's own Steam host (SteamClientPlanner.commandWithHost; a glibc program that aborts under proot) or
+     * with no Steam at all (commandWithoutClient). Neither runs under proot.
+     */
     static boolean appSteamHost(String[] guestCommand) {
         java.util.List<String> words = java.util.Arrays.asList(guestCommand);
-        return words.contains(STEAM_MARKER) && words.contains(com.skynetemu.app.launch.linux.SteamClientPlanner.HOST);
+        return words.contains(STEAM_MARKER) && (words.contains(com.skynetemu.app.launch.linux.SteamClientPlanner.HOST)
+                || words.contains(com.skynetemu.app.launch.linux.SteamClientPlanner.NO_CLIENT));
     }
 
     static boolean steamNoProot(Container container) {

@@ -109,7 +109,10 @@ game32=""
 game_dir="$(dirname "${cmd[0]}")"
 if [ -f "${cmd[0]}" ]; then
     has32=""; has64=""
-    for f in "${cmd[0]}" "$game_dir"/bin/*; do
+    # "cstrike.sh" starts "cstrike_linux64" beside it, and has a 32-bit tool in bin.
+    sky_beside=()
+    case "${cmd[0]}" in *.sh) sky_beside=("${cmd[0]%.sh}"*) ;; esac
+    for f in "${cmd[0]}" "${sky_beside[@]}" "$game_dir"/bin/*; do
         # No execute bit is required: on shared storage no file has one, and the ELF header below tells the executables apart.
         [ -f "$f" ] || continue
         case "$f" in *.so|*.so.*) continue ;; esac
@@ -384,8 +387,8 @@ EOF
     echo "SkyNetEmu: Tomb Raider options window turned off"
 }
 [ "$app_id" != 203160 ] || sky_tr2013_options
-if { [ "$app_id" = 391220 ] || [ "$app_id" = 750920 ] || [ "$app_id" = 383150 ] || [ "$app_id" = 730 ] || [ "$app_id" = 214490 ] || [ "$app_id" = 412020 ] || [ "$app_id" = 227300 ]; } && [ -n "${SKY_DIRECT_FEX_SOCKET:-}" ]; then
-    [ "$game32" != 1 ] || fail "Direct FEX supports only the native 64-bit ports it knows (Rise, Shadow, Dead Island, Counter-Strike 2, Alien: Isolation, Metro Exodus, Euro Truck Simulator 2)."
+# The app starts a 64-bit game itself, on Android's own libraries (the socket is there when the shortcut says so).
+if [ "$game32" != 1 ] && [ -n "${SKY_DIRECT_FEX_SOCKET:-}" ]; then
     # The bridge starts the ELF itself (the start script only sets variables, which the bridge sets for this game).
     [ "$app_id" != 730 ] || [ -z "${cs2_root:-}" ] || cmd[0]="$cs2_root/bin/linuxsteamrt64/cs2"
     [ "${#sky_wrap[@]}" = 0 ] || fail "Direct FEX does not support command wrappers."

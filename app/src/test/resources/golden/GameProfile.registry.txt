@@ -78,6 +78,18 @@ game counter-strike-2 "Counter-Strike 2" steam=730 installDir=Counter-Strike Glo
     effective: executable=game/bin/linuxsteamrt64/cs2 args=[] env={} resolution=null extras={fullscreenStretched=2, perfPriority=1, perfPrimeCores=1} noSteam=none userData=none
   [LINUX] version default status=untested containers=[counter-strike-2-linux-fex-bionic]
     effective: executable=game/bin/linuxsteamrt64/cs2 args=[] env={} resolution=null extras={fullscreenStretched=2, perfPriority=1, perfPrimeCores=1} noSteam=none userData=none
+game counter-strike-source "Counter-Strike: Source" steam=240 installDir=Counter-Strike Source
+  windowsExecutables=[]
+  linuxExecutables=[cstrike.sh, cstrike_linux64]
+  default=default
+  [WINDOWS] without a version
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [WINDOWS] version default status=untested containers=[counter-strike-source-linux-fex-bionic]
+    effective: executable=null args=[] env={} resolution=null extras={} noSteam=none userData=none
+  [LINUX] without a version
+    effective: executable=cstrike.sh args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
+  [LINUX] version default status=untested containers=[counter-strike-source-linux-fex-bionic]
+    effective: executable=cstrike.sh args=[] env={FEX_TSOENABLED=1} resolution=1280x720 extras={} noSteam=none userData=none
 game dead-island-definitive-edition "Dead Island Definitive Edition" steam=383150 installDir=DIDE
   windowsExecutables=[]
   linuxExecutables=[DeadIslandGame]

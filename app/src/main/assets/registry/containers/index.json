@@ -368,7 +368,25 @@
       "testedOn": [
         "RedMagic Astra 2 (NP06J)"
       ]
+    },
+    {
+      "id": "counter-strike-source-linux-fex-bionic",
+      "name": "Linux, FEX (experimental)",
+      "platform": "linux",
+      "file": "containers/counter-strike-source-linux-fex-bionic.wcfg",
+      "description": "Counter-Strike: Source, the 64-bit Linux build (Steam build 27426680), run by Android FEX 2610 directly. The game draws through its own DXVK on Vulkan, with the Turnip driver the app chooses for the GPU. TSO on (FEX_TSOENABLED=1), 1280x720. Checked on a RedMagic Astra 2 (Android 16, Adreno 840) on 2026-12-30: main menu and de_dust2, about 350-400 FPS without bots. Online matches, sound and long sessions are untested.",
+      "channel": "stable",
+      "tags": [
+        "Linux",
+        "FEX",
+        "64-bit",
+        "Turnip",
+        "Experimental"
+      ],
+      "testedOn": [
+        "RedMagic Astra 2 Gaming Tablet (SM8850P), Android 16"
+      ]
     }
   ],
-  "revision": 33
+  "revision": 34
 }

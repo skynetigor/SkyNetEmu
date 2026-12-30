@@ -131,7 +131,7 @@ object LinuxFexBionicDirect {
             cpuList = container.getCPUList(),
             gameRoot = "",
             resolvedGameRoot = null,
-            existingDirectories = emptySet(),
+            existingDirectories = setOfNotNull(executable.parentFile?.parentFile?.takeIf { it.isDirectory }?.path),
         )
     }
 

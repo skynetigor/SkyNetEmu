@@ -59,6 +59,12 @@
    "name": "Metro Exodus",
    "steamAppId": 412020,
    "config": "games/metro-exodus.json"
+  },
+  {
+   "id": "counter-strike-source",
+   "name": "Counter-Strike: Source",
+   "steamAppId": 240,
+   "config": "games/counter-strike-source.json"
   }
  ]
 }

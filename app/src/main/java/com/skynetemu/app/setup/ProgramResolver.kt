@@ -26,6 +26,8 @@ object ProgramResolver {
         if (named.size == 1) return named[0]
         val stem = normal(script.name.substringBeforeLast('.'))
         (named.ifEmpty { candidates }).filter { normal(it.file.name) == stem }.let { if (it.size == 1) return it[0] }
+        // "cstrike.sh" starts "cstrike_linux64", a name the script puts together.
+        (named.ifEmpty { candidates }).filter { it.kind == ExecutableKind.LINUX_X64 && normal(it.file.name).replace(PLATFORM_ENDING, "") == stem }.let { if (it.size == 1) return it[0] }
         // Several programs named, or none that stands out: a 64-bit one is preferred, but only when it is the only one of its architecture.
         val pool = named.ifEmpty { candidates }
         pool.filter { it.kind == ExecutableKind.LINUX_X64 }.let { if (it.size == 1) return it[0] }
@@ -36,6 +38,8 @@ object ProgramResolver {
     @JvmStatic
     fun refine(file: File, kind: ExecutableKind): ExecutableKind =
         if (kind == ExecutableKind.LINUX_SCRIPT) resolveScript(file)?.kind ?: kind else kind
+
+    private val PLATFORM_ENDING = Regex("(linux)?(x8664|x64|amd64|64)?$")
 
     private fun normal(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
 }

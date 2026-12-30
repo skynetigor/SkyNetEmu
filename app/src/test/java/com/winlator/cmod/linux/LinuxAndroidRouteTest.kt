@@ -40,6 +40,17 @@ class LinuxAndroidRouteTest {
     @Test
     fun aGameWhosePresetIsNotForThisRouteIsLeftAlone() = assertTrue(moved("linuxEmulator" to "fex", preset = preset + ("linuxBionic" to "0")).isEmpty())
 
+    @Test
+    fun aGameWithoutAPresetGetsFexAndKeepsItsOwnFexSettings() {
+        fun moved(vararg extras: Pair<String, String>) = LinuxAndroidRoute.withoutPreset({ mapOf(*extras)[it].orEmpty() }, "fex-2610", "rootfs-1")
+        val fresh = moved("linuxEmulator" to "box64", "linuxEmulatorId" to "box64-0.4.4-r3")
+        assertEquals(listOf("1", "1", "1", "fex", "fex-2610", "rootfs-1", "FEX_TSOENABLED=1"),
+            listOf("linuxNoProot", "linuxBionic", "linuxDirectFex", "linuxEmulator", "linuxEmulatorId", "linuxRootfsId", "envVars").map { fresh[it] })
+        val own = moved("linuxEmulator" to "fex", "linuxEmulatorId" to "fex-2611", "linuxRootfsId" to "mine", "envVars" to "FEX_TSOENABLED=0")
+        assertFalse("linuxEmulatorId" in own || "linuxRootfsId" in own)
+        assertEquals("FEX_TSOENABLED=0", own["envVars"])
+    }
+
     /** Only the 32-bit Tomb Raider cannot run this way yet. */
     @Test
     fun everyLinuxPresetOfTheRegistryIsForThisRoute() {

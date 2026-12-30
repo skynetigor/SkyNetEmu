@@ -3,12 +3,14 @@ package com.winlator.cmod.linux
 import android.content.Context
 import android.util.Log
 import com.skynetemu.app.games.GameAdapters
+import com.skynetemu.app.launch.linux.SteamBridgeGames
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.contents.ContainerConfigCatalog
 import com.winlator.cmod.core.EnvVars
 import com.winlator.cmod.gameprofile.GameProfiles
+import com.winlator.cmod.steam.SteamContainer
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONException
@@ -17,7 +19,7 @@ import org.json.JSONObject
 /**
  * Linux games run on Android's own C library ("bionic") without PRoot. A Steam game's shortcut made before that still says glibc and PRoot, and the session believes it: the
  * gamepad's channel, the renderer's driver and the save folder's paths follow the setting. Here such a shortcut gets what a new one has, when the game can run that way: it
- * starts without Steam, or an adapter of the app starts it. Any other Steam game (one without an adapter, a 32-bit one) still runs on the glibc runtime and is left alone.
+ * starts without Steam, or the bridge starts it (a game with an adapter, or any other with a 64-bit program). A 32-bit game still runs on the glibc runtime and is left alone.
  */
 object LinuxAndroidRoute {
     private const val TAG = "LinuxAndroidRoute"
@@ -37,7 +39,7 @@ object LinuxAndroidRoute {
     @JvmStatic
     fun modernize(context: Context, container: Container, shortcut: Shortcut) {
         if (usesAndroid(shortcut.getExtra(LinuxSession.EXTRA_NO_PROOT), shortcut.getExtra(LinuxBionicSession.EXTRA))) return
-        if (!LinuxShortcutDefaults.isOwn(shortcut) || shortcut.getExtra(GameProfiles.EXTRA_PROFILE).isEmpty()) return
+        if (!LinuxShortcutDefaults.isOwn(shortcut)) return
         val stamp = shortcut.file.lastModified()
         if (leftAlone[shortcut.file.path] == stamp) return
         val changes = changes(context, container, shortcut)
@@ -51,11 +53,16 @@ object LinuxAndroidRoute {
     }
 
     private fun changes(context: Context, container: Container, shortcut: Shortcut): Map<String, String> {
-        val profile = GameProfiles.resolve(context, container, shortcut) ?: return emptyMap()
-        if (profile.runsWithoutSteam()) return withoutSteam()
-        if (GameAdapters.steamBridgeGame(LinuxSession.steamAppId(shortcut.path)) == null) return emptyMap()
-        val preferred = profile.version?.preferredContainer ?: return emptyMap()
-        val config = ContainerConfigCatalog.get(context, preferred, false) ?: return emptyMap()
+        val profile = GameProfiles.resolve(context, container, shortcut)
+        if (profile != null && profile.runsWithoutSteam()) return withoutSteam()
+        val preferred = profile?.version?.preferredContainer
+        val config = preferred?.let { ContainerConfigCatalog.get(context, it, false) }
+        if (config == null || GameAdapters.steamBridgeGame(LinuxSession.steamAppId(shortcut.path)) == null) {
+            val program = LinuxSession.hostFile(context, container, profile?.executableGuest ?: LinuxSession.steamGameProgram(context, container, shortcut))
+            if (program == null || SteamBridgeGames.program(program) == null) return emptyMap()
+            val defaults = SteamContainer.defaults(context, false)
+            return withoutPreset(shortcut::getExtra, LinuxEmulator.list(context, LinuxEmulator.FEX).firstOrNull()?.id ?: defaults.fex, defaults.rootfs)
+        }
         return try {
             val data = JSONObject(ContainerConfigCatalog.profileText(context, config, false) ?: return emptyMap()).getJSONObject("container")
             withPreset(shortcut::getExtra, preferred, LinuxShortcutDefaults.fromData(context, ContainerManager(context), data))
@@ -68,6 +75,22 @@ object LinuxAndroidRoute {
     /** A game that starts its own program: the session runs it on Android's libraries already, only its settings do not say so. */
     @JvmStatic
     fun withoutSteam(): Map<String, String> = mapOf(LinuxSession.EXTRA_NO_PROOT to "1", LinuxBionicSession.EXTRA to "1")
+
+    /** A 64-bit game nothing is known of: FEX with x86's memory order kept, which is slower and what most of the tested games need. Its own FEX settings stay. */
+    @JvmStatic
+    fun withoutPreset(extra: (String) -> String, fex: String, rootfs: String): Map<String, String> {
+        val changes = LinkedHashMap<String, String>()
+        for (key in ROUTE + TUNING) changes[key] = "1"
+        if (extra(LinuxEmulator.EXTRA_EMULATOR) != LinuxEmulator.FEX) {
+            changes[LinuxEmulator.EXTRA_EMULATOR] = LinuxEmulator.FEX
+            changes[LinuxEmulator.EXTRA_ID] = fex
+        }
+        if (extra(LinuxEmulator.EXTRA_ROOTFS).isEmpty()) changes[LinuxEmulator.EXTRA_ROOTFS] = rootfs
+        val variables = EnvVars("FEX_TSOENABLED=1")
+        variables.putAll(extra(LinuxLaunchOptions.EXTRA_ENV_VARS))
+        changes[LinuxLaunchOptions.EXTRA_ENV_VARS] = variables.toString()
+        return changes
+    }
 
     /**
      * A game an adapter starts: the route of its [preset] and the variables the preset has and the shortcut does not. The emulator's own settings stay when it is the preset's

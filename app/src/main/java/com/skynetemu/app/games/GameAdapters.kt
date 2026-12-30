@@ -12,6 +12,7 @@ import com.skynetemu.games.beamng.BeamNgAdapter
 import com.skynetemu.games.alienisolation.AlienIsolationAdapter
 import com.skynetemu.games.ets2.EuroTruckSimulator2Adapter
 import com.skynetemu.games.cs2.Cs2Adapter
+import com.skynetemu.games.css.CounterStrikeSourceAdapter
 import com.skynetemu.games.dide.DideAdapter
 import com.skynetemu.games.metroexodus.MetroExodusAdapter
 import com.skynetemu.games.riseofthetombraider.RiseOfTheTombRaiderAdapter
@@ -31,7 +32,7 @@ object GameAdapters {
     val registry = GameAdapterRegistry(
         listOf(
             BeamNgAdapter, Cs2Adapter, RiseOfTheTombRaiderAdapter, ShadowOfTheTombRaiderAdapter, AlienIsolationAdapter, DideAdapter,
-            MetroExodusAdapter, EuroTruckSimulator2Adapter,
+            MetroExodusAdapter, EuroTruckSimulator2Adapter, CounterStrikeSourceAdapter,
         ),
     )
 

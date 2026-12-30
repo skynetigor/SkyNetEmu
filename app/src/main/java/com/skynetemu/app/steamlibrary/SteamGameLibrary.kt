@@ -140,6 +140,15 @@ object SteamGameLibrary {
         return changed
     }
 
+    /** The Linux program Steam starts in a game the app installed, relative to the game's folder; null when Steam does not name one that is there. */
+    @JvmStatic
+    fun linuxProgram(context: Context, appId: Long, copyId: String): String? {
+        val game = SteamUninstaller.find(SteamPaths.APP_LIBRARY, appId, copyId) ?: return null
+        val record = records(context).get(appId)
+        val found = record.programs[SteamGames.filesKey(game.manifests)] ?: SteamPlatforms.ofInstalled(game, record.starts.orEmpty(), record.ownDepots, emptyList(), emptyList())
+        return found.firstOrNull { it.platform == SteamPlatforms.LINUX }?.path?.takeIf { it.isNotEmpty() && File(game.folder, it).isFile }
+    }
+
     /** Finds the platforms and the names of the installed versions that are not known yet. Reads the games' folders: off the main thread. True when something is new. */
     @JvmStatic
     @JvmOverloads

@@ -71,7 +71,7 @@ object LinuxComponents {
     private fun machine(context: Context, container: Container, shortcut: Shortcut): Int {
         val path = shortcut.path ?: return -1
         if (!LinuxSession.isSteamGame(path)) return LinuxSession.elfMachine(LinuxSession.hostFile(context, container, path))
-        val program = GameProfiles.resolve(context, container, shortcut)?.executableGuest ?: LinuxSession.steamGameProgram(container, shortcut)
+        val program = GameProfiles.resolve(context, container, shortcut)?.executableGuest ?: LinuxSession.steamGameProgram(context, container, shortcut)
         return LinuxSession.elfMachine(LinuxSession.hostFile(context, container, program))
     }
 

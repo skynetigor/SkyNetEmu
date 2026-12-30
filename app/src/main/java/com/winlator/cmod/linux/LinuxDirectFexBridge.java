@@ -49,7 +49,7 @@ import org.json.JSONException;
  * staged libraries, the facts about links and the sniper runtime), carrying out the plans' file effects, and the supervisor: the local socket
  * the Steam client's launcher asks over, the game's process, the Android FEX server and their stop.
  *
- * <p>The games the bridge starts are the table {@link SteamGameLauncher#bridgeGame} (TODO phase 3: game adapters).
+ * <p>A game is described by its adapter ({@link SteamGameLauncher#bridgeGame}), or by its files when it has none ({@code SteamBridgeGames.installed}).
  */
 public final class LinuxDirectFexBridge implements AutoCloseable {
     public static final String EXTRA = "linuxDirectFex";
@@ -89,9 +89,8 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     private volatile LocalSocket connection;
 
     public static boolean enabled(Container container, String[] command) {
-        return "1".equals(container.getExtra(EXTRA))
-                && (LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
-                        || LinuxBionicSession.enabled(container))
+        return (LinuxBionicSession.enabled(container)
+                        || "1".equals(container.getExtra(EXTRA)) && LinuxEmulator.FEX.equals(LinuxEmulator.choice(container)))
                 && Arrays.asList(command).contains(LinuxSession.STEAM_MARKER);
     }
 
@@ -191,8 +190,8 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
                 DataOutputStream result = new DataOutputStream(socket.getOutputStream());
                 try {
                     if (input.readInt() != 1) throw new IOException("Unsupported direct FEX request");
-                    SteamBridgeGame requested = SteamGameLauncher.bridgeGame(readText(input));
-                    if (requested == null) throw new IOException("Unsupported direct FEX game");
+                    String requested = readText(input);
+                    if (!requested.matches("[0-9]{1,10}")) throw new IOException("Unsupported direct FEX game");
                     int count = input.readInt();
                     if (count < 1 || count > 64) throw new IOException("Direct FEX argument count exceeds limit");
                     List<String> command = new ArrayList<>();
@@ -296,14 +295,22 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
      * The edge of one launch: reads the device in the order the old code read it, plans (see the class comment), carries out the effects and
      * lets the variant's own edge build its launch. The checks of the request come first and fail with the same messages as before.
      */
-    private Prepared prepare(SteamBridgeGame game, List<String> command, Map<String, String> overrides)
+    private Prepared prepare(String appId, List<String> command, Map<String, String> overrides)
             throws IOException, JSONException {
         Context context = environment.getContext();
         File home = container.getLinuxHomeDir();
         // The game's folder in whichever Steam library holds it (the container's own, or one on shared storage).
         File requested = LinuxSession.hostFile(context, container, command.get(0));
-        LinuxSteamGames.Game installed = LinuxSteamGames.gameOfProgram(container, game.getAppId(), requested);
+        LinuxSteamGames.Game installed = LinuxSteamGames.gameOfProgram(container, appId, requested);
         File gameRoot = installed != null ? LinuxSteamGames.installFolder(container, installed) : null;
+        LinuxRootfs.Installed rootfs = LinuxRootfs.resolve(context, container);
+        SteamBridgeGame game = SteamGameLauncher.bridgeGame(appId);
+        if (game == null && gameRoot != null && requested != null && rootfs != null) {
+            game = com.skynetemu.app.launch.linux.SteamBridgeGames.installed(appId, gameRoot, requested, new File(rootfs.dir, "usr/lib/x86_64-linux-gnu"),
+                    new File(home, ".local/share/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime"));
+            if (game != null) Log.i(TAG, "No adapter for " + appId + ": " + game);
+        }
+        if (game == null) throw new IOException("The app cannot tell which 64-bit program starts this game (" + command.get(0) + ")");
         if (gameRoot == null || !gameRoot.isDirectory()) gameRoot = new File(home, ".local/share/Steam/steamapps/common/" + game.getFolder());
         File executable = new File(gameRoot, game.getExecutable()).getCanonicalFile();
         if (requested == null || (!requested.getCanonicalFile().equals(executable)
@@ -312,7 +319,6 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
         if (!executable.isFile() || LinuxSession.elfMachine(executable) != 62)
             throw new IOException(game.getFolder() + "'s installed x86-64 executable is unavailable");
         LinuxEmulator.Installed emulator = LinuxEmulator.resolve(context, container);
-        LinuxRootfs.Installed rootfs = LinuxRootfs.resolve(context, container);
         if (rootfs == null || (!LinuxBionicSession.enabled(container)
                 && (emulator == null || !LinuxEmulator.FEX.equals(emulator.emulator))))
             throw new IOException("Direct FEX requires the selected FEX and root filesystem");
