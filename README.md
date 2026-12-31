@@ -87,7 +87,7 @@ Tested on: RedMagic Astra 2, Samsung Galaxy Z Fold 8 Ultra, POCO F6, POCO F8 Pro
 
 1. **Download the APK** from the [latest release](https://github.com/skynetigor/SkyNetEmu/releases/latest). It is about 600 MB. Not sure which file? Take **vanilla**.
 2. **Install it.** Google Play Protect may warn you because the app is built for an older Android version. Choose **More details**, then **Install anyway**.
-3. **Open the app** and follow the setup. Linux games need one more download of several hundred MB, so use Wi-Fi.
+3. **Open the app** and follow the setup. Linux games need one more download of about 1.2 GB, so use Wi-Fi.
 4. **Add a game:** sign in to Steam in the library, or tap **Add game** and pick the game's program.
 
 <details>
