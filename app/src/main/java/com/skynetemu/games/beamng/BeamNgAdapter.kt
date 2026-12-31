@@ -31,6 +31,7 @@ import com.winlator.cmod.gameprofile.GameProfileCatalog
 import com.winlator.cmod.gameprofile.GameVersionMatcher
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.core.EnvVars
+import com.winlator.cmod.perf.PerformanceTuning
 import com.winlator.cmod.core.WindowsExecutable
 import com.winlator.cmod.core.WindowsLaunchPlan
 import com.winlator.cmod.linux.LinuxLaunchOptions
@@ -275,6 +276,8 @@ object BeamNgAdapter : LinuxGameAdapter, WindowsGameAdapter {
         if (!isArm64Program(program) || WindowsExecutable.detect(program) != WindowsExecutable.Architecture.ARM64) return
         if (extras["execArgs"].isNullOrEmpty()) extras["execArgs"] = "-nosteam"
         if (extras["gameProfile"].isNullOrEmpty()) extras["gameProfile"] = X86_PROFILE.value
+        // Without the prime cores the game draws slightly faster for less power: the graphics chip is the limit, and they share its heat and power budget. (Measured with 0.41.)
+        if (extras["cpuList"].isNullOrEmpty()) PerformanceTuning.withoutPrimeCores().takeIf { it.isNotEmpty() }?.let { extras["cpuList"] = it }
         val env = EnvVars("WINEESYNC=0 WINEFSYNC=0 WINEDLLOVERRIDES=browseui=;windows.ui=d")
         env.putAll(extras["envVars"])
         extras["envVars"] = env.toString()

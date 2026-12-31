@@ -266,6 +266,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     val throughSteam = shortcut.isSteamGame && effective?.runsWithoutSteam() != true
     // The profile's settings are the shortcut's as soon as one is chosen: they are copied into the fields, not followed.
     var takeFromProfile by remember { mutableStateOf(false) }
+    fun selectCores(list: String) {
+        val chosen = list.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+        for (i in cpuSelected.indices) cpuSelected[i] = chosen.isEmpty() || i in chosen
+    }
     fun copyProfileExtras(shown: GameProfiles.Effective, withResolution: Boolean) {
         if (withResolution && shown.resolution.isNotEmpty()) size = shown.resolution
         shown.extras.forEach { (key, value) ->
@@ -275,6 +279,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
                 UPSCALER -> upscaler = com.skynetemu.app.features.UpscalerFeatures.effectiveMode(value) ?: value
                 "simTouchScreen" -> if (!shown.extras.containsKey("linuxTouchMode") && touch != "mouse") touch = if (value == "0") "touchpad" else "native"
                 "linuxTouchMode" -> touch = value
+                "cpuList" -> selectCores(value)
                 FrameGenerationFeature.EXTRA_MULTIPLIER -> multiplier = value
                 FrameGenerationFeature.EXTRA_FLOW_SCALE -> flowScale = value
                 FrameGenerationFeature.EXTRA_LAYER -> lsfgLayer = value
@@ -300,10 +305,7 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
     fun applyPreset(values: Map<String, String>) {
         values[LinuxLaunchOptions.EXTRA_ENV_VARS]?.let { envVars = it }
         values[LinuxShortcutDefaults.RUNTIME]?.takeIf { it.isNotEmpty() }?.let { runtimeId = it }
-        values["cpuList"]?.let { list ->
-            val chosen = list.split(",").mapNotNull { it.toIntOrNull() }.toSet()
-            for (i in cpuSelected.indices) cpuSelected[i] = chosen.isEmpty() || i in chosen
-        }
+        values["cpuList"]?.let(::selectCores)
         values["graphicsFpsPreset"]?.let { fps = it }
         values[HudFeature.EXTRA_MODE]?.let { hud = if (it == "0") "0" else "2" }
         values[SIZE]?.let { size = it }

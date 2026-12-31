@@ -39,7 +39,7 @@ public final class PerformanceSession implements AutoCloseable {
     private boolean gpuOwned, lastPriority, lastCores, lastPrime;
     private int gpuError = -1, failures, changedNice, changedAffinity;
     private final int bigMask = detectCores();
-    private final int primeMask = detectPrimeCores();
+    private final int primeMask = PerformanceTuning.selectPrimeCores(PerformanceTuning.coreCapacities());
     private final boolean sustainedSupported;
     private final CpuFrameHints cpuHints;
     private volatile String status = "Starting";
@@ -252,11 +252,6 @@ public final class PerformanceSession implements AutoCloseable {
             if(speeds[i]>0) frequencyCount++; if(capacities[i]>0) capacityCount++;
         }
         return PerformanceTuning.selectCores(capacityCount>frequencyCount?capacities:speeds);
-    }
-    private static int detectPrimeCores() {
-        long[] capacities=new long[32];
-        for(int i=0;i<capacities.length;i++) capacities[i]=number("/sys/devices/system/cpu/cpu"+i+"/cpu_capacity");
-        return PerformanceTuning.selectPrimeCores(capacities);
     }
     private static long number(String path) { try{return Long.parseLong(read(path).trim());}catch(Exception e){return 0;} }
     private static int parse(String value) { try{return Integer.parseInt(value);}catch(Exception e){return -1;} }

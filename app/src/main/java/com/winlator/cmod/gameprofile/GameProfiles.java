@@ -74,7 +74,7 @@ public final class GameProfiles {
             this.args = settings.args == null ? new ArrayList<>() : new ArrayList<>(settings.args);
             this.env = new LinkedHashMap<>(settings.env);
             this.resolution = settings.resolution == null ? "" : settings.resolution;
-            this.extras = new LinkedHashMap<>(settings.extras);
+            this.extras = settings.shortcutExtras();
             this.userData = settings.userData;
         }
 

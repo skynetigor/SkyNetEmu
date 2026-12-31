@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 8,
+  "revision": 9,
   "id": "beamng-drive-arm64",
   "name": "BeamNG.drive (translated ARM64)",
   "linux": {
@@ -12,6 +12,10 @@
       "noSteam": {
         "default": true,
         "arg": "-nosteam"
+      },
+      "extras": {
+        "cpuList": "noPrime",
+        "perfPrimeCores": "0"
       }
     }
   },

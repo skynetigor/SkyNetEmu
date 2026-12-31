@@ -113,7 +113,7 @@ object GameVersionShortcut {
 
         progress.status("Adding the game…")
         val settings = game.effective(version, platform)
-        val extras = buildExtras(linuxSettings, settings?.extras, game, version, config?.id)
+        val extras = buildExtras(linuxSettings, settings?.shortcutExtras(), game, version, config?.id)
         val name = ShortcutWriter.freeName(container, job.folderName)
         val desktop: File? = if (container.isLinux) {
             val configured = container.copyWithExtras(extras.filterValues { it != null }.mapValues { it.value!! })

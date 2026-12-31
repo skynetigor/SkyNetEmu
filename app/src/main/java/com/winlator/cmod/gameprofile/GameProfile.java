@@ -2,6 +2,8 @@ package com.winlator.cmod.gameprofile;
 
 import android.util.Log;
 
+import com.winlator.cmod.perf.PerformanceTuning;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -39,7 +41,7 @@ public final class GameProfile {
     public static final Set<String> ALLOWED_EXTRAS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "graphicsFilterMode", "graphicsSharpness", "graphicsPostFXMode", "graphicsColorMode",
             "fullscreenStretched", "simTouchScreen", "touchInputMode", "linuxTouchMode", "linuxNoProot", "lsfgLayer", "lsfgMultiplier", "lsfgFlowScale", "steamMinimal", "fileCache", "hudMode",
-            "perfPriority", "perfPrimeCores", "perfCpuHints")));
+            "perfPriority", "perfPrimeCores", "perfCpuHints", "cpuList")));
 
     /** What a game runs on: Wine (a Windows exe) or a Linux container (a native program). */
     public enum Platform { WINDOWS, LINUX }
@@ -84,6 +86,17 @@ public final class GameProfile {
         public final Map<String, String> extras = new LinkedHashMap<>();
         /** Null where the profile says nothing; one that is set replaces an earlier one. */
         public UserData userData;
+
+        /** {@link #extras} with the values a shortcut on this phone gets: the "cpuList" as core numbers, or left out when the phone has no prime cores. */
+        public Map<String, String> shortcutExtras() {
+            Map<String, String> values = new LinkedHashMap<>(extras);
+            if (PerformanceTuning.NO_PRIME_CORES.equals(values.get("cpuList"))) {
+                String cores = PerformanceTuning.withoutPrimeCores();
+                if (cores.isEmpty()) values.remove("cpuList");
+                else values.put("cpuList", cores);
+            }
+            return values;
+        }
 
         Settings copy() {
             Settings copy = new Settings();
@@ -515,6 +528,11 @@ public final class GameProfile {
                     Log.w(TAG, "Invalid game profile setting: " + key + "=" + value);
                     continue;
                 }
+            }
+            // Core numbers mean something else on every phone, so a profile can only say what kind of cores.
+            if (allowed != null && key.equals("cpuList") && !object.isNull(key) && !PerformanceTuning.NO_PRIME_CORES.equals(object.optString(key))) {
+                Log.w(TAG, "Invalid game profile setting: " + key + "=" + object.optString(key));
+                continue;
             }
             into.put(key, object.isNull(key) ? null : object.optString(key));
         }

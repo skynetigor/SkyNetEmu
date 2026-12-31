@@ -66,6 +66,33 @@ public final class PerformanceTuning {
         for (int i = 0; i < Math.min(32, speeds.length); i++) if (speeds[i] >= max * .95) mask |= 1 << i;
         return mask;
     }
+    /** The "cpuList" of a game profile that stands for every core but the prime ones: which those are depends on the phone. */
+    public static final String NO_PRIME_CORES = "noPrime";
+    /** The core numbers of a shortcut that leaves out the prime cores, "" when this phone has none (all cores are alike) or does not say. */
+    public static String withoutPrimeCores() {
+        return withoutPrimeCores(coreCapacities());
+    }
+    static String withoutPrimeCores(long[] capacities) {
+        int prime = selectPrimeCores(capacities);
+        if (prime == 0) return "";
+        StringBuilder list = new StringBuilder();
+        for (int i = 0; i < Math.min(32, capacities.length); i++)
+            if (capacities[i] > 0 && (prime & 1 << i) == 0) list.append(list.length() == 0 ? "" : ",").append(i);
+        return list.toString();
+    }
+    /** What the kernel says each core can do; 0 for a core it does not have or says nothing about. */
+    static long[] coreCapacities() {
+        long[] capacities = new long[32];
+        for (int i = 0; i < capacities.length; i++) {
+            try {
+                capacities[i] = Long.parseLong(new String(java.nio.file.Files.readAllBytes(
+                        java.nio.file.Paths.get("/sys/devices/system/cpu/cpu" + i + "/cpu_capacity"))).trim());
+            } catch (java.io.IOException | NumberFormatException e) {
+                capacities[i] = 0;
+            }
+        }
+        return capacities;
+    }
     /** Retain unknown cores. All fast cores remain eligible on homogeneous designs such as 8 Elite. */
     public static int selectCores(long[] speeds) {
         long max = 0;

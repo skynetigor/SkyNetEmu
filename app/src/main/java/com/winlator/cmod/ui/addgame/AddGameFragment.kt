@@ -272,7 +272,7 @@ class AddGameFragment : Fragment() {
             phase = Phase.Working("Adding the game…")
             val settings = game?.game?.effective(game.version, platform)
             val extras = com.winlator.cmod.linux.GameVersionShortcut.buildExtras(
-                linuxSettings, settings?.extras, game?.game, game?.version, (pick as? Pick.Registry)?.config?.id)
+                linuxSettings, settings?.shortcutExtras(), game?.game, game?.version, (pick as? Pick.Registry)?.config?.id)
             // A game's native preset may have an explicit choice (the game's adapter says which); retain it over the game's
             // generic Windows default. The shortcut remains editable after it has been created.
             if (nativeArm64) {

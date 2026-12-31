@@ -73,7 +73,7 @@ internal object WindowsGameInstaller {
             return Result(null, container, "This environment does not support native Windows ARM64 games.")
         progress("Adding the game…")
         val settings = found?.game?.effective(found.version, platform)
-        val extras = GameVersionShortcut.buildExtras(emptyMap(), settings?.extras, found?.game, found?.version, registryId)
+        val extras = GameVersionShortcut.buildExtras(emptyMap(), settings?.shortcutExtras(), found?.game, found?.version, registryId)
         for ((key, value) in extra) extras[key] = value
         val shortcutName = ShortcutWriter.freeName(container, name ?: found?.game?.name ?: ShortcutWriter.smartName(exe))
         if (!ShortcutWriter.ensureExternalStorageMapped(container, exe)) return Result(null, container, "No free drive letter for the storage the game is on.")
