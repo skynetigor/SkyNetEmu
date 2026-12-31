@@ -55,7 +55,18 @@ Measured on a RedMagic Astra 2 tablet (Snapdragon 8 Elite Gen 5), mostly at low 
 
 "Works" means we started the game and played part of it, not that we finished it. Your game is not here? Try it and [tell us how it went](https://t.me/SkyNetEmu).
 
-BeamNG.drive also has multiplayer and a real-world map: see [BeamNG.drive on SkyNetEmu](docs/beamng.md).
+## Community-driven game adapters
+
+A game adapter teaches SkyNetEmu about one game. It can bring fixes the game needs, on-screen controls made for it, and **game extensions that work out of the box**: turn on a switch in the game's settings, and the app sets up the rest.
+
+| Game | Extension | What it adds |
+| --- | --- | --- |
+| BeamNG.drive | [BeamMP](https://beammp.com) | Multiplayer: drive with other people online |
+| BeamNG.drive | [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) | The real world as a map, streamed while you drive |
+
+Both are made by their own communities. See [BeamNG.drive on SkyNetEmu](docs/beamng.md) for what they need.
+
+Adapters are open source and part of this repository, so anyone can improve one or add a new game. Send a [pull request](https://github.com/skynetigor/SkyNetEmu/pulls), or suggest a game or extension on [Telegram](https://t.me/SkyNetEmu).
 
 ## Will it run on my device?
 
@@ -99,6 +110,7 @@ Each file installs as a separate app with its own games and settings, so choose 
 
 - **Steam built in:** sign in, see your library, download, pause, update and keep several versions of a game.
 - **Settings prepared for you:** known games start with a prepared profile, and the graphics driver is chosen for your GPU.
+- **Game extensions, ready to use:** community-driven adapters bring extras such as BeamMP multiplayer and BeamNG.Earth.
 - **Smoother motion:** frame generation with the built-in ZeroFG engine, or with lsfg-vk and your own `Lossless.dll`.
 - **Play your way:** on-screen controls, gamepad, or keyboard and mouse.
 - **See what happens:** FPS, processor, graphics and memory on the screen while you play.
