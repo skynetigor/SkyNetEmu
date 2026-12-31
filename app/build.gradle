@@ -121,7 +121,7 @@ def debugComponentsBranch = providers.provider {
     String branch = currentBranch.get()
     if (branch.isEmpty() || branch == 'HEAD') return 'main'
     String listed = providers.exec {
-        commandLine 'git', 'ls-remote', '--heads', 'https://github.com/skynetigor/winlator-skynet-components.git', branch
+        commandLine 'git', 'ls-remote', '--heads', 'https://github.com/skynetigor/winlator-skynet-components.git', 'refs/heads/' + branch   // the full name: "0.3.0" alone also finds release/0.3.0
         ignoreExitValue = true
     }.standardOutput.asText.get()
     return listed.trim().isEmpty() ? 'main' : branch
