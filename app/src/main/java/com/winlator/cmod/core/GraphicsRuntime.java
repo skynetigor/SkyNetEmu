@@ -10,7 +10,7 @@ public final class GraphicsRuntime {
     private GraphicsRuntime() {}
 
     /** Change the name with any of the archives: installs that have the old files get the new ones at the next start of a game. */
-    public static final String MARKER = "usr/lib/.winlator-graphics-runtime-skynet1-25b50a11-v3";
+    public static final String MARKER = "usr/lib/.winlator-graphics-runtime-skynet2-25b50a11-v4";
 
     /** Extracts the archives when this version of them is not in {@code root} yet, or always when {@code force}. */
     public static void install(Context context, File root, boolean force) {
@@ -20,6 +20,6 @@ public final class GraphicsRuntime {
         boolean installed = true;
         for (String archive : new String[]{"graphics_driver/wrapper.tzst", "layers.tzst", "graphics_driver/extra_libs.tzst"})
             installed &= TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, archive, root);
-        if (installed) FileUtils.writeString(marker, "wrapper=774f252+skynet1;extra_libs=25b50a11;layers=9d57736d;opengl=split-v1");
+        if (installed) FileUtils.writeString(marker, "wrapper=774f252+skynet2;extra_libs=25b50a11;layers=9d57736d;opengl=split-v1");
     }
 }
