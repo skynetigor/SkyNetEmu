@@ -36,7 +36,8 @@ object SteamWindowsGames {
     /** Copies (by [SteamCopies.key]) that are installed but could not get their shortcut, with the reason: their tile says so instead of the game being nowhere. */
     val problems = MutableStateFlow<Map<String, ShortcutProblem>>(emptyMap())
 
-    class ShortcutProblem(val appId: Long, val copyId: String, val title: String, val reason: String)
+    /** Compared by content: the same problem found again is no news, and news reloads the Library, which looks for problems again. */
+    data class ShortcutProblem(val appId: Long, val copyId: String, val title: String, val reason: String)
 
     /** Called (on the worker thread) after shortcuts were made or could not be, so an open Library can show them; null when nobody listens. */
     @Volatile

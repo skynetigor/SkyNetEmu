@@ -1,6 +1,7 @@
 package com.skynetemu.app.platform
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -45,5 +46,13 @@ class SteamWindowsGamesTest {
         assertEquals("Detroit Become Human", SteamWindowsGames.shortcutName("Detroit: Become Human"))
         assertEquals("What If", SteamWindowsGames.shortcutName("What/If?"))
         assertEquals("Steam game", SteamWindowsGames.shortcutName("???"))
+    }
+
+    /** A problem that counted as new every time reloaded the Library for ever, and the app froze (0.3.0, a game whose folder was deleted). */
+    @Test
+    fun theSameProblemFoundAgainIsNoNews() {
+        fun found(reason: String) = mapOf("1222670" to SteamWindowsGames.ShortcutProblem(1222670, "", "The Sims 4", reason))
+        assertEquals(found("The game's program was not found in its files."), found("The game's program was not found in its files."))
+        assertNotEquals(found("The game's program was not found in its files."), found("Not enough space."))
     }
 }
