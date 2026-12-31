@@ -119,7 +119,8 @@ internal class DriverFitter(
         val mappedForThisGpu = mapped != null && key.isNotEmpty() && mapped.gpus.contains(key)
         val fit = if (mappedForThisGpu && tags == null) com.winlator.cmod.contents.DriverFit.FITS
             else com.winlator.cmod.contents.DriverCompatibility.fit(gpu, tags, option.id)
-        return option.copy(fit = fit, note = com.winlator.cmod.contents.DriverCompatibility.note(fit, tested))
+        val note = if (mappedForThisGpu && mapped?.auto == false && !tested) "experimental, not tested by us" else com.winlator.cmod.contents.DriverCompatibility.note(fit, tested)
+        return option.copy(fit = fit, note = note)
     }
 }
 internal data class WineRuntimeOption(
@@ -295,7 +296,7 @@ internal suspend fun loadSettingsCatalog(
     val rendererDrivers = if (systemDriver) linkedMapOf("system" to "System") else linkedMapOf(
         "auto" to autoLabel(com.winlator.cmod.contents.RendererDriverCatalog.Use.RENDERER), "system" to "System")
     val driverOptions = linkedMapOf<String, DriverOption>()
-    val remoteEntries = if (systemDriver) emptyList() else runCatching { RemoteDriverCatalog.load(context) }.getOrNull().orEmpty()
+    val remoteEntries = if (systemDriver) emptyList() else RemoteDriverCatalog.withCatalog(context, runCatching { RemoteDriverCatalog.load(context) }.getOrNull().orEmpty())
     val fitter = DriverFitter(context, remoteEntries)
     // The catalog's pick for this GPU, resolved at launch (the renderer driver list has the same entry); where the container starts.
     if (!systemDriver) driverOptions["auto"] = DriverOption(
@@ -545,9 +546,10 @@ internal fun shownDriverVersion(context: Context, stored: String): String {
 internal fun SettingGpuDriverType() {
     val context = LocalContext.current
     val type = remember {
-        if (com.winlator.cmod.contents.RendererDriverCatalog.otherGpuEntry(context) == null) GpuDriverType.forDevice(context).label
-        else com.winlator.cmod.contents.DriverCompatibility.driverType(
+        val drivers = com.winlator.cmod.contents.RendererDriverCatalog.otherGpuEntries(context)
+        val own = com.winlator.cmod.contents.DriverCompatibility.driverType(
             com.winlator.cmod.contents.DriverCompatibility.gpuClass(com.winlator.cmod.core.GpuIdentity.identified()).family)
+        if (drivers.isEmpty()) GpuDriverType.forDevice(context).label else if (drivers.any { it.auto }) own else "System or $own"
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
@@ -954,7 +956,7 @@ internal suspend fun loadAdrenoDriverOptions(
     val adreno = AdrenotoolsManager(context)
     val options = linkedMapOf("auto" to DriverOption("auto", "Auto", true), "system" to DriverOption("system", "System", true))
     val sources = mutableSetOf<String>()
-    val remoteEntries = if (includeRemote) RemoteDriverCatalog.load(context) else emptyList()
+    val remoteEntries = RemoteDriverCatalog.withCatalog(context, if (includeRemote) RemoteDriverCatalog.load(context) else emptyList())
     val fitter = DriverFitter(context, remoteEntries, forRenderer)
     runCatching { adreno.enumerateRendererDrivers() }.getOrNull().orEmpty().forEach { id ->
         val label = listOf(adreno.getDriverName(id), adreno.getDriverVersion(id))

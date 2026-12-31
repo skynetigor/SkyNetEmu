@@ -91,11 +91,34 @@ public final class RemoteDriverCatalog {
         return result;
     }
 
-    public static String install(Context context, String url) {
-        return install(context, url, null);
+    /**
+     * {@code remote} with the bundled catalog's drivers for a GPU that has no Turnip build (Mali, Xclipse) where the registry does not list them: they can
+     * be chosen without the network and before the online list has them.
+     */
+    public static List<Entry> withCatalog(Context context, List<Entry> remote) {
+        List<Entry> result = new ArrayList<>(remote);
+        for (RendererDriverCatalog.Entry driver : RendererDriverCatalog.otherGpuEntries(context)) {
+            if (result.stream().anyMatch(entry -> entry.url.equals(driver.url))) continue;
+            Matcher m = GITHUB_REPO.matcher(driver.url);
+            List<String> gpus = new ArrayList<>();
+            String family = "";
+            for (String key : driver.gpus) {
+                int dash = key.indexOf('-');
+                if (dash > 0) family = key.substring(0, dash);
+                gpus.add(key.substring(dash + 1));
+            }
+            result.add(new Entry(driver.url, m.find() ? m.group(1) : "", driver.id, driver.url, null, gpus, family.isEmpty() ? "adreno" : family));
+        }
+        return result;
     }
 
-    /** Registry automatic installs verify the pinned archive before importing any files. */
+    public static String install(Context context, String url) {
+        String sha256 = null;
+        for (RendererDriverCatalog.Entry driver : RendererDriverCatalog.otherGpuEntries(context)) if (driver.url.equals(url)) sha256 = driver.sha256;
+        return install(context, url, sha256);
+    }
+
+    /** A driver of the bundled catalog is checked against its pinned archive before any file is imported. */
     public static synchronized String install(Context context, String url, String expectedSha256) {
         File archive = new File(context.getCacheDir(), "winz-driver-" + System.nanoTime() + ".zip");
         try (Response response = new OkHttpClient().newCall(new Request.Builder().url(url).build()).execute()) {

@@ -52,6 +52,7 @@ data class NativeEnvironmentFacts(
     /** See the fields of the same names in [WrapperEnvironmentFacts]. */
     val nativeBcn: Boolean = false,
     val disabledExtensions: List<String> = emptyList(),
+    val driverVariables: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -116,7 +117,7 @@ object NativeEnvironment {
         val wrapper = WrapperEnvironment.entries(WrapperEnvironmentFacts(
             config = f.graphics, vulkanPatch = WRAPPER_VK_PATCH, spoofGpuName = true, limitMemory = false, dri3Disabled = false,
             qualcomm = f.qualcomm, gpuIdentity = f.gpuIdentity,
-            nativeBcn = f.nativeBcn, disabledExtensions = f.disabledExtensions,
+            nativeBcn = f.nativeBcn, disabledExtensions = f.disabledExtensions, driverVariables = f.driverVariables,
         ))
         for ((name, value) in wrapper) plan.setEnv(name, value)
     }

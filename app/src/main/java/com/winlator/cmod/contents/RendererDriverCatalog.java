@@ -13,8 +13,11 @@ import java.io.File;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -32,6 +35,7 @@ public final class RendererDriverCatalog {
     private static final Pattern ADRENO = Pattern.compile("\\badreno\\s*(?:\\(tm\\)\\s*)?([0-9]{3,4}(?:v[0-9]+)?)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern XCLIPSE = Pattern.compile("\\bxclipse\\s*(?:\\(tm\\)\\s*)?([0-9]{3,4})\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern MALI = Pattern.compile("\\b(?:mali|immortalis)-(g[0-9]{1,3})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DRIVER_VARIABLE = Pattern.compile("(?:PANVK|PAN|MESA|TU|RADV)_[A-Z0-9_]+");
     private static final String GPU_KEY = "(?:xclipse-)?[0-9]{3,4}(?:v[0-9]+)?|mali-g[0-9]{1,3}";
 
     /** What the driver is for: the game, the app's screen renderer, or a renderer that has to import the game's dma-bufs. */
@@ -48,6 +52,10 @@ public final class RendererDriverCatalog {
         public final boolean nativeBcn;
         /** Vulkan extensions to hide from games: the driver offers them on these GPUs, but using them fails. */
         public final List<String> disabledExtensions;
+        /** False for a driver that is only listed, for people who want to try it: "auto" is the phone's own driver then. */
+        public final boolean auto;
+        /** Variables this driver needs in the game's environment on these GPUs; the user's own win. */
+        public final Map<String, String> env;
         /** Processor families of socs.json ("exynos-1380") the entry is for; empty for every processor with the GPU. */
         public final List<String> socs;
         Entry(JSONObject object) {
@@ -60,6 +68,13 @@ public final class RendererDriverCatalog {
             disabledExtensions = new ArrayList<>();
             JSONArray extensions = object.optJSONArray("disabledExtensions");
             for (int i = 0; extensions != null && i < extensions.length(); i++) disabledExtensions.add(extensions.optString(i));
+            auto = object.optBoolean("auto", true);
+            env = new LinkedHashMap<>();
+            JSONObject variables = object.optJSONObject("env");
+            if (variables != null) for (Iterator<String> names = variables.keys(); names.hasNext(); ) {
+                String name = names.next();
+                if (DRIVER_VARIABLE.matcher(name).matches()) env.put(name, variables.optString(name));
+            }
             socs = new ArrayList<>();
             JSONArray families = object.optJSONArray("socs");
             for (int i = 0; families != null && i < families.length(); i++) socs.add(families.optString(i));
@@ -74,6 +89,11 @@ public final class RendererDriverCatalog {
         public boolean matches(String renderer, String soc, int api, Use use) {
             return gpus.contains(gpuKey(renderer)) && (socs.isEmpty() || socs.contains(soc)) && api >= minApi && api <= maxApi
                     && (use == Use.GAME || rendererAuto) && (use != Use.NATIVE_RENDERER || dmaBufImport);
+        }
+
+        /** Whether "auto" may take it, besides matching. */
+        boolean picks(String renderer, String soc, int api, Use use) {
+            return auto && matches(renderer, soc, api, use);
         }
     }
 
@@ -139,13 +159,28 @@ public final class RendererDriverCatalog {
         return parse(text);
     }
 
-    /** The entry for games on a GPU that has no Turnip build (Xclipse, Mali); null on an Adreno and where the phone's own driver is the only one. */
+    /** The first entry for games on a GPU that has no Turnip build (Xclipse, Mali); null on an Adreno and where the phone's own driver is the only one. */
     public static Entry otherGpuEntry(Context context) {
-        if (GpuDriverType.forDevice(context) == GpuDriverType.TURNIP) return null;
+        List<Entry> entries = otherGpuEntries(context);
+        return entries.isEmpty() ? null : entries.get(0);
+    }
+
+    /** All drivers for games on a GPU that has no Turnip build, those that "auto" does not take included. */
+    public static List<Entry> otherGpuEntries(Context context) {
+        List<Entry> result = new ArrayList<>();
+        if (GpuDriverType.forDevice(context) == GpuDriverType.TURNIP) return result;
         String renderer = GpuIdentity.identified();
-        if (gpuKey(renderer).isEmpty()) return null;
+        if (gpuKey(renderer).isEmpty()) return result;
         String soc = DeviceInfo.soc(context).family;
-        for (Entry entry : load(context)) if (entry.matches(renderer, soc, Build.VERSION.SDK_INT, Use.GAME)) return entry;
+        for (Entry entry : load(context)) if (entry.matches(renderer, soc, Build.VERSION.SDK_INT, Use.GAME)) result.add(entry);
+        return result;
+    }
+
+    /** What the catalog says about the game driver {@code id} on this GPU without a Turnip build; null for "System" and a driver it does not have. */
+    public static Entry otherGpuEntry(Context context, String id) {
+        if (id == null || id.isEmpty() || "system".equalsIgnoreCase(id)) return null;
+        String source = new AdrenotoolsManager(context).getDriverSourceUrl(id);
+        for (Entry entry : otherGpuEntries(context)) if (entry.id.equals(id) || entry.url.equals(source)) return entry;
         return null;
     }
 
@@ -156,11 +191,10 @@ public final class RendererDriverCatalog {
 
     /** Whether a GPU without a Turnip build can load this driver. A Turnip build named by an imported or older config cannot run there. */
     public static boolean fitsOtherGpu(Context context, String id) {
-        Entry entry = otherGpuEntry(context);
-        if (entry == null || id == null || id.isEmpty()) return false;
+        if (id == null || id.isEmpty() || otherGpuEntry(context) == null) return false;
         AdrenotoolsManager manager = new AdrenotoolsManager(context);
         GpuFamily family = DriverCompatibility.gpuClass(GpuIdentity.identified()).getFamily();
-        return entry.id.equals(id) || entry.url.equals(manager.getDriverSourceUrl(id))
+        return otherGpuEntry(context, id) != null
                 || DriverCompatibility.namesDriverFor(family, id + " " + manager.getLibraryName(id));
     }
 
@@ -204,14 +238,14 @@ public final class RendererDriverCatalog {
         AdrenotoolsManager manager = new AdrenotoolsManager(context);
         String soc = DeviceInfo.soc(context).family;
         List<Entry> entries = load(context);
-        if (refresh && entries.stream().noneMatch(entry -> entry.matches(renderer, soc, Build.VERSION.SDK_INT, use))) {
+        if (refresh && entries.stream().noneMatch(entry -> entry.picks(renderer, soc, Build.VERSION.SDK_INT, use))) {
             if (progress != null) progress.accept("Refreshing Android renderer driver mappings…");
             RegistryCache.get(context, FILE, RegistryCache.TTL_NONE, true);
             entries = load(context);
         }
         boolean matched = false;
         for (Entry entry : entries) {
-            if (!entry.matches(renderer, soc, Build.VERSION.SDK_INT, use)) continue;
+            if (!entry.picks(renderer, soc, Build.VERSION.SDK_INT, use)) continue;
             matched = true;
             String present = installedAs(manager, entry, id -> usable(manager, id));
             if (!present.isEmpty()) return present;
@@ -251,7 +285,7 @@ public final class RendererDriverCatalog {
 
     static String pick(List<Entry> entries, String renderer, String soc, int api, Use use, Function<Entry, String> installed) {
         for (Entry entry : entries) {
-            if (!entry.matches(renderer, soc, api, use)) continue;
+            if (!entry.picks(renderer, soc, api, use)) continue;
             String id = installed.apply(entry);
             return id.isEmpty() ? entry.id : id;
         }

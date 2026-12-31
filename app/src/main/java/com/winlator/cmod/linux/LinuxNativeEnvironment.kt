@@ -44,7 +44,8 @@ object LinuxNativeEnvironment {
             graphics["version"] = if (resolved.equals("system", ignoreCase = true)) "System" else resolved
         }
         val driverId = NativeEnvironment.driverId(graphics, systemDriver)
-        val quirks = gpuEntry?.takeIf { NativeEnvironment.usesDriver(driverId) }
+        val driverEntry = RendererDriverCatalog.otherGpuEntry(context, driverId)
+        val quirks = driverEntry ?: gpuEntry?.takeIf { NativeEnvironment.usesDriver(driverId) }
         var driver: AdrenotoolsDriverFacts? = null
         if (NativeEnvironment.usesDriver(driverId)) driver = readDriver(context, imageFs, driverId!!)
         return NativeEnvironmentFacts(
@@ -63,6 +64,7 @@ object LinuxNativeEnvironment {
             },
             nativeBcn = quirks?.nativeBcn == true,
             disabledExtensions = quirks?.disabledExtensions.orEmpty(),
+            driverVariables = driverEntry?.env.orEmpty(),
         )
     }
 

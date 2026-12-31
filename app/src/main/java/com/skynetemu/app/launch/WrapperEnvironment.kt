@@ -25,6 +25,8 @@ data class WrapperEnvironmentFacts(
     val nativeBcn: Boolean = false,
     /** Extensions that do not work with the game's driver on this GPU: hidden besides the ones the user disabled. */
     val disabledExtensions: List<String> = emptyList(),
+    /** What the catalog says this driver needs on this GPU. */
+    val driverVariables: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -115,6 +117,7 @@ object WrapperEnvironment {
         }
 
         out["WRAPPER_USE_BCN_CACHE"] = value(c, "bcnEmulationCache")
+        out.putAll(f.driverVariables)
         return out
     }
 }

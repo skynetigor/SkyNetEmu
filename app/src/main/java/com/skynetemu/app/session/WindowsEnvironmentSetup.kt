@@ -575,7 +575,9 @@ class WindowsEnvironmentSetup(private val host: Host) {
         // non-x.y.z string, and a bare [2] would crash the whole activity.
         val vulkanVersionParts = GPUInformation.getVulkanVersion(adrenoToolsDriverId, activity).split("\\.".toRegex()).toTypedArray()
         val vulkanVersionPatch = if (vulkanVersionParts.size > 2) vulkanVersionParts[2] else "0"
-        val gpuEntry = if ("System" == adrenoToolsDriverId) null else RendererDriverCatalog.otherGpuEntry(activity)
+        val driverEntry = RendererDriverCatalog.otherGpuEntry(activity, adrenoToolsDriverId)
+        // A build the user installed that the catalog does not know is treated as the catalog's first one for this GPU.
+        val gpuEntry = if ("System" == adrenoToolsDriverId) null else driverEntry ?: RendererDriverCatalog.otherGpuEntry(activity)
         val wrapperEntries = WrapperEnvironment.entries(WrapperEnvironmentFacts(
             config = graphicsDriverConfig,
             vulkanPatch = vulkanVersionPatch,
@@ -588,6 +590,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
             },
             nativeBcn = gpuEntry?.nativeBcn == true,
             disabledExtensions = gpuEntry?.disabledExtensions.orEmpty(),
+            driverVariables = driverEntry?.env.orEmpty(),
         ))
         for ((name, value) in wrapperEntries) envVars.put(name, value)
 
