@@ -2,61 +2,172 @@
   <img src="branding/banner.png" alt="SkyNetEmu" width="100%">
 </p>
 
+<h3 align="center">One Android app for Windows and Linux PC games. No PC, no streaming.</h3>
+
 <p align="center">
-  Run Windows (x64 and ARM64) and Linux PC games on your Android phone.
+  The games run on your phone or tablet itself. Sign in to Steam and install a game you own, or add one from your storage, and play.
 </p>
 
 <p align="center">
-  <a href="https://t.me/SkyNetEmu">Telegram @SkyNetEmu</a> ·
-  <a href="https://www.youtube.com/@SkyNetEmu">YouTube</a> ·
-  <a href="https://github.com/skynetigor/SkyNetEmu/releases">Releases</a>
+  <a href="https://github.com/skynetigor/SkyNetEmu/releases/latest"><b>Download</b></a> ·
+  <a href="https://www.youtube.com/@SkyNetEmu"><b>Watch it run</b></a> ·
+  <a href="https://t.me/SkyNetEmu"><b>Ask on Telegram</b></a>
+</p>
+
+<p align="center">
+  Free and open source. Best on Snapdragon 8 Gen 2 or newer.
 </p>
 
 ---
 
-## What it is
+## Many PC platforms, one library
 
-SkyNetEmu runs PC games natively on Android, with no streaming:
+Many PC games come for more than one system, and the Windows version is not always the one that runs best on a phone. SkyNetEmu runs both Windows and Linux games, for x86 and ARM processors, so you can pick the version that works best. macOS games are next.
 
-- **Windows x64 games** through Wine/Proton with Box64 or FEX.
-- **Windows ARM64 games** through the ARM64 Wine path.
-- **Linux games** in a sandboxed Linux environment (Box64 or FEX for x86 games), including Steam and its games as shortcuts.
+| Game made for | Status | How it runs |
+| --- | --- | --- |
+| **Windows x86 and x64** | ✅ Supported | Wine/Proton with Box64 or FEX |
+| **Windows ARM64** | ✅ Supported | Wine/Proton, with no processor emulation |
+| **Linux x86 and x64** | ✅ Supported | FEX or Box64 (32-bit games: FEX), no Wine needed |
+| **Linux ARM64** | ✅ Supported, few games exist | Directly, with no processor emulation |
+| **macOS ARM64 (Apple silicon)** | 🔜 Planned next | Not available yet |
 
-## Features
+You do not have to know which one you have. Pick the game's program, and the app detects the platform and prepares what it needs.
 
-- Wine/Proton, DXVK and VKD3D, with Turnip (Adreno) Vulkan drivers picked per GPU.
-- Device-matched profiles: only game configs that fit your SoC and GPU are offered.
-- Per-game shortcuts with their own settings, and per-container defaults.
-- Frame generation through [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk): choose Off/2x/3x/4x in the game menu, or remove the layer entirely. You supply your own `Lossless.dll`; it is not bundled. Linux games can also use the built-in [ZeroFG](https://github.com/hy300leosquizz-ctrl/ZeroFG) engine (Apache-2.0), which needs no DLL: pick the engine per shortcut.
-- BeamNG.drive multiplayer: a per-shortcut switch starts the [BeamMP](https://beammp.com) launcher together with the game (BeamNG 0.40.x, the Linux version with FEX or Box64 or the Windows version; guest login). The launcher is BeamMP's AGPL-3.0 program, bundled with a small patch; the source offer is in [NOTICE.md](NOTICE.md). It is slow on busy servers, and SkyNetEmu is not affiliated with BeamMP.
-- BeamNG.Earth for BeamNG.drive: a per-shortcut switch (Game settings) starts the [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) world server (MIT) beside the game, so you can drive on a streamed, real-world Earth (BeamNG 0.40.x, the Linux version through FEX on a device with 12 GB of RAM or more). The server is a separate download (about 230 MB, from the component registry, checked before use), downloads open map data while you drive, keeps a map cache of the size you choose, and runs with usage statistics off. It is heavy: expect a slower game and a first visit to a place that takes minutes. SkyNetEmu is not affiliated with BeamNG.Earth; see [NOTICE.md](NOTICE.md).
-- Performance HUD with FPS, CPU, GPU and memory.
-- Library with custom backgrounds, three themes, and copy or move of games to internal storage.
-- Opt-in telemetry and crash traces to help fix device-specific problems.
-- Components (Wine, drivers, Box64, FEX) are downloaded from a public registry, so they can be updated without a new APK.
+## Games that run
 
-## Tested devices
+Measured on a RedMagic Astra 2 tablet (Snapdragon 8 Elite Gen 5), mostly at low settings and reduced resolution. Other devices will differ.
 
-- Samsung Galaxy Z Fold 8 Ultra (Snapdragon 8 Elite Gen 5)
-- POCO F6 (Snapdragon 8 Gen 3)
-- POCO F8 Pro (Snapdragon 8 Elite)
-- OnePlus 11 (Snapdragon 8 Gen 2)
+| Game | Platform | Status | Speed |
+| --- | --- | --- | --- |
+| BeamNG.drive 0.41 | Windows ARM64, Linux | ✅ Works | About 65 FPS without traffic; about 40 on West Coast with 6 cars (ARM64) |
+| BeamNG.drive 0.40 | Linux | ✅ Works | About 73 FPS on West Coast without traffic (960x544) |
+| BeamNG.drive 0.34 | Linux | ✅ Works | About 50 FPS on West Coast, parked, without traffic |
+| Tomb Raider (2013) | Linux | ✅ Works | 88 FPS on average in the game's benchmark |
+| Shadow of the Tomb Raider | Linux | ✅ Works | 45 to 57 FPS at about 1280x800 |
+| Alien: Isolation | Linux | ✅ Works | 80 to 120 FPS at 1280x720 |
+| Dead Island Definitive Edition | Linux | ✅ Works | 70 FPS or more at 1280x720 |
+| Counter-Strike 2 | Linux | ✅ Works, needs Steam online | About 120 FPS alone on a map at 640x480; about 70 in a busy online match |
+| Counter-Strike: Source | Linux | 🟡 Runs, online not tested | 350 to 400 FPS without bots |
+| Euro Truck Simulator 2 | Linux | 🟡 Starts, driving not tested | |
+| Metro Exodus | Linux | 🟡 Reaches the menu | |
+| Rise of the Tomb Raider | Linux | 🔴 Starts, but gameplay is broken | |
 
-Other Snapdragon devices with a recent Adreno GPU will probably work. Game compatibility varies; ask in the community channel.
+"Works" means we started the game and played part of it, not that we finished it. Your game is not here? Try it and [tell us how it went](https://t.me/SkyNetEmu).
+
+BeamNG.drive also has multiplayer and a real-world map: see [BeamNG.drive on SkyNetEmu](docs/beamng.md).
+
+## Will it run on my device?
+
+You need **Android 9 or newer** on a 64-bit ARM device.
+
+| Your device | What to expect |
+| --- | --- |
+| Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite, 8 Elite Gen 5 | **Recommended.** The app picks a graphics driver for your GPU |
+| Other Snapdragon with Adreno graphics | Lighter games will probably work |
+| Exynos with Xclipse graphics | Experimental |
+| Dimensity and other chips with Mali graphics | Experimental. Expect problems with some games |
+
+Big games need a lot of memory: **12 GB of RAM or more** is best.
+
+Tested on: RedMagic Astra 2, Samsung Galaxy Z Fold 8 Ultra, POCO F6, POCO F8 Pro and OnePlus 11.
 
 ## Install
 
-1. Download the APK from [Releases](https://github.com/skynetigor/SkyNetEmu/releases).
-2. Install it and let the first-run setup unpack the environment.
-3. Add a game (Windows `.exe`, Linux program or script, or a Steam game) and launch it.
+1. **Download the APK** from the [latest release](https://github.com/skynetigor/SkyNetEmu/releases/latest). It is about 600 MB. Not sure which file? Take **vanilla**.
+2. **Install it.** Google Play Protect may warn you because the app is built for an older Android version. Choose **More details**, then **Install anyway**.
+3. **Open the app** and follow the setup. Linux games need one more download of several hundred MB, so use Wi-Fi.
+4. **Add a game:** sign in to Steam in the library, or tap **Add game** and pick the game's program.
 
-The package is `com.skynetemu.dev`. It is a separate app from earlier prerelease builds, so their games, shortcuts and settings are not migrated.
+<details>
+<summary><b>What are the other APK files for?</b></summary>
+
+All of them are the same app. Only the package name differs: some phones give more performance to apps they know by name.
+
+| File | Package name |
+| --- | --- |
+| `vanilla` | `com.skynetemu.dev` |
+| `ludashi` | `com.ludashi.benchmark` |
+| `antutu` | `com.antutu.ABenchMark` |
+| `redmagic` | `com.tencent.ig` |
+
+Each file installs as a separate app with its own games and settings, so choose one and stay with it. It cannot be installed beside the real app that uses the same package name.
+
+</details>
+
+## What you get
+
+- **Steam built in:** sign in, see your library, download, pause, update and keep several versions of a game.
+- **Settings prepared for you:** known games start with a prepared profile, and the graphics driver is chosen for your GPU.
+- **Smoother motion:** frame generation with the built-in ZeroFG engine, or with lsfg-vk and your own `Lossless.dll`.
+- **Play your way:** on-screen controls, gamepad, or keyboard and mouse.
+- **See what happens:** FPS, processor, graphics and memory on the screen while you play.
+- **Room to tune:** every game has its own settings, and Wine, drivers and emulators update without a new APK.
+
+## Good to know
+
+- Not every game runs. Games that need kernel-level anti-cheat will not work.
+- Big games make the device hot and use a lot of battery. The first start of a game can be slow.
+- Steam Cloud does not sync the saves of every game yet. Back up saves you care about.
+
+## Questions
+
+<details>
+<summary><b>Is it free?</b></summary>
+
+Yes. The app is free and open source.
+
+</details>
+
+<details>
+<summary><b>Do I need to own the games?</b></summary>
+
+Yes. SkyNetEmu contains no games. Use your own copies, for example from your Steam library.
+
+</details>
+
+<details>
+<summary><b>Do I need a PC or an internet connection?</b></summary>
+
+You do not need a PC. You need the internet for the setup, for downloads and for online games. Steam games also need one online start before they can run offline, and some, like Counter-Strike 2, always need to be online.
+
+</details>
+
+<details>
+<summary><b>Windows or Linux version: which one should I choose?</b></summary>
+
+If the game is in the table above, use the platform listed there. If it is not, try both when the game has both.
+
+</details>
+
+<details>
+<summary><b>How do I update without losing my games?</b></summary>
+
+Install the new APK of the same kind (for example `vanilla` over `vanilla`) on top of the old one. Do not uninstall first: that deletes the app's data, which can include games and saves. Early prerelease builds were a separate app, so their games are not carried over.
+
+</details>
+
+<details>
+<summary><b>My game crashes or shows a black screen. What now?</b></summary>
+
+Start it once more, then try another graphics driver in the game's settings. If that does not help, ask on [Telegram](https://t.me/SkyNetEmu) or open an [issue](https://github.com/skynetigor/SkyNetEmu/issues). Tell us your device, the game and its version, and what you saw.
+
+</details>
+
+<details>
+<summary><b>Does the app collect data?</b></summary>
+
+Only if you allow it. It is off by default, and you can change it in Settings > Privacy. If you turn it on, the app sends your device model, which listed game and setup you used, speed, temperature, errors and a random ID. It never sends file names, logs or anything you type.
+
+</details>
 
 ## Community
 
-- Telegram: [@SkyNetEmu](https://t.me/SkyNetEmu)
-- YouTube: [youtube.com/@SkyNetEmu](https://www.youtube.com/@SkyNetEmu)
-- Bugs: [GitHub issues](https://github.com/skynetigor/SkyNetEmu/issues)
+- **Telegram:** [@SkyNetEmu](https://t.me/SkyNetEmu)
+- **YouTube:** [@SkyNetEmu](https://www.youtube.com/@SkyNetEmu)
+- **Bugs:** [GitHub issues](https://github.com/skynetigor/SkyNetEmu/issues)
+
+If SkyNetEmu runs your game, a star on GitHub helps other people find it.
 
 ## Building from source
 
@@ -70,8 +181,10 @@ cd SkyNetEmu
 
 ## Credits
 
-Built on the work of [Winlator](https://github.com/brunodev85/winlator) (brunodev85), [Winlator Bionic](https://github.com/Pipetto-crypto/winlator) (Pipetto-crypto) and [Winlator Ludashi](https://github.com/StevenMXZ/Winlator-Ludashi) (StevenMXZ), with ideas from [GameNative](https://github.com/utkarshdalal/GameNative). Thanks to the Wine, Box64, FEX, Mesa Turnip, DXVK, VKD3D-Proton, lsfg-vk and ZeroFG projects.
+Built on the work of [Winlator](https://github.com/brunodev85/winlator) (brunodev85), [Winlator Bionic](https://github.com/Pipetto-crypto/winlator) (Pipetto-crypto) and [Winlator Ludashi](https://github.com/StevenMXZ/Winlator-Ludashi) (StevenMXZ), with ideas from [GameNative](https://github.com/utkarshdalal/GameNative). Thanks to the Wine, Box64, FEX, Mesa Turnip, DXVK, VKD3D-Proton, [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk) and [ZeroFG](https://github.com/hy300leosquizz-ctrl/ZeroFG) projects.
 
 ## License
 
 GPL-3.0-only, see [LICENSE](LICENSE). Third-party components and upstream attribution are listed in [NOTICE.md](NOTICE.md).
+
+SkyNetEmu is not affiliated with Valve or with the makers of the games named here.
