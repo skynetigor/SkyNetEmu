@@ -213,7 +213,9 @@ android {
         release {
             // "2.0.0-stable+c8f9078": the version the app shows (Settings, About) and the apk's file name carry the name and the commit.
             versionNameSuffix "-stable+${buildCommit.get()}"
-            buildConfigField 'String', 'COMPONENTS_BRANCH', '"main"'
+            // The download list (contents.json, linux.json) comes from this version's branch: main is what 0.2.4 and older read. A branch, not the tag, so
+            // a component can still be added for an installed release. It has to exist before the release. -PcomponentsBranch=<branch> selects another one.
+            buildConfigField 'String', 'COMPONENTS_BRANCH', "\"${providers.gradleProperty('componentsBranch').getOrElse('release/' + providers.gradleProperty('buildVersionName').getOrElse('0.3.0'))}\""
             // Game profiles and the other registry/ files come from the tag of this version in the components repository, never from main:
             // a later change to main cannot alter what an installed release reads. -PregistryRef=<tag or branch> selects another one.
             buildConfigField 'String', 'REGISTRY_REF', "\"${providers.gradleProperty('registryRef').getOrElse('v' + providers.gradleProperty('buildVersionName').getOrElse('0.3.0'))}\""

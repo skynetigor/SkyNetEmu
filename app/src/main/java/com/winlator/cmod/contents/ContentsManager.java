@@ -25,16 +25,27 @@ import java.util.Map;
 
 public class ContentsManager {
     public static final String PROFILE_NAME = "profile.json";
-    /** The registry repository's raw files: main in a release build, the branch the debug build was made on in a debug one. */
+    /** The registry repository's raw files: the branch release/<version> in a release build, the branch the debug build was made on in a debug one. */
     public static final String COMPONENTS_BASE =
             "https://raw.githubusercontent.com/skynetigor/winlator-skynet-components/" + com.winlator.cmod.BuildConfig.COMPONENTS_BRANCH + "/";
     public static final String REMOTE_PROFILES = COMPONENTS_BASE + "contents.json";
     private static final String LEGACY_REMOTE_PROFILES = "https://raw.githubusercontent.com/StevenMXZ/Winlator-Contents/main/contents.json";
 
-    /** Drops a saved URL that still points at the old third-party registry so the app falls back to {@link #REMOTE_PROFILES}. */
+    /** The list of 0.2.4 and older, which their settings screen could save. */
+    private static final String MAIN_REMOTE_PROFILES = "https://raw.githubusercontent.com/skynetigor/winlator-skynet-components/main/contents.json";
+
+    /** Drops a saved URL that is an earlier version's default, so the app falls back to {@link #REMOTE_PROFILES}. */
     public static void migrateRemoteProfilesUrl(SharedPreferences preferences) {
-        if (LEGACY_REMOTE_PROFILES.equals(preferences.getString("downloadable_contents_url", null)))
+        String saved = preferences.getString("downloadable_contents_url", null);
+        if (LEGACY_REMOTE_PROFILES.equals(saved) || MAIN_REMOTE_PROFILES.equals(saved))
             preferences.edit().remove("downloadable_contents_url").apply();
+    }
+
+    /** Saves the user's own list address. The default is not saved: it changes with the app's version. */
+    public static void saveRemoteProfilesUrl(SharedPreferences preferences, String url) {
+        String value = url.trim();
+        if (value.isEmpty() || value.equals(REMOTE_PROFILES)) preferences.edit().remove("downloadable_contents_url").apply();
+        else preferences.edit().putString("downloadable_contents_url", value).apply();
     }
     public static final String[] DXVK_TRUST_FILES = {"${system32}/d3d8.dll", "${system32}/d3d9.dll", "${system32}/d3d10.dll", "${system32}/d3d10_1.dll",
             "${system32}/d3d10core.dll", "${system32}/d3d11.dll", "${system32}/dxgi.dll", "${syswow64}/d3d8.dll", "${syswow64}/d3d9.dll", "${syswow64}/d3d10.dll",

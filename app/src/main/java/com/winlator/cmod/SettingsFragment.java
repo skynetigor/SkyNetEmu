@@ -364,7 +364,7 @@ public class SettingsFragment extends Fragment {
             editor.putBoolean("high_refresh_rate_mode", cbHighRefreshRate.isChecked());
             editor.putBoolean("remove_loading_bar_when_booting_games", cbRemoveLoadingBarWhenBootingGames.isChecked());
 
-            editor.putString("downloadable_contents_url", etDownloadableContentsURL.getText().toString());
+            ContentsManager.saveRemoteProfilesUrl(preferences, etDownloadableContentsURL.getText().toString());
 
             if (!wineDebugChannels.isEmpty()) {
                 editor.putString("wine_debug_channels", String.join(",", wineDebugChannels));
@@ -647,9 +647,7 @@ public class SettingsFragment extends Fragment {
 
             @Override
             public void onContentsUrlChanged(@NonNull String value) {
-                String normalized = value.trim();
-                if (normalized.isEmpty()) normalized = ContentsManager.REMOTE_PROFILES;
-                preferences.edit().putString("downloadable_contents_url", normalized).apply();
+                ContentsManager.saveRemoteProfilesUrl(preferences, value);
                 refreshCompose();
             }
 
