@@ -4,7 +4,9 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Whole-device CPU utilization between consecutive {@link #sample()} calls.
@@ -24,8 +26,8 @@ public final class CpuUsageSampler {
     private final Clock clock;
     private boolean procStatDenied;
     private long previousTotal = -1L, previousIdle = -1L;
-    private String previousCores;
-    private long previousIdleMicros = -1L, previousNanos;
+    private Map<Integer, Long> previousIdleMicros = new HashMap<>();
+    private long previousNanos;
 
     public CpuUsageSampler() {
         this("/proc/stat", new File("/sys/devices/system/cpu"), System::nanoTime);
@@ -57,7 +59,10 @@ public final class CpuUsageSampler {
         }
         try {
             String[] parts = line != null ? line.trim().split("\\s+") : new String[0];
-            if (parts.length < 5 || !"cpu".equals(parts[0])) return -1;
+            if (parts.length < 5 || !"cpu".equals(parts[0])) {
+                procStatDenied = true;   // a cut-down /proc/stat: use cpuidle
+                return -1;
+            }
             long total = 0L;
             for (int i = 1; i < parts.length && i <= 8; i++) total += Long.parseLong(parts[i]);
             long idle = Long.parseLong(parts[4]) + (parts.length > 5 ? Long.parseLong(parts[5]) : 0L);
@@ -73,27 +78,28 @@ public final class CpuUsageSampler {
         }
     }
 
+    /** Counts the cores that can be read now and could be read last time, so one that goes offline or comes back leaves no gap. */
     private int fromCpuIdle() {
         long now = clock.nanoTime();
-        List<Integer> cores = onlineCores();
-        long idleMicros = 0L;
-        for (int core : cores) {
+        Map<Integer, Long> idleMicros = new HashMap<>();
+        for (int core : onlineCores()) {
             long coreIdle = coreIdleMicros(core);
-            if (coreIdle < 0L) {
-                previousIdleMicros = -1L;
-                return -1;
-            }
-            idleMicros += coreIdle;
+            if (coreIdle >= 0L) idleMicros.put(core, coreIdle);
         }
-        String coreKey = cores.toString();
-        boolean comparable = !cores.isEmpty() && previousIdleMicros >= 0L && coreKey.equals(previousCores);
-        long oldIdle = previousIdleMicros, oldNanos = previousNanos;
-        previousIdleMicros = cores.isEmpty() ? -1L : idleMicros;
+        Map<Integer, Long> oldIdleMicros = previousIdleMicros;
+        long oldNanos = previousNanos;
+        previousIdleMicros = idleMicros;
         previousNanos = now;
-        previousCores = coreKey;
-        if (!comparable || now <= oldNanos) return -1;
-        double capacityMicros = (now - oldNanos) / 1000.0 * cores.size();
-        double idle = Math.max(0L, idleMicros - oldIdle);
+        int cores = 0;
+        long idle = 0L;
+        for (Map.Entry<Integer, Long> core : idleMicros.entrySet()) {
+            Long before = oldIdleMicros.get(core.getKey());
+            if (before == null) continue;
+            cores++;
+            idle += Math.max(0L, core.getValue() - before);
+        }
+        if (cores == 0 || now <= oldNanos) return -1;
+        double capacityMicros = (now - oldNanos) / 1000.0 * cores;
         // The kernel accounts a sleep when the core wakes up, so a short window can be over 100% idle.
         return clamp((int) Math.round(100.0 * (1.0 - Math.min(1.0, idle / capacityMicros))));
     }

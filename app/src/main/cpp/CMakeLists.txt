@@ -89,6 +89,10 @@ target_compile_options(wine_pe_cache PRIVATE -Wall -Wextra -fvisibility=hidden)
 target_link_options(wine_pe_cache PRIVATE "-Wl,--exclude-libs,ALL")
 target_link_libraries(wine_pe_cache log dl)
 
+# The HUD's GPU load on Adreno phones whose kgsl files are blocked for apps.
+add_library(gpuusage SHARED gpuusage/kgsl_busy.c)
+target_compile_options(gpuusage PRIVATE -Wall -Wextra -Wno-unused-parameter -fvisibility=hidden)
+
 # Spaces Lossless Scaling's native presents. Loaded only while frame generation is on.
 add_library(lsfg_pace SHARED winlator/lsfg_pace_layer.c winlator/lsfg_host_scanout.c)
 target_compile_options(lsfg_pace PRIVATE -Wall -Wextra -fvisibility=hidden)

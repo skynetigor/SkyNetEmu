@@ -24,6 +24,7 @@ These keep their own licenses, which are all compatible with GPL-3.0. Their lice
 | --- | --- | --- |
 | virglrenderer | `app/src/main/cpp/virglrenderer` | MIT |
 | libadrenotools | `app/src/main/cpp/adrenotools` | BSD-style, see the submodule |
+| GPU load from the Adreno driver's timestamps (DroidDeck, taken over from Winlator Ludashi; the thread's end is changed) | `app/src/main/cpp/gpuusage` | GPL-3.0-only |
 | lsfg-vk and Android port, pe-parse, toml11, volk, dxbc | `app/src/main/assets/lsfg_vk` | MIT / zlib, see `THIRD_PARTY_NOTICES.md` |
 | ZeroFG v1.2.2 (frame generation engine, unmodified) | `app/src/main/cpp/zerofg` | Apache-2.0 OR GPL-2.0-or-later (SkyNetEmu uses it under Apache-2.0; `LICENSE` and `LICENSE-GPL-2.0` are kept; see `SKYNET-VENDORED.md`). The three BSD-3-Clause Xenia files of the upstream repository live in its `host/` directory, which is not vendored. |
 | BeamMP launcher 2.8.1 (AArch64 Android build of the upstream sources at commit 92f41b6, with one patch by SkyNetEmu; started beside BeamNG.drive when a shortcut's "Multiplayer (BeamMP)" switch is on; a separate program, not linked into the app) | `app/src/main/assets/linux/beammp` | AGPL-3.0-or-later (BeamMP Ltd., BeamMP team and contributors). The patch and the source offer are in that folder (`0001-skynetemu-env.patch`, `NOTICE.txt`, `LICENSE-AGPL-3.0.txt`). It contains OpenSSL (Apache-2.0), curl, zlib, cpp-httplib (MIT), nlohmann/json (MIT) and LLVM libc++, linked statically. SkyNetEmu is not affiliated with BeamMP. |

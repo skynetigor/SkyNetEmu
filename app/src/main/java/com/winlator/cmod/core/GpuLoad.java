@@ -7,17 +7,20 @@ import java.io.File;
 import java.io.FileReader;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The GPU's load in percent, from whichever of the usual sysfs files the device has (Adreno kgsl, Mali, PowerVR, MediaTek, devfreq).
- * Finds the files once with {@link #detect}; {@link #read} then reads the first that answers. After three failed reads in a row the GPU
- * counts as {@link #unavailable} and nothing is read again. Not thread-safe: one reader per thread.
+ * {@link #read} finds the files itself and reads the first that answers. After three failed reads in a row nothing is read for half a
+ * minute, and then the files are looked for again. Not thread-safe: one reader per thread.
  */
 public final class GpuLoad {
     private static final String[] STATIC_PATHS = {
             "/sys/class/kgsl/kgsl-3d0/gpubusy",
             "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
             "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load",
+            "/sys/class/kgsl/kgsl-3d0/gpuload",
             "/sys/class/misc/mali0/device/utilisation",
             "/sys/class/misc/mali0/device/utilization",
             "/sys/class/misc/mali0/device/gpuinfo",
@@ -43,14 +46,19 @@ public final class GpuLoad {
             "gpu", "mali", "g3d", "kgsl", "panfrost", "pvr", "powervr", "xclipse", "sgpu"
     };
 
-    private String[] paths = new String[0];
-    private boolean unavailable;
+    private static final Pattern NUMBER = Pattern.compile("\\d+");
+    private static final long RETRY_MS = 30_000L, IDLE_HOLD_MS = 5_000L;
+
+    private String[] paths;
+    private long retryAt = Long.MIN_VALUE;
     private int consecutiveFailures;
+    private int lastBusy;
+    private long lastBusyMs = Long.MIN_VALUE;
     private Long lastMaliGpuInfoMs;
     private long lastMaliGpuInfoWallMs;
 
     /** Looks for the files that report the load. */
-    public void detect() {
+    private void detect() {
         LinkedHashSet<String> found = new LinkedHashSet<>();
         for (String path : STATIC_PATHS) {
             try {
@@ -63,16 +71,13 @@ public final class GpuLoad {
         scanNodes(new File("/sys/devices/platform"), found, false);
 
         paths = found.toArray(new String[0]);
-        unavailable = paths.length == 0;
     }
 
-    public boolean unavailable() {
-        return unavailable;
-    }
-
-    /** The load in percent, or -1 when this read failed (and the GPU is marked unavailable after the third failure in a row). */
+    /** The load in percent, or -1 when no file says it now. */
     public int read() {
-        if (unavailable) return -1;
+        long now = SystemClock.elapsedRealtime();
+        if (now < retryAt) return -1;
+        if (paths == null) detect();
         int value = -1;
         for (String path : paths) {
             value = readSample(path);
@@ -82,7 +87,11 @@ public final class GpuLoad {
             consecutiveFailures = 0;
             return value;
         }
-        if (++consecutiveFailures >= 3) unavailable = true;
+        if (paths.length == 0 || ++consecutiveFailures >= 3) {
+            paths = null;
+            consecutiveFailures = 0;
+            retryAt = now + RETRY_MS;
+        }
         return -1;
     }
 
@@ -118,7 +127,7 @@ public final class GpuLoad {
                 if (parts.length < 2) return -1;
                 long busy = Long.parseLong(parts[0]);
                 long total = Long.parseLong(parts[1]);
-                return total > 0L ? clampPercent((int) ((busy * 100L) / total)) : -1;
+                return busyShare(busy, total, SystemClock.elapsedRealtime());
             }
 
             if (path.endsWith("/gpuinfo")) {
@@ -159,20 +168,31 @@ public final class GpuLoad {
         }
     }
 
-    private int readPercent(String path) {
-        String line = readFirstLine(path);
-        if (line == null) return -1;
-        for (String token : line.trim().split("\\s+")) {
-            String digits = token.replaceAll("[^0-9]", "");
-            if (!digits.isEmpty()) {
-                try {
-                    return clampPercent(Integer.parseInt(digits));
-                } catch (Exception ignored) {
-                    return -1;
-                }
-            }
+    /** kgsl writes "0 0" when its last window had no work: that is an idle GPU, not a failed read. A short gap keeps the last value. */
+    int busyShare(long busy, long total, long nowMs) {
+        if (total > 0L) {
+            lastBusy = clampPercent((int) ((busy * 100L) / total));
+            lastBusyMs = nowMs;
+        } else if (lastBusyMs == Long.MIN_VALUE || nowMs - lastBusyMs > IDLE_HOLD_MS) {
+            lastBusy = 0;
         }
-        return -1;
+        return lastBusy;
+    }
+
+    private int readPercent(String path) {
+        return firstPercent(readFirstLine(path));
+    }
+
+    /** The first number of the line: "37", "37 %", or "37@897000000Hz" as devfreq writes it. */
+    static int firstPercent(String line) {
+        if (line == null) return -1;
+        Matcher number = NUMBER.matcher(line);
+        if (!number.find()) return -1;
+        try {
+            return clampPercent(Integer.parseInt(number.group()));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private static String readFirstLine(String path) {

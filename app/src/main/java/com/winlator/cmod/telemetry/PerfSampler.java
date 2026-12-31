@@ -29,7 +29,6 @@ final class PerfSampler {
     private final GpuLoad gpu = new GpuLoad();
     private HandlerThread thread;
     private Handler handler;
-    private boolean gpuDetected;
     private final CpuUsageSampler cpuSampler = new CpuUsageSampler();
     private final DevicePerformanceSnapshot deviceSnapshot = new DevicePerformanceSnapshot();
     private int latestCpu = -1, latestGpu = -1, latestCpuTemp = -1, latestBatteryTemp = -1;
@@ -104,18 +103,11 @@ final class PerfSampler {
             cpuUsageCount++;
         }
 
-        if (!gpuDetected) {
-            gpu.detect();
-            gpuDetected = true;
-        }
-        latestGpu = -1;
-        if (!gpu.unavailable()) {
-            int load = gpu.read();
-            latestGpu = load;
-            if (load >= 0) {
-                gpuSum += load;
-                gpuCount++;
-            }
+        int load = gpu.read();
+        latestGpu = load;
+        if (load >= 0) {
+            gpuSum += load;
+            gpuCount++;
         }
 
         long used = ramUsedBytes();

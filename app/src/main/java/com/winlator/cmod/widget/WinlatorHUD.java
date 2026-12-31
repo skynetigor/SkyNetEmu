@@ -24,7 +24,7 @@ import com.winlator.cmod.container.Container;
 import com.winlator.cmod.core.CPUStatus;
 import com.winlator.cmod.core.CpuCoreStats;
 import com.winlator.cmod.core.GpuClock;
-import com.winlator.cmod.core.GpuLoad;
+import com.winlator.cmod.core.GpuLoadMonitor;
 import com.winlator.cmod.core.GPUInformation;
 
 import java.io.BufferedReader;
@@ -83,6 +83,7 @@ public class WinlatorHUD extends View {
     private static final int TEXT_FLAGS = Paint.ANTI_ALIAS_FLAG
             | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG;
     private static final long STATS_INTERVAL_MS = 1500L;
+    private static final int MAX_GAPS = 4;
     private static final long BATT_REGISTER_INTERVAL_NS = 5_000_000_000L;
     private static final float DRAG_THRESH = 10f;
 
@@ -182,8 +183,10 @@ public class WinlatorHUD extends View {
     private Intent cachedBatteryIntent = null;
     private long lastBatteryRegisterNs = 0;
 
-    private final GpuLoad gpuLoad = new GpuLoad();
-    private boolean battFailed = false;
+    private final GpuLoadMonitor gpuLoad = new GpuLoadMonitor();
+    // How many reads in a row had no answer: one gap keeps the last value on the screen.
+    private int gpuGaps, cpuGaps;
+    private boolean currentInMicroamps;
 
     // The only HUD: the strip plus a telemetry block with per-core load and clock, the GPU clock,
     // memory in gigabytes and the 1% low of the FPS. The old strip-only style is gone.
@@ -232,8 +235,6 @@ public class WinlatorHUD extends View {
         CORNER = 5f * density;
 
         initPaints(density);
-        gpuLoad.detect();
-        gpuClock.detect();
         detectGpuNameOnce();
         loadPrefs();
         refreshBackendRenderer(false);
@@ -425,10 +426,7 @@ public class WinlatorHUD extends View {
         Handler handler = statsHandler;
         if (coordinatedStatsHidden || handler == null
                 || android.os.Looper.myLooper() != handler.getLooper()) return;
-        try {
-            readStats();
-        } catch (Exception ignored) {}
-
+        readStats();
         if (userEnabled && !coordinatedStatsHidden && statsHandler == handler) {
             handler.postDelayed(statsRunnable, STATS_INTERVAL_MS);
         }
@@ -439,11 +437,19 @@ public class WinlatorHUD extends View {
 
     private void readStats() {
         int mask = showMask;
-        if ((mask & SHOW_GPU_USAGE) != 0) readGpu();
-        if ((mask & (SHOW_CPU_USAGE | SHOW_CPU_TEMP)) != 0) readCpu();
-        if ((mask & SHOW_RAM) != 0) readRam();
-        if ((mask & (SHOW_POWER | SHOW_BATTERY_TEMP | SHOW_CHARGE_STATE)) != 0) readBattery();
-        if (advanced) readAdvanced();
+        if ((mask & SHOW_GPU_USAGE) != 0) attempt(this::readGpu);
+        else gpuLoad.stop();
+        if ((mask & (SHOW_CPU_USAGE | SHOW_CPU_TEMP)) != 0) attempt(this::readCpu);
+        if ((mask & SHOW_RAM) != 0) attempt(this::readRam);
+        if ((mask & (SHOW_POWER | SHOW_BATTERY_TEMP | SHOW_CHARGE_STATE)) != 0) attempt(this::readBattery);
+        if (advanced) attempt(this::readAdvanced);
+    }
+
+    /** One value that cannot be read on this device must not take the others with it. */
+    private static void attempt(Runnable reading) {
+        try {
+            reading.run();
+        } catch (RuntimeException ignored) {}
     }
 
     private void readAdvanced() {
@@ -456,10 +462,8 @@ public class WinlatorHUD extends View {
         int peak = 0;
         for (short m : mhz) if (m > peak) peak = m;
         strCpuGhz = peak > 0 ? String.format(Locale.US, "%.1fGHz", peak / 1000f) : "";
-        if (!gpuClock.unavailable()) {
-            int clock = gpuClock.read();
-            if (clock > 0) snapGpuMhz = clock;
-        }
+        int clock = gpuClock.read();
+        if (clock > 0) snapGpuMhz = clock;
         try (BufferedReader reader = new BufferedReader(new FileReader("/proc/meminfo"))) {
             long total = -1, avail = -1;
             String line;
@@ -475,28 +479,22 @@ public class WinlatorHUD extends View {
     }
 
     private void readGpu() {
-        if (gpuLoad.unavailable()) return;
-
         int value = gpuLoad.read();
-        if (value >= 0) {
-            if (value != snapGpu) {
-                snapGpu = value;
-                strGpu = value + "%";
-                wDynGpu = pVal.measureText(strGpu);
-            }
-            return;
-        }
-
-        if (gpuLoad.unavailable() && snapGpu < 0) {
-            strGpu = "N/A";
-            wDynGpu = pVal.measureText(strGpu);
-        }
+        if (value < 0 && ++gpuGaps < MAX_GAPS) return;
+        if (value >= 0) gpuGaps = 0;
+        String text = value >= 0 ? value + "%" : "N/A";
+        snapGpu = value;
+        if (text.equals(strGpu)) return;
+        strGpu = text;
+        wDynGpu = pVal.measureText(text);
     }
 
     private void readCpu() {
         int usage = CPUStatus.getCpuUsagePercent();
+        if (usage >= 0) cpuGaps = 0;
+        else if (++cpuGaps < MAX_GAPS) usage = snapCpu;
         int temp = CPUStatus.getCpuTempC();
-        if (usage == snapCpu && temp == snapCpuTemp) return;
+        if (usage == snapCpu && temp == snapCpuTemp && !strCpuTemp.isEmpty()) return;
 
         snapCpu = usage;
         snapCpuTemp = temp;
@@ -545,65 +543,59 @@ public class WinlatorHUD extends View {
     }
 
     private void readBattery() {
-        if (battFailed) return;
+        long now = System.nanoTime();
+        if (cachedBatteryIntent == null
+                || now - lastBatteryRegisterNs >= BATT_REGISTER_INTERVAL_NS) {
+            cachedBatteryIntent = getContext().registerReceiver(null, batteryIntentFilter);
+            lastBatteryRegisterNs = now;
+        }
 
-        try {
-            long now = System.nanoTime();
-            if (cachedBatteryIntent == null
-                    || now - lastBatteryRegisterNs >= BATT_REGISTER_INTERVAL_NS) {
-                cachedBatteryIntent = getContext().registerReceiver(null, batteryIntentFilter);
-                lastBatteryRegisterNs = now;
+        Intent batt = cachedBatteryIntent;
+        if (batt == null) return;
+
+        int rawTemp = batt.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+        int tempC = rawTemp > 0 ? Math.round(rawTemp / 10f) : -1;
+        if (tempC != snapTmp) {
+            snapTmp = tempC;
+            strTmp = tempC > 0 ? tempC + "°C" : "N/A";
+            wDynTmp = pVal.measureText(strTmp);
+        }
+
+        snapPct = batt.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int status = batt.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                || status == BatteryManager.BATTERY_STATUS_FULL;
+
+        int voltageMv = batt.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+        if (voltageMv <= 0) {
+            long voltageUv = readFirstSysFsLong(VOLTAGE_CHANNELS);
+            if (voltageUv != 0L) {
+                voltageMv = (int) (Math.abs(voltageUv) / 1000L);
             }
+        }
 
-            Intent batt = cachedBatteryIntent;
-            if (batt == null) return;
+        float amps = getBatteryCurrentAmps();
+        float watts = (amps > 0f && voltageMv > 0)
+                ? (voltageMv / 1000f) * amps : -1f;
 
-            int rawTemp = batt.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
-            int tempC = rawTemp > 0 ? Math.round(rawTemp / 10f) : -1;
-            if (tempC != snapTmp) {
-                snapTmp = tempC;
-                strTmp = tempC > 0 ? tempC + "°C" : "N/A";
-                wDynTmp = pVal.measureText(strTmp);
-            }
+        if (watts <= 0f) {
+            long powerUw = readFirstSysFsLong(POWER_CHANNELS);
+            if (powerUw != 0L) watts = Math.abs(powerUw) / 1_000_000f;
+        }
 
-            snapPct = batt.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-            int status = batt.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
-                    || status == BatteryManager.BATTERY_STATUS_FULL;
+        if (watts > 0f && prefs.getBoolean(KEY_DUAL_CELL, false)) {
+            watts *= 2f;
+        }
 
-            int voltageMv = batt.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
-            if (voltageMv <= 0) {
-                long voltageUv = readFirstSysFsLong(VOLTAGE_CHANNELS);
-                if (voltageUv != 0L) {
-                    voltageMv = (int) (Math.abs(voltageUv) / 1000L);
-                }
-            }
+        int mw = watts > 0f ? Math.round(watts * 1000f) : -1;
+        boolean chargingChanged = charging != snapCharging;
+        snapCharging = charging;
 
-            float amps = getBatteryCurrentAmps();
-            float watts = (amps > 0f && voltageMv > 0)
-                    ? (voltageMv / 1000f) * amps : -1f;
-
-            if (watts <= 0f) {
-                long powerUw = readFirstSysFsLong(POWER_CHANNELS);
-                if (powerUw != 0L) watts = Math.abs(powerUw) / 1_000_000f;
-            }
-
-            if (watts > 0f && prefs.getBoolean(KEY_DUAL_CELL, false)) {
-                watts *= 2f;
-            }
-
-            int mw = watts > 0f ? Math.round(watts * 1000f) : -1;
-            boolean chargingChanged = charging != snapCharging;
-            snapCharging = charging;
-
-            if (mw != snapMw || chargingChanged) {
-                snapMw = mw;
-                strPwr = mw > 0
-                        ? String.format(Locale.US, "%.1fW", mw / 1000f) : "N/A";
-                wDynPwr = pVal.measureText(strPwr);
-            }
-        } catch (Exception e) {
-            battFailed = true;
+        if (mw != snapMw || chargingChanged) {
+            snapMw = mw;
+            strPwr = mw > 0
+                    ? String.format(Locale.US, "%.1fW", mw / 1000f) : "N/A";
+            wDynPwr = pVal.measureText(strPwr);
         }
     }
 
@@ -615,8 +607,10 @@ public class WinlatorHUD extends View {
         if (raw == 0L || raw == Long.MIN_VALUE) raw = readFirstSysFsLong(CURRENT_CHANNELS);
         if (raw == 0L || raw == Long.MIN_VALUE) return -1f;
 
+        // Android asks for microamperes, some phones give milliamperes. No phone draws 20 A, so one larger number settles it.
         long magnitude = Math.abs(raw);
-        return magnitude < 20000L ? magnitude / 1000f : magnitude / 1_000_000f;
+        if (magnitude >= 20000L) currentInMicroamps = true;
+        return currentInMicroamps ? magnitude / 1_000_000f : magnitude / 1000f;
     }
 
     private long readFirstSysFsLong(String[] paths) {
@@ -1271,7 +1265,10 @@ public class WinlatorHUD extends View {
     }
 
     private void stopStatsThread() {
-        if (statsHandler != null) statsHandler.removeCallbacks(statsRunnable);
+        if (statsHandler != null) {
+            statsHandler.removeCallbacks(statsRunnable);
+            statsHandler.post(gpuLoad::stop);
+        }
         if (statsThread != null) {
             statsThread.quitSafely();
             statsThread = null;
