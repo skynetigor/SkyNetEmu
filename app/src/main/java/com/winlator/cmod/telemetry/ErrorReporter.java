@@ -43,7 +43,9 @@ public final class ErrorReporter {
 
     /** Called once telemetry is on: reports what the last run left behind, on the uploader's thread. */
     static void reportPreviousRun(Context context) {
+        SessionRecord.setAside(context);
         Uploader.background(() -> {
+            SessionRecord.report(context);
             reportCrashFile(new File(context.getFilesDir(), CRASH_FILE));
             reportExitReasons(context);
         });
@@ -166,13 +168,24 @@ public final class ErrorReporter {
                         "skynet.exit.signal", exit.getReason() == ApplicationExitInfo.REASON_SIGNALED || exit.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE ? exit.getStatus() : null,
                         "skynet.exit.importance", exit.getImportance(),
                         "skynet.exit.pss_kb", exit.getPss(),
-                        "error.stack_trace", exit.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE ? tombstoneText(exit) : null,
+                        "error.stack_trace", exit.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE ? tombstoneText(exit)
+                                : exit.getReason() == ApplicationExitInfo.REASON_ANR ? freezeText(exit) : null,
                         "skynet.exit.rss_kb", exit.getRss() / 1024,
                         "skynet.error.occurred_at", exit.getTimestamp());
             }
         }
         catch (RuntimeException ignored) {}
         prefs.edit().putLong("telemetry_last_exit_reported", newest == 0 ? System.currentTimeMillis() : newest).apply();
+    }
+
+    /** Where the app was when it froze: the main thread's stack out of the system's dump. */
+    private static String freezeText(ApplicationExitInfo exit) {
+        try (java.io.InputStream in = exit.getTraceInputStream()) {
+            return in == null ? null : AnrTrace.read(in);
+        }
+        catch (Exception e) {
+            return null;
+        }
     }
 
     /** The readable strings of a native crash's tombstone (the frames with their library names), scrubbed; the file is a protobuf on current Android. */

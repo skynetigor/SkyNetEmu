@@ -55,9 +55,20 @@ public final class GameSessionRecorder {
                 "skynet.file_cache", fileCache,
                 "skynet.storage", storage};
         Telemetry.event("skynet.funnel", "game_launched", gameFields);
-        sampler = new PerfSampler(context, Uploader.sampleSeconds());
+        SessionRecord.begin(gameFields);
+        sampler = new PerfSampler(context, Uploader.sampleSeconds()).afterEachSample(GameSessionRecorder::note);
         sampler.start();
         active = true;
+    }
+
+    /** Keeps what is known by now, for a session that ends without {@link #end}. */
+    private static synchronized void note() {
+        if (active) SessionRecord.update(SystemClock.elapsedRealtime() - startElapsed, summary(sampler));
+    }
+
+    /** The user swiped the app away from the recent apps; the process ends in a moment. */
+    public static void onSwipedAway() {
+        SessionRecord.leave();
     }
 
     static void resetFrameCount() { framesSeen = 0; }
@@ -67,7 +78,9 @@ public final class GameSessionRecorder {
     /** The first window of the game showed content. */
     public static void onWindow() {
         LinuxDiagnostics.onWindow();
-        if (active && windowMs < 0) windowMs = SystemClock.elapsedRealtime() - startElapsed;
+        if (!active || windowMs >= 0) return;
+        windowMs = SystemClock.elapsedRealtime() - startElapsed;
+        Uploader.background(GameSessionRecorder::note);
     }
 
     /** The game's 3D renderer announced itself. */
@@ -94,17 +107,22 @@ public final class GameSessionRecorder {
         if (!active) return;
         exitCode = status;
         exitKind = "wine_exit";
+        Uploader.background(GameSessionRecorder::note);
     }
 
     /** The session is over: writes the summary (a memory write only). The caller flushes with {@link Telemetry#flushNow} before the process ends. */
     public static synchronized void end() {
         if (!active) return;
         active = false;
+        SessionRecord.end();
         PerfSampler s = sampler;
         sampler = null;
         if (s != null) s.stop();
-        long durationMs = SystemClock.elapsedRealtime() - startElapsed;
+        Telemetry.event("skynet.game_session", "session_ended", summary(s));
+    }
 
+    private static Object[] summary(PerfSampler s) {
+        long durationMs = SystemClock.elapsedRealtime() - startElapsed;
         java.util.List<Object> f = new java.util.ArrayList<>();
         for (Object o : gameFields) f.add(o);
         f.add("event.duration"); f.add(durationMs * 1_000_000L);
@@ -132,7 +150,7 @@ public final class GameSessionRecorder {
             }
         }
         f.add("skynet.performance.diagnostics"); f.add(com.winlator.cmod.perf.PerformanceSession.diagnostics());
-        Telemetry.event("skynet.game_session", "session_ended", f.toArray());
+        return f.toArray();
     }
 
     /** The frame time that 99 % of the frames beat, in ms, from the histogram. */

@@ -27,6 +27,7 @@ final class PerfSampler {
     private final long intervalMs;
     private final IntentFilter batteryFilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
     private final GpuLoad gpu = new GpuLoad();
+    private Runnable afterSample;
     private HandlerThread thread;
     private Handler handler;
     private final CpuUsageSampler cpuSampler = new CpuUsageSampler();
@@ -49,6 +50,12 @@ final class PerfSampler {
     PerfSampler(Context context, int intervalSec) {
         this.context = context.getApplicationContext();
         this.intervalMs = intervalSec * 1000L;
+    }
+
+    /** Runs {@code task} on the sampler's thread after every sample. */
+    PerfSampler afterEachSample(Runnable task) {
+        afterSample = task;
+        return this;
     }
 
     void start() {
@@ -85,6 +92,7 @@ final class PerfSampler {
     private void tick() {
         try {
             sample();
+            if (afterSample != null) afterSample.run();
         }
         catch (RuntimeException ignored) {}
         Handler h = handler;

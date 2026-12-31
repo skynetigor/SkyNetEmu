@@ -59,6 +59,7 @@ public class NotificationService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        com.winlator.cmod.telemetry.GameSessionRecorder.onSwipedAway();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         isRunning = false;

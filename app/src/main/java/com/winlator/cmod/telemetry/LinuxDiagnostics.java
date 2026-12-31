@@ -21,6 +21,7 @@ public final class LinuxDiagnostics {
     private static volatile Supplier<String> processes = () -> "";
     private static volatile Supplier<String> crashes = () -> "";
     private static volatile boolean windowDrawn;
+    private static volatile long windowMs = -1;
     private static volatile long startedAt;
     private static volatile long startedElapsed;
     private static volatile boolean active;
@@ -46,9 +47,11 @@ public final class LinuxDiagnostics {
         active = true;
         importReported.set(false);
         windowDrawn = false;
+        windowMs = -1;
         startedAt = System.currentTimeMillis();
         startedElapsed = android.os.SystemClock.elapsedRealtime();
         GameSessionRecorder.resetFrameCount();
+        SessionRecord.begin("skynet.linux.setup", safe(setup));
         executor = new ScheduledThreadPoolExecutor(1, r -> {
             Thread t = new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -74,6 +77,7 @@ public final class LinuxDiagnostics {
         if (executor != null) executor.shutdownNow();
         executor = null;
         if (active) {
+            SessionRecord.end();
             renderer = "";
             rendererElapsed = 0;
             rendererLog.clear();
@@ -125,11 +129,14 @@ public final class LinuxDiagnostics {
 
     /** The session's first window drew. */
     public static void onWindow() {
+        if (active && !windowDrawn) windowMs = android.os.SystemClock.elapsedRealtime() - startedElapsed;
         windowDrawn = true;
     }
 
     private static void performance(PerfSampler perf, long run) {
         if (!active || generation != run || !Telemetry.isEnabled()) return;
+        SessionRecord.update(android.os.SystemClock.elapsedRealtime() - startedElapsed, "skynet.linux.setup", safe(setup),
+                "skynet.time_to_window_ms", windowMs < 0 ? null : windowMs);
         try {
             String sample = perf.snapshot() + " " + com.winlator.cmod.perf.PerformanceSession.diagnostics()
                     + " " + com.winlator.cmod.linux.FramePipelineDiagnostics.snapshot();

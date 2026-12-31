@@ -100,6 +100,7 @@ public final class Telemetry {
             edit.remove(PREF_INSTALL_ID).apply();
             Uploader.clear(app);
             new java.io.File(app.getFilesDir(), "telemetry/crash.json").delete();
+            SessionRecord.forget(app);
         }
     }
 
