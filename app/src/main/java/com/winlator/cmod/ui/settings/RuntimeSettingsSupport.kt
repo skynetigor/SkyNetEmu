@@ -541,6 +541,13 @@ internal fun shownDriverVersion(context: Context, stored: String): String {
     }
 }
 
+/** The graphics driver a settings screen shows: a stored freedreno is replaced at launch on a GPU that is no Adreno. */
+internal fun shownGraphicsDriver(context: Context, stored: String, entries: List<String>): String {
+    val used = if (stored.equals("freedreno", ignoreCase = true) && com.winlator.cmod.core.OpenGLDriverDefaults.forLaunch(context, stored) != "freedreno")
+        com.winlator.cmod.container.Container.DEFAULT_GRAPHICS_DRIVER else stored
+    return entries.firstOrNull { com.winlator.cmod.core.StringUtils.parseIdentifier(it).equals(used, ignoreCase = true) } ?: used
+}
+
 /** The device's GPU driver type (Turnip, RADV, PanVK or System): shown, not selectable, because the GPU decides which one can work. */
 @Composable
 internal fun SettingGpuDriverType() {

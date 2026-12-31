@@ -8,9 +8,12 @@ import com.skynetemu.app.launch.WrapperEnvironment
 import com.skynetemu.app.launch.WrapperEnvironmentFacts
 import com.winlator.cmod.contents.RendererDriverCatalog.Use
 import com.winlator.cmod.core.DeviceInfo
+import com.winlator.cmod.core.GpuDriverType
 import com.winlator.cmod.core.GpuIdentity
+import com.winlator.cmod.core.OpenGLDriverDefaults
 import com.winlator.cmod.ui.settings.DriverOption
 import com.winlator.cmod.ui.settings.loadAdrenoDriverOptions
+import com.winlator.cmod.ui.settings.shownGraphicsDriver
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -96,6 +99,19 @@ class DimensityDriverTest {
         assertEquals(DriverTags(listOf("g1"), "mali"), tags)
         for (other in listOf("Mali-G720 MC7", "Adreno (TM) 840", "Samsung Xclipse 960"))
             assertEquals(other, DriverFit.NO, DriverCompatibility.fit(DriverCompatibility.gpuClass(other), tags, danish))
+    }
+
+    /** The Windows presets name freedreno; with it Proton ended before it showed a window on every Mali phone. */
+    @Test
+    fun theAdrenoOpenGlDriverIsForAdrenoOnly() {
+        for ((renderer, driver) in listOf("Mali-G720 MC7" to "zink", "Samsung Xclipse 940" to "zink", "Adreno (TM) 840" to "freedreno")) {
+            phone("MT6899", renderer)
+            ReflectionHelpers.setStaticField(GpuDriverType::class.java, "cached", if (driver == "freedreno") GpuDriverType.TURNIP else null)
+            assertEquals(renderer, driver, OpenGLDriverDefaults.forLaunch(context, "freedreno"))
+            assertEquals(renderer, "zink", OpenGLDriverDefaults.forLaunch(context, "wrapper"))
+            assertEquals(renderer, if (driver == "zink") "Wrapper" else "freedreno", shownGraphicsDriver(context, "freedreno", listOf("Wrapper")))
+        }
+        ReflectionHelpers.setStaticField(GpuDriverType::class.java, "cached", null)
     }
 
     /** Its author: single frames can flash in bright colours unless this is off. */

@@ -453,7 +453,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
     }
 
     private fun getSelectedOpenGLDriver(): String {
-        return if ("freedreno".equals(host.graphicsDriver, ignoreCase = true)) "freedreno" else "zink"
+        return com.winlator.cmod.core.OpenGLDriverDefaults.forLaunch(activity, host.graphicsDriver)
     }
 
     private fun extractOpenGLDriver(rootDir: File) {

@@ -75,6 +75,15 @@ public final class OpenGLDriverDefaults {
         return true;
     }
 
+    /**
+     * The OpenGL driver a Windows program starts with: {@code selected}, but Zink for freedreno on a GPU that is no Adreno. freedreno talks to the
+     * Adreno kernel driver; without it no OpenGL context can be made, and Proton 10 and newer end before they show a window. Presets name freedreno.
+     */
+    public static String forLaunch(Context context, String selected) {
+        boolean freedreno = "freedreno".equalsIgnoreCase(selected) && GpuDriverType.forDevice(context) == GpuDriverType.TURNIP;
+        return freedreno ? "freedreno" : "zink";
+    }
+
     /** "auto" and a Turnip name mean a Turnip build only on an Adreno: elsewhere "auto" is another driver, without freedreno's OpenGL. */
     public static boolean usesTurnip(Context context, String version) {
         return isTurnipDriver(version) && GpuDriverType.forDevice(context) == GpuDriverType.TURNIP;

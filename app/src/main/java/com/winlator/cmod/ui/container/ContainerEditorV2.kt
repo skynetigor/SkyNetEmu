@@ -90,6 +90,7 @@ import com.winlator.cmod.ui.settings.SettingChoice
 import com.winlator.cmod.ui.settings.SettingDriverChoice
 import com.winlator.cmod.ui.settings.SettingGpuDriverType
 import com.winlator.cmod.ui.settings.shownDriverVersion
+import com.winlator.cmod.ui.settings.shownGraphicsDriver
 import com.winlator.cmod.ui.settings.SettingInstallChoice
 import com.winlator.cmod.ui.settings.SettingMappedChoice
 import com.winlator.cmod.ui.settings.SettingText
@@ -194,7 +195,7 @@ private class ContainerEditorStateV2(
     var displayXPrecisePresentation by mutableStateOf(editing?.getDisplayXPrecisePresentation() ?: false)
 
     var graphicsDriver by mutableStateOf(
-        editing?.graphicsDriver ?: if (preferredDriver != DefaultVersion.WRAPPER) {
+        editing?.graphicsDriver ?: if (com.winlator.cmod.core.OpenGLDriverDefaults.usesTurnip(context, preferredDriver)) {
             "freedreno"
         } else Container.DEFAULT_GRAPHICS_DRIVER
     )
@@ -940,7 +941,7 @@ private fun ContainerCategoryV2(
                 SettingsDivider()
                 SettingChoice(
                     "Graphics Driver",
-                    graphicsEntries.firstOrNull { StringUtils.parseIdentifier(it).equals(s.graphicsDriver, true) } ?: s.graphicsDriver,
+                    shownGraphicsDriver(context, s.graphicsDriver, graphicsEntries),
                     graphicsEntries
                 ) { s.selectGraphicsDriver(StringUtils.parseIdentifier(it)) }
                 catalog?.let { c ->
