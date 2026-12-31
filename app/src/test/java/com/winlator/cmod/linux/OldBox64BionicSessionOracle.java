@@ -331,7 +331,8 @@ public final class OldBox64BionicSessionOracle {
         String bcn = valueOr(graphics.get("bcnEmulation"), "auto");
         boolean compute = "compute".equals(valueOr(graphics.get("bcnEmulationType"), "compute"));
         if ("auto".equals(bcn)) {
-            if (compute) { env.put("ENABLE_BCN_COMPUTE", "1"); env.put("BCN_COMPUTE_AUTO", "1"); }
+            // since 2026-12-31 a Linux game converts BC textures in the wrapper, into ASTC
+            env.put("WRAPPER_BCN_ASTC", "4");
             env.put("WRAPPER_EMULATE_BCN", "3");
         } else if ("full".equals(bcn)) {
             if (compute) { env.put("ENABLE_BCN_COMPUTE", "1"); env.put("BCN_COMPUTE_AUTO", "0"); }

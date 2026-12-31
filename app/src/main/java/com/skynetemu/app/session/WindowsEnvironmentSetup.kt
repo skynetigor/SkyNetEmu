@@ -550,18 +550,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
 
         envVars.put("VK_ICD_FILENAMES", imageFs.shareDir.toString() + "/vulkan/icd.d/wrapper_icd.aarch64.json")
 
-        val graphicsRuntimeMarker = File(rootDir,
-                "usr/lib/.winlator-graphics-runtime-c7474f7e-25b50a11-v2")
-        if (host.firstTimeBoot || !graphicsRuntimeMarker.isFile) {
-            Log.d("XServerDisplayActivity", "Installing paired Pipetto wrapper and common graphics runtime")
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "graphics_driver/wrapper" + ".tzst",
-                    rootDir)
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "layers" + ".tzst", rootDir)
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "graphics_driver/extra_libs" + ".tzst",
-                    rootDir)
-            FileUtils.writeString(graphicsRuntimeMarker,
-                    "wrapper=c7474f7e;extra_libs=25b50a11;layers=9d57736d;opengl=split-v1")
-        }
+        com.winlator.cmod.core.GraphicsRuntime.install(activity, rootDir, host.firstTimeBoot)
 
         extractOpenGLDriver(rootDir)
 

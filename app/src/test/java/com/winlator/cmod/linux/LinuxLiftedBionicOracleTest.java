@@ -60,6 +60,7 @@ public class LinuxLiftedBionicOracleTest {
         external = OracleSupport.externalWinlator().getParentFile();
         imageFs = ImageFs.find(context);
         touch(new File(imageFs.getLibDir(), "libvulkan_wrapper.so"), "wrapper");
+        touch(new File(imageFs.getRootDir(), com.winlator.cmod.core.GraphicsRuntime.MARKER), "installed");
         Container c = newContainer();
         bionicElf(new File(c.getLinuxHomeDir(), "warm/prog"), "/system/bin/linker64");
         OldLiftedBionicSessionOracle.build(context, imageFs, c, command("/root/warm/prog", list(), list()), list("HOME=/root"), c.getLinuxHomeDir());

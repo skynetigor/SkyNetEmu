@@ -53,6 +53,7 @@ public class LinuxSharedHelpersOracleTest {
         files = context.getFilesDir();
         imageFs = ImageFs.find(context);
         touch(new File(imageFs.getLibDir(), "libvulkan_wrapper.so"), "wrapper");   // the graphics runtime is "installed"
+        touch(new File(imageFs.getRootDir(), com.winlator.cmod.core.GraphicsRuntime.MARKER), "installed");
         // one warm-up stages the app's own binaries for both runs
         OldLinuxGpuMemoryOracle.prepare(context, newContainer(), new LinkedHashMap<>(), true, true);
     }

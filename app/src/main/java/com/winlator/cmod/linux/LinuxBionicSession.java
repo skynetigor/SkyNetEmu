@@ -61,12 +61,7 @@ public final class LinuxBionicSession {
 
     /** IMPURE EDGE STEP: the wrapper library and layers Wine's first boot installs into the imagefs (extracts tarballs; whether the wrapper exists afterwards is a fact). */
     static void ensureGraphicsRuntime(Context context, ImageFs imageFs) {
-        File root = imageFs.getRootDir();
-        if (new File(imageFs.getLibDir(), "libvulkan_wrapper.so").exists()) return;
-        Log.i(TAG, "Installing the graphics runtime into the imagefs");
-        TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "graphics_driver/wrapper.tzst", root);
-        TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "layers.tzst", root);
-        TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "graphics_driver/extra_libs.tzst", root);
+        com.winlator.cmod.core.GraphicsRuntime.install(context, imageFs.getRootDir(), false);
     }
 
     /** IMPURE EDGE STEP (kept: the old code tolerates a failed write and then leaves VK_ICD_FILENAMES out, so the result is a fact). The text is the pure NativeEnvironment.wrapperIcdJson. */

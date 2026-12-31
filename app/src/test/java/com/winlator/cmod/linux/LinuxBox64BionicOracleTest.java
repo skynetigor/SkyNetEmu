@@ -62,6 +62,7 @@ public class LinuxBox64BionicOracleTest {
         external = OracleSupport.externalWinlator().getParentFile();
         imageFs = ImageFs.find(context);
         touch(new File(imageFs.getLibDir(), "libvulkan_wrapper.so"), "wrapper");
+        touch(new File(imageFs.getRootDir(), com.winlator.cmod.core.GraphicsRuntime.MARKER), "installed");
         rootfs = new File(LinuxRootfs.baseDir(context), "rootfs-a");
         touch(new File(rootfs, LinuxRuntime.INFO_FILE), "{\"name\":\"a\"}");
         for (String lib : new String[]{"libc.so.6", "libz.so.1", "libfoo.so", "libGL.so.1", "libEGL.so.1", "libOpenGL.so.0", "libgallium-23.so", "libLLVM-15.so",

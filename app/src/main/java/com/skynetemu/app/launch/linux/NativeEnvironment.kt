@@ -117,7 +117,7 @@ object NativeEnvironment {
         val wrapper = WrapperEnvironment.entries(WrapperEnvironmentFacts(
             config = f.graphics, vulkanPatch = WRAPPER_VK_PATCH, spoofGpuName = true, limitMemory = false, dri3Disabled = false,
             qualcomm = f.qualcomm, gpuIdentity = f.gpuIdentity,
-            nativeBcn = f.nativeBcn, disabledExtensions = f.disabledExtensions, driverVariables = f.driverVariables,
+            nativeBcn = f.nativeBcn, disabledExtensions = f.disabledExtensions, driverVariables = f.driverVariables, compactTextures = true,
         ))
         for ((name, value) in wrapper) plan.setEnv(name, value)
     }

@@ -25,11 +25,11 @@ game beamng-drive-arm64 "BeamNG.drive (translated ARM64)" steam= installDir=
   [WINDOWS] version 0.39 status=works containers=[beamng-039-linux-lifted-arm64]
     effective: executable=null args=null env={} resolution=null extras={} noSteam=none userData=none
   [LINUX] without a version
-    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=null env={} resolution=null extras={cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=null env={WRAPPER_BCN_ASTC_BLOCK=6} resolution=null extras={cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
   [LINUX] version 0.40 status=works containers=[beamng-040-linux-lifted-arm64]
-    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=[-nogfxbindless] env={SKY_BNG_INTERNAL_UI=0, SKY_PIN_EXCLUSIVE=1, SKY_WEBUI_STREAM_HZ=10} resolution=native extras={cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=[-nogfxbindless] env={WRAPPER_BCN_ASTC_BLOCK=6, SKY_BNG_INTERNAL_UI=0, SKY_PIN_EXCLUSIVE=1, SKY_WEBUI_STREAM_HZ=10} resolution=native extras={cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
   [LINUX] version 0.39 status=works containers=[beamng-039-linux-lifted-arm64]
-    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=[-nogfxbindless] env={SKY_WEBUI_STREAM_HZ=15} resolution=native extras={cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+    effective: executable=BinLinuxArm64/BeamNG.drive.x64 args=[-nogfxbindless] env={WRAPPER_BCN_ASTC_BLOCK=6, SKY_WEBUI_STREAM_HZ=15} resolution=native extras={cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
 game beamng-drive "BeamNG.drive" steam=284160 installDir=BeamNG.drive
   windowsExecutables=[BeamNG.drive.exe, Bin64/BeamNG.drive.x64.exe, BinArm64/BeamNG.drive.arm64.exe]
   linuxExecutables=[BinLinux/BeamNG.drive.x64]
@@ -49,19 +49,19 @@ game beamng-drive "BeamNG.drive" steam=284160 installDir=BeamNG.drive
   [WINDOWS] version 0.20 status=works containers=[proton9-x64-box64-turnip-gen8, beamng-linux-box64-performance]
     effective: executable=null args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3} noSteam=true/-nosteam userData=none
   [LINUX] without a version
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={WRAPPER_BCN_ASTC_BLOCK=6} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
   [LINUX] version 0.40 status=works containers=[beamng-040-linux-fex-bionic-960x544]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[-nogfxbindless] env={FEX_DYNAMICL1CACHE=1, FEX_DISABLEL2CACHE=1, FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC=50, FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC=250, MESA_SHADER_CACHE_DISABLE=false} resolution=native extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0, simTouchScreen=0, linuxTouchMode=touchpad, lsfgMultiplier=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[-nogfxbindless] env={WRAPPER_BCN_ASTC_BLOCK=6, FEX_DYNAMICL1CACHE=1, FEX_DISABLEL2CACHE=1, FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC=50, FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC=250, MESA_SHADER_CACHE_DISABLE=false} resolution=native extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0, simTouchScreen=0, linuxTouchMode=touchpad, lsfgMultiplier=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
   [LINUX] version 0.39 status=untested containers=[beamng-039-linux-fex-bionic-960x544]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={FEX_DYNAMICL1CACHE=1, FEX_DISABLEL2CACHE=1, FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC=50, FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC=250, MESA_SHADER_CACHE_DISABLE=false} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={WRAPPER_BCN_ASTC_BLOCK=6, FEX_DYNAMICL1CACHE=1, FEX_DISABLEL2CACHE=1, FEX_DYNAMICL1CACHEDECREASECOUNTHEURISTIC=50, FEX_DYNAMICL1CACHEINCREASECOUNTHEURISTIC=250, MESA_SHADER_CACHE_DISABLE=false} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {current/mods=userdata/mods, current/settings=userdata/settings}
   [LINUX] version 0.34 status=works containers=[proton11-x64-box64-turnip-stable, cachyos-x64-box64-dd-turnip, beamng-linux-box64-performance]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {0.34/settings=userdata/settings, 0.34/mods=userdata/mods}
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={WRAPPER_BCN_ASTC_BLOCK=6} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=-userpath {0.34/settings=userdata/settings, 0.34/mods=userdata/mods}
   [LINUX] version 0.31 status=untested containers=[beamng-linux-box64-performance]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={SKY_VK_GRAPHICS_QUEUES=3} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={WRAPPER_BCN_ASTC_BLOCK=6, SKY_VK_GRAPHICS_QUEUES=3} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
   [LINUX] version 0.28 status=works containers=[proton9-x64-box64-zink-turnip263, beamng-linux-box64-performance]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={SKY_VK_GRAPHICS_QUEUES=3} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={WRAPPER_BCN_ASTC_BLOCK=6, SKY_VK_GRAPHICS_QUEUES=3} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
   [LINUX] version 0.20 status=works containers=[proton9-x64-box64-turnip-gen8, beamng-linux-box64-performance]
-    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
+    effective: executable=BinLinux/BeamNG.drive.x64 args=[] env={WRAPPER_BCN_ASTC_BLOCK=6} resolution=null extras={fileCache=1, graphicsFilterMode=3, cpuList=noPrime, perfPrimeCores=0} noSteam=true/-nosteam userData=none
 game counter-strike-2 "Counter-Strike 2" steam=730 installDir=Counter-Strike Global Offensive
   windowsExecutables=[]
   linuxExecutables=[game/bin/linuxsteamrt64/cs2]

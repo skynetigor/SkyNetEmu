@@ -27,6 +27,11 @@ data class WrapperEnvironmentFacts(
     val disabledExtensions: List<String> = emptyList(),
     /** What the catalog says this driver needs on this GPU. */
     val driverVariables: Map<String, String> = emptyMap(),
+    /**
+     * A native Linux game: where "auto" converts BC textures, the wrapper does it, into ASTC. The compute layer Windows sessions use there ended BeamNG on a
+     * Mali, and uncompressed textures of a large map do not fit into a phone's memory.
+     */
+    val compactTextures: Boolean = false,
 )
 
 /**
@@ -99,7 +104,8 @@ object WrapperEnvironment {
         val compute = value(c, "bcnEmulationType") == "compute"
         when (if (bcnEmulation == "auto" && f.nativeBcn) "none" else bcnEmulation) {
             "auto" -> {
-                if (compute && !f.qualcomm()) {
+                if (f.compactTextures && !f.qualcomm()) out["WRAPPER_BCN_ASTC"] = "4"
+                else if (compute && !f.qualcomm()) {
                     out["ENABLE_BCN_COMPUTE"] = "1"
                     out["BCN_COMPUTE_AUTO"] = "1"
                 }

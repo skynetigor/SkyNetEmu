@@ -146,4 +146,16 @@ class WrapperEnvironmentTest {
         assertEquals("1", e["WRAPPER_MAX_IMAGE_COUNT"])
         assertEquals("immediate", e["MESA_VK_WSI_PRESENT_MODE"])
     }
+
+    /** A Linux game on a GPU that reads no BC textures: the wrapper converts them into ASTC, without the compute layer. An Adreno and a choice of the user's stay. */
+    @Test
+    fun aLinuxGameGetsCompactTexturesWhereTheyAreConverted() {
+        fun env(bcn: String, qualcomm: Boolean = false, native: Boolean = false) = WrapperEnvironment.entries(WrapperEnvironmentFacts(
+            mapOf("bcnEmulation" to bcn), "0", qualcomm = { qualcomm }, nativeBcn = native, compactTextures = true))
+        assertEquals("4", env("auto")["WRAPPER_BCN_ASTC"])
+        assertEquals("3", env("auto")["WRAPPER_EMULATE_BCN"])
+        assertNull(env("auto")["ENABLE_BCN_COMPUTE"])
+        for (other in listOf(env("auto", qualcomm = true), env("auto", native = true), env("full"))) assertNull(other["WRAPPER_BCN_ASTC"])
+        assertEquals("1", env("full")["ENABLE_BCN_COMPUTE"])
+    }
 }

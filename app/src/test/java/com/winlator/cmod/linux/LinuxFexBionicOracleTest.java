@@ -65,6 +65,7 @@ public class LinuxFexBionicOracleTest {
         imageFs = ImageFs.find(context);
         // the graphics runtime is "installed" (otherwise the old and the new path would both try to unpack tarballs)
         touch(new File(imageFs.getLibDir(), "libvulkan_wrapper.so"), "wrapper");
+        touch(new File(imageFs.getRootDir(), com.winlator.cmod.core.GraphicsRuntime.MARKER), "installed");
         emulator("fex-2610", "bin/FEX", true);
         emulator("fex-2611", "bin/FEX", false);
         touch(new File(LinuxEmulator.baseDir(context), "fex-2611/bin/FEXServer"), "server2611");

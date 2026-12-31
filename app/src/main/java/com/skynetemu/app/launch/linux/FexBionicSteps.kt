@@ -211,7 +211,7 @@ class HostLibraryPathStep : FexStep() {
 class HostForwardedEnvironmentStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
         for ((key, value) in i.guestEnv) {
-            if (key.startsWith("FEX_") || key.startsWith("TU_") || key.startsWith("MESA_") || key == key.lowercase(Locale.ROOT))
+            if (key.startsWith("FEX_") || key.startsWith("WRAPPER_BCN_") || key.startsWith("TU_") || key.startsWith("MESA_") || key == key.lowercase(Locale.ROOT))
                 plan.overrideEnv(key, value)
         }
     }
