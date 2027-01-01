@@ -147,8 +147,8 @@ android {
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode providers.gradleProperty('buildVersionCode').getOrElse('29').toInteger()
-        versionName providers.gradleProperty('buildVersionName').getOrElse('0.3.1')
+        versionCode providers.gradleProperty('buildVersionCode').getOrElse('30').toInteger()
+        versionName providers.gradleProperty('buildVersionName').getOrElse('0.3.2')
 
         // External native build from Winlator
         externalNativeBuild {
@@ -215,10 +215,10 @@ android {
             versionNameSuffix "-stable+${buildCommit.get()}"
             // The download list (contents.json, linux.json) comes from the branch of this version's line (release/0.3.0 for every 0.3.x): main is what 0.2.4 and older read. A branch, not the tag, so
             // a component can still be added for an installed release. It has to exist before the release. -PcomponentsBranch=<branch> selects another one.
-            buildConfigField 'String', 'COMPONENTS_BRANCH', "\"${providers.gradleProperty('componentsBranch').getOrElse('release/' + providers.gradleProperty('buildVersionName').getOrElse('0.3.1').replaceAll(/\.\d+$/, '.0'))}\""
+            buildConfigField 'String', 'COMPONENTS_BRANCH', "\"${providers.gradleProperty('componentsBranch').getOrElse('release/' + providers.gradleProperty('buildVersionName').getOrElse('0.3.2').replaceAll(/\.\d+$/, '.0'))}\""
             // Game profiles and the other registry/ files come from the tag of this version in the components repository, never from main:
             // a later change to main cannot alter what an installed release reads. -PregistryRef=<tag or branch> selects another one.
-            buildConfigField 'String', 'REGISTRY_REF', "\"${providers.gradleProperty('registryRef').getOrElse('v' + providers.gradleProperty('buildVersionName').getOrElse('0.3.1'))}\""
+            buildConfigField 'String', 'REGISTRY_REF', "\"${providers.gradleProperty('registryRef').getOrElse('v' + providers.gradleProperty('buildVersionName').getOrElse('0.3.2'))}\""
             buildConfigField 'boolean', 'LINUX_TEST_PROGRAMS', 'false'
             minifyEnabled false
             signingConfig signingConfigs.findByName('production')
@@ -334,8 +334,8 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.applicationId.set(releaseAppId)
         variant.outputs.each { output ->
-            output.versionCode.set(providers.gradleProperty("buildVersionCode").map { it.toInteger() }.orElse(29))
-            output.versionName.set(providers.gradleProperty("buildVersionName").orElse("0.3.1")
+            output.versionCode.set(providers.gradleProperty("buildVersionCode").map { it.toInteger() }.orElse(30))
+            output.versionName.set(providers.gradleProperty("buildVersionName").orElse("0.3.2")
                     .zip(buildCommit) { version, commit -> "${version}-stable+${commit}" })
         }
     }
