@@ -381,7 +381,7 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
             String[] failure = {null};
             try {
                 List<License> list = await(licenses, LICENSE_SECONDS);
-                // 16 at once: more asks for more servers too, the far ones among them, and was not faster.
+                // More than 16 at once was hardly faster, and came close to the limit of the app's memory.
                 DepotDownloader dd = new DepotDownloader(client, list, false, false, 16, 8, false, work, true, false,
                         new SteamPartFiles(Runtime.getRuntime().maxMemory() / 8));
                 downloader = dd;
@@ -393,7 +393,11 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
                         for (long[] v : byDepot.values()) { d += v[0]; t += v[1]; }
                         progress.onBytes(d, Math.max(t, request.totalBytes));
                     }
-                    @Override public void onDownloadFailed(DownloadItem item, Throwable error) { failure[0] = String.valueOf(error.getMessage() != null ? error.getMessage() : error); }
+                    @Override public void onDownloadFailed(DownloadItem item, Throwable error) {
+                        failure[0] = String.valueOf(error.getMessage() != null ? error.getMessage() : error);
+                        // A downloader that failed never completes its future either.
+                        stop(dd);
+                    }
                 });
                 AppItem item = new AppItem(request.appId, false, request.directory.getAbsolutePath(), request.branch, null, false, request.os, false, "64",
                         false, request.language, false, request.depots, request.manifests, false, false);

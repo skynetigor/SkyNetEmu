@@ -87,4 +87,15 @@ class SteamPartFilesTest {
         files.delete(part("0_a"))
         assertEquals(200, files.take("0_a").size)
     }
+
+    @Test
+    fun `the folders of a game are made, and a deleted one is made again`() {
+        val files = SteamPartFiles(1000)
+        val maps = File(folder.root, "data/maps").toOkioPath()
+        files.createDirectories(maps)
+        assertTrue(maps.toFile().isDirectory)
+        files.delete(maps)
+        files.createDirectories(maps)
+        assertTrue(maps.toFile().isDirectory)
+    }
 }

@@ -1,0 +1,89 @@
+diff --git a/javasteam-depotdownloader/src/main/kotlin/in/dragonbra/javasteam/depotdownloader/DepotDownloader.kt b/javasteam-depotdownloader/src/main/kotlin/in/dragonbra/javasteam/depotdownloader/DepotDownloader.kt
+index 793b1ac..de98a75 100644
+--- a/javasteam-depotdownloader/src/main/kotlin/in/dragonbra/javasteam/depotdownloader/DepotDownloader.kt
++++ b/javasteam-depotdownloader/src/main/kotlin/in/dragonbra/javasteam/depotdownloader/DepotDownloader.kt
+@@ -172,6 +172,13 @@ class DepotDownloader @JvmOverloads constructor(
+ 
+     private val pendingChunks = AtomicInteger(0)
+ 
++    /** SkyNetEmu: why a chunk could not be written. It ends the download; without it the wait for the chunk never ended. */
++    private val writeFailure = java.util.concurrent.atomic.AtomicReference<Exception?>()
++
++    private fun throwWriteFailure() {
++        writeFailure.get()?.let { throw DepotDownloaderException("Failed to write a file of the game: ${it.message}") }
++    }
++
+     private var chunkProcessingJob: Job? = null
+     private var decompressJob: Job? = null
+ 
+@@ -900,7 +907,8 @@ class DepotDownloader @JvmOverloads constructor(
+     }
+ 
+     private suspend fun downloadSteam3(mainAppId: Int, depots: List<DepotDownloadInfo>): Unit = coroutineScope {
+-        cdnClientPool?.updateServerList(maxDownloads)
++        // SkyNetEmu: the nearest servers only. As many servers as downloads brought in far ones, which were slow or refused.
++        cdnClientPool?.updateServerList(maxDownloads.coerceAtMost(8))
+ 
+         val downloadCounter = GlobalDownloadCounter()
+         val depotsToDownload = ArrayList<DepotFilesData>(depots.size)
+@@ -1177,6 +1185,7 @@ class DepotDownloader @JvmOverloads constructor(
+                 // Sequential file pre-allocation, then enqueue chunks for parallel download
+                 files.forEach { file ->
+                     yield()
++                    throwWriteFailure()
+ 
+                     // Pre-allocate file sequentially
+                     val neededChunks = prepareFileForDownload(
+@@ -1203,6 +1212,7 @@ class DepotDownloader @JvmOverloads constructor(
+                 // Wait for all pending chunks to complete processing
+                 while (pendingChunks.get() > 0) {
+                     logger?.debug("Pending chunks: ${pendingChunks.get()}")
++                    throwWriteFailure()
+                     kotlinx.coroutines.delay(1000)
+                 }
+ 
+@@ -1309,20 +1319,9 @@ class DepotDownloader @JvmOverloads constructor(
+             logger?.debug("Pre-allocating: $fileFinalPath")
+             notifyListeners { it.onStatusUpdate("Allocating file: ${file.fileName}") }
+ 
+-            // create new file. need all chunks
+-            try {
+-                // okio resize can OOM for large files on android.
+-                RandomAccessFile(fileFinalPath.toResolvedFile(), "rw").use {
+-                    if (skipAllocation) {
+-                        it.setLength(0L)
+-                    } else {
+-                        it.setLength(file.totalSize)
+-                    }
+-                }
+-            } catch (e: IOException) {
+-                throw DepotDownloaderException("Failed to allocate file $fileFinalPath: ${e.message}")
+-            }
+-
++            // SkyNetEmu: a new file is made by the worker that writes its first chunk. Making them here, one after the
++            // other, held back games with many small files on storage where making a file is slow.
++            // need all chunks
+             neededChunks = ArrayList(file.chunks)
+         } else {
+             // open existing
+@@ -1834,6 +1833,9 @@ class DepotDownloader @JvmOverloads constructor(
+                     channel.write(decompressedChunkBuffer)
+                 }
+             }
++            if (file.flags.contains(EDepotFileFlag.Executable)) {
++                fileFinalPath.toResolvedFile().setExecutable(true)
++            }
+ 
+             // Clean up temporary chunk file immediately after processing
+             try {
+@@ -1897,7 +1899,10 @@ class DepotDownloader @JvmOverloads constructor(
+ 
+             // Decrement the pending chunks counter
+             pendingChunks.decrementAndGet()
++        } catch (e: CancellationException) {
++            throw e
+         } catch (e: Exception) {
++            writeFailure.compareAndSet(null, e)
+             logger?.error("Failed to write file ${file.fileName}: ${e.message}")
+         }
+     }

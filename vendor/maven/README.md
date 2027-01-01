@@ -15,7 +15,13 @@ which the original `in.dragonbra:javasteam:1.8.0` does not (it ran out of memory
   are the check. Verify with `shasum -a 256 -c` against the `.sha256` file before updating.
 - Update: mirror a new snapshot directory here and bump the version in `app/build.gradle`.
 
-## `io.github.joshuatam:javasteam-depotdownloader` `1.8.0.1-26-20260801.180149-1`
+## `io.github.joshuatam:javasteam-depotdownloader` `1.8.0.1-26-skynet1`
 
-The same fork's depot downloader (what the library screen installs games with): from the same pinned snapshot, copied unchanged (jar sha256
-`9113fc20420db4734badcbf9b5bc1d1125c014c161a83ab855d918b1aa22f69a`, checked against the `.sha256` next to it).
+The same fork's depot downloader (what the library screen installs games with), **changed by SkyNetEmu** and built from commit `433f2ad` of `joshuatam/JavaSteam` (the source of the
+snapshot above). MIT licensed like the original. The change is `skynetemu.patch` next to the jar:
+
+- a new file is made by the worker that writes its first chunk, not one after the other before the download (many small files);
+- a chunk that cannot be written or is damaged ends the download with its reason; before, the download never ended;
+- at most the 8 nearest servers are asked.
+
+Build it again: check out the commit, `git apply skynetemu.patch`, `./gradlew :javasteam-depotdownloader:jar` with JDK 17, copy the jar here and renew its `.sha256`.

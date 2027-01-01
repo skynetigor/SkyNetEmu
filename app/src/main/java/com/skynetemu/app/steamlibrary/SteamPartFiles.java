@@ -7,6 +7,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import in.dragonbra.javasteam.depotdownloader.BaseCaseInsensitiveFileSystem;
 import okio.Buffer;
@@ -23,11 +25,14 @@ import okio.Source;
  * next one waits too: that holds the network back to what the device can unpack, and the memory within bounds. Everything else goes to the real files.
  */
 final class SteamPartFiles extends BaseCaseInsensitiveFileSystem {
-    private static final String PARTS = "/.DepotDownloader/staging/chunks/";
+    private static final String STAGING = "/.DepotDownloader/staging/";
     private static final String PART = ".chunk";
+    private static final FileMetadata FOLDER = new FileMetadata(false, true, null, null, null, null, null, Collections.emptyMap());
 
     private final long limit;
     private final Map<String, ArrayDeque<Buffer>> parts = new HashMap<>();
+    /** Folders that are there: the library asks for the folder of each file again, and each question costs a trip through Android's shared storage. */
+    private final Set<String> folders = ConcurrentHashMap.newKeySet();
     private long held;
     private boolean closed;
 
@@ -39,9 +44,9 @@ final class SteamPartFiles extends BaseCaseInsensitiveFileSystem {
         this.limit = limit;
     }
 
-    private static boolean inParts(Path path) { return (path + "/").contains(PARTS); }
+    private static boolean inStaging(Path path) { return (path + "/").contains(STAGING); }
 
-    private static boolean isPart(Path path) { return inParts(path) && path.name().endsWith(PART); }
+    private static boolean isPart(Path path) { return inStaging(path) && path.name().endsWith(PART); }
 
     @Override
     public Sink sink(Path file, boolean mustCreate) throws IOException {
@@ -89,21 +94,33 @@ final class SteamPartFiles extends BaseCaseInsensitiveFileSystem {
 
     @Override
     public void delete(Path path, boolean mustExist) throws IOException {
-        if (!inParts(path)) super.delete(path, mustExist);
+        if (inStaging(path)) return;
+        folders.remove(path.toString());
+        super.delete(path, mustExist);
     }
 
-    /** The folders of the parts are always there, and always empty: nothing of them is made or looked for on the storage. */
+    /** The staging folder holds nothing but the parts. Its folders are always there and always empty: nothing of them is made or looked for on the storage. */
     @Override
     public FileMetadata metadataOrNull(Path path) throws IOException {
-        if (!inParts(path)) return super.metadataOrNull(path);
-        return isPart(path) ? null : new FileMetadata(false, true, null, null, null, null, null, Collections.emptyMap());
+        if (isPart(path)) return null;
+        if (inStaging(path) || folders.contains(path.toString())) return FOLDER;
+        FileMetadata found = super.metadataOrNull(path);
+        if (found != null && found.isDirectory()) folders.add(path.toString());
+        return found;
     }
 
     @Override
-    public List<Path> list(Path dir) throws IOException { return inParts(dir) ? Collections.emptyList() : super.list(dir); }
+    public void createDirectory(Path dir, boolean mustCreate) throws IOException {
+        if (inStaging(dir)) return;
+        super.createDirectory(dir, mustCreate);
+        folders.add(dir.toString());
+    }
 
     @Override
-    public List<Path> listOrNull(Path dir) { return inParts(dir) ? Collections.emptyList() : super.listOrNull(dir); }
+    public List<Path> list(Path dir) throws IOException { return inStaging(dir) ? Collections.emptyList() : super.list(dir); }
+
+    @Override
+    public List<Path> listOrNull(Path dir) { return inStaging(dir) ? Collections.emptyList() : super.listOrNull(dir); }
 
     /** The downloader was closed: nothing waits any more, and what is left is of no use. */
     @Override
