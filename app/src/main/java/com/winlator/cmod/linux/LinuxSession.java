@@ -201,6 +201,8 @@ public final class LinuxSession {
                 if (!override.isEmpty() && com.winlator.cmod.core.AppUtils.isDebugBuild(context)) program = override;
                 File host = program == null ? null : hostFile(context, container, program);
                 if (host == null || !host.isFile()) {
+                    com.skynetemu.app.steam.SteamErrors.report(com.skynetemu.app.steam.SteamErrors.LAUNCH,
+                            program == null ? "start_file_unknown" : "start_file_missing", "platform=linux", Long.parseLong(appId));
                     return refusal(program == null ? "It is not clear which file starts this game. Turn off the app's Steam sign-in for it."
                             : "The game's program " + program + " is not there.");
                 }

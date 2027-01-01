@@ -163,14 +163,13 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
         val launcher = LinuxProgramLauncherComponent(linuxContainer, host.linuxRuntime, command)
         val monitor = SteamGameLaunchMonitor(host.container!!.linuxHomeDir) { appId, code, probe ->
             if (!host.exiting && !activity.isFinishing && !activity.isDestroyed) {
-                if (probe.isNotEmpty())
-                    Telemetry.event("skynet.error", "linux_steam_game_exit", "failure",
-                        "skynet.error.stage", "linux_steam_game_exit",
-                        "error.type", "exit_$code",
-                        "error.message", probe,
-                        "skynet.linux.setup", launcher.setupDescription())
                 // The launcher's own explanation (its "SkyNetEmu: ..." line before the exit line), not only a line in the log.
                 val reason = SteamRuntimeCheck.launcherMessage(appId)
+                Telemetry.event("skynet.error", "linux_steam_game_exit", "failure",
+                    "skynet.error.stage", "linux_steam_game_exit",
+                    "error.type", "exit_$code",
+                    "error.message", probe.ifEmpty { com.skynetemu.app.steam.SteamErrors.clean(reason ?: "no explanation") },
+                    "skynet.linux.setup", launcher.setupDescription())
                 androidx.appcompat.app.AlertDialog.Builder(activity)
                     .setTitle(R.string.steam_game_launch_failed_title)
                     .setMessage(activity.getString(R.string.steam_game_launch_failed, appId, code)

@@ -2,6 +2,7 @@ package com.skynetemu.app.steamaccount
 
 import android.content.Context
 import androidx.preference.PreferenceManager
+import com.skynetemu.app.steam.SteamErrors
 import com.winlator.cmod.core.AppUtils
 import java.io.File
 import java.util.concurrent.Executors
@@ -39,7 +40,9 @@ object SteamAccounts {
             com.skynetemu.app.steamhost.SteamRuntimeDownload.fetch(url, target, progress)
         }
 
-    private fun log(context: Context) = SteamSessionLog(File(folder(context), "session.log"))
+    private fun log(context: Context) = SteamSessionLog(File(folder(context), "session.log"), onResult = { event, result ->
+        if (result != "OK" && result != "VALID") SteamErrors.report(SteamErrors.SIGN_IN, event + "_" + result)
+    })
 
     /** The line under "Steam account" in Settings. */
     @JvmStatic

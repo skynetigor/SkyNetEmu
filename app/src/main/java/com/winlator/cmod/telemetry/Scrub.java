@@ -4,8 +4,10 @@ import java.util.regex.Pattern;
 
 /** Takes what could identify a person or their files out of a text before it is sent: paths, drive paths, quoted names, e-mail addresses. */
 final class Scrub {
-    private static final Pattern UNIX_PATH = Pattern.compile("(/(?:storage|sdcard|data|mnt|home|root|tmp|opt|run|var|usr|private|media|dev|proc|sys|system|vendor|Users)[^\\s\"'():,;]*)");
-    private static final Pattern WIN_PATH = Pattern.compile("\\b[A-Za-z]:[\\\\/][^\\s\"']*");
+    /** The rest of a path whose folders have spaces in their names: up to four words, then one that goes on with a folder or a file. */
+    private static final String SPACED = "(?:[ (](?:[^\\s\"':,;/\\\\]+ ){0,4}[^\\s\"':,;/\\\\]*[/\\\\][^\\s\"':,;]*)*";
+    private static final Pattern UNIX_PATH = Pattern.compile("(/(?:storage|sdcard|data|mnt|home|root|tmp|opt|run|var|usr|private|media|dev|proc|sys|system|vendor|Users)[^\\s\"'():,;]*" + SPACED + ")");
+    private static final Pattern WIN_PATH = Pattern.compile("\\b[A-Za-z]:[\\\\/][^\\s\"']*" + SPACED);
     private static final Pattern QUOTED = Pattern.compile("\"[^\"\\n]*\"|'[^'\\n]*'");
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
 

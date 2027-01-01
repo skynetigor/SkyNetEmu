@@ -10,7 +10,12 @@ import java.util.TimeZone
  * One line per sign-in, session check and sign-out: when, what, the result, how old the token was. No secret ever goes in (a value that looks like a
  * token is replaced). It exists to answer how long a Steam session lasts on this device, which the first tests could not explain.
  */
-class SteamSessionLog(private val file: File, private val clock: () -> Long = System::currentTimeMillis) {
+class SteamSessionLog(
+    private val file: File,
+    /** Told of every line's event and result. */
+    private val onResult: (event: String, result: String) -> Unit = { _, _ -> },
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     private val maxBytes = 64 * 1024
     private val keepLines = 300
 
@@ -29,6 +34,7 @@ class SteamSessionLog(private val file: File, private val clock: () -> Long = Sy
         } catch (e: java.io.IOException) {
             // A log that cannot be written must not stop a sign-in.
         }
+        onResult(event, clean(result))
     }
 
     fun lines(): List<String> = try { if (file.isFile) file.readLines() else emptyList() } catch (e: java.io.IOException) { emptyList() }

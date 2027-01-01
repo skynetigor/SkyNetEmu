@@ -106,4 +106,25 @@ class SilentExitTest {
         assertEquals("main thread: Native\n  at a.B.c(B.java:1)\n", text)
         assertNull(AnrTrace.read("nothing here".byteInputStream()))
     }
+
+    @Test
+    fun `a Steam failure passes the schema with its step, reason and text`() {
+        val event = sent("skynet.error", "steam_connect", JSONObject().put("skynet.error.stage", "steam_connect").put("error.type", "session_ended")
+            .put("error.message", "Valve\u2019s server answered 503 and the game\u2019s files wait game=other internet=yes")
+            .put("error.stack_trace", "java.lang.IllegalStateException\n  at com.skynetemu.app.Foo.bar(Foo.kt:12)"))
+        assertEquals("steam_connect", event.getString("skynet.error.stage"))
+        assertEquals("session_ended", event.getString("error.type"))
+        assertEquals("Valve\u2019s server answered 503 and the game\u2019s files wait game=other internet=yes", event.getString("error.message"))
+        assertTrue(event.getString("error.stack_trace").contains("Foo.kt:12"))
+    }
+
+    @Test
+    fun `a path goes whole, also with spaces in its folders`() {
+        fun scrub(text: String) = Scrub.text(text, 300)
+        assertEquals("Cannot link <path>: symlink failed: EACCES", scrub("Cannot link /storage/emulated/0/BeamNG v0.28.2.part01/BeamNG.drive 0.28.2/icudtl.dat: symlink failed: EACCES"))
+        assertEquals("Cannot link <path>: no", scrub("Cannot link /data/user/0/x/My Game (3)/snapshot_blob.bin: no"))
+        assertEquals("open <path> failed", scrub("open D:\\Games\\My Great Game\\a.exe failed"))
+        assertEquals("<path> is not a link (the game made it)", scrub("/data/a/b is not a link (the game made it)"))
+        assertEquals("<path> then https://host.com/x", scrub("/data/a/b then https://host.com/x"))
+    }
 }

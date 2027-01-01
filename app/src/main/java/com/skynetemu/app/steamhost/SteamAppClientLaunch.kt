@@ -2,6 +2,7 @@ package com.skynetemu.app.steamhost
 
 import android.content.Context
 import android.util.Log
+import com.skynetemu.app.steam.SteamErrors
 import com.skynetemu.app.steamaccount.SteamAccounts
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.Shortcut
@@ -33,6 +34,12 @@ object SteamAppClientLaunch {
 
     class Refusal(val message: String) : LaunchPreparation
 
+    /** The [Refusal] with this message, reported as [reason]. */
+    fun refuse(reason: String, message: String): Refusal {
+        SteamErrors.report(SteamErrors.LAUNCH, reason, "platform=windows")
+        return Refusal(message)
+    }
+
     /** The arguments of winhandler.exe that replace the normal ones. */
     class Prepared(val winhandlerArguments: String) : LaunchPreparation
 
@@ -41,15 +48,15 @@ object SteamAppClientLaunch {
      * @param exeDir the game's folder as a DOS path (`D:\Games\X`), @param file the program's file name, @param arguments its arguments.
      */
     fun prepare(context: Context, container: Container, shortcut: Shortcut, exeDir: String, file: String, arguments: String): LaunchPreparation {
-        if (!Regex("^[A-Za-z]:\\\\.*").matches(exeDir)) return Refusal("The game's folder is not a Windows path ($exeDir).")
-        val account = SteamAccounts.account(context) ?: return Refusal("Sign in to Steam first (Settings > Steam).")
+        if (!Regex("^[A-Za-z]:\\\\.*").matches(exeDir)) return refuse("no_windows_path", "The game's folder is not a Windows path ($exeDir).")
+        val account = SteamAccounts.account(context) ?: return refuse("not_signed_in", "Sign in to Steam first (Settings > Steam).")
         val runtime = SteamAccounts.runtime(context)
-        if (!runtime.isInstalled()) return Refusal("The Steam runtime is not installed (Settings > Steam).")
+        if (!runtime.isInstalled()) return refuse("no_runtime", "The Steam runtime is not installed (Settings > Steam).")
         val driveC = File(container.rootDir, ".wine/drive_c")
         val chosen = shortcut.getExtra(EXTRA_OFFLINE)
         val network = SteamOffline.hasNetwork(context)
         val start = SteamOffline.decide(chosen, network, SteamOffline.savedLogin(SteamHostFiles.folderIn(driveC), account.steamId))
-        if (start == SteamOffline.Start.NEVER_ONLINE) return Refusal(SteamOffline.neverOnline(chosen))
+        if (start == SteamOffline.Start.NEVER_ONLINE) return refuse("never_online", SteamOffline.neverOnline(chosen))
         val offline = start == SteamOffline.Start.OFFLINE
         if (offline && chosen != "1") SteamOffline.tellNoNetwork(context)
         return try {
@@ -60,8 +67,9 @@ object SteamAppClientLaunch {
             // An offline host is never given the token.
             SteamHostFiles.writeLogin(folder, account.accountName, account.steamId, if (offline) null else account.refreshToken)
             Log.i(TAG, "host staged in ${folder.path} for $file" + if (offline) " (offline)" else "")
-            // The game's Steam Cloud saves (the host's Steam folder is the host folder itself), unless the host starts offline.
             val appId = shortcut.getExtra(EXTRA_APP_ID).toLongOrNull() ?: 0L
+            SteamHostWatch.start(folder, offline, "windows", appId)
+            // The game's Steam Cloud saves (the host's Steam folder is the host folder itself), unless the host starts offline.
             if (appId != 0L && !offline) {
                 com.skynetemu.app.steamlibrary.SteamCloudLaunch.beforeGame(context, folder, appId)
                 com.skynetemu.app.steamlibrary.SteamCloudLaunch.afterGame(context, folder, File(folder, "stop.txt"), appId)
@@ -69,6 +77,7 @@ object SteamAppClientLaunch {
             Prepared("/dir " + com.winlator.cmod.core.StringUtils.escapeDOSPath(SteamHostFiles.DOS_FOLDER) + " \"" + SteamLaunchScript.FILE + "\"")
         } catch (e: IOException) {
             Log.w(TAG, "cannot stage the host", e)
+            SteamErrors.report(SteamErrors.LAUNCH, e)
             Refusal("The Steam sign-in could not be prepared: " + (e.message ?: e.javaClass.simpleName))
         }
     }

@@ -1,6 +1,7 @@
 package com.skynetemu.app.steamlibrary
 
 import android.util.Log
+import com.skynetemu.app.steam.SteamErrors
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -177,10 +178,11 @@ class SteamCloudSync(private val engine: CloudEngine, private val appId: Int, pr
         fun appFolder(steamFolder: File, accountId: Long, appId: Int) = File(steamFolder, "userdata/$accountId/$appId")
 
         /** Runs [work] and logs the outcome; a failure never stops the game (the saves stay as they were). */
-        fun logged(what: String, work: () -> Result): Result? = try {
+        fun logged(what: String, appId: Long = 0, work: () -> Result): Result? = try {
             work().also { Log.i(TAG, "$what: downloaded ${it.downloaded}, uploaded ${it.uploaded}, backed up ${it.backedUp}, skipped ${it.skipped}") }
         } catch (e: Exception) {
             Log.w(TAG, "$what failed: $e")
+            SteamErrors.report(SteamErrors.CLOUD, e, appId)
             null
         }
     }

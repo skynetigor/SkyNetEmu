@@ -1,5 +1,6 @@
 package com.skynetemu.app.steamlibrary
 
+import com.skynetemu.app.steam.SteamErrors
 import com.winlator.cmod.ui.library.LibraryMenuRow
 import com.winlator.cmod.ui.library.LibraryMenu
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -165,8 +166,10 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
                     SteamLibraryHub.release()
                 }
             } catch (e: IOException) {
+                SteamErrors.report(SteamErrors.PAGE, e, appId, listOf(name))
                 if (!closed) load.value = DetailsLoad.Failed(e.message ?: "Steam could not be reached.")
             } catch (e: RuntimeException) {
+                SteamErrors.report(SteamErrors.PAGE, e, appId, listOf(name))
                 if (!closed) load.value = DetailsLoad.Failed("Steam could not be reached.")
             }
         }
@@ -197,6 +200,9 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
                 }
                 Thread.sleep(2000)
             }
+            // The page still says that the game is being got ready.
+            val way = SteamGameLibrary.games.value[appId]?.default?.defaultWay
+            if (way != null && SteamSetups.state(appId, way) == null) SteamErrors.report(SteamErrors.PAGE, "never_ready", "platform=" + way.platform, appId)
         }
     }
 
@@ -227,6 +233,7 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
                 ready.profile?.executables(com.winlator.cmod.gameprofile.GameProfile.Platform.LINUX).orEmpty(), plan.branch), plan.files.keys, SteamPlatforms.ownDepots(ready.info)).map { it.platform }, list.bytes)
         } catch (e: IOException) {
             android.util.Log.w("SteamDetails", "No file list for $appId: ${e.message}")
+            SteamErrors.report(SteamErrors.PAGE, e, appId, listOf(name))
             null
         } finally {
             folder.deleteRecursively()

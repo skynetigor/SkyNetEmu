@@ -20,6 +20,7 @@ class SkyNetApplication : Application() {
             com.winlator.cmod.perf.PerformanceSession.recoverGpu(this)
             com.skynetemu.app.downloads.DownloadProviders.register(com.skynetemu.app.steamlibrary.SteamDownloadProvider)
             com.skynetemu.app.downloads.DownloadCenter.init(this)
+            com.skynetemu.app.downloads.DownloadCenter.watchEnded(com.skynetemu.app.steam.SteamErrors::downloadEnded)
             Thread({
                 // An update that was cut off while it was put in place comes first: the game is neither build until then.
                 com.skynetemu.app.steamlibrary.SteamUpdates.load(this)

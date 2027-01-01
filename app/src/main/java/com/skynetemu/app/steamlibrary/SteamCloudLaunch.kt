@@ -29,7 +29,7 @@ object SteamCloudLaunch {
         val pending = synchronized(watches) { watches[app] }
         if (pending != null && pending.folder != folder && pending.stopFile.exists()) send(context, pending)
         synchronized(lock) {
-            SteamCloudSync.logged("Before the game $app") { withSession(context) { SteamCloudSync(it, app, folder).beforeGame() } }
+            SteamCloudSync.logged("Before the game $app", appId) { withSession(context) { SteamCloudSync(it, app, folder).beforeGame() } }
         }
     }
 
@@ -65,7 +65,7 @@ object SteamCloudLaunch {
     private fun send(context: Context, watch: Watch) = synchronized(lock) {
         if (watch.done) return@synchronized
         watch.done = true
-        SteamCloudSync.logged("After the game ${watch.app}") { withSession(context) { SteamCloudSync(it, watch.app, watch.folder).afterGame() } }
+        SteamCloudSync.logged("After the game ${watch.app}", watch.app.toLong()) { withSession(context) { SteamCloudSync(it, watch.app, watch.folder).afterGame() } }
         Unit
     }
 

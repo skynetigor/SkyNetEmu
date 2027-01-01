@@ -117,7 +117,7 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
         } catch (ExecutionException | TimeoutException e) {
             android.util.Log.w("SteamLibrarySession", "Connect or logon failed: " + e);
             session.close();
-            throw new IOException("Cannot reach Steam. Check your connection and try again.");
+            throw new IOException("Cannot reach Steam. Check your connection and try again.", new IOException(session.connected.isDone() && !session.connected.isCompletedExceptionally() ? "signing in" : "connecting", e));
         } catch (IOException | RuntimeException e) {
             session.close();
             throw e;

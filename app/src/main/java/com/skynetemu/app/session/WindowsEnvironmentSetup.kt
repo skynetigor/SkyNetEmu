@@ -808,7 +808,7 @@ class WindowsEnvironmentSetup(private val host: Host) {
                 // A game that uses the app's own Steam sign-in starts through a batch file that starts the Steam host first (see SteamAppClientLaunch).
                 if (com.skynetemu.app.steamhost.SteamAppClientLaunch.enabled(sc)) {
                     val dosDir = dosFolderOf(exeDir)
-                    val prepared = if (dosDir == null) com.skynetemu.app.steamhost.SteamAppClientLaunch.Refusal("The game's folder has no drive letter in this container.")
+                    val prepared = if (dosDir == null) com.skynetemu.app.steamhost.SteamAppClientLaunch.refuse("no_drive_letter", "The game's folder has no drive letter in this container.")
                     else com.skynetemu.app.steamhost.SteamAppClientLaunch.prepare(activity, container, sc, dosDir, filename, execArgs.trim())
                     when (prepared) {
                         is com.skynetemu.app.steamhost.SteamAppClientLaunch.Prepared -> return "winhandler.exe " + prepared.winhandlerArguments

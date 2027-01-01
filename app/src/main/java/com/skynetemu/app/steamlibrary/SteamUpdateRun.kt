@@ -2,6 +2,7 @@ package com.skynetemu.app.steamlibrary
 
 import android.content.Context
 import com.skynetemu.app.downloads.DownloadTask
+import com.skynetemu.app.steam.SteamErrors
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 
@@ -35,6 +36,7 @@ class SteamUpdateRun(private val context: Context, private val plan: SteamInstal
             if (stopped) "" else e.message ?: "The update did not finish."
         } catch (e: RuntimeException) {
             android.util.Log.w("SteamUpdateRun", "Update of ${plan.name}", e)
+            SteamErrors.report(SteamErrors.UPDATE, e, plan.appId, listOf(plan.title, plan.name, plan.installDir))
             "The update did not finish: ${e.message ?: e.javaClass.simpleName}"
         }
         synchronized(this) {

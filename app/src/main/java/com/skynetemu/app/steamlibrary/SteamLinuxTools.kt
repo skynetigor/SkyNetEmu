@@ -2,6 +2,7 @@ package com.skynetemu.app.steamlibrary
 
 import `in`.dragonbra.javasteam.enums.EDepotFileFlag
 import `in`.dragonbra.javasteam.types.DepotManifest
+import com.skynetemu.app.steam.SteamErrors
 import com.winlator.cmod.linux.SteamPaths
 import java.io.File
 import java.io.IOException
@@ -90,6 +91,7 @@ object SteamLinuxTools {
             if (plan is SteamInstallPlan) SteamDownloads.start(context, plan)
         } catch (e: IOException) {
             android.util.Log.w("SteamLinuxTools", "The Linux runtime could not be planned: " + e.message)
+            SteamErrors.report(SteamErrors.RUNTIME, e)
         }
     }
 }

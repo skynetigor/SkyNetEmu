@@ -140,6 +140,7 @@ public final class JavaSteamBackend implements SteamAuthBackend {
             if (c instanceof ConnectionException) chain.append('(').append(c.getMessage()).append(')');
         }
         Log.w("SteamSignIn", where + ": " + chain);
+        com.skynetemu.app.steam.SteamErrors.report(com.skynetemu.app.steam.SteamErrors.SIGN_IN, where, chain.toString());
     }
 
     private static boolean isRejection(EResult r) {

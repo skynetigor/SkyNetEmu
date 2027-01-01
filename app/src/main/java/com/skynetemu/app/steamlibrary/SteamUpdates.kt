@@ -3,6 +3,7 @@ package com.skynetemu.app.steamlibrary
 import android.content.Context
 import android.util.Log
 import com.skynetemu.app.session.OpenSession
+import com.skynetemu.app.steam.SteamErrors
 import com.skynetemu.app.steamaccount.SteamAccounts
 import com.winlator.cmod.linux.DepotSelection
 import com.winlator.cmod.linux.SteamAppInfo
@@ -153,6 +154,7 @@ object SteamUpdates {
                 Log.i(TAG, "Not looked for updates: ${e.message}")
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Not looked for updates", e)
+                SteamErrors.report(SteamErrors.UPDATE, e)
             } finally {
                 looking = false
             }
@@ -217,6 +219,7 @@ object SteamUpdates {
                 swap(context, found.plan)
             } catch (e: IOException) {
                 Log.w(TAG, "The update of ${found.plan.name} is not in place: ${e.message}")
+                SteamErrors.report(SteamErrors.UPDATE, e, found.plan.appId, listOf(found.plan.title, found.plan.name, found.plan.installDir))
             }
         }
     }
@@ -231,6 +234,7 @@ object SteamUpdates {
             Log.w(TAG, "An update could not be finished before the session: ${e.message}")
         } catch (e: RuntimeException) {
             Log.w(TAG, "An update could not be finished before the session", e)
+            SteamErrors.report(SteamErrors.UPDATE, e)
         }
     }
 }

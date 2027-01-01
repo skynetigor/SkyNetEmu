@@ -8,12 +8,12 @@ import com.skynetemu.app.downloads.DownloadCenter
 import com.skynetemu.app.downloads.DownloadState
 import com.skynetemu.app.platform.AppPlatforms
 import com.skynetemu.app.platform.SteamWindowsGames
+import com.skynetemu.app.steam.SteamErrors
 import com.winlator.cmod.inputcontrols.ControlsCatalog
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.linux.LinuxComponents
-import com.winlator.cmod.linux.LinuxFail
 import com.winlator.cmod.linux.LinuxRuntimeInstaller
 import com.winlator.cmod.linux.LinuxSteamGames
 import com.winlator.cmod.steam.SteamContainer
@@ -62,10 +62,12 @@ object SteamSetups {
                 file.path
             } catch (e: IOException) {
                 Log.w(TAG, "No ${way.platform} setup for ${game.name}: ${e.message}")
+                SteamErrors.report(SteamErrors.SETUP, e, game.appId, listOf(game.name))
                 mutableStates.value += key to State("", e.message ?: "It did not work.")
                 return@execute
             } catch (e: RuntimeException) {
                 Log.w(TAG, "No ${way.platform} setup for ${game.name}", e)
+                SteamErrors.report(SteamErrors.SETUP, e, game.appId, listOf(game.name))
                 mutableStates.value += key to State("", "${way.label} could not be prepared: ${e.message ?: e.javaClass.simpleName}")
                 return@execute
             }
@@ -92,10 +94,12 @@ object SteamSetups {
                 mutableStates.value -= key
             } catch (e: IOException) {
                 Log.w(TAG, "${shortcutFile.name} is not complete: ${e.message}")
+                SteamErrors.report(SteamErrors.SETUP, e, appId, listOf(shortcutFile.nameWithoutExtension))
                 mutableStates.value += key to State("", e.message ?: "It did not work.")
             } catch (e: RuntimeException) {
                 // The start of the game looks again.
                 Log.w(TAG, "Cannot complete ${shortcutFile.name}", e)
+                SteamErrors.report(SteamErrors.SETUP, e, appId, listOf(shortcutFile.nameWithoutExtension))
                 mutableStates.value -= key
             }
         }
@@ -150,7 +154,7 @@ object SteamSetups {
                 LinuxRuntimeInstaller.install(context, part) { phase, percent -> progress("${LinuxComponents.action(phase)} ${part.name} ($percent %)…") }?.let { "${part.name} could not be installed: $it." }
             }
             if (problem != null) {
-                LinuxFail.w(TAG, "No Linux environment for a Steam game: $problem")
+                Log.w(TAG, "No Linux environment for a Steam game: $problem")
                 throw IOException("The Linux environment, which this game needs, is not complete. $problem")
             }
             if (part == null) return AppPlatforms.steam().containers().ensure(context, manager) ?: throw IOException("The Linux environment could not be made.")

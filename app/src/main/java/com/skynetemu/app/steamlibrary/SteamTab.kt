@@ -2,6 +2,7 @@ package com.skynetemu.app.steamlibrary
 
 import android.content.Context
 import android.util.Log
+import com.skynetemu.app.steam.SteamErrors
 import com.skynetemu.app.steamaccount.SteamAccounts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,7 @@ object SteamTab {
                 run(app, force)
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Steam tab failed", e)
+                SteamErrors.report(SteamErrors.LIBRARY, e)
                 if (mutableState.value !is SteamTabState.Ready) mutableState.value = SteamTabState.Failed("The Steam library could not be opened.")
             } finally {
                 busy = false
@@ -117,6 +119,7 @@ object SteamTab {
             mutableState.value = SteamTabState.SessionEnded
         } catch (e: IOException) {
             Log.w(TAG, "Library not read", e)
+            SteamErrors.report(SteamErrors.LIBRARY, e)
             mutableState.value = if (cached != null) SteamTabState.Ready(cached.games, false, "Offline, showing the last list.")
             else SteamTabState.Failed(e.message ?: "The library could not be read.")
         }
@@ -138,6 +141,7 @@ object SteamTab {
             }
             return true
         } catch (e: IOException) {
+            SteamErrors.report(SteamErrors.RUNTIME, e)
             mutableState.value = SteamTabState.Setup("Steam could not be set up.", null, e.message ?: "The download did not work.")
             return false
         }

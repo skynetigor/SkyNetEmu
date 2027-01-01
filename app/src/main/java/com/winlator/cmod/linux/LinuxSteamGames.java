@@ -670,7 +670,8 @@ public final class LinuxSteamGames {
             LinuxAndroidRoute.modernize(context, container, shortcut);
         }
         catch (RuntimeException e) {
-            LinuxFail.w(TAG, "Cannot set up the shortcut of " + game.name, e);
+            android.util.Log.w(TAG, "Cannot set up the shortcut of " + game.name);
+            LinuxFail.w(TAG, "Cannot set up the shortcut of a Steam game", e);
         }
     }
 

@@ -6,6 +6,7 @@ import com.skynetemu.app.downloads.DownloadEntry
 import com.skynetemu.app.downloads.DownloadProvider
 import com.skynetemu.app.downloads.DownloadState
 import com.skynetemu.app.downloads.DownloadTask
+import com.skynetemu.app.steam.SteamErrors
 import com.skynetemu.app.steamaccount.SteamAccounts
 import java.io.IOException
 
@@ -30,7 +31,11 @@ object SteamLibraryHub {
         val open = session ?: try {
             openWithRetry(account.accountName, account.refreshToken).also { session = it }
         } catch (e: SessionEndedException) {
+            SteamErrors.report(SteamErrors.CONNECT, e)
             SteamTab.markSessionEnded()
+            throw e
+        } catch (e: IOException) {
+            SteamErrors.report(SteamErrors.CONNECT, e)
             throw e
         }
         users++
