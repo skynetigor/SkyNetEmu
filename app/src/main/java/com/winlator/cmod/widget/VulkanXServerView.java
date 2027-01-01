@@ -970,6 +970,12 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
         synchronized (lock) { if (nativeHandle != 0) nativeSetDisplayRefreshHz(nativeHandle, hz); }
     }
 
+    /** Frames are spaced, and the room for generated ones is counted, in refreshes of the panel as it runs now. */
+    @Override protected void onPanelRefreshRate(int hz) {
+        setDisplayRefreshHz(hz);
+        if (com.winlator.cmod.lsfg.LsfgManager.isGeneratingFrames()) applyPresentCadence();
+    }
+
     private int displayRefreshCap() {
         android.view.Display display = getDisplay();
         if (display == null && getContext() != null) {
@@ -1020,7 +1026,7 @@ public class VulkanXServerView extends XServerRendererView implements SurfaceHol
            3 refreshes. FIXED_SOURCE at refresh/multiplier holds every frame for
            the same number of refreshes and leaves the panel rate alone. */
         if (hostGeneration) {
-            updateGeneratedFps(refresh);
+            updateGeneratedFps(com.winlator.cmod.perf.DisplayFrameRate.PANEL_RATE);
         } else if (generating) {
             updateGeneratedFps(output);
         } else {

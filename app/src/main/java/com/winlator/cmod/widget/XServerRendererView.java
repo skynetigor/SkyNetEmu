@@ -44,7 +44,7 @@ public abstract class XServerRendererView extends SurfaceView {
         while (owner instanceof android.content.ContextWrapper && !(owner instanceof android.app.Activity))
             owner = ((android.content.ContextWrapper) owner).getBaseContext();
         displayFrameRate = owner instanceof android.app.Activity
-                ? new com.winlator.cmod.perf.DisplayFrameRate(this, (android.app.Activity) owner) : null;
+                ? new com.winlator.cmod.perf.DisplayFrameRate(this, (android.app.Activity) owner, this::onPanelRefreshRate) : null;
     }
 
     @Override protected void onAttachedToWindow() {
@@ -56,6 +56,14 @@ public abstract class XServerRendererView extends SurfaceView {
         if (displayFrameRate != null) displayFrameRate.detach();
         super.onDetachedFromWindow();
     }
+
+    @Override public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus && displayFrameRate != null) displayFrameRate.onWindowFocused();
+    }
+
+    /** The panel now runs at another refresh rate. Called on the main thread, the first time when the view is attached. */
+    protected void onPanelRefreshRate(int hz) {}
 
     protected final void updateDisplayFps(int cap) {
         if (displayFrameRate != null) displayFrameRate.setCap(cap);
