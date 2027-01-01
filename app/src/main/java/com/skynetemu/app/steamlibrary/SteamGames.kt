@@ -7,7 +7,10 @@ class SteamSetup(
 )
 
 /** A way to run a version. [setup] is null until the platform is used for the first time; [program] is empty when only the platform is known. */
-class SteamWay(val id: String, val platform: String, val label: String, val copyId: String, val files: InstalledSteamGame?, val program: String, val setup: SteamSetup?, val problem: String?)
+class SteamWay(val id: String, val platform: String, val label: String, val copyId: String, val files: InstalledSteamGame?, val program: String, val setup: SteamSetup?, val problem: String?) {
+    /** The setup is made without being asked for, as the files were downloaded for this platform; it is not there yet and nothing is known to be in the way. */
+    val comesByItself: Boolean get() = setup == null && problem == null && files?.platform == SteamPlatforms.depotPlatform(platform) && platform != SteamPlatforms.WINDOWS_ARM64
+}
 
 /** One build of a game on the device. Its [files] are more than one when the platforms were downloaded separately. */
 class SteamVersion(val key: String, val label: String, val files: List<InstalledSteamGame>, val ways: List<SteamWay>, val defaultWay: SteamWay) {

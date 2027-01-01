@@ -189,6 +189,12 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
                 leftover.value = (load.value as? DetailsLoad.Ready)?.let { SteamUnfinished.leftover(library, appId, it.info.installDir) }
                 val way = game?.default?.defaultWay ?: return@execute
                 if (way.setup != null || way.problem != null) return@execute
+                // Reading the shortcuts made the one of a Linux game, unless the device has no Linux environment yet: it is made now.
+                if (way.platform == SteamPlatforms.LINUX && way.comesByItself) {
+                    val state = SteamSetups.state(appId, way)
+                    if (state?.failure != null) return@execute
+                    if (state == null) return@execute SteamSetups.make(context, game, way) { reload() }
+                }
                 Thread.sleep(2000)
             }
         }
@@ -240,7 +246,8 @@ class SteamDetailsModel(private val context: Context, val appId: Long, val name:
     override fun close() {
         closed = true
         worker.shutdown()
-        copiesWorker.shutdownNow()
+        // Not interrupted: what is being read or deleted ends properly, and a reload stops by itself when it sees that the page is closed.
+        copiesWorker.shutdown()
     }
 }
 
@@ -410,7 +417,7 @@ private fun SteamGamePage(model: SteamDetailsModel, actions: SteamPageActions) {
             modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp).size(44.dp),
             shape = RoundedCornerShape(12.dp), color = Color.Black.copy(.62f), contentColor = Color.White, border = BorderStroke(1.dp, Color.White.copy(.16f)),
         ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, "Back", Modifier.size(24.dp)) } }
-        if (signingIn) SignIn { signingIn = false; model.reload(); if (load is DetailsLoad.Failed) model.refresh() }
+        if (signingIn) SignIn { signingIn = false; SteamSetups.forget(model.appId); model.reload(); if (load is DetailsLoad.Failed) model.refresh() }
     }
 }
 
@@ -464,13 +471,13 @@ private fun ColumnScope.InstalledGame(model: SteamDetailsModel, game: SteamGame,
     }
 
     val busy = setup != null && setup.failure == null
-    val waiting = way.setup == null && way.id == game.default.defaultWay.id && version === game.default && way.problem == null && setup == null && way.files?.platform == SteamPlatforms.depotPlatform(way.platform) && way.platform != SteamPlatforms.WINDOWS_ARM64
+    val waiting = way.comesByItself && way.id == game.default.defaultWay.id && version === game.default && setup == null
     val problem = setup?.failure ?: way.problem
     val blocked = info?.needsSignIn == true && !signedIn
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (com.winlator.cmod.ui.GamepadNavigation.inUse.value) runCatching { playFocus.requestFocus() } }
     Button(
-        onClick = { if (blocked) onSignIn() else play() }, enabled = !busy && !waiting && problem == null,
+        onClick = { if (blocked) onSignIn() else play() }, enabled = !busy && !waiting && (problem == null || blocked),
         modifier = Modifier.fillMaxWidth().height(56.dp).focusRequester(playFocus), shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color.White.copy(.25f), disabledContentColor = Color.White.copy(.8f)),
     ) {

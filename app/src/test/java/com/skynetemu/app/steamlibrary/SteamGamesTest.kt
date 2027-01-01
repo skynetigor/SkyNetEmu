@@ -75,6 +75,16 @@ class SteamGamesTest {
         assertEquals("w.exe", version.way("windows")!!.program)
     }
 
+    @Test fun onlyTheDownloadedPlatformIsSetUpWithoutBeingAskedFor() {
+        val game = installed("", "linux", 5)
+        val programs = mapOf(SteamGames.filesKey(game.manifests) to listOf(SteamProgram("linux", "l"), SteamProgram("windows", "w.exe"), SteamProgram("windows-arm64", "a.exe")))
+        fun coming(setups: List<SteamSetup>, problems: Map<String, String> = emptyMap()) =
+            SteamGames.build(7, "Game", listOf(game), setups, SteamGameRecord(programs = programs), emptyMap(), problems)!!.versions.single().ways.filter { it.comesByItself }.map { it.id }
+        assertEquals(listOf("linux"), coming(emptyList()))
+        assertEquals("it is there", emptyList<String>(), coming(listOf(setup("", "linux"))))
+        assertEquals("known not to work", emptyList<String>(), coming(emptyList(), mapOf(game.key to "no")))
+    }
+
     @Test fun separateDownloadsOfOneBuildAreOneVersionAndDifferentBuildsAreTwo() {
         val files = listOf(installed("", "linux", 5), installed("7-w", "windows", 5), installed("7-old", "windows", 4))
         val game = build(files, listOf(setup("", "linux"), setup("7-w", "windows"), setup("7-old", "windows", last = 9)))!!

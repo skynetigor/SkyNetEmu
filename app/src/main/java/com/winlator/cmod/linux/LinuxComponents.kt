@@ -116,15 +116,17 @@ object LinuxComponents {
         Log.i(TAG, "Installing ${entry.id} (${entry.size shr 20} MB)")
         val name = entry.name
         val error = LinuxRuntimeInstaller.install(context, entry) { phase, percent ->
-            progress(when (phase) {
-                LinuxRuntimeInstaller.Phase.DOWNLOAD -> "Downloading $name"
-                LinuxRuntimeInstaller.Phase.VERIFY -> "Checking $name"
-                else -> "Unpacking $name"
-            }, percent)
+            progress("${action(phase)} $name", percent)
         }
         if (error == LinuxRuntimeInstaller.CANCELLED) throw IOException(error)
         if (error != null) throw IOException("$name, which this game needs, could not be installed: $error.")
         return entry.id
+    }
+
+    fun action(phase: LinuxRuntimeInstaller.Phase): String = when (phase) {
+        LinuxRuntimeInstaller.Phase.DOWNLOAD -> "Downloading"
+        LinuxRuntimeInstaller.Phase.VERIFY -> "Checking"
+        else -> "Unpacking"
     }
 
     private fun label(part: Missing): String = when (part.kind) {

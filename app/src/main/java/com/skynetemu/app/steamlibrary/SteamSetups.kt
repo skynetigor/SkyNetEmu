@@ -10,19 +10,19 @@ import com.skynetemu.app.platform.AppPlatforms
 import com.skynetemu.app.platform.SteamWindowsGames
 import com.winlator.cmod.inputcontrols.ControlsCatalog
 import com.winlator.cmod.container.Container
-import com.winlator.cmod.container.ContainerImporter
 import com.winlator.cmod.container.ContainerManager
 import com.winlator.cmod.container.Shortcut
-import com.winlator.cmod.contents.ContentsManager
-import com.winlator.cmod.core.ExecutableKind
 import com.winlator.cmod.linux.LinuxComponents
+import com.winlator.cmod.linux.LinuxFail
+import com.winlator.cmod.linux.LinuxRuntimeInstaller
 import com.winlator.cmod.linux.LinuxSteamGames
-import com.winlator.cmod.ui.addgame.StandardLinuxContainer
+import com.winlator.cmod.steam.SteamContainer
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Makes the environment and settings of a platform the first time a version is used on it. Nothing is made before somebody wants it. One at a time, and it goes on when the
@@ -39,6 +39,8 @@ object SteamSetups {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "steam-setup").apply { isDaemon = true } }
 
     fun key(appId: Long, way: SteamWay): String = key(appId, way.copyId, way.platform)
+
+    fun state(appId: Long, way: SteamWay): State? = mutableStates.value[key(appId, way)]
 
     private fun key(appId: Long, copyId: String, platform: String): String = "$appId|$copyId|$platform"
 
@@ -102,6 +104,9 @@ object SteamSetups {
     /** Takes away why something failed: it is tried in another way now. */
     fun forget(key: String) { if (mutableStates.value[key]?.failure != null) mutableStates.value -= key }
 
+    /** The same for everything of a game: the person signed in, which can be what was missing. */
+    fun forget(appId: Long) = mutableStates.update { states -> states.filterNot { (key, state) -> key.startsWith("$appId|") && state.failure != null } }
+
     private fun components(context: Context, container: Container, shortcut: Shortcut, progress: (String) -> Unit) =
         LinuxComponents.install(context, container, shortcut) { text, percent -> progress("$text ($percent %)…") }
 
@@ -124,15 +129,32 @@ object SteamSetups {
     private fun linux(context: Context, files: InstalledSteamGame, progress: (String) -> Unit): File {
         progress("Getting the Linux environment…")
         val manager = ContainerManager(context)
-        val warnings = ArrayList<String>()
-        val container = AppPlatforms.steam().containers().ensure(context, manager)
-            ?: StandardLinuxContainer.ensure(context, manager, ContentsManager(context).apply { syncContents() }, ExecutableKind.LINUX_X64, ContainerImporter.Progress { progress(it) }, warnings)
-            ?: throw IOException(warnings.joinToString("\n").ifEmpty { "The Linux environment could not be made." })
-        valvesRuntime(context, progress)
+        val container = AppPlatforms.steam().containers().ensure(context, manager) ?: environment(context, manager, progress)
+        // The game's own download fetches it too, after the game: not twice at the same time.
+        if (!SteamDownloads.exists(files.appId, files.copyId)) valvesRuntime(context, progress)
         progress("Adding the game…")
         val file = LinuxSteamGames.addShortcut(context, container, files.appId.toString(), files.copyId) ?: throw IOException("The game's files were not found.")
         components(context, container, Shortcut(container, file), progress)
         return file
+    }
+
+    /** Downloads what the one Linux container of the app is made of, and makes it. What only some games need comes with their shortcut ([components]). */
+    private fun environment(context: Context, manager: ContainerManager, progress: (String) -> Unit): Container {
+        val tried = HashSet<String>()
+        while (true) {
+            // Looked at again before each part: another screen can install the same ones meanwhile.
+            val plan = SteamContainer.plan(context, false)
+            val part = plan.install.firstOrNull { it.id !in tried }
+            val problem = plan.error ?: if (part == null) null else {
+                tried += part.id
+                LinuxRuntimeInstaller.install(context, part) { phase, percent -> progress("${LinuxComponents.action(phase)} ${part.name} ($percent %)…") }?.let { "${part.name} could not be installed: $it." }
+            }
+            if (problem != null) {
+                LinuxFail.w(TAG, "No Linux environment for a Steam game: $problem")
+                throw IOException("The Linux environment, which this game needs, is not complete. $problem")
+            }
+            if (part == null) return AppPlatforms.steam().containers().ensure(context, manager) ?: throw IOException("The Linux environment could not be made.")
+        }
     }
 
     /** Valve's scout runtime, which Linux games were built against. A download that was started for Linux fetches it itself; these files can have come another way. */

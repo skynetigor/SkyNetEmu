@@ -170,6 +170,11 @@ public final class SteamContainer {
      * everything is installed.
      */
     public static Plan plan(Context context) {
+        return plan(context, true);
+    }
+
+    /** As {@link #plan(Context)}; without {@code thirtyTwoBit} only what the container itself is made of. */
+    public static Plan plan(Context context, boolean thirtyTwoBit) {
         Defaults defaults = defaults(context, true);
         List<LinuxRuntimeCatalog.Entry> install = new ArrayList<>();
         if (!runtimeReady(context)) {
@@ -191,7 +196,7 @@ public final class SteamContainer {
         }
         // 32-bit games need FEX and a root filesystem with the 32-bit libraries. A catalog that cannot be read does not stop Steam,
         // only these two are left out (the 64-bit games do not need them).
-        List<LinuxRuntimeCatalog.Entry> fex = com.winlator.cmod.linux.FexComponents.missing(context, defaults.fex, defaults.rootfs);
+        List<LinuxRuntimeCatalog.Entry> fex = !thirtyTwoBit ? null : com.winlator.cmod.linux.FexComponents.missing(context, defaults.fex, defaults.rootfs);
         if (fex != null) install.addAll(fex);
         long download = 0, largest = 0;
         for (LinuxRuntimeCatalog.Entry entry : install) {
