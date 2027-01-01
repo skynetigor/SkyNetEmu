@@ -381,7 +381,9 @@ public final class SteamLibrarySession implements AutoCloseable, DepotEngine, Cl
             String[] failure = {null};
             try {
                 List<License> list = await(licenses, LICENSE_SECONDS);
-                DepotDownloader dd = new DepotDownloader(client, list, false, false, 8, 8, false, work, true);
+                // 16 at once: more asks for more servers too, the far ones among them, and was not faster.
+                DepotDownloader dd = new DepotDownloader(client, list, false, false, 16, 8, false, work, true, false,
+                        new SteamPartFiles(Runtime.getRuntime().maxMemory() / 8));
                 downloader = dd;
                 dd.addListener(new IDownloadListener() {
                     @Override public void onStatusUpdate(String message) { progress.onMessage(message); }
