@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.winlator.cmod.MainActivity
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerImporter
@@ -60,6 +62,7 @@ import com.winlator.cmod.linux.LinuxProgramSupport
 import com.winlator.cmod.telemetry.ErrorReporter
 import com.winlator.cmod.telemetry.Telemetry
 import com.winlator.cmod.ui.theme.WinZTheme
+import kotlinx.coroutines.launch
 import java.io.File
 
 private sealed class Phase {
@@ -300,7 +303,10 @@ class AddGameFragment : Fragment() {
             Telemetry.event("skynet.funnel", "shortcut_created",
                 "skynet.game.id", game?.game?.id, "skynet.game.version", game?.version?.id)
             activity?.runOnUiThread {
-                if (isAdded && view != null) (activity as? MainActivity)?.gameAdded(desktop.path)
+                if (isAdded && view != null) viewLifecycleOwner.lifecycleScope.launch {
+                    // Not while the app is in the background: Android forbids a change of screens then.
+                    viewLifecycleOwner.withResumed { (activity as? MainActivity)?.gameAdded(desktop.path) }
+                }
             }
         }.start()
     }

@@ -73,12 +73,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.Fragment
 import com.winlator.cmod.R
-import com.winlator.cmod.ShortcutsFragment
 import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.box64.Box64PresetManager
 import com.winlator.cmod.container.Container
@@ -450,8 +449,8 @@ private class ShortcutEditorStateV2(val shortcut: Shortcut) {
 }
 
 @Composable
-internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () -> Unit) {
-    val context = fragment.requireContext()
+internal fun ShortcutEditorV2(shortcut: Shortcut, close: () -> Unit) {
+    val context = LocalContext.current
     val state = remember(shortcut.file.path) {
         OpenGLDriverDefaults.initialize(context, shortcut.container)
         ShortcutEditorStateV2(shortcut)
@@ -541,13 +540,11 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
     fun closeEditor() {
         if (state.name.isNotBlank() && !shortcut.rename(context, state.name))
             Toast.makeText(context, "The name is already used by another shortcut.", Toast.LENGTH_SHORT).show()
-        if (fragment is ShortcutsFragment) fragment.loadShortcutsList()
         close()
     }
 
     fun enterContainer() {
-        val activity = fragment.requireActivity()
-        activity.startActivity(Intent(activity, XServerDisplayActivity::class.java).putExtra("container_id", state.container.id))
+        context.startActivity(Intent(context, XServerDisplayActivity::class.java).putExtra("container_id", state.container.id))
     }
 
     fun createContainer() {
@@ -559,7 +556,6 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
         if (target.id == state.container.id) return
         if (shortcut.cloneToContainer(target)) {
             Toast.makeText(context, "Shortcut copied to ${target.name}", Toast.LENGTH_SHORT).show()
-            if (fragment is ShortcutsFragment) fragment.loadShortcutsList()
             close()
         }
     }
@@ -580,7 +576,6 @@ internal fun ShortcutEditorV2(fragment: Fragment, shortcut: Shortcut, close: () 
             }
             Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
             if (outcome.ok) {
-                if (fragment is ShortcutsFragment) fragment.loadShortcutsList()
                 close()
             }
         }

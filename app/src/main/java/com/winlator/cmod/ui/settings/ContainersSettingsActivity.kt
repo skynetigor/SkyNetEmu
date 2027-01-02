@@ -75,6 +75,8 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.winlator.cmod.XServerDisplayActivity
 import com.winlator.cmod.container.Container
 import com.winlator.cmod.container.ContainerImporter
@@ -420,10 +422,15 @@ class ContainersSettingsActivity : AppCompatActivity() {
             runOnUiThread {
                 install?.first?.dismiss()
                 preloader.closeOnUiThread()
-                // Leave the game list (if that is where the import started) before reporting.
-                if (supportFragmentManager.backStackEntryCount > 0) supportFragmentManager.popBackStack()
-                refresh()
-                showImportSummary(result)
+                // Once the app is in front again: Android forbids a change of screens in the background.
+                lifecycleScope.launch {
+                    withResumed {
+                        // Leave the game list (if that is where the import started) before reporting.
+                        if (supportFragmentManager.backStackEntryCount > 0) supportFragmentManager.popBackStack()
+                        refresh()
+                        showImportSummary(result)
+                    }
+                }
             }
         }.start()
     }

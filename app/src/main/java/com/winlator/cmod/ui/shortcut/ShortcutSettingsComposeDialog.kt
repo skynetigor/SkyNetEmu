@@ -9,6 +9,8 @@ import androidx.activity.ComponentDialog
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.winlator.cmod.container.Shortcut
 import com.winlator.cmod.ui.theme.WinZTheme
 
@@ -25,9 +27,14 @@ object ShortcutSettingsComposeDialog {
         val dialog = ComponentDialog(fragment.requireContext())
         dialog.show()
         val controllerInput = dialog.window?.let(com.winlator.cmod.ui.GamepadNavigation::install)
+        // Another screen can take the place of the one behind the editor: when a game ends, or a notification is tapped.
+        val screen = fragment.viewLifecycleOwner.lifecycle
+        val closeWithScreen = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) dialog.dismiss() }
+        screen.addObserver(closeWithScreen)
         dialog.setOnDismissListener {
+            screen.removeObserver(closeWithScreen)
             controllerInput?.close()
-            if (fragment is com.winlator.cmod.ShortcutsFragment) fragment.loadShortcutsList()
+            if (fragment is com.winlator.cmod.ShortcutsFragment && fragment.view != null) fragment.loadShortcutsList()
             onDismiss?.run()
         }
         dialog.window?.apply {
@@ -50,7 +57,7 @@ object ShortcutSettingsComposeDialog {
             setContent {
                 WinZTheme {
                     if (shortcut.container.isLinux) LinuxShortcutEditor(shortcut, dialog::dismiss)
-                    else ShortcutEditorV2(fragment, shortcut, dialog::dismiss)
+                    else ShortcutEditorV2(shortcut, dialog::dismiss)
                 }
             }
         })
