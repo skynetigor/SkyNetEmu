@@ -68,6 +68,24 @@
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="use_this_folder">Use this folder</string>
+    <string name="file_options">Options</string>
+    <string name="file_select">Select</string>
+    <string name="file_select_all">All</string>
+    <string name="file_move">Move</string>
+    <string name="file_delete">Delete</string>
+    <string name="file_paste_here">Paste here</string>
+    <plurals name="files_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="files_to_copy">
+        <item quantity="one">%d item to copy</item>
+        <item quantity="other">%d items to copy</item>
+    </plurals>
+    <plurals name="files_to_move">
+        <item quantity="one">%d item to move</item>
+        <item quantity="other">%d items to move</item>
+    </plurals>
     <string name="untitled">Untitled</string>
     <string name="no_profile_selected">No profile selected</string>
     <string name="no_profile_found">No profile found</string>

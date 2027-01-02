@@ -297,6 +297,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     public void onBackPressed() {
         FragmentManager fragmentManager = getSupportFragmentManager();
+        androidx.fragment.app.Fragment shown = fragmentManager.findFragmentById(R.id.FLFragmentContainer);
+        if (shown instanceof FileManagerFragment && ((FileManagerFragment) shown).endSelection()) return;
         if (fragmentManager.getBackStackEntryCount() > 0) {
             fragmentManager.popBackStack();
             return;

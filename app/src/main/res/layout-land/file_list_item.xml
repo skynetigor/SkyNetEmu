@@ -54,9 +54,12 @@
 
         <ImageView
             android:id="@+id/BTFileMenu"
-            android:layout_width="1dp"
-            android:layout_height="1dp"
-            android:visibility="gone" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/file_options"
+            android:padding="12dp"
+            android:src="@drawable/ui_ic_more" />
     </LinearLayout>
 
     <View

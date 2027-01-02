@@ -165,14 +165,14 @@
             android:paddingBottom="92dp" />
     </LinearLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabPaste"
-        android:layout_width="wrap_content"
+    <include
+        android:id="@+id/FileActions"
+        layout="@layout/file_manager_actions"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="18dp"
-        android:layout_marginBottom="96dp"
-        android:contentDescription="Paste"
-        android:src="@android:drawable/ic_menu_save"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="12dp"
         android:visibility="gone" />
 </com.winlator.cmod.ui.theme.ThemedFileManagerLayout>

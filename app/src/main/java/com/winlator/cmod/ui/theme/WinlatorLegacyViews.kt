@@ -15,7 +15,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.winlator.cmod.R
 
 private fun ripple(color: Int, contentColor: Int): RippleDrawable {
@@ -61,7 +60,6 @@ class ThemedFileManagerLayout @JvmOverloads constructor(
         val onBg = WinlatorLegacyTheme.onBackground(context)
         val muted = WinlatorLegacyTheme.onSurfaceVariant(context)
         val primary = WinlatorLegacyTheme.primary(context)
-        val onPrimary = WinlatorLegacyTheme.onPrimary(context)
         val outline = WinlatorLegacyTheme.outlineVariant(context)
 
         setBackgroundColor(bg)
@@ -91,10 +89,6 @@ class ThemedFileManagerLayout @JvmOverloads constructor(
         }
         findViewById<View>(R.id.LLDriveSelect)?.background = roundedRipple(context, primary, surface, 14f)
 
-        findViewById<FloatingActionButton>(R.id.fabPaste)?.let { fab ->
-            fab.backgroundTintList = ColorStateList.valueOf(primary)
-            fab.imageTintList = ColorStateList.valueOf(onPrimary)
-        }
     }
 }
 
@@ -114,6 +108,12 @@ class ThemedFileRowLayout @JvmOverloads constructor(
         applyTheme()
     }
 
+    override fun setSelected(selected: Boolean) {
+        if (selected == isSelected) return
+        super.setSelected(selected)
+        applyTheme()
+    }
+
     private fun applyTheme() {
         val surface = WinlatorLegacyTheme.surface(context)
         val onSurface = WinlatorLegacyTheme.onSurface(context)
@@ -121,7 +121,7 @@ class ThemedFileRowLayout @JvmOverloads constructor(
         val primary = WinlatorLegacyTheme.primary(context)
         val outline = WinlatorLegacyTheme.outlineVariant(context)
 
-        background = ripple(primary, Color.TRANSPARENT)
+        background = ripple(primary, if (isSelected) WinlatorLegacyTheme.surfaceVariant(context) else Color.TRANSPARENT)
         findViewById<View>(R.id.FileRowIconContainer)?.background = roundedDrawable(context, surface, 12f)
         findViewById<View>(R.id.FileRowDivider)?.setBackgroundColor(outline)
         findViewById<TextView>(R.id.TVFileName)?.setTextColor(onSurface)
@@ -129,6 +129,6 @@ class ThemedFileRowLayout @JvmOverloads constructor(
         findViewById<ImageView>(R.id.IVIcon)?.let { icon ->
             if (icon.tag == null) icon.imageTintList = ColorStateList.valueOf(muted)
         }
-        findViewById<ImageView>(R.id.BTFileMenu)?.imageTintList = ColorStateList.valueOf(muted)
+        findViewById<ImageView>(R.id.BTFileMenu)?.imageTintList = ColorStateList.valueOf(if (isSelected) primary else muted)
     }
 }

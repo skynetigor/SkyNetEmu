@@ -36,13 +36,13 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.ContainerManager;
 import com.winlator.cmod.container.ShortcutWriter;
 import com.winlator.cmod.contents.ContentsManager;
 import com.winlator.cmod.core.ExeIconExtractor;
 import com.winlator.cmod.core.ExecutableKind;
+import com.winlator.cmod.core.FileTransfer;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.WineUtils;
@@ -53,7 +53,6 @@ import com.winlator.cmod.ui.theme.WinlatorLegacyTheme;
 import com.winlator.cmod.xenvironment.ImageFs;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -65,9 +64,9 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
 
 public class FileManagerFragment extends Fragment {
+    private static final String ARG_CLIPBOARD_PATHS = "clipboard_paths";
     private static final String ARG_START_PATH = "start_path";
     private static final String ARG_DRIVE_ROOT = "drive_root";
     private static final String ARG_FOLDER_REQUEST = "folder_request";
@@ -92,8 +91,10 @@ public class FileManagerFragment extends Fragment {
     private Container gameContainer;
     private FileAdapter adapter;
     private ContainerManager containerManager;
-    private FloatingActionButton fabPaste;
-    private File clipboardFile = null;
+    private View fileActions;
+    private final ArrayList<File> clipboardFiles = new ArrayList<>();
+    /** What is ticked in the folder on screen; null while nothing is being selected. */
+    private java.util.LinkedHashSet<File> selection;
     private boolean isCutOperation = false;
     private AlertDialog progressDialog;
     private ProgressBar progressBar;
@@ -231,11 +232,7 @@ public class FileManagerFragment extends Fragment {
         if (up != null) up.setOnClickListener(v -> navigateUp());
         if (llDriveSelect != null) llDriveSelect.setOnClickListener(v -> toggleDriveOptions());
 
-        fabPaste = view.findViewById(R.id.fabPaste);
-        if (fabPaste != null) {
-            fabPaste.setVisibility(View.GONE);
-            fabPaste.setOnClickListener(v -> startPasteOperation());
-        }
+        installFileActions(view);
 
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         installFolderSelection(view);
@@ -243,8 +240,9 @@ public class FileManagerFragment extends Fragment {
         Bundle args = getArguments();
         File startDir = null;
         if (args != null) {
-            String clipboardPath = args.getString("clipboard_path", "");
-            if (!clipboardPath.isEmpty()) clipboardFile = new File(clipboardPath);
+            List<String> clipboardPaths = args.getStringArrayList(ARG_CLIPBOARD_PATHS);
+            clipboardFiles.clear();
+            if (clipboardPaths != null) for (String path : clipboardPaths) clipboardFiles.add(new File(path));
             isCutOperation = args.getBoolean("clipboard_cut", false);
             String startPath = args.getString(ARG_START_PATH, "");
             String rootPath = args.getString(ARG_DRIVE_ROOT, "");
@@ -723,6 +721,7 @@ public class FileManagerFragment extends Fragment {
         }
 
         currentDir = dir;
+        selection = null;
         if (chooseFolderButton != null) chooseFolderButton.setEnabled(dir.canWrite());
         if (currentDriveRoot == null) currentDriveRoot = inferDriveRoot(dir);
         tvCurrentPath.setText(dir.getAbsolutePath());
@@ -747,7 +746,7 @@ public class FileManagerFragment extends Fragment {
 
         adapter = new FileAdapter(fileList);
         recyclerView.setAdapter(adapter);
-        if (fabPaste != null) fabPaste.setVisibility(clipboardFile != null ? View.VISIBLE : View.GONE);
+        updateFileActions();
     }
 
     private void updateDriveButtonLabel(File dir) {
@@ -1058,114 +1057,181 @@ public class FileManagerFragment extends Fragment {
         else Toast.makeText(getContext(), "Could not add the game", Toast.LENGTH_LONG).show();
     }
 
-    private void copyToClipboard(File file, boolean isCut) {
-        this.clipboardFile = file;
-        this.isCutOperation = isCut;
+    private void installFileActions(View view) {
+        fileActions = view.findViewById(R.id.FileActions);
+        fileActions.setBackground(roundedBackground(WinlatorLegacyTheme.surfaceVariant(requireContext()), 16));
+        ((TextView) fileActions.findViewById(R.id.FileActionsTitle)).setTextColor(WinlatorLegacyTheme.onSurface(requireContext()));
+        for (int id : new int[]{R.id.FileActionsAll, R.id.FileActionsCancel})
+            ((TextView) fileActions.findViewById(id)).setTextColor(WinlatorLegacyTheme.onSurfaceVariant(requireContext()));
+        for (int id : new int[]{R.id.FileActionsCopy, R.id.FileActionsMove, R.id.FileActionsDelete, R.id.FileActionsPaste}) {
+            TextView button = fileActions.findViewById(id);
+            button.setTextColor(WinlatorLegacyTheme.onPrimary(requireContext()));
+            button.setBackground(roundedBackground(WinlatorLegacyTheme.primary(requireContext()), 10));
+        }
+        fileActions.findViewById(R.id.FileActionsAll).setOnClickListener(v -> selectAll());
+        fileActions.findViewById(R.id.FileActionsCancel).setOnClickListener(v -> {
+            if (!endSelection()) clearClipboard();
+        });
+        fileActions.findViewById(R.id.FileActionsCopy).setOnClickListener(v -> copyToClipboard(selectedFiles(), false));
+        fileActions.findViewById(R.id.FileActionsMove).setOnClickListener(v -> copyToClipboard(selectedFiles(), true));
+        fileActions.findViewById(R.id.FileActionsDelete).setOnClickListener(v -> confirmDelete(selectedFiles()));
+        fileActions.findViewById(R.id.FileActionsPaste).setOnClickListener(v -> startPasteOperation());
+        updateFileActions();
+    }
+
+    /** The bar at the bottom: what to do with the selection, or where the copied items go. */
+    private void updateFileActions() {
+        if (fileActions == null) return;
+        boolean selecting = selection != null;
+        boolean visible = selecting || !clipboardFiles.isEmpty();
+        int count = selecting ? selection.size() : clipboardFiles.size();
+        fileActions.setVisibility(visible ? View.VISIBLE : View.GONE);
+        recyclerView.setPadding(0, recyclerView.getPaddingTop(), 0, dp(visible ? 124 : isLandscape() ? 12 : 92));
+        if (!visible) return;
+        int title = selecting ? R.plurals.files_selected : isCutOperation ? R.plurals.files_to_move : R.plurals.files_to_copy;
+        ((TextView) fileActions.findViewById(R.id.FileActionsTitle)).setText(getResources().getQuantityString(title, count, count));
+        fileActions.findViewById(R.id.FileActionsAll).setVisibility(selecting ? View.VISIBLE : View.GONE);
+        fileActions.findViewById(R.id.FileActionsSelection).setVisibility(selecting ? View.VISIBLE : View.GONE);
+        fileActions.findViewById(R.id.FileActionsPasteRow).setVisibility(selecting ? View.GONE : View.VISIBLE);
+        for (int id : new int[]{R.id.FileActionsCopy, R.id.FileActionsMove, R.id.FileActionsDelete}) {
+            View button = fileActions.findViewById(id);
+            button.setEnabled(count > 0);
+            button.setAlpha(count > 0 ? 1f : 0.4f);
+        }
+    }
+
+    private void toggleSelected(File file) {
+        if (pickingFolder()) return;
+        if (selection == null) selection = new java.util.LinkedHashSet<>();
+        if (!selection.remove(file)) selection.add(file);
+        selectionChanged();
+    }
+
+    private void selectAll() {
+        if (selection == null || adapter == null) return;
+        if (selection.size() == adapter.files.size()) selection.clear();
+        else selection.addAll(adapter.files);
+        selectionChanged();
+    }
+
+    private void selectionChanged() {
+        if (adapter != null) adapter.notifyDataSetChanged();
+        updateFileActions();
+    }
+
+    private List<File> selectedFiles() {
+        return selection == null ? new ArrayList<>() : new ArrayList<>(selection);
+    }
+
+    /** True when something was being selected and no longer is: the Back key does this first. */
+    public boolean endSelection() {
+        if (selection == null) return false;
+        selection = null;
+        selectionChanged();
+        return true;
+    }
+
+    private void copyToClipboard(List<File> files, boolean isCut) {
+        if (files.isEmpty()) return;
+        clipboardFiles.clear();
+        clipboardFiles.addAll(files);
+        isCutOperation = isCut;
         if (getArguments() == null) setArguments(new Bundle());
-        requireArguments().putString("clipboard_path", file.getAbsolutePath());
+        ArrayList<String> paths = new ArrayList<>();
+        for (File file : files) paths.add(file.getAbsolutePath());
+        requireArguments().putStringArrayList(ARG_CLIPBOARD_PATHS, paths);
         requireArguments().putBoolean("clipboard_cut", isCut);
-        if (fabPaste != null) fabPaste.setVisibility(View.VISIBLE);
-        Toast.makeText(getContext(), (isCut ? "Cut: " : "Copied: ") + file.getName(), Toast.LENGTH_SHORT).show();
+        if (!endSelection()) updateFileActions();
+    }
+
+    private void clearClipboard() {
+        clipboardFiles.clear();
+        if (getArguments() != null) getArguments().remove(ARG_CLIPBOARD_PATHS);
+        updateFileActions();
     }
 
     private void startPasteOperation() {
-        if (clipboardFile == null || !clipboardFile.exists()) {
+        List<File> sources = new ArrayList<>();
+        for (File file : clipboardFiles) if (file.exists() || java.nio.file.Files.isSymbolicLink(file.toPath())) sources.add(file);
+        if (sources.isEmpty()) {
             Toast.makeText(getContext(), "Nothing to paste", Toast.LENGTH_SHORT).show();
+            clearClipboard();
             return;
         }
 
-        final File source = clipboardFile;
-        File dest = new File(currentDir, source.getName());
-        if (samePath(source, dest) || (source.isDirectory() && isWithinRoot(dest, source))
-                || isWithinRoot(source, dest)) {
-            Toast.makeText(getContext(), "Choose a destination outside the source folder", Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (dest.exists()) {
-            AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-            builder.setTitle("File Conflict");
-            builder.setMessage("The destination \"" + dest.getName() + "\" already exists.");
-            builder.setPositiveButton("Replace", (dialog, which) -> {
-                deleteRecursive(dest);
-                executePaste(source, dest);
-            });
-            builder.setNeutralButton("Rename", (dialog, which) ->
-                    executePaste(source, getUniqueDestination(currentDir, source.getName())));
-            builder.setNegativeButton("Cancel", null);
-            builder.show();
-        } else {
-            executePaste(source, dest);
-        }
-    }
-
-    private File getUniqueDestination(File dir, String name) {
-        File dest = new File(dir, name);
-        if (!dest.exists()) return dest;
-        String baseName = name;
-        String extension = "";
-        int dotIndex = name.lastIndexOf('.');
-        if (dotIndex > 0) {
-            baseName = name.substring(0, dotIndex);
-            extension = name.substring(dotIndex);
-        }
-        int counter = 1;
-        while (dest.exists()) {
-            dest = new File(dir, baseName + " (" + counter + ")" + extension);
-            counter++;
-        }
-        return dest;
-    }
-
-    private void executePaste(File source, File dest) {
-        if (isCutOperation && source.renameTo(dest)) {
-            Toast.makeText(getContext(), "Moved instantly", Toast.LENGTH_SHORT).show();
-            finishPaste(true);
-            return;
-        }
-
-        showProgressDialog(isCutOperation ? "Moving..." : "Copying...");
-        isOperationCancelled = false;
-        new Thread(() -> {
-            try {
-                long totalBytes = getFolderSize(source);
-                AtomicLong copiedBytes = new AtomicLong(0);
-                copyRecursiveWithProgress(source, dest, totalBytes, copiedBytes);
-                if (isCutOperation && !isOperationCancelled) {
-                    long srcSize = getFolderSize(source);
-                    long dstSize = getFolderSize(dest);
-                    if (srcSize == dstSize && source.canRead()) deleteRecursive(source);
-                    else throw new IOException("Safety Stop: Sizes mismatch (" + srcSize + " vs " + dstSize + ") or source unreadable.");
-                }
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    dismissProgressDialog();
-                    if (!isOperationCancelled) {
-                        Toast.makeText(getContext(), "Success!", Toast.LENGTH_SHORT).show();
-                        finishPaste(isCutOperation);
-                    } else {
-                        Toast.makeText(getContext(), "Cancelled", Toast.LENGTH_SHORT).show();
-                        deleteRecursive(dest);
-                        loadDirectory(currentDir);
-                    }
-                });
-            } catch (Exception e) {
-                final String errorMsg = e.getMessage();
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    dismissProgressDialog();
-                    Toast.makeText(getContext(), "Error: " + errorMsg + ". Source preserved.", Toast.LENGTH_LONG).show();
-                    deleteRecursive(dest);
-                    loadDirectory(currentDir);
-                });
+        List<String> taken = new ArrayList<>();
+        for (File source : sources) {
+            File dest = new File(currentDir, source.getName());
+            if (samePath(source, dest) || (source.isDirectory() && isWithinRoot(dest, source)) || isWithinRoot(source, dest)) {
+                Toast.makeText(getContext(), "Choose a destination outside the source folder", Toast.LENGTH_LONG).show();
+                return;
             }
+            if (dest.exists()) taken.add(dest.getName());
+        }
+        if (taken.isEmpty()) {
+            executePaste(sources, FileTransfer.Conflict.RENAME);
+            return;
+        }
+        new AlertDialog.Builder(getContext())
+                .setTitle("File Conflict")
+                .setMessage(taken.size() == 1 ? "The destination \"" + taken.get(0) + "\" already exists."
+                        : taken.size() + " of the items already exist here: " + String.join(", ", taken.subList(0, Math.min(5, taken.size()))) + (taken.size() > 5 ? "..." : ""))
+                .setPositiveButton("Replace", (dialog, which) -> executePaste(sources, FileTransfer.Conflict.REPLACE))
+                .setNeutralButton("Rename", (dialog, which) -> executePaste(sources, FileTransfer.Conflict.RENAME))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void executePaste(List<File> sources, FileTransfer.Conflict conflict) {
+        final boolean move = isCutOperation;
+        final File directory = currentDir;
+        final Context context = requireContext().getApplicationContext();
+        final Handler main = new Handler(Looper.getMainLooper());
+        showProgressDialog(move ? "Moving..." : "Copying...");
+        isOperationCancelled = false;
+        long[] shown = {0};
+        FileTransfer transfer = new FileTransfer(move, conflict, () -> isOperationCancelled, (done, total) -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - shown[0] < 100) return;
+            shown[0] = now;
+            updateProgress(done, total);
+        });
+        new Thread(() -> {
+            String error = null;
+            try {
+                transfer.run(sources, directory);
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            String message = error != null ? "Error: " + error + ". Source preserved." : isOperationCancelled ? "Cancelled" : "Success!";
+            if (transfer.finished() > 0 && transfer.finished() < sources.size())
+                message += " " + transfer.finished() + " of " + sources.size() + " items are done.";
+            String text = message;
+            boolean complete = transfer.finished() == sources.size();
+            main.post(() -> {
+                dismissProgressDialog();
+                Toast.makeText(context, text, complete ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+                if (!isAdded()) return;
+                if (complete && move) clearClipboard();
+                loadDirectory(currentDir);
+            });
         }).start();
     }
 
-    private void finishPaste(boolean clearClipboard) {
-        if (clearClipboard) {
-            clipboardFile = null;
-            if (getArguments() != null) getArguments().remove("clipboard_path");
-            if (fabPaste != null) fabPaste.setVisibility(View.GONE);
-        }
-        loadDirectory(currentDir);
+    private void confirmDelete(List<File> files) {
+        if (files.isEmpty()) return;
+        String what = files.size() == 1 ? files.get(0).getName() : files.size() + " items";
+        new AlertDialog.Builder(getContext())
+                .setTitle("Delete")
+                .setMessage("Are you sure you want to delete " + what + "?")
+                .setPositiveButton("Yes", (d, w) -> {
+                    boolean deleted = true;
+                    for (File file : files) deleted &= FileTransfer.delete(file);
+                    if (!deleted) Toast.makeText(getContext(), "Some files could not be deleted", Toast.LENGTH_LONG).show();
+                    loadDirectory(currentDir);
+                })
+                .setNegativeButton("No", null)
+                .show();
     }
 
     private void showProgressDialog(String title) {
@@ -1211,70 +1277,6 @@ public class FileManagerFragment extends Fragment {
             if (progressPercent != null) progressPercent.setText(percent + "%");
             if (progressText != null) progressText.setText(status);
         });
-    }
-
-    private long getFolderSize(File file) throws IOException {
-        if (java.nio.file.Files.isSymbolicLink(file.toPath())) return 0;
-        long size = 0;
-        if (file.isDirectory()) {
-            File[] files = file.listFiles();
-            if (files == null) throw new IOException("Cannot read folder: " + file.getName());
-            for (File child : files) size += getFolderSize(child);
-        } else {
-            size = file.length();
-        }
-        return size;
-    }
-
-    private void copyRecursiveWithProgress(File src, File dst, long totalBytes, AtomicLong copiedBytes) throws IOException {
-        if (isOperationCancelled) return;
-        if (java.nio.file.Files.isSymbolicLink(src.toPath())) {
-            java.nio.file.Files.copy(src.toPath(), dst.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
-            return;
-        }
-        if (src.isDirectory()) {
-            if (!dst.exists() && !dst.mkdirs()) throw new IOException("Failed to create dir: " + dst.getName());
-            String[] children = src.list();
-            if (children == null) throw new IOException("Cannot read folder: " + src.getName());
-            for (String child : children) {
-                copyRecursiveWithProgress(new File(src, child), new File(dst, child), totalBytes, copiedBytes);
-            }
-        } else {
-            copyFileSafe(src, dst, totalBytes, copiedBytes);
-        }
-    }
-
-    private void copyFileSafe(File source, File dest, long totalBytes, AtomicLong totalCopied) throws IOException {
-        FileInputStream in = null;
-        FileOutputStream out = null;
-        try {
-            in = new FileInputStream(source);
-            out = new FileOutputStream(dest);
-            byte[] buffer = new byte[8192];
-            int len;
-            long oneMb = 1024 * 1024;
-
-            while ((len = in.read(buffer)) > 0) {
-                if (isOperationCancelled) break;
-                out.write(buffer, 0, len);
-                long oldTotal = totalCopied.get();
-                long newTotal = totalCopied.addAndGet(len);
-                if ((newTotal / oneMb) > (oldTotal / oneMb)) updateProgress(newTotal, totalBytes);
-            }
-            out.flush();
-            out.getFD().sync();
-        } finally {
-            if (in != null) in.close();
-            if (out != null) out.close();
-        }
-    }
-
-    private void deleteRecursive(File fileOrDirectory) {
-        if (!java.nio.file.Files.isSymbolicLink(fileOrDirectory.toPath()) && fileOrDirectory.isDirectory()) {
-            File[] children = fileOrDirectory.listFiles();
-            if (children != null) for (File child : children) deleteRecursive(child);
-        }
-        fileOrDirectory.delete();
     }
 
     private void renameFile(File file) {
@@ -1338,12 +1340,16 @@ public class FileManagerFragment extends Fragment {
                 return true;
             });
         }
+        popup.getMenu().add(R.string.file_select).setOnMenuItemClickListener(item -> {
+            toggleSelected(file);
+            return true;
+        });
         popup.getMenu().add("Copy").setOnMenuItemClickListener(item -> {
-            copyToClipboard(file, false);
+            copyToClipboard(Collections.singletonList(file), false);
             return true;
         });
         popup.getMenu().add("Cut (Move)").setOnMenuItemClickListener(item -> {
-            copyToClipboard(file, true);
+            copyToClipboard(Collections.singletonList(file), true);
             return true;
         });
         popup.getMenu().add("Rename").setOnMenuItemClickListener(item -> {
@@ -1351,15 +1357,7 @@ public class FileManagerFragment extends Fragment {
             return true;
         });
         popup.getMenu().add("Delete").setOnMenuItemClickListener(item -> {
-            new AlertDialog.Builder(getContext())
-                    .setTitle("Delete")
-                    .setMessage("Are you sure you want to delete " + file.getName() + "?")
-                    .setPositiveButton("Yes", (d, w) -> {
-                        deleteRecursive(file);
-                        loadDirectory(currentDir);
-                    })
-                    .setNegativeButton("No", null)
-                    .show();
+            confirmDelete(Collections.singletonList(file));
             return true;
         });
         popup.show();
@@ -1445,23 +1443,35 @@ public class FileManagerFragment extends Fragment {
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
             File file = files.get(position);
             holder.tvName.setText(file.getName());
-            holder.btMenu.setVisibility(View.GONE);
-
+            boolean selecting = selection != null, selected = selecting && selection.contains(file);
+            holder.itemView.setSelected(selected);
+            holder.btMenu.setVisibility(pickingFolder() ? View.GONE : View.VISIBLE);
+            holder.btMenu.setImageResource(!selecting ? R.drawable.ui_ic_more : selected ? R.drawable.ui_ic_check_circle : R.drawable.ui_ic_circle);
+            holder.btMenu.setOnClickListener(v -> {
+                if (selection != null) toggleSelected(file);
+                else showFileOptions(file, holder.btMenu);
+            });
             holder.itemView.setOnLongClickListener(v -> {
                 if (pickingFolder()) return false;
-                showFileOptions(file, holder.itemView);
+                toggleSelected(file);
                 return true;
             });
 
             if (file.isDirectory()) {
                 setFallbackFileIcon(holder.ivIcon, R.drawable.icon_open);
                 holder.tvDetails.setText(folderDetails(file));
-                holder.itemView.setOnClickListener(v -> loadDirectory(file));
+                holder.itemView.setOnClickListener(v -> {
+                    if (selection != null) toggleSelected(file);
+                    else loadDirectory(file);
+                });
             } else {
                 holder.tvDetails.setText(fileDetails(file));
                 if (isExecutable(file)) bindExecutableIcon(file, holder.ivIcon);
                 else setFallbackFileIcon(holder.ivIcon, android.R.drawable.ic_menu_agenda);
-                holder.itemView.setOnClickListener(pickingFolder() ? null : v -> showFileOptions(file, holder.itemView));
+                holder.itemView.setOnClickListener(pickingFolder() ? null : v -> {
+                    if (selection != null) toggleSelected(file);
+                    else showFileOptions(file, holder.itemView);
+                });
             }
         }
 
