@@ -365,6 +365,15 @@ public class WindowManager extends XResourceManager {
         }
     }
 
+    /** Moves and resizes a window as a window manager does, and tells its program. */
+    void placeWindow(Window window, short x, short y, short width, short height) {
+        changeWindowGeometry(window, x, y, width, height);
+        Window previousSibling = window.previousSibling();
+        boolean overrideRedirect = window.attributes.isOverrideRedirect();
+        window.sendEvent(Event.STRUCTURE_NOTIFY, new ConfigureNotify(window, window, previousSibling, x, y, width, height, window.getBorderWidth(), overrideRedirect));
+        rootWindow.sendEvent(Event.SUBSTRUCTURE_NOTIFY, new ConfigureNotify(rootWindow, window, previousSibling, x, y, width, height, window.getBorderWidth(), overrideRedirect));
+    }
+
     private void changeWindowZOrder(Window.StackMode stackMode, Window window, Window sibling) {
         Window parent = window.getParent();
         switch (stackMode) {

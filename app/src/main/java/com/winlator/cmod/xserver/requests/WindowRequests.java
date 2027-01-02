@@ -6,6 +6,7 @@ import com.winlator.cmod.xconnector.XInputStream;
 import com.winlator.cmod.xconnector.XOutputStream;
 import com.winlator.cmod.xconnector.XStreamLock;
 import com.winlator.cmod.xserver.Drawable;
+import com.winlator.cmod.xserver.FullScreenRequest;
 import com.winlator.cmod.xserver.Bitmask;
 import com.winlator.cmod.xserver.WindowAttributes;
 import com.winlator.cmod.xserver.errors.BadDrawable;
@@ -512,6 +513,7 @@ public abstract class WindowRequests {
         inputStream.read(data);
         Event event = new RawEvent(data);
 
+        if (destination == client.xServer.windowManager.rootWindow && FullScreenRequest.handle(client.xServer.windowManager, data)) return;
         if (eventMask.isEmpty()) {
             destination.originClient.sendEvent(event);
         }

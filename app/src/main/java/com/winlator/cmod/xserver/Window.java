@@ -36,6 +36,8 @@ public class Window extends XResource {
     private final List<Window> immutableChildren = Collections.unmodifiableList(children);
     private final ArrayList<EventListener> eventListeners = new ArrayList<>();
     private boolean compositeRedirected = false;
+    /** x, y, width and height before the window was made full screen on its program's request; null when it was not. */
+    short[] beforeFullScreen;
 
     public Window(int id, Drawable content, int x, int y, int width, int height, XClient originClient) {
         super(id);
