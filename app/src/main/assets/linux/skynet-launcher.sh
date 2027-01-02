@@ -63,18 +63,21 @@ sky_wrap=(); sky_args=()
 # A Feral game starts at the full-screen size saved in its preferences, not at the X screen's (the shortcut's resolution), and
 # the renderer then has to scale a frame of the wrong size. Its saved size follows the X screen instead.
 sky_feral_resolution() {
-    local settings="$game_dir/config/game-settings.sh" dir prefs size w h
+    local settings="$game_dir/config/game-settings.sh" dir prefs w h
     [ -f "$settings" ] || return 0
     dir="$(sed -n 's/^FERAL_PREFERENCES_DIR="\([^"]*\)".*/\1/p' "$settings" | head -n 1)"
     prefs="${XDG_DATA_HOME:-$HOME/.local/share}/$dir/preferences"
     [ -n "$dir" ] && [ -f "$prefs" ] || return 0
-    size="$(xrandr --current 2>/dev/null | sed -n 's/.* current \([0-9]*\) x \([0-9]*\),.*/\1 \2/p' | head -n 1)"
-    read -r w h <<< "$size"
-    [[ "$w" =~ ^[0-9]+$ && "$h" =~ ^[0-9]+$ ]] || { echo "SkyNetEmu: X screen size unknown; Feral resolution unchanged"; return 0; }
+    sky_screen_size || return 0
     sed -i -E \
         -e "s#(<value name=\"(FullscreenWidth|UserWindowWidth|WindowWidth|ScreenW)\" type=\"integer\">)[0-9]+#\\1$w#" \
         -e "s#(<value name=\"(FullscreenHeight|UserWindowHeight|WindowHeight|ScreenH)\" type=\"integer\">)[0-9]+#\\1$h#" \
         "$prefs" && echo "SkyNetEmu: Feral resolution ${w}x${h}"
+}
+# The X screen's size, in w and h.
+sky_screen_size() {
+    read -r w h <<< "$(xrandr --current 2>/dev/null | sed -n 's/.* current \([0-9]*\) x \([0-9]*\),.*/\1 \2/p' | head -n 1)"
+    [[ "$w" =~ ^[0-9]+$ && "$h" =~ ^[0-9]+$ ]] || { echo "SkyNetEmu: X screen size unknown; Feral resolution unchanged"; return 1; }
 }
 # A Feral game opens its Chromium launcher (the options window, or the "previous run crashed" report) before the game when its
 # preferences say so, and that window dies under FEX ("pure virtual method called") or ignores touch. Steam Cloud restores the
@@ -164,9 +167,9 @@ EOF
 sky_feral_launcher_state
 sky_feral_resolution
 # Tomb Raider (2013), an older Feral port: its options window (a Chromium window) cannot start its child process here and stays blank. The game
-# does not show it when its preferences say so.
+# does not show it when its preferences say so. Its saved size (1920x1080 at first) follows the X screen, as in sky_feral_resolution.
 sky_tr2013_options() {
-    local prefs="${XDG_DATA_HOME:-$HOME/.local/share}/feral-interactive/Tomb Raider/preferences" key
+    local prefs="${XDG_DATA_HOME:-$HOME/.local/share}/feral-interactive/Tomb Raider/preferences" key w h
     mkdir -p "${prefs%/*}" || return 0
     rm -f "${prefs%/*}/crashes/"*.dmp
     if [ ! -s "$prefs" ]; then
@@ -189,7 +192,12 @@ EOF
     for key in GameOptionsDialogShouldShow=0 GameOptionsDialogShown=1 AllowSendUsageData=0 AllowSendCrashReports=0 CrashCounter=0; do
         sky_feral_value "${key%=*}" integer "${key#*=}"
     done
-    echo "SkyNetEmu: Tomb Raider options window turned off"
+    sky_feral_value FullScreen integer 1 keep
+    if sky_screen_size; then
+        sky_feral_value ScreenW integer "$w"
+        sky_feral_value ScreenH integer "$h"
+    fi
+    echo "SkyNetEmu: Tomb Raider options window turned off, size ${w:-?}x${h:-?}"
 }
 [ "$app_id" != 203160 ] || sky_tr2013_options
 [ "${#sky_wrap[@]}" = 0 ] || fail "This game's launch options have a command before %command%, which is not supported for a Steam game."
