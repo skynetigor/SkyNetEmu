@@ -24,6 +24,17 @@ object ElfLibraries {
         emptyList()
     }
 
+    private val NAME = Regex("lib[A-Za-z0-9_+.-]{1,60}\\.so(\\.[0-9]{1,4}){1,3}")
+    private const val LARGEST_READ = 32L shl 20
+
+    /** The versioned library names that stand anywhere in the file: those it may load while it runs are among them. */
+    @JvmStatic
+    fun named(file: File): Set<String> = try {
+        if (file.length() > LARGEST_READ) emptySet() else NAME.findAll(file.readText(Charsets.ISO_8859_1)).map { it.value }.toSet()
+    } catch (e: IOException) {
+        emptySet()
+    }
+
     private fun ByteBuffer.word(at: Int): Long = getInt(at).toLong() and 0xffffffffL
 
     private fun read(input: RandomAccessFile): List<String> {

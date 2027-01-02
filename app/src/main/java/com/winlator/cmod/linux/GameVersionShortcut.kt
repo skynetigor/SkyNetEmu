@@ -121,7 +121,7 @@ object GameVersionShortcut {
             if (refusal != null) throw IllegalStateException("This container cannot run this program: $refusal.")
             var program = exe
             if (LinuxProgramInstaller.needsCopy(configured, exe)) {
-                // The environment needs executable files (FEX), which shared storage does not allow: the version moves into the container.
+                // A program that shared storage cannot start (a script of its own, an ARM64 one): the version moves into the container.
                 progress.status("Moving the game into the container…")
                 val root = SteamPaths(container.linuxHomeDir).containerVersionsRoot()
                 val moved = File(root, SteamDepotMerger.freeFolderName(root, folder.name))

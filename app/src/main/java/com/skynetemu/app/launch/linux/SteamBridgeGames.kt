@@ -128,7 +128,9 @@ object SteamBridgeGames {
             if (name in own || SYSTEM.matches(name) || File(system, name).exists()) continue
             val place = folders.firstOrNull { File(scout, "$it/$name").isFile } ?: continue
             found[name] = "$place/$name"
-            for (next in ElfLibraries.needed(File(scout, "$place/$name"))) if (seen.add(next)) open.add(next)
+            val library = File(scout, "$place/$name")
+            // (SDL2_image, for one, loads libpng12 and libjpeg when a picture is opened: they are only named in it)
+            for (next in ElfLibraries.needed(library) + ElfLibraries.named(library)) if (seen.add(next)) open.add(next)
         }
         return found.values.toList()
     }

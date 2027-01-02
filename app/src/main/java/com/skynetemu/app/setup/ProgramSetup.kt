@@ -62,12 +62,16 @@ class Setup(
 )
 
 object ProgramSetup {
-    /** Emulators a Linux program may run on, default first; a script may start any x86 program, so it is offered what x86-64 is. */
+    /**
+     * Emulators a Linux program may run on, default first. FEX is the default of an x86-64 program nothing is known of, as for a Steam game: it draws OpenGL and Vulkan,
+     * Box64 only Vulkan. A script may start any x86 program, so it is offered what x86-64 is.
+     */
     @JvmStatic
     fun linuxEmulators(program: ProgramKind): List<Emulator> = when (program) {
         ProgramKind.LINUX_X86 -> listOf(Emulator.FEX)
         ProgramKind.LINUX_ARM64 -> listOf(Emulator.NONE)
-        ProgramKind.LINUX_X64, ProgramKind.LINUX_SCRIPT -> listOf(Emulator.BOX64, Emulator.FEX)
+        ProgramKind.LINUX_X64 -> listOf(Emulator.FEX, Emulator.BOX64)
+        ProgramKind.LINUX_SCRIPT -> listOf(Emulator.BOX64, Emulator.FEX)
         else -> emptyList()
     }
 
@@ -120,9 +124,9 @@ object ProgramSetup {
     }
 
     private fun defaultEmulator(program: ProgramKind): Emulator = when (program) {
-        ProgramKind.LINUX_X86 -> Emulator.FEX
+        ProgramKind.LINUX_X86, ProgramKind.LINUX_X64 -> Emulator.FEX
         ProgramKind.LINUX_ARM64 -> Emulator.NONE
-        ProgramKind.LINUX_X64, ProgramKind.LINUX_SCRIPT -> Emulator.BOX64
+        ProgramKind.LINUX_SCRIPT -> Emulator.BOX64
         else -> Emulator.NONE
     }
 }

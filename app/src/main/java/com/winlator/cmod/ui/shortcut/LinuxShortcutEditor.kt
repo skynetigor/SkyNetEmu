@@ -926,11 +926,10 @@ internal fun LinuxShortcutEditor(shortcut: Shortcut, onClose: () -> Unit) {
             }
             Text(
                 if (effectiveChoice == LinuxEmulator.FEX)
-                    "FEX runs a program and its libraries as executable code, which shared storage (/storage/...) does not allow: the " +
-                        "program has to be inside the container (add it with \"Program only\" or \"Whole game\"). 32-bit programs run on FEX only."
+                    "FEX reads the program where it is, including on shared storage. 32-bit programs run on FEX only."
                 else if (effectiveChoice == LinuxEmulator.CROSS86)
                     "Cross86 reads the program where it is, including on shared storage. It draws through Venus (Mesa's Vulkan over a socket to the phone's driver) and runs 64-bit programs only. Experimental."
-                else "Box64 reads the program where it is, including on shared storage. A 32-bit program is started by FEX when it is installed.",
+                else "Box64 reads the program where it is, including on shared storage. It cannot draw OpenGL: choose FEX for such a game. A 32-bit program is started by FEX when it is installed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

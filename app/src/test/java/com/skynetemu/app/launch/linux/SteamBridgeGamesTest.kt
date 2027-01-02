@@ -126,6 +126,20 @@ class SteamBridgeGamesTest {
         assertTrue(SteamBridgeGames.complete(known.copy(is32 = false), root, rootfs, scout).legacyLibraries.isEmpty())
     }
 
+    @Test
+    fun aLibraryThatAnOldOneLoadsWhileItRunsComesWithIt() {
+        elf(File(root, "game"), "libimage.so.0")
+        val image = File(scout, "usr/lib/x86_64-linux-gnu/libimage.so.0")
+        elf(image)
+        image.appendText("\u0000libpng12.so.0\u0000libsystem.so.1\u0000libnowhere.so.3\u0000")
+        elf(File(scout, "lib/x86_64-linux-gnu/libpng12.so.0"))
+        elf(File(scout, "lib/x86_64-linux-gnu/libsystem.so.1"))
+        elf(File(system, "libsystem.so.1"))
+        assertEquals(
+            setOf("usr/lib/x86_64-linux-gnu/libimage.so.0", "lib/x86_64-linux-gnu/libpng12.so.0"), game("game")!!.legacyLibraries.toSet(),
+        )
+    }
+
     private fun own(entry: String) = SteamBridgeGames.own(File(root, entry), rootfs, scout)
 
     @Test

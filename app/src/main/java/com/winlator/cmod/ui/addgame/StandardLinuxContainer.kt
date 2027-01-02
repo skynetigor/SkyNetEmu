@@ -8,6 +8,8 @@ import com.winlator.cmod.container.ContainerProfile
 import com.winlator.cmod.container.EnvironmentProvider
 import com.winlator.cmod.contents.ContentsManager
 import com.winlator.cmod.core.ExecutableKind
+import com.winlator.cmod.linux.FexComponents
+import com.winlator.cmod.linux.LinuxAndroidRoute
 import com.winlator.cmod.linux.LinuxDriverManager
 import com.winlator.cmod.linux.LinuxEmulator
 import com.winlator.cmod.linux.LinuxRuntime
@@ -17,8 +19,8 @@ import org.json.JSONObject
 
 /**
  * The Linux container for a program the registry has no config for: the app's default Linux settings (the "steam" block of the
- * registry's linux.json, which names the runtime, the emulator and the Turnip driver). An x86-64 program or a script runs through
- * Box64, an ARM64 program needs no emulator. What is not installed is downloaded first.
+ * registry's linux.json, which names the runtime, the emulators and the Turnip driver). An x86 program runs through FEX, a script nothing is
+ * known of through Box64, an ARM64 program needs no emulator. What is not installed is downloaded first.
  */
 internal object StandardLinuxContainer {
     const val CONFIG_BOX64 = "builtin-linux-box64"
@@ -26,13 +28,19 @@ internal object StandardLinuxContainer {
 
     fun shortcutSettings(context: Context, kind: ExecutableKind): Map<String, String> {
         val defaults = SteamContainer.defaults(context, false)
-        val choice = if (kind == ExecutableKind.LINUX_X86) LinuxEmulator.FEX
-            else if (usesBox64(kind)) LinuxEmulator.BOX64 else LinuxEmulator.NONE
+        // What a Steam game nothing is known of gets.
+        if (usesFex(kind)) return LinuxAndroidRoute.withoutPreset({ "" }, fexBuild(context, defaults), defaults.rootfs)
+        val choice = if (usesBox64(kind)) LinuxEmulator.BOX64 else LinuxEmulator.NONE
         return mapOf(LinuxEmulator.EXTRA_EMULATOR to choice,
-            LinuxEmulator.EXTRA_ID to if (choice == LinuxEmulator.BOX64) defaults.emulator else if (choice == LinuxEmulator.FEX) defaults.fex else "",
+            LinuxEmulator.EXTRA_ID to if (choice == LinuxEmulator.BOX64) defaults.emulator else "",
             LinuxEmulator.EXTRA_PRESET to defaults.emulatorPreset,
             LinuxEmulator.EXTRA_ROOTFS to defaults.rootfs)
     }
+
+    private fun usesFex(kind: ExecutableKind) = kind == ExecutableKind.LINUX_X86 || kind == ExecutableKind.LINUX_X64
+
+    private fun fexBuild(context: Context, defaults: SteamContainer.Defaults) =
+        if (LinuxEmulator.isInstalled(context, defaults.fex)) defaults.fex else LinuxEmulator.list(context, LinuxEmulator.FEX).firstOrNull()?.id ?: defaults.fex
 
     /** Programs that need an x86 emulator: x86-64 ones and scripts (a script may start x86-64 programs). */
     fun usesBox64(kind: ExecutableKind) = kind != ExecutableKind.LINUX_ARM64
@@ -79,6 +87,7 @@ internal object StandardLinuxContainer {
             .put("rendererDriverId", "auto")
             .put("extraData", extra)
         val plan = ContainerImporter.planLinux(context, data)
+        if (usesFex(kind)) FexComponents.missing(context, fexBuild(context, defaults), defaults.rootfs)?.let { plan.install.addAll(it) }
         if (plan.unavailable.isNotEmpty()) {
             warnings.add("Not in the catalogs: " + plan.unavailable.joinToString(", ") + ". Check the connection.")
             return null

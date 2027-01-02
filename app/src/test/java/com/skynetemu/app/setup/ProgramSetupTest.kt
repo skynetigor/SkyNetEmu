@@ -30,7 +30,7 @@ class ProgramSetupTest {
         assertEquals(EnvironmentKind.WINDOWS_NATIVE_ARM64, d(ProgramKind.WINDOWS_ARM64).environment)
         assertEquals(Emulator.NONE, d(ProgramKind.WINDOWS_ARM64).emulator)
         assertEquals(EnvironmentKind.LINUX_EMULATED, d(ProgramKind.LINUX_X64).environment)
-        assertEquals(Emulator.BOX64, d(ProgramKind.LINUX_X64).emulator)
+        assertEquals(Emulator.FEX, d(ProgramKind.LINUX_X64).emulator)
         assertEquals(Emulator.BOX64, d(ProgramKind.LINUX_SCRIPT).emulator)
         assertEquals(EnvironmentKind.LINUX_EMULATED, d(ProgramKind.LINUX_X86).environment)
         assertEquals(Emulator.FEX, d(ProgramKind.LINUX_X86).emulator)
@@ -67,7 +67,7 @@ class ProgramSetupTest {
     @Test fun theEmulatorChoicesFollowTheProgram() {
         assertEquals(listOf(Emulator.FEX), ProgramSetup.linuxEmulators(ProgramKind.LINUX_X86))
         assertEquals(listOf(Emulator.NONE), ProgramSetup.linuxEmulators(ProgramKind.LINUX_ARM64))
-        assertEquals(listOf(Emulator.BOX64, Emulator.FEX), ProgramSetup.linuxEmulators(ProgramKind.LINUX_X64))
+        assertEquals(listOf(Emulator.FEX, Emulator.BOX64), ProgramSetup.linuxEmulators(ProgramKind.LINUX_X64))
         assertEquals(listOf(Emulator.BOX64, Emulator.FEX), ProgramSetup.linuxEmulators(ProgramKind.LINUX_SCRIPT))
         assertTrue(ProgramSetup.linuxEmulators(ProgramKind.WINDOWS_X86_X64).isEmpty())
     }
