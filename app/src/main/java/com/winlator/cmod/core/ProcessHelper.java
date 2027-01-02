@@ -6,14 +6,12 @@ import android.util.Log;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.Executors;
 
 public abstract class ProcessHelper {
@@ -53,30 +51,6 @@ public abstract class ProcessHelper {
     public static void killProcess(int pid) {
         Process.sendSignal(pid, SIGKILL);
         Log.d("ProcessHelper", "Process killed with pid: " + pid);
-    }
-
-    public static void terminateAllWineProcesses() {
-        for (String process : listRunningWineProcesses()) {
-            terminateProcess(Integer.parseInt(process));
-        }
-    }
-
-    public static void killAllWineProcesses() {
-        for (String process : listRunningWineProcesses()) {
-            killProcess(Integer.parseInt(process));
-        }
-    }
-
-    public static void pauseAllWineProcesses() {
-        for (String process : listRunningWineProcesses()) {
-            suspendProcess(Integer.parseInt(process));
-        }
-    }
-
-    public static void resumeAllWineProcesses() {
-        for (String process : listRunningWineProcesses()) {
-            resumeProcess(Integer.parseInt(process));
-        }
     }
 
     public static int exec(String command) {
@@ -301,58 +275,6 @@ public abstract class ProcessHelper {
         int affinityMask = 0;
         for (int i = from; i < to; i++) affinityMask |= (int)Math.pow(2, i);
         return affinityMask;
-    }
-
-    public static ArrayList<String> listRunningWineProcesses(){
-        File proc = new File("/proc");
-        String[] filters = {"wine", "exe"};
-        String[] allPids;
-        ArrayList<String> filteredPids = new ArrayList<String>();
-        List<String> filterList = Arrays.asList(filters);
-        allPids = proc.list(new FilenameFilter(){
-            public boolean accept(File proc, String filename){
-                return new File(proc, filename).isDirectory() && Character.isDigit(filename.charAt(0));
-            }
-        });
-        if (allPids == null) return filteredPids;
-
-        for (int index = 0; index < allPids.length; index++){
-            String data = "";
-            try {
-                FileInputStream fr = new FileInputStream(proc + "/" + allPids[index] + "/stat");
-                BufferedReader br = new BufferedReader(new InputStreamReader(fr));
-                data = br.readLine();
-            }
-            catch (IOException e) {}
-            if (data == null) data = "";
-
-            String cmdline = readCmdline(proc, allPids[index]);
-            String haystack = data + " " + cmdline;
-            for (String filter : filterList) {
-                if (haystack.contains(filter)) {
-                    filteredPids.add(allPids[index]);
-                    break;
-                }
-            }
-        }
-        return filteredPids;
-    }
-
-    private static String readCmdline(File proc, String pid) {
-        try (FileInputStream stream =
-                     new FileInputStream(new File(proc, pid + "/cmdline"))) {
-            byte[] buffer = new byte[512];
-            int count = stream.read(buffer);
-            if (count <= 0) return "";
-
-            StringBuilder commandLine = new StringBuilder(count);
-            for (int i = 0; i < count; i++)
-                commandLine.append(buffer[i] == 0 ? ' ' : (char)buffer[i]);
-            return commandLine.toString();
-        }
-        catch (Exception e) {
-            return "";
-        }
     }
 
     public static int getProcessAffinityMask(int pid) {

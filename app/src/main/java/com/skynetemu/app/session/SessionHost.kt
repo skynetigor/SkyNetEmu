@@ -90,8 +90,6 @@ class SessionHost(private val host: SessionHostContext) {
             if (!host.paused) host.environment!!.onResume()   // a game the user paused stays paused
         }
         host.playtimeTracker!!.resume()
-        if (!host.activity.isInPictureInPictureMode && !host.linuxSession && !host.paused)
-            ProcessHelper.resumeAllWineProcesses()
         restoreLinuxGameFocus()
     }
 
@@ -113,8 +111,6 @@ class SessionHost(private val host: SessionHostContext) {
                 host.environment!!.onPause()
                 host.xServerView!!.onPause()
             }
-
-            if (!host.linuxSession) ProcessHelper.pauseAllWineProcesses()
         }
 
         host.playtimeTracker!!.saveAndStop()
@@ -127,14 +123,12 @@ class SessionHost(private val host: SessionHostContext) {
 
     /** The user's pause freezes the guest (the pause overlay's freeze callback). */
     fun freezeGuest() {
-        if (host.linuxSession) { if (host.environment != null) host.environment!!.onPause() }
-        else ProcessHelper.pauseAllWineProcesses()
+        host.environment?.onPause()
     }
 
     /** The user's resume thaws the guest (the pause overlay's thaw callback). */
     fun thawGuest() {
-        if (host.linuxSession) { if (host.environment != null) host.environment!!.onResume() }
-        else ProcessHelper.resumeAllWineProcesses()
+        host.environment?.onResume()
     }
 
     fun enterPipMode() {

@@ -111,7 +111,10 @@ public final class ContainerProcess {
 
     /** SIGTERM to the supervisor. Android SIGKILL skips this; the native jail still reaps seized guests. */
     public void requestStop() {
-        if (stopping.compareAndSet(false, true)) supervisor.destroy();
+        if (!stopping.compareAndSet(false, true)) return;
+        supervisor.destroy();
+        // A supervisor that something stopped (SIGSTOP) acts on the request only when it runs again.
+        android.os.Process.sendSignal(pid, OsConstants.SIGCONT);
     }
 
     public boolean awaitStop(long timeoutMillis) throws InterruptedException {
