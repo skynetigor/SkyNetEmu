@@ -70,6 +70,11 @@ object NativeEnvironment {
     fun driverId(graphics: Map<String, String>, systemDriver: Boolean): String? =
         if (systemDriver) "System" else graphics["version"]
 
+    /** The game's driver on an Adreno: the one its settings name ([chosen]), or with none or "auto" there the one the screen [renderer] uses. */
+    @JvmStatic
+    fun gameDriver(chosen: String?, renderer: String?): String =
+        if (chosen.isNullOrEmpty() || chosen.equals("auto", ignoreCase = true)) renderer.orEmpty() else chosen
+
     /** Whether [driverId] asks for a driver build to be loaded. */
     @JvmStatic
     fun usesDriver(driverId: String?): Boolean = driverId != null && driverId.isNotEmpty() && "System" != driverId

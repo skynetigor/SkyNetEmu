@@ -35,7 +35,7 @@ object LinuxNativeEnvironment {
         val icd = LinuxBionicSession.writeIcd(context, imageFs)
         val graphics = GraphicsDriverConfigDialog.parseGraphicsDriverConfig(container.graphicsDriverConfig)
         val systemDriver = RendererDriverCatalog.systemOnly(context)
-        // On an Adreno an unnamed driver is inherited from the screen renderer. A GPU with another driver (Xclipse, Mali) has an EGL renderer here, so the
+        // On an Adreno an unnamed driver is the screen renderer's. A GPU with another driver (Xclipse, Mali) has an EGL renderer here, so the
         // game's driver is chosen now; one that is for a different GPU is replaced.
         val gpuEntry = RendererDriverCatalog.otherGpuEntry(context)
         if (gpuEntry != null) {
@@ -43,6 +43,7 @@ object LinuxNativeEnvironment {
                 context, graphics["version"].orEmpty().ifEmpty { RendererDriverCatalog.AUTO }, RendererDriverCatalog.Use.GAME, null)
             graphics["version"] = if (resolved.equals("system", ignoreCase = true)) "System" else resolved
         }
+        else if (!systemDriver) graphics["version"] = NativeEnvironment.gameDriver(graphics["version"], rendererDriver())
         val driverId = NativeEnvironment.driverId(graphics, systemDriver)
         val driverEntry = RendererDriverCatalog.otherGpuEntry(context, driverId)
         val quirks = driverEntry ?: gpuEntry?.takeIf { NativeEnvironment.usesDriver(driverId) }
@@ -66,6 +67,16 @@ object LinuxNativeEnvironment {
             disabledExtensions = quirks?.disabledExtensions.orEmpty(),
             driverVariables = driverEntry?.env.orEmpty(),
         )
+    }
+
+    /**
+     * The driver the screen renderer loaded (it puts the folder into this process's environment), or null. Read from the C library: a started process inherits
+     * Java's copy of the environment, which is made once, with the first process the app starts, and that can be before the renderer.
+     */
+    private fun rendererDriver(): String? = try {
+        android.system.Os.getenv("ADRENOTOOLS_DRIVER_PATH")?.takeIf { it.isNotEmpty() }?.let { File(it).name }
+    } catch (e: LinkageError) {
+        null
     }
 
     /** The device GPU's vendor is Qualcomm (the BCn compute path has no use there). A JVM without the native library (a host test) has no GPU: no. */
