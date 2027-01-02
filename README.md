@@ -48,6 +48,7 @@ Measured on a RedMagic Astra 2 tablet (Snapdragon 8 Elite Gen 5), mostly at low 
 | Alien: Isolation | Linux | ✅ Works | 80 to 120 FPS at 1280x720 |
 | Dead Island Definitive Edition | Linux | ✅ Works | 70 FPS or more at 1280x720 |
 | Counter-Strike 2 | Linux | ✅ Works, needs Steam online | About 120 FPS alone on a map at 640x480; about 70 in a busy online match |
+| Detroit: Become Human | Windows | 🟡 First chapter works, later ones not tested. Adreno 840 only, needs the driver "Turnip for Detroit" | Mostly 40 to 90 FPS at 1280x720 |
 | Counter-Strike: Source | Linux | 🟡 Runs, online not tested | 350 to 400 FPS without bots |
 | Euro Truck Simulator 2 | Linux | 🟡 Starts, driving not tested | |
 | Metro Exodus | Linux | 🟡 Reaches the menu | |
