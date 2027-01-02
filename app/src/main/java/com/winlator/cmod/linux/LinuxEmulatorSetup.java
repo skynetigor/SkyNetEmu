@@ -68,6 +68,7 @@ public final class LinuxEmulatorSetup {
         if (guestPath.startsWith("/root/")) file = new File(container.getLinuxHomeDir(), guestPath.substring(6));
         else if (guestPath.startsWith("/storage/") || guestPath.startsWith("/sdcard/") || guestPath.startsWith("/data/")) file = new File(guestPath);
         if (file == null) return false;
+        if (LinuxOwnGame.programOf(guestPath, file) != null) return true;
         int machine = LinuxSession.elfMachine(file);
         if (machine == 62 || machine == 3) return true;
         String interpreter = machine == 183 ? LinuxSession.elfInterpreter(file) : null;

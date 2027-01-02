@@ -31,6 +31,7 @@ import com.winlator.cmod.linux.LinuxEmulatorSetup
 import com.winlator.cmod.linux.LinuxLiftedBionicSession
 import com.winlator.cmod.linux.LinuxLiftedUiOverlay
 import com.winlator.cmod.linux.LinuxRuntime
+import com.winlator.cmod.linux.LinuxOwnGame
 import com.winlator.cmod.linux.LinuxSession
 import com.winlator.cmod.linux.LinuxSteamGames
 import com.skynetemu.app.platform.SteamRuntimeCheck
@@ -158,6 +159,7 @@ class LinuxSessionStarter(private val host: LinuxSessionStarterHost) {
             else LinuxSession.programCommand(activity, linuxContainer, host.shortcut,
                 // A version download: the same client, the desktop one, with the download's own screen over it.
                 host.steamClientSession && activity.intent.getStringExtra(GameVersionDownloadDialog.EXTRA_JOB) != null)
+        if (!host.desktopSession) LinuxOwnGame.prepare(activity, linuxContainer!!, command) { host.preloaderDialog?.setStatusText(it) }
         val alternateUi = GameAdapters.usesAlternateRuntime(command)
         if (alternateUi) linuxContainer = GameAdapters.alternateRuntime(command, linuxContainer!!)
         val launcher = LinuxProgramLauncherComponent(linuxContainer, host.linuxRuntime, command)

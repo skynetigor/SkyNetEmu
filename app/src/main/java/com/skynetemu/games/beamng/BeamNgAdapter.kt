@@ -159,8 +159,6 @@ object BeamNgAdapter : LinuxGameAdapter, WindowsGameAdapter {
 
     override fun gameRootUnavailable(gameRoot: String): String = "BeamNG game data root is unavailable: $gameRoot"
 
-    /** The direct Android FEX session maps guest files without PROT_EXEC, so the game runs from shared storage as it is. */
-    override fun runsOnFexFromSharedStorage(program: File): Boolean = isLinuxX86Program(program)
 
     // ---- what the game offers its companions (BeamMP's launcher, BeamNG.Earth's server) -----------------------------------------
 

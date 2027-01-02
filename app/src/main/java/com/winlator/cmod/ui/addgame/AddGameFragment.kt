@@ -189,9 +189,10 @@ class AddGameFragment : Fragment() {
         }
         var guest = LinuxProgramInstaller.guestPath(configured, exe)
         if (LinuxProgramInstaller.needsCopy(configured, exe)) {
-            val mode = autoCopyMode(game)
             phase = Phase.Working("Copying into the container…")
-            guest = LinuxProgramInstaller.copy(configured, exe, mode) ?: run {
+            // An x86 game runs on Android's own libraries, where nothing can be bound in beside its program: all of it is copied.
+            val own = com.skynetemu.app.games.GameAdapters.gameAt(exe)?.second ?: game?.folder?.takeIf { kind == ExecutableKind.LINUX_X64 || kind == ExecutableKind.LINUX_X86 }
+            guest = (if (own != null) LinuxProgramInstaller.copyGame(configured, own, exe) else LinuxProgramInstaller.copy(configured, exe, autoCopyMode(game))) ?: run {
                 phase = Phase.Failed("Copying failed. Is there room on the device?")
                 return null
             }

@@ -78,6 +78,44 @@ object SteamBridgeGames {
         )
     }
 
+    /** A game in a folder of the person's own: what it needs, and the folder. */
+    class Own(val game: SteamBridgeGame, val root: File)
+
+    /** The folders inside a game that hold its programs: the game is above them. */
+    private val PROGRAM_FOLDERS = setOf("bin", "bin32", "bin64", "binaries", "linux", "linux32", "linux64", "linux_x64", "x86", "x86_64", "x64", "i386", "i686")
+
+    /**
+     * The game that [entry] (a program, or the script that starts one) belongs to, started without Steam: as its adapter describes it, else as its files do. Null for
+     * what is no x86 Linux program.
+     */
+    @JvmStatic
+    fun own(entry: File, rootfs: File, scout: File): Own? {
+        GameAdapters.gameAt(entry)?.let { (game, root) ->
+            return Own(complete(game.copy(steamIpc = false), root, rootfs, scout), root)
+        }
+        val program = program(entry) ?: return null
+        var root = entry.absoluteFile.parentFile ?: return null
+        while (root.name.lowercase() in PROGRAM_FOLDERS) root = root.parentFile ?: break
+        val game = installed(OWN, root, entry, rootfs, scout) ?: return null
+        // It starts where its script is, or where it is itself.
+        val start = relative(root, entry.absoluteFile.parentFile!!).orEmpty()
+        return Own(game.copy(steamIpc = false, workingDir = start), root)
+    }
+
+    /** What stands for an application id in the file names of a game no adapter knows. */
+    private const val OWN = "own"
+
+    /** Whether the game [entry] starts needs libraries that neither it nor the system has, so that Valve's old runtime has to be there. */
+    @JvmStatic
+    fun needsScout(entry: File, rootfs: File): Boolean {
+        val own = own(entry, rootfs, File(rootfs, "no-runtime")) ?: return false
+        if (own.game.legacyLibraries.isNotEmpty()) return true
+        val files = own.game.libraryDirs.flatMap { libraries(File(own.root, it)) }.take(MOST_LIBRARIES)
+        val system = File(rootfs, "usr/lib/" + architecture(own.game.is32))
+        val names = files.map { it.name }.toSet()
+        return needed(listOf(File(own.root, own.game.executable)) + files).any { it !in names && !SYSTEM.matches(it) && !File(system, it).exists() }
+    }
+
     /** The libraries of [needed] that neither the game nor the system has and Valve's old runtime does, with the ones those need in turn. */
     private fun fromScout(needed: Set<String>, own: Set<String>, rootfs: File, scout: File, architecture: String): List<String> {
         val system = File(rootfs, "usr/lib/$architecture")
@@ -96,6 +134,7 @@ object SteamBridgeGames {
     }
 
     private fun relative(root: File, file: File): String? {
+        if (file.canonicalPath == root.canonicalPath) return ""
         val base = root.canonicalPath + "/"
         return file.canonicalPath.takeIf { it.startsWith(base) }?.removePrefix(base)
     }

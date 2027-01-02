@@ -125,4 +125,48 @@ class SteamBridgeGamesTest {
         assertEquals(listOf("mine"), SteamBridgeGames.complete(known.copy(legacyLibraries = listOf("mine")), root, rootfs, scout).legacyLibraries)
         assertTrue(SteamBridgeGames.complete(known.copy(is32 = false), root, rootfs, scout).legacyLibraries.isEmpty())
     }
+
+    private fun own(entry: String) = SteamBridgeGames.own(File(root, entry), rootfs, scout)
+
+    @Test
+    fun aKnownGameIsFoundInAnyFolderByItsProgramOrItsScript() {
+        elf(File(root, "bin/AlienIsolation"))
+        File(root, "AlienIsolation.sh").writeText("#!/bin/bash\n")
+        for (entry in listOf("bin/AlienIsolation", "AlienIsolation.sh")) {
+            val own = own(entry)!!
+            assertEquals(root, own.root)
+            assertEquals("bin/AlienIsolation", own.game.executable)
+            assertTrue("usr/lib/x86_64-linux-gnu/libSDL2_image-2.0.so.0" in own.game.legacyLibraries)
+            assertFalse(own.game.steamIpc)
+        }
+        // Another game's program of a longer name is not it.
+        elf(File(root, "other/notbin/AlienIsolation2"))
+        assertEquals("other/notbin/AlienIsolation2", "other/notbin/" + own("other/notbin/AlienIsolation2")!!.game.executable)
+    }
+
+    @Test
+    fun anUnknownGameIsTheFolderAboveItsProgramsAndStartsWhereItDidBefore() {
+        elf(File(root, "bin/linux_x64/game"), "libold.so.1")
+        elf(File(root, "lib64/libown.so"))
+        elf(File(scout, "usr/lib/x86_64-linux-gnu/libold.so.1"))
+        val own = own("bin/linux_x64/game")!!
+        assertEquals(root, own.root)
+        assertEquals("bin/linux_x64", own.game.workingDir)
+        assertTrue("lib64" in own.game.libraryDirs)
+        assertEquals(listOf("usr/lib/x86_64-linux-gnu/libold.so.1"), own.game.legacyLibraries)
+        File(root, "start.sh").writeText("#!/bin/bash\nbin/other\n")
+        elf(File(root, "bin/other"))
+        assertEquals("", own("start.sh")!!.game.workingDir)
+        assertEquals("bin/other", own("start.sh")!!.game.executable)
+    }
+
+    @Test
+    fun theOldRuntimeIsNeededOnlyForLibrariesNobodyHas() {
+        elf(File(root, "game"), "libsystem.so.1", "libown.so", "libc.so.6")
+        elf(File(root, "libown.so"))
+        elf(File(system, "libsystem.so.1"))
+        assertFalse(SteamBridgeGames.needsScout(File(root, "game"), rootfs))
+        elf(File(root, "libown.so"), "libold.so.1")
+        assertTrue(SteamBridgeGames.needsScout(File(root, "game"), rootfs))
+    }
 }

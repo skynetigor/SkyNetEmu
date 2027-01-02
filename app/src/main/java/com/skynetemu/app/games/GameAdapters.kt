@@ -85,17 +85,27 @@ object GameAdapters {
     fun steamBridgeGame(appId: String): SteamBridgeGame? =
         (registry.find(GameRef(ProgramRoutes.LINUX, steamAppId = appId)) as? SteamGameAdapter)?.steamBridgeGame()
 
-    private fun linuxAdapters(): List<LinuxGameAdapter> = registry.all().filterIsInstance<LinuxGameAdapter>()
-
-    /** FEX with the bionic runtime may run [program] from shared storage as it is: its game's adapter says so. */
-    @JvmStatic
-    fun runsOnFexFromSharedStorage(program: File?): Boolean {
-        if (program == null) return false
-        return forLinuxProgram(program.path)?.runsOnFexFromSharedStorage(program) == true
+    /**
+     * The game a Steam game's adapter describes, in whatever folder it lies: [entry] is its program or its start script. With the game's folder; null when no adapter
+     * knows it.
+     */
+    fun gameAt(entry: File): Pair<SteamBridgeGame, File>? {
+        val path = entry.absolutePath
+        for (adapter in registry.all().filterIsInstance<SteamGameAdapter>()) {
+            val game = adapter.steamBridgeGame()
+            for (relative in listOfNotNull(game.executable, game.script)) {
+                if (!path.endsWith("/$relative")) continue
+                val root = File(path.removeSuffix("/$relative"))
+                if (File(root, game.executable).isFile) return game to root
+            }
+        }
+        return null
     }
 
+    private fun linuxAdapters(): List<LinuxGameAdapter> = registry.all().filterIsInstance<LinuxGameAdapter>()
+
     /**
-     * The program a shortcut starts, for the question above: its absolute [path], or else the default program of a game found in [gameRoot]
+     * The program a shortcut starts: its absolute [path], or else the default program of a game found in [gameRoot]
      * (the first adapter that has one); null when there is none.
      */
     @JvmStatic

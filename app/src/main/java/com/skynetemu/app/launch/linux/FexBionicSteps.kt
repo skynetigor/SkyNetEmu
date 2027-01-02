@@ -155,13 +155,14 @@ class GuestSteamIdsStep : FexStep() {
 
 /**
  * Where the program finds the display, shared memory and its scratch folders: the X socket folder of the image, SysV shared
- * memory, FEX's tmp, the home and the root filesystem's /dev/shm. A Steam game uses the folders its Steam client was given.
+ * memory, FEX's tmp, the home and the root filesystem's /dev/shm. A Steam game uses the folders its Steam client was given, a game from
+ * a folder of the person's own the ones made for it.
  */
 class GuestDisplayAndPathsStep : FexStep() {
     override fun plan(i: FexBionicInputs, plan: LaunchPlanBuilder) {
         plan.overrideChildEnv("BL_SYSV_DIR", path(i.filesDir, "linux-session/shm/wnsysv"))
         val clientTmp = i.guestEnv["SKY_PATHMAP_TMP"]
-        plan.overrideChildEnv("SKY_DIRECT_TMP", if (i.appId != null && clientTmp != null) clientTmp else path(i.directory, "tmp"))
+        plan.overrideChildEnv("SKY_DIRECT_TMP", if (i.appId != null && clientTmp != null) clientTmp else i.ownTmp ?: path(i.directory, "tmp"))
         plan.overrideChildEnv("SKY_DIRECT_X11", path(i.imageFsRoot, "usr/tmp/.X11-unix"))
         plan.overrideChildEnv("SKY_DIRECT_HOME", i.home)
         plan.overrideChildEnv("SKY_DIRECT_SHM", path(i.rootfsDir, "dev/shm"))

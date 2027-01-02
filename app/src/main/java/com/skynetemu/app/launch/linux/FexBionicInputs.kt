@@ -61,6 +61,8 @@ data class FexBionicInputs(
     val configName: String? = null,
     /** The program is a 32-bit x86 one: its audio plugins are the root filesystem's i386 ones, and it draws through the 32-bit Vulkan thunk only. */
     val is32: Boolean = false,
+    /** The scratch folder (/tmp) of a game from a folder of the person's own, or null for FEX's. */
+    val ownTmp: String? = null,
 ) {
     /** The folder of the staged FEX: its server socket, shared memory, data, config and cache live below it. */
     val directory: String get() = File(fexBinary).parent

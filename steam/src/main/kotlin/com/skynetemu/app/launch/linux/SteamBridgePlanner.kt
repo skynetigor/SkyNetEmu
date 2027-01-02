@@ -82,9 +82,16 @@ data class SteamBridgeInputs @JvmOverloads constructor(
     val inputDir: String? = null,
     /** Whether the app's controller transport is the bounded one (`SKY_INPUT_PROTOCOL=2`). */
     val inputProtocolV2: Boolean = false,
+    /**
+     * A game from a folder of the person's own, started without anything of Steam: no links to the client's folders, no client library, no application
+     * ids; the variables of its shortcut win over the game's own, and it has shared memory of its own.
+     */
+    val ownFolder: Boolean = false,
+    /** Valve's scout runtime (`.../steam-runtime`), where the game's [SteamBridgeGame.legacyLibraries] are. */
+    val scout: String = File(steam, "steamapps/common/SteamLinuxRuntime/steam-runtime").path,
 ) {
     val sdk: String get() = clientLibraries ?: File(steam, if (game.is32) "linux32" else "linux64").path
-    val directHome: String get() = File(directory, "home").path
+    val directHome: String get() = if (ownFolder) home else File(directory, "home").path
     val legacy: String get() = File(directory, "legacy").path
     val sniperFolder: String get() = File(directory, "sniper-" + game.appId).path
     val arguments: List<String> get() = command.subList(1, command.size)
@@ -108,7 +115,8 @@ object SteamBridgePlanner {
 
     /** The file names the variant must have staged before planning (the edge stages them in this order). */
     @JvmStatic
-    fun requiredAssets(variant: SteamBridgeVariant, game: SteamBridgeGame): List<String> {
+    @JvmOverloads
+    fun requiredAssets(variant: SteamBridgeVariant, game: SteamBridgeGame, ownFolder: Boolean = false): List<String> {
         val names = ArrayList<String>()
         when (variant) {
             SteamBridgeVariant.BOX64_BIONIC -> {
@@ -121,6 +129,7 @@ object SteamBridgePlanner {
             SteamBridgeVariant.FEX_BIONIC -> {
                 names.add(pathMap(game))
                 names.addAll(shims(game))
+                if (ownFolder) names.add(sharedMemory(game))
                 // the old code staged the per-game libraries from the last to the first
                 for (index in game.preloads.size - 1 downTo 0) names.add(game.preloads[index])
                 if (game.is32) names.add(LOW_MEMORY)
@@ -141,6 +150,9 @@ object SteamBridgePlanner {
 
     private fun pathMap(game: SteamBridgeGame) = if (game.is32) "libskypathmap_x86.so" else "libskypathmap_x64.so"
 
+    /** /dev/shm for a game that does not share it with the Steam client (see [SteamBridgeInputs.ownFolder]). */
+    private fun sharedMemory(game: SteamBridgeGame) = if (game.is32) "libskyshm_x86.so" else "libskyshm_x64.so"
+
     private fun hostPreloads(game: SteamBridgeGame) = (if (game.is32) listOf(LOW_MEMORY) else emptyList()) + game.hostPreloads
 
     private fun step(id: String, phase: LaunchPhase, order: Int, step: (SteamBridgeInputs, LaunchPlanBuilder) -> Unit) =
@@ -157,7 +169,7 @@ object SteamBridgePlanner {
     /** The library path of the game: its own folders, the scout and sniper libraries, the client's, and the request's own list. */
     private fun libraries(i: SteamBridgeInputs, plan: LaunchPlanBuilder): String {
         val sniperPath = if (i.game.sniperLibraries.isEmpty()) "" else ":" + i.sniperFolder
-        var libraries = i.game.libraryPath(i.gameRoot) + ":" + i.legacy + sniperPath + ":" + i.sdk
+        var libraries = i.game.libraryPath(i.gameRoot) + ":" + i.legacy + sniperPath + (if (i.ownFolder) "" else ":" + i.sdk)
         val custom = plan.childEnv("LD_LIBRARY_PATH")
         if (custom != null && custom.isNotEmpty()) libraries += ":" + custom.replace("/root/", i.home + "/")
         return libraries
@@ -170,6 +182,7 @@ object SteamBridgePlanner {
         // client has bound (see libskypathmap).
         preloads.add(asset(i, pathMap(i.game)))
         for (name in shims(i.game)) preloads.add(asset(i, name))
+        if (i.ownFolder) preloads.add(asset(i, sharedMemory(i.game)))
         preloads.addAll(i.game.ownPreloads)
         // First in the order: the per-game fixes see a call before the shared shim does (cs2fix passes connect() on to it).
         for (index in i.game.preloads.size - 1 downTo 0) preloads.add(0, asset(i, i.game.preloads[index]))
@@ -182,6 +195,7 @@ object SteamBridgePlanner {
     fun contributions(): List<Contribution> = listOf(
         // ---- PREPARE_FILES
         step("bridge-home-links", LaunchPhase.PREPARE_FILES, 0) { i, plan ->
+            if (i.ownFolder) return@step
             val directHome = i.directHome
             plan.addEffect(PlanEffect.CreateDirectory(File(directHome, ".steam").path))
             for (name in listOf(".local", ".config", ".cache")) link(i, plan, File(directHome, name).path, File(i.home, name).path)
@@ -195,7 +209,7 @@ object SteamBridgePlanner {
             plan.addEffect(PlanEffect.CreateDirectory(i.legacy))
             for (relative in i.game.legacyLibraries) {
                 val name = relative.substring(relative.lastIndexOf('/') + 1)
-                val source = File(i.steam, "steamapps/common/SteamLinuxRuntime/steam-runtime/$relative").path
+                val source = File(i.scout, relative).path
                 if (source !in i.scoutPresent) throw IOException("Missing scout library: $name")
                 link(i, plan, File(i.legacy, name).path, source)
             }
@@ -226,7 +240,7 @@ object SteamBridgePlanner {
             for ((key, value) in i.sessionEnv) plan.setChildEnv(key, value)
         },
         step("bridge-request-env", LaunchPhase.ENVIRONMENT, 10) { i, plan ->
-            for ((key, value) in i.overrides) plan.overrideChildEnv(key, value)
+            if (!i.ownFolder) for ((key, value) in i.overrides) plan.overrideChildEnv(key, value)
         },
         step("bridge-gl32-env", LaunchPhase.ENVIRONMENT, 15) { i, plan ->
             if (i.game.is32) for ((key, value) in OpenGl32.environment(i.sessionEnv[OpenGl32.VENDOR])) plan.overrideChildEnv(key, value)
@@ -238,6 +252,9 @@ object SteamBridgePlanner {
         step("bridge-fex-game-env", LaunchPhase.ENVIRONMENT, 25) { i, plan ->
             if (i.variant != SteamBridgeVariant.FEX_BIONIC) return@step
             for (entry in i.game.fexEnvironment) split(entry).let { plan.overrideChildEnv(it.first, it.second) }
+        },
+        step("bridge-own-env", LaunchPhase.ENVIRONMENT, 27) { i, plan ->
+            if (i.ownFolder) for ((key, value) in i.overrides) plan.overrideChildEnv(key, value)
         },
         step("bridge-dev-env", LaunchPhase.ENVIRONMENT, 30) { i, plan ->
             val text = i.extraEnvText ?: return@step
@@ -285,7 +302,9 @@ object SteamBridgePlanner {
         // ---- ENVIRONMENT: bionic FEX: the guest sees the client's folders through the path-map shim
         step("bridge-pathmap-env", LaunchPhase.ENVIRONMENT, 100) { i, plan ->
             if (i.variant != SteamBridgeVariant.FEX_BIONIC) return@step
-            plan.overrideChildEnv("SKY_PATHMAP_TMP", File(i.rt, "tmp").path)
+            val tmp = if (i.ownFolder) File(i.directory, "tmp").path else File(i.rt, "tmp").path
+            if (i.ownFolder) plan.addEffect(PlanEffect.CreateDirectory(tmp))
+            plan.overrideChildEnv("SKY_PATHMAP_TMP", tmp)
             if (i.game.mapRoot) plan.overrideChildEnv("SKY_PATHMAP_ROOT", i.home)
             if (i.game.steamIpc) plan.overrideChildEnv("SKY_PATHMAP_SHM", i.sessionShmDir ?: throw IOException("The session's shared-memory folder is unknown"))
         },
@@ -317,7 +336,7 @@ object SteamBridgePlanner {
             val host = if (i.variant != SteamBridgeVariant.BOX64_BIONIC) emptyList() else
                 i.game.box64HostEnvironment +
                     (if (i.game.box64HostPreloads.isEmpty()) emptyList() else listOf("LD_PRELOAD=" + i.game.box64HostPreloads.joinToString(":") { asset(i, it) }))
-            val explicit = listOf("SteamAppId", "SteamGameId", "STEAM_COMPAT_APP_ID").map { "$it=${i.game.appId}" } +
+            val explicit = (if (i.ownFolder) emptyList() else listOf("SteamAppId", "SteamGameId", "STEAM_COMPAT_APP_ID").map { "$it=${i.game.appId}" }) +
                 ("BL_SYSV_DIR=" + File(i.filesDir, "linux-session/shm/wnsysv").path) + host
             listOf("bannerlator-run", i.executable, if (i.variant == SteamBridgeVariant.CROSS86_BIONIC) "cross86" else "box64", explicit.size.toString(), "0") + explicit + i.arguments
         }

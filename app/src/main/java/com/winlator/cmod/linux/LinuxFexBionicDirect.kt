@@ -45,14 +45,15 @@ object LinuxFexBionicDirect {
 
     /**
      * The Steam game form (the direct FEX bridge, inventory variant L7): the same plan, for a program started on behalf of Steam with its own
-     * library path, shims, configuration and home. Replaces `LinuxFexBionicSession.build`.
+     * library path, shims, configuration and home. Replaces `LinuxFexBionicSession.build`. Without an [appId]: a game from a folder of the person's own
+     * ([LinuxOwnGame]), which has the same needs and nothing of Steam.
      */
     @JvmStatic
     @Throws(IOException::class, JSONException::class)
     fun buildSteam(
         context: Context, imageFs: ImageFs, container: Container,
         emulator: LinuxEmulator.Installed?, rootfs: LinuxRootfs.Installed, home: File, directHome: File, executable: File,
-        arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String,
+        arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String?,
     ): LinuxSession.Launch {
         val inputs = readSteamInputs(context, imageFs, container, emulator, rootfs, home, directHome, executable, arguments, guestEnv, libraries,
             preloads, configJson, appId)
@@ -70,7 +71,7 @@ object LinuxFexBionicDirect {
     fun readSteamInputs(
         context: Context, imageFs: ImageFs, container: Container,
         emulator: LinuxEmulator.Installed?, rootfs: LinuxRootfs.Installed, home: File, directHome: File, executable: File,
-        arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String,
+        arguments: List<String>, guestEnv: Map<String, String>, libraries: String, preloads: List<String>, configJson: String, appId: String?,
     ): FexBionicInputs {
         val is32 = LinuxSession.elfMachine(executable) == 3
         // FEX 2611 uses the same guest Vulkan thunk as FEX 2610. The host binaries are selected separately.
@@ -100,7 +101,7 @@ object LinuxFexBionicDirect {
             ?.let { String(Files.readAllBytes(it.toPath()), StandardCharsets.UTF_8) }
         // A Steam game's own thunk selection (its launch files), when it has one.
         val steamThunks = File(home, ".skynet/steam-emulator/$appId.thunks64.json")
-        val steamThunksJson = if (steamThunks.isFile) String(Files.readAllBytes(steamThunks.toPath()), StandardCharsets.UTF_8) else null
+        val steamThunksJson = if (appId != null && steamThunks.isFile) String(Files.readAllBytes(steamThunks.toPath()), StandardCharsets.UTF_8) else null
         val gpu = HashMap<String, String>()
         LinuxGpuMemory.prepare(context, container, gpu, true, true)
         val nativeBase = LinkedHashMap<String, String>()
@@ -136,6 +137,7 @@ object LinuxFexBionicDirect {
             resolvedGameRoot = null,
             existingDirectories = setOfNotNull(executable.parentFile?.parentFile?.takeIf { it.isDirectory }?.path),
             is32 = is32,
+            ownTmp = if (appId == null) guestEnv["SKY_PATHMAP_TMP"] else null,
         )
     }
 

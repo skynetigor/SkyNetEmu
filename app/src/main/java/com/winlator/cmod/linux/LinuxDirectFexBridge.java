@@ -240,7 +240,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
     }
 
     /** Which emulator runs the game (the container's settings). */
-    private static SteamBridgeVariant variant(Container container) {
+    static SteamBridgeVariant variant(Container container) {
         if (LinuxEmulator.CROSS86.equals(LinuxEmulator.choice(container))) return SteamBridgeVariant.CROSS86_BIONIC;
         return LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
                 ? SteamBridgeVariant.FEX_BIONIC : SteamBridgeVariant.BOX64_BIONIC;
@@ -365,7 +365,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
      * The game's host-process preloads (the pool allocator that keeps Turnip's retained blocks under vm.max_map_count) for the Venus server of a
      * Cross86 launch: Turnip runs in that process there, not in a FEX host. Null stays null (no Venus server).
      */
-    private static String[] withHostPreloads(String[] venusEnv, SteamBridgeGame game, Map<String, String> assets) {
+    static String[] withHostPreloads(String[] venusEnv, SteamBridgeGame game, Map<String, String> assets) {
         if (venusEnv == null || game.getHostPreloads().isEmpty()) return venusEnv;
         List<String> env = new ArrayList<>();
         for (String entry : venusEnv) if (!entry.startsWith("LD_PRELOAD=")) env.add(entry);
@@ -379,7 +379,7 @@ public final class LinuxDirectFexBridge implements AutoCloseable {
      * The sniper-runtime libraries of the game as the old code looked them up: in every installed {@code sniper_platform_*} runtime (the last
      * one holding the library wins), and whether the library's place in the game's font folder is a link left by an earlier run.
      */
-    private static Map<String, SniperLibraryFact> sniperFacts(SteamBridgeGame game, File steam, File fonts) {
+    static Map<String, SniperLibraryFact> sniperFacts(SteamBridgeGame game, File steam, File fonts) {
         Map<String, SniperLibraryFact> facts = new LinkedHashMap<>();
         if (game.getSniperLibraries().isEmpty()) return facts;
         File[] runtimes = new File(steam, "steamapps/common/SteamLinuxRuntime_sniper").listFiles((dir, name) -> name.startsWith("sniper_platform_"));

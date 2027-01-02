@@ -107,7 +107,7 @@ game dead-island-definitive-edition "Dead Island Definitive Edition" steam=38315
   [LINUX] version default status=untested containers=[dead-island-definitive-edition-linux-fex-bionic]
     effective: executable=DeadIslandGame args=[] env={} resolution=1280x720 extras={fullscreenStretched=1} noSteam=none userData=none
 game euro-truck-simulator-2 "Euro Truck Simulator 2" steam=227300 installDir=Euro Truck Simulator 2
-  windowsExecutables=[]
+  windowsExecutables=[bin/win_x64/eurotrucks2.exe]
   linuxExecutables=[bin/linux_x64/eurotrucks2]
   default=default
   [WINDOWS] without a version

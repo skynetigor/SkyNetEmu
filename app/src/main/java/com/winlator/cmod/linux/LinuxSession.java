@@ -280,6 +280,12 @@ public final class LinuxSession {
             return refusal("This shortcut has no program to start. Edit it and choose the game's program, or delete it.");
         }
         path = com.skynetemu.app.games.GameAdapters.selectProgram(context, container, path, options);
+        // A start script of an x86 game: its program is what runs; the edge learns from the script's path where the game starts.
+        String started = LinuxOwnGame.programOf(path, hostFile(context, container, path));
+        if (started != null) {
+            options.env.put(LinuxOwnGame.ENTRY, path);
+            path = started;
+        }
         String emulatorPath = "";
         boolean runsOnFex = false;
         int machine = elfMachine(hostFile(context, container, path));
@@ -314,11 +320,9 @@ public final class LinuxSession {
             runsOnFex = true;
         }
         File program = hostFile(context, container, path);
-        if (runsOnFex && program != null
-                && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), program)
-                && !(machine == 62 && LinuxBionicSession.enabled(container)
-                && com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(program))) {
-            // FEX maps a program and its libraries as executable, which shared storage (mounted noexec) refuses.
+        if (runsOnFex && program != null && !LinuxBionicSession.enabled(container)
+                && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), program)) {
+            // The runtime's FEX maps a program and its libraries as executable, which shared storage (mounted noexec) refuses; Android's does not.
             return refusal((machine == 3 ? "This 32-bit program is run by FEX (Box64 cannot run it), and " : "") + "FEX cannot run a program from shared storage. Copy the program into the container (add it with \"Program only\" "
                     + "or \"Whole game\"), or choose Box64 for this shortcut.");
         }
@@ -440,6 +444,9 @@ public final class LinuxSession {
 
         Launch launch;
         try {
+            Launch own = route == LinuxRuntimeSelector.Route.RUNTIME_LOADER || route == LinuxRuntimeSelector.Route.LIFTED ? null
+                    : LinuxOwnGame.build(context, imageFs, container, guestCommand, guestEnv, home);
+            if (own != null) return own;
             switch (route) {
                 case LIFTED:
                     launch = LinuxLiftedBionicDirect.build(context, imageFs, container, guestCommand, guestEnv, home);

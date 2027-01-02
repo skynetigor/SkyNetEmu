@@ -31,20 +31,16 @@ public final class LinuxProgramInstaller {
 
     /**
      * Programs already in this container's Linux home can run there with any emulator. Box64 can also read an x86-64
-     * program from shared storage. FEX normally needs importing; direct bionic BeamNG runs from shared storage as it is. An AArch64 program built for
+     * program from shared storage, and so can FEX, which runs on Android's own libraries. An AArch64 program built for
      * Android's C library (a translated game) runs from shared storage too: the launch parent loads it into memory (see launch-parent.c).
      */
     public static boolean needsCopy(Container container, File file) {
         if (LinuxProgramPaths.inHome(container.getLinuxHomeDir(), file) != null) return false;
         if (LinuxLiftedBionicSession.isBionicProgram(file) && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file)) return false;
-        if (LinuxSession.elfMachine(file) != 62) return true;
-        if (com.skynetemu.app.games.GameAdapters.runsOnFexFromSharedStorage(file) && LinuxBionicSession.enabled(container)
-                && LinuxEmulator.FEX.equals(LinuxEmulator.choice(container))
-                && LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file)) return false;
-        // Box64 and Cross86 read an x86-64 program from shared storage as it is (Cross86's loader reads the files it cannot map as executable).
-        String choice = LinuxEmulator.choice(container);
-        if (!LinuxEmulator.BOX64.equals(choice) && !LinuxEmulator.CROSS86.equals(choice)) return true;
-        return !LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), file);
+        // An x86 program, or a script that starts one: every emulator reads it from shared storage as it is (Android's FEX maps the files without
+        // asking to execute them, Cross86's loader reads those it cannot map).
+        File program = com.skynetemu.app.launch.linux.SteamBridgeGames.program(file);
+        return program == null || !LinuxProgramPaths.isWithin(Environment.getExternalStorageDirectory(), program);
     }
 
     /** Files picked inside the Linux home must be saved as /root/... rather than their Android-private host path. */
@@ -60,11 +56,8 @@ public final class LinuxProgramInstaller {
         }
         switch (LinuxSession.elfMachine(file)) {
             case 3:
-                return "A 32-bit program is run by FEX, even in a Box64 container (Box64 cannot run it), and FEX needs the program and its "
-                        + "libraries as executable files, which shared storage does not allow.";
             case 62:
-                return "This container runs x86-64 programs through FEX, which needs the program and its libraries as executable files, "
-                        + "which shared storage does not allow. (Box64 reads a program where it lies, so a Box64 container does not copy it.)";
+                return "The container cannot run this program where it is.";
             case 183:
                 return "An ARM64 program is started as it is, and shared storage does not allow starting programs from it.";
             default:
@@ -145,6 +138,22 @@ public final class LinuxProgramInstaller {
             }
         }
         FileUtils.writeString(new File(target, ".binds"), binds.toString());
+    }
+
+    /**
+     * Copies the whole game in {@code root}, of which {@code file} is a part, into the container's programs/ folder. Blocking.
+     * @return the file's path as the container sees it, or null when the copy failed (nothing is left behind)
+     */
+    public static String copyGame(Container container, File root, File file) {
+        File programs = new File(container.getLinuxHomeDir(), "programs");
+        programs.mkdirs();
+        File target = freeFolder(programs, root.getName());
+        String inside = file.getAbsolutePath().substring(root.getAbsolutePath().length());
+        if (!FileUtils.copy(root, target, copied -> FileUtils.chmod(copied, 505 /* octal 0771 */)) || !new File(target.getPath() + inside).isFile()) {
+            FileUtils.delete(target);
+            return null;
+        }
+        return "/root/programs/" + target.getName() + inside;
     }
 
     private static File freeFolder(File parent, String name) {
