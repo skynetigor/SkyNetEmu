@@ -69,4 +69,12 @@ class ProgramResolverTest {
         assertEquals(ExecutableKind.LINUX_X64, ProgramResolver.refine(File(root, "p"), ExecutableKind.LINUX_X64))
         assertEquals(ExecutableKind.LINUX_SCRIPT, ProgramResolver.refine(File(temp.newFolder(), "x.sh"), ExecutableKind.LINUX_SCRIPT))
     }
+
+    @Test fun aProgramInAFolderTheScriptNamesIsFoundByTheRestOfItsName() {
+        val root = temp.newFolder()
+        script(File(root, "assaultcube.sh"), "SYSTEM_NAME=linux_\nMACHINE_NAME=64_\nexec \"${'$'}{CUBE_DIR}/bin_unix/${'$'}{SYSTEM_NAME}${'$'}{MACHINE_NAME}client\"")
+        elf(File(root, "bin_unix/linux_64_client"), 62); elf(File(root, "bin_unix/linux_64_server"), 62)
+        elf(File(root, "elsewhere/linux_64_client"), 3)
+        assertEquals("bin_unix/linux_64_client", ProgramResolver.resolveScript(File(root, "assaultcube.sh"))!!.file.relativeTo(root).path)
+    }
 }
