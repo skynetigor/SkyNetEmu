@@ -16,6 +16,7 @@ import android.util.Log;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
@@ -68,17 +69,28 @@ public abstract class FileUtils {
         return data != null ? new String(data, StandardCharsets.UTF_8) : "";
     }
 
+    private static final int MAX_PICKED_TEXT = 16 * 1024 * 1024;
+
+    /** The text of a file the user picked, or null when it cannot be read or is too large to be text (a game or a video picked by mistake). */
     public static String readString(Context context, Uri uri) {
-        StringBuilder sb = new StringBuilder();
-        try (InputStream inputStream = context.getContentResolver().openInputStream(uri);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
-            String line;
-            while ((line = reader.readLine()) != null) sb.append(line);
-            return sb.toString();
+        try (InputStream inputStream = context.getContentResolver().openInputStream(uri)) {
+            return readText(inputStream, MAX_PICKED_TEXT);
         }
         catch (IOException e) {
             return null;
         }
+    }
+
+    static String readText(InputStream inputStream, int limit) throws IOException {
+        if (inputStream == null) return null;
+        ByteArrayOutputStream text = new ByteArrayOutputStream();
+        byte[] buffer = new byte[64 * 1024];
+        int length;
+        while ((length = inputStream.read(buffer)) > 0) {
+            if (text.size() + length > limit) return null;
+            text.write(buffer, 0, length);
+        }
+        return new String(text.toByteArray(), StandardCharsets.UTF_8);
     }
 
     public static boolean write(File file, byte[] data) {

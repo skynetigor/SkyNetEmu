@@ -117,9 +117,9 @@ public class InputControlsFragment extends Fragment {
                 || data.getData() == null) return;
 
         try {
-            ControlsProfile importedProfile = manager.importProfile(
-                    new JSONObject(FileUtils.readString(requireContext(), data.getData()))
-            );
+            String text = FileUtils.readString(requireContext(), data.getData());
+            if (text == null) throw new java.io.IOException("Not a controls file");
+            ControlsProfile importedProfile = manager.importProfile(new JSONObject(text));
             if (importProfileCallback != null) importProfileCallback.call(importedProfile);
         }
         catch (Exception e) {
