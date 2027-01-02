@@ -47,6 +47,9 @@ object Cs2Adapter : SteamGameAdapter {
             mapRoot = true,
             // ~30,000 live 32 KiB blocks of the Turnip driver (retained NIR) cost scudo three mappings each and exhaust vm.max_map_count (65,530).
             hostPreloads = listOf("libskyhostpool.so"),
+            // The game's own libmpg123 is older and has no mpg123_info2, which the rootfs's libsndfile (so libpulse) needs: no sound device at all.
+            // Loaded first, the rootfs's newer copy answers for both.
+            ownPreloads = listOf("/usr/lib/x86_64-linux-gnu/libmpg123.so.0"),
             sniperLibraries = listOf("libfribidi.so.0", "libthai.so.0", "libdatrie.so.1", "libharfbuzz.so.0", "libgraphite2.so.3", "libpixman-1.so.0"),
         )
 }
