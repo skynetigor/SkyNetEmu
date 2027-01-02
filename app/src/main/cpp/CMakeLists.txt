@@ -89,6 +89,12 @@ target_compile_options(wine_pe_cache PRIVATE -Wall -Wextra -fvisibility=hidden)
 target_link_options(wine_pe_cache PRIVATE "-Wl,--exclude-libs,ALL")
 target_link_libraries(wine_pe_cache log dl)
 
+# Corrections of known faults in games, in memory only (LD_PRELOAD, see GameCorrections.java)
+add_library(game_corrections SHARED winlator/game_corrections.c)
+target_compile_options(game_corrections PRIVATE -Wall -Wextra -fvisibility=hidden)
+target_link_options(game_corrections PRIVATE "-Wl,--exclude-libs,ALL")
+target_link_libraries(game_corrections log dl)
+
 # The HUD's GPU load on Adreno phones whose kgsl files are blocked for apps.
 add_library(gpuusage SHARED gpuusage/kgsl_busy.c)
 target_compile_options(gpuusage PRIVATE -Wall -Wextra -Wno-unused-parameter -fvisibility=hidden)

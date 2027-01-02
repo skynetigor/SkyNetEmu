@@ -556,6 +556,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         // Run after user environment merging so unrelated preloads are preserved
         // and SKY_PE_IMAGE_CACHE=0 remains an effective per-shortcut escape hatch.
         com.winlator.cmod.core.WinePeImageCache.prepare(context, execEnvVars, nativeArm64Arguments != null);
+        com.winlator.cmod.core.GameCorrections.prepare(context, execEnvVars);
 
         boolean useDisplayX = shortcut != null
                 ? shortcut.getUseDisplayX()
