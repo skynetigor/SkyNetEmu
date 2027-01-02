@@ -170,7 +170,8 @@ public class GameDetailFragment extends Fragment {
 
     private String buildEnvironmentSubtitle() {
         if (shortcut.container.isLinux()) {
-            return com.winlator.cmod.linux.LinuxContainerInfo.summary(requireContext(), shortcut.container, "  \u2022  ");
+            return com.winlator.cmod.linux.LinuxContainerInfo.summary(requireContext(),
+                    com.winlator.cmod.linux.LinuxEmulatorSetup.of(shortcut.container, shortcut), "  \u2022  ");
         }
         String runtime = shortcut.container.getWineVersion();
         try {
